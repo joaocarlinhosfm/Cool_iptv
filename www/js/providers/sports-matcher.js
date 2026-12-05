@@ -233,14 +233,14 @@ export function normalizeText(str) {
   return String(str || '')
     .toLowerCase()
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9\s-]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
 
 function escapeRegex(s) {
-  return s.replace(/[.*+?^${}()|[\]\]/g, '\$&');
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 function compileAlternationRx(terms) {

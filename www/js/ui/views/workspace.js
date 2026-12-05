@@ -106,7 +106,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
 
   async function ensureAllChannelsLoaded(force = false) {
     if (force || channelsCacheDirty || allProfileChannels.length === 0) {
-      await ensureAllChannelsLoaded();
+      allProfileChannels = await getAllChannels(activeProfile.id);
       channelsCacheDirty = false;
     }
     return allProfileChannels;
@@ -681,7 +681,11 @@ export async function renderWorkspaceView(container, profile, ctx) {
       activeCatBtnEl.classList.remove('active');
       activeCatBtnEl = null;
     }
-    const target = catListEl.querySelector(`.cat-btn[data-cat-key="${CSS.escape(key)}"]`);
+    const safeKey =
+      typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+        ? CSS.escape(key)
+        : String(key).replace(/["\\]/g, '\\$&');
+    const target = catListEl.querySelector(`.cat-btn[data-cat-key="${safeKey}"]`);
     if (target) {
       target.classList.add('active');
       activeCatBtnEl = target;

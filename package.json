@@ -1,6 +1,6 @@
 {
   "name": "vorta-tv",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "private": true,
   "description": "VORTA - TV em Direto (arranque nao-bloqueante, IndexedDB nos Workers, Event Delegation, Diff Jogos, Media3 + FFmpeg)",
   "scripts": {
