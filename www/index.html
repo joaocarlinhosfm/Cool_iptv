@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>IPTV Player</title>
+  <title>VORTA — TV em Direto</title>
+  <link rel="icon" href="assets/vorta-icon.png" />
   <link rel="stylesheet" href="css/theme.css" />
   <link rel="stylesheet" href="css/layout.css" />
   <link rel="stylesheet" href="css/tv-focus.css" />
@@ -14,98 +15,149 @@
   <div class="app-shell">
     <header class="topbar" data-focus-zone="topbar">
       <div class="topbar-left">
-        <button id="btn-nav-back" class="btn-icon hidden" type="button" data-focusable="true" aria-label="Voltar aos perfis">
+        <button id="btn-sidebar-toggle" class="btn-ghost hidden" type="button" data-focusable="true" aria-label="Mostrar ou recolher categorias" title="Categorias">
+          &#9776;
+        </button>
+        <button id="btn-nav-back" class="btn-ghost hidden" type="button" data-focusable="true" aria-label="Voltar aos perfis">
           &larr; Perfis
         </button>
-        <h1 class="brand">IPTV Player</h1>
+        <div class="brand-lockup">
+          <img src="assets/vorta-logo.svg" alt="VORTA" class="brand-emblem" />
+          <span class="brand-wordmark">VORTA</span>
+          <span class="brand-live-dot" aria-hidden="true"></span>
+        </div>
       </div>
+
       <div class="topbar-right">
-        <span id="active-profile-pill" class="badge badge-accent hidden"></span>
-        <span id="env-badge" class="badge">A detetar...</span>
+        <span id="active-profile-pill" class="pill pill-accent hidden"></span>
+        <span id="epg-status-pill" class="pill hidden">EPG</span>
       </div>
     </header>
 
     <main id="app-view" class="main-content"></main>
   </div>
 
-  <!-- Overlay do Leitor de Vídeo (Ecrã Inteiro) -->
+  <!-- Fallback Web Player (usado apenas no browser; no Android APK abre o Media3 nativo) -->
   <div id="player-overlay" class="player-overlay hidden" role="dialog" aria-modal="true">
     <video id="video-element" class="video-surface fit-contain" playsinline webkit-playsinline autoplay></video>
 
-    <!-- Estado central (Buffering / Reconexão / Erro) -->
     <div id="player-status" class="player-status hidden">
       <div id="player-spinner" class="spinner"></div>
-      <p id="player-status-text">A carregar stream...</p>
+      <p id="player-status-text">A sintonizar canal...</p>
       <div id="player-error-actions" class="player-error-actions hidden">
-        <button id="btn-err-retry" type="button" data-focusable="true">Tentar novamente</button>
-        <button id="btn-err-format" type="button" class="btn-secondary hidden" data-focusable="true">Alternar HLS / TS</button>
-        <button id="btn-err-external" type="button" class="btn-secondary" data-focusable="true">Abrir no VLC / Externo</button>
+        <button id="btn-err-retry" type="button" data-focusable="true">Tentar</button>
+        <button id="btn-err-format" type="button" class="btn-secondary hidden" data-focusable="true">HLS / TS</button>
+        <button id="btn-err-external" type="button" class="btn-secondary" data-focusable="true">Abrir no VLC</button>
       </div>
     </div>
 
-    <!-- Gaveta rápida de canais (Zapping sem sair do vídeo) -->
     <aside id="player-drawer" class="player-drawer hidden" data-focus-zone="player-drawer">
       <div class="drawer-head">
-        <h3>Canais</h3>
-        <button id="btn-drawer-close" type="button" class="btn-icon" data-focusable="true">&times;</button>
+        <h3>Canais em Direto</h3>
+        <button id="btn-drawer-close" type="button" class="btn-ghost" data-focusable="true">&times;</button>
       </div>
       <div id="player-drawer-list" class="drawer-list"></div>
     </aside>
 
-    <!-- OSD (Controlos sobrepostos com ocultação automática) -->
+    <!-- OSD Minimalista Web -->
     <div id="player-osd" class="player-osd" data-focus-zone="player">
       <div class="osd-top">
         <div class="osd-channel-meta">
-          <button id="btn-player-close" type="button" class="btn-icon" data-focusable="true">&larr; Fechar</button>
+          <button id="btn-player-close" type="button" class="btn-ghost" data-focusable="true">&larr;</button>
           <div class="osd-titles">
-            <div id="osd-title" class="osd-title">Canal</div>
-            <div id="osd-subtitle" class="osd-subtitle">A preparar...</div>
+            <div class="osd-title-row">
+              <div id="osd-title" class="osd-title">Canal</div>
+              <span class="live-badge">DIRETO</span>
+            </div>
+            <div id="osd-subtitle" class="osd-subtitle">VORTA</div>
           </div>
         </div>
         <div class="osd-badges">
-          <span id="osd-engine-badge" class="badge">Auto</span>
-          <button id="btn-player-fav" type="button" class="btn-icon" data-focusable="true" title="Favorito">&#9734;</button>
+          <span id="osd-engine-badge" class="pill">Auto</span>
+          <button id="btn-player-fav" type="button" class="btn-ghost" data-focusable="true" title="Favorito">&#9734;</button>
         </div>
       </div>
 
       <div class="osd-bottom">
-        <div id="osd-seek-row" class="osd-seek-row hidden">
-          <span id="osd-time-cur" class="mono">00:00</span>
-          <input id="osd-seek" type="range" min="0" max="100" value="0" step="1" />
-          <span id="osd-time-dur" class="mono">00:00</span>
+        <div id="osd-epg-block" class="osd-epg-block hidden">
+          <div class="osd-epg-texts">
+            <span id="osd-epg-now" class="osd-epg-now"></span>
+            <span id="osd-epg-next" class="osd-epg-next"></span>
+          </div>
+          <div class="epg-track">
+            <div id="osd-epg-fill" class="epg-fill" style="width: 0%"></div>
+          </div>
         </div>
 
         <div class="osd-controls">
           <div class="osd-group">
-            <button id="btn-ch-prev" type="button" class="btn-secondary" data-focusable="true">&lsaquo; Anterior</button>
-            <button id="btn-play-pause" type="button" data-focusable="true">Pausa</button>
-            <button id="btn-ch-next" type="button" class="btn-secondary" data-focusable="true">Seguinte &rsaquo;</button>
-            <button id="btn-drawer-open" type="button" class="btn-secondary" data-focusable="true">Lista</button>
+            <button id="btn-ch-prev" type="button" class="btn-ghost" data-focusable="true">&lsaquo;</button>
+            <button id="btn-play-pause" type="button" class="btn-ghost" data-focusable="true">Pausa</button>
+            <button id="btn-ch-next" type="button" class="btn-ghost" data-focusable="true">&rsaquo;</button>
           </div>
 
           <div class="osd-group">
-            <button id="btn-mute" type="button" class="btn-secondary" data-focusable="true">Som</button>
-            <button id="btn-aspect" type="button" class="btn-secondary" data-focusable="true">Ajuste: Original</button>
-            <select id="sel-audio" class="osd-select hidden" aria-label="Faixa de áudio"></select>
-            <select id="sel-subs" class="osd-select hidden" aria-label="Legendas"></select>
-            <button id="btn-format-toggle" type="button" class="btn-secondary hidden" data-focusable="true">HLS</button>
-            <button id="btn-rotate" type="button" class="btn-secondary" data-focusable="true">Rodar</button>
-            <button id="btn-external" type="button" class="btn-secondary" data-focusable="true">Externo</button>
+            <button id="btn-drawer-open" type="button" class="btn-ghost" data-focusable="true">Canais</button>
+            <button id="btn-aspect" type="button" class="btn-ghost" data-focusable="true">Original</button>
+            <button id="btn-format-toggle" type="button" class="btn-ghost hidden" data-focusable="true">HLS</button>
+            <button id="btn-external" type="button" class="btn-ghost" data-focusable="true">VLC</button>
           </div>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Overlay de progresso para importação M3U / Xtream -->
+  <!-- Overlay de progresso -->
   <div id="loading-overlay" class="overlay hidden" role="dialog" aria-modal="true">
     <div class="overlay-card">
-      <h3 id="loading-title">A processar...</h3>
+      <div class="overlay-head">
+        <img src="assets/vorta-logo.svg" alt="" class="overlay-emblem" />
+        <h3 id="loading-title">A processar...</h3>
+      </div>
       <p id="loading-detail" class="muted">Aguarda um momento.</p>
       <div class="progress-track">
         <div id="loading-bar" class="progress-fill" style="width: 0%"></div>
       </div>
       <span id="loading-percent" class="mono muted">0%</span>
+    </div>
+  </div>
+
+  <!-- Modal rápido de EPG / Definições do perfil -->
+  <div id="settings-modal" class="overlay hidden" role="dialog" aria-modal="true">
+    <div class="overlay-card settings-card">
+      <div class="card-header">
+        <h3>Definições do Guia e Stream</h3>
+        <button id="btn-settings-close" type="button" class="btn-ghost" data-focusable="true">&times;</button>
+      </div>
+      <div class="form-grid">
+        <div class="field">
+          <label for="set-epg-url">URL EPG XMLTV</label>
+          <input id="set-epg-url" type="url" placeholder="http://servidor/xmltv.php..." />
+        </div>
+        <div class="field">
+          <label for="set-epg-shift">Ajuste de Fuso Horário EPG (horas)</label>
+          <select id="set-epg-shift">
+            <option value="-3">-3 horas</option>
+            <option value="-2">-2 horas</option>
+            <option value="-1">-1 hora</option>
+            <option value="0" selected>0 horas (Automático)</option>
+            <option value="1">+1 hora</option>
+            <option value="2">+2 horas</option>
+            <option value="3">+3 horas</option>
+          </select>
+        </div>
+        <div id="set-format-wrap" class="field hidden">
+          <label for="set-live-format">Protocolo Xtream em Direto</label>
+          <select id="set-live-format">
+            <option value="m3u8">HLS (.m3u8) — Recomendado</option>
+            <option value="ts">MPEG-TS (.ts)</option>
+          </select>
+        </div>
+        <div class="settings-actions">
+          <button id="btn-settings-sync-epg" type="button" class="btn-secondary" data-focusable="true">Atualizar EPG Agora</button>
+          <button id="btn-settings-save" type="button" data-focusable="true">Guardar</button>
+        </div>
+      </div>
     </div>
   </div>
 

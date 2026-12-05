@@ -1,5 +1,5 @@
 /**
- * Orquestrador de importação M3U (URL remoto ou ficheiro local)
+ * Orquestrador de importação M3U (100% TV em Direto)
  */
 
 import { httpGetText } from '../core/http.js';
@@ -14,12 +14,12 @@ function runWorkerImport(payload, profile, onProgress) {
       const msg = event.data;
 
       if (msg.type === 'batch') {
-        const itemsBatch = msg.items;
+        const batch = msg.channels;
         writeChain = writeChain.then(async () => {
-          await bulkPut('items', itemsBatch);
+          await bulkPut('channels', batch);
           onProgress({
-            title: 'A importar lista M3U',
-            detail: `${msg.totalItems.toLocaleString('pt-PT')} entradas processadas...`,
+            title: 'A importar canais M3U',
+            detail: `${msg.totalChannels.toLocaleString('pt-PT')} canais de TV processados...`,
             percent: Math.max(15, msg.progress)
           });
         });
@@ -30,7 +30,7 @@ function runWorkerImport(payload, profile, onProgress) {
         writeChain
           .then(async () => {
             onProgress({
-              title: 'A finalizar importação',
+              title: 'A finalizar',
               detail: 'A guardar categorias no IndexedDB...',
               percent: 98
             });
@@ -38,13 +38,18 @@ function runWorkerImport(payload, profile, onProgress) {
             const stats = await countProfileStats(profile.id);
             const updated = {
               ...profile,
+              epgUrl: profile.epgUrl || msg.detectedEpgUrl || '',
               lastSync: Date.now(),
               stats
             };
             await saveProfile(updated);
             worker.terminate();
-            onProgress({ title: 'Concluído', detail: `${msg.totalItems} entradas importadas.`, percent: 100 });
-            resolve(updated);
+            onProgress({
+              title: 'Concluído',
+              detail: `${msg.totalChannels} canais de TV importados.`,
+              percent: 100
+            });
+            resolve({ profile: updated, totalChannels: msg.totalChannels, skippedVod: msg.skippedVod });
           })
           .catch((err) => {
             worker.terminate();
@@ -71,7 +76,7 @@ function runWorkerImport(payload, profile, onProgress) {
 export async function importM3uFromUrl(profile, onProgress = () => {}) {
   onProgress({
     title: 'Lista M3U (Link)',
-    detail: 'A descarregar ficheiro remoto...',
+    detail: 'A descarregar lista remota...',
     percent: 10
   });
 

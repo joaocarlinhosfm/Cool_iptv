@@ -1,9 +1,8 @@
 /**
- * Camada de acesso ao IndexedDB (iptv_db)
- * Modelo unificado para perfis, categorias, itens, favoritos e histórico recente.
+ * Base de dados local IndexedDB (vorta_db) — 100% TV em Direto + EPG XMLTV
  */
 
-const DB_NAME = 'iptv_db';
+const DB_NAME = 'vorta_db';
 const DB_VERSION = 1;
 
 let dbPromise = null;
@@ -24,23 +23,18 @@ export function openDatabase() {
       if (!db.objectStoreNames.contains('categories')) {
         const store = db.createObjectStore('categories', { keyPath: 'id' });
         store.createIndex('by_profile', 'profileId', { unique: false });
-        store.createIndex('by_profile_section', ['profileId', 'section'], { unique: false });
       }
 
-      if (!db.objectStoreNames.contains('items')) {
-        const store = db.createObjectStore('items', { keyPath: 'id' });
+      if (!db.objectStoreNames.contains('channels')) {
+        const store = db.createObjectStore('channels', { keyPath: 'id' });
         store.createIndex('by_profile', 'profileId', { unique: false });
-        store.createIndex('by_profile_section', ['profileId', 'section'], { unique: false });
-        store.createIndex('by_profile_section_cat', ['profileId', 'section', 'categoryId'], {
-          unique: false
-        });
-        store.createIndex('by_profile_name', ['profileId', 'nameLower'], { unique: false });
+        store.createIndex('by_profile_cat', ['profileId', 'categoryId'], { unique: false });
       }
 
       if (!db.objectStoreNames.contains('epg')) {
         const store = db.createObjectStore('epg', { keyPath: 'id' });
         store.createIndex('by_profile', 'profileId', { unique: false });
-        store.createIndex('by_profile_tvg', ['profileId', 'tvgId', 'startTs'], { unique: false });
+        store.createIndex('by_profile_tvg', ['profileId', 'tvgKey'], { unique: false });
       }
 
       if (!db.objectStoreNames.contains('user_state')) {
@@ -97,12 +91,6 @@ export async function getProfiles() {
   return list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 }
 
-export async function getProfile(id) {
-  const db = await openDatabase();
-  const tx = db.transaction('profiles', 'readonly');
-  return reqToPromise(tx.objectStore('profiles').get(id));
-}
-
 async function deleteByIndex(storeName, indexName, keyRange) {
   const db = await openDatabase();
   const tx = db.transaction(storeName, 'readwrite');
@@ -128,18 +116,22 @@ async function deleteByIndex(storeName, indexName, keyRange) {
 export async function clearProfileCatalog(profileId) {
   const range = IDBKeyRange.only(profileId);
   await deleteByIndex('categories', 'by_profile', range);
-  await deleteByIndex('items', 'by_profile', range);
+  await deleteByIndex('channels', 'by_profile', range);
 }
 
-export async function clearCategoryItems(profileId, section, categoryId) {
-  const range = IDBKeyRange.only([profileId, section, categoryId]);
-  await deleteByIndex('items', 'by_profile_section_cat', range);
+export async function clearCategoryChannels(profileId, categoryId) {
+  const range = IDBKeyRange.only([profileId, categoryId]);
+  await deleteByIndex('channels', 'by_profile_cat', range);
+}
+
+export async function clearProfileEpg(profileId) {
+  await deleteByIndex('epg', 'by_profile', IDBKeyRange.only(profileId));
 }
 
 export async function deleteProfile(profileId) {
   const range = IDBKeyRange.only(profileId);
   await deleteByIndex('categories', 'by_profile', range);
-  await deleteByIndex('items', 'by_profile', range);
+  await deleteByIndex('channels', 'by_profile', range);
   await deleteByIndex('epg', 'by_profile', range);
   await deleteByIndex('user_state', 'by_profile', range);
 
@@ -149,22 +141,21 @@ export async function deleteProfile(profileId) {
   await txDone(tx);
 }
 
-export async function getCategories(profileId, section) {
+export async function getCategories(profileId) {
   const db = await openDatabase();
   const tx = db.transaction('categories', 'readonly');
-  const index = tx.objectStore('categories').index('by_profile_section');
-  const list = await reqToPromise(index.getAll(IDBKeyRange.only([profileId, section])));
+  const list = await reqToPromise(tx.objectStore('categories').index('by_profile').getAll(IDBKeyRange.only(profileId)));
   return list.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
 }
 
-export async function getItemsByCategory(profileId, section, categoryId, limit = 10000) {
+export async function getChannelsByCategory(profileId, categoryId, limit = 10000) {
   const db = await openDatabase();
-  const tx = db.transaction('items', 'readonly');
-  const index = tx.objectStore('items').index('by_profile_section_cat');
+  const tx = db.transaction('channels', 'readonly');
+  const index = tx.objectStore('channels').index('by_profile_cat');
   const results = [];
 
   await new Promise((resolve, reject) => {
-    const req = index.openCursor(IDBKeyRange.only([profileId, section, categoryId]));
+    const req = index.openCursor(IDBKeyRange.only([profileId, categoryId]));
     req.onsuccess = (event) => {
       const cursor = event.target.result;
       if (cursor && results.length < limit) {
@@ -180,40 +171,17 @@ export async function getItemsByCategory(profileId, section, categoryId, limit =
   return results;
 }
 
-export async function getItemsBySection(profileId, section, limit = 5000) {
-  const db = await openDatabase();
-  const tx = db.transaction('items', 'readonly');
-  const index = tx.objectStore('items').index('by_profile_section');
-  const results = [];
-
-  await new Promise((resolve, reject) => {
-    const req = index.openCursor(IDBKeyRange.only([profileId, section]));
-    req.onsuccess = (event) => {
-      const cursor = event.target.result;
-      if (cursor && results.length < limit) {
-        results.push(cursor.value);
-        cursor.continue();
-      } else {
-        resolve();
-      }
-    };
-    req.onerror = () => reject(req.error);
-  });
-
-  return results;
-}
-
-export async function searchItems(profileId, section, queryText, limit = 300) {
+export async function searchChannels(profileId, queryText, limit = 300) {
   const needle = String(queryText || '').trim().toLowerCase();
   if (!needle) return [];
 
   const db = await openDatabase();
-  const tx = db.transaction('items', 'readonly');
-  const index = tx.objectStore('items').index('by_profile_section');
+  const tx = db.transaction('channels', 'readonly');
+  const index = tx.objectStore('channels').index('by_profile');
   const results = [];
 
   await new Promise((resolve, reject) => {
-    const req = index.openCursor(IDBKeyRange.only([profileId, section]));
+    const req = index.openCursor(IDBKeyRange.only(profileId));
     req.onsuccess = (event) => {
       const cursor = event.target.result;
       if (cursor && results.length < limit) {
@@ -234,50 +202,65 @@ export async function searchItems(profileId, section, queryText, limit = 300) {
 
 export async function countProfileStats(profileId) {
   const db = await openDatabase();
-  const tx = db.transaction(['categories', 'items'], 'readonly');
-  const catIdx = tx.objectStore('categories').index('by_profile_section');
-  const itemIdx = tx.objectStore('items').index('by_profile_section');
+  const tx = db.transaction(['categories', 'channels', 'epg'], 'readonly');
+  const range = IDBKeyRange.only(profileId);
 
-  const [catLive, catMovie, catSeries, itemLive, itemMovie, itemSeries] = await Promise.all([
-    reqToPromise(catIdx.count(IDBKeyRange.only([profileId, 'live']))),
-    reqToPromise(catIdx.count(IDBKeyRange.only([profileId, 'movie']))),
-    reqToPromise(catIdx.count(IDBKeyRange.only([profileId, 'series']))),
-    reqToPromise(itemIdx.count(IDBKeyRange.only([profileId, 'live']))),
-    reqToPromise(itemIdx.count(IDBKeyRange.only([profileId, 'movie']))),
-    reqToPromise(itemIdx.count(IDBKeyRange.only([profileId, 'series'])))
+  const [categories, channels, epgCount] = await Promise.all([
+    reqToPromise(tx.objectStore('categories').index('by_profile').count(range)),
+    reqToPromise(tx.objectStore('channels').index('by_profile').count(range)),
+    reqToPromise(tx.objectStore('epg').index('by_profile').count(range))
   ]);
 
-  return {
-    categories: { live: catLive, movie: catMovie, series: catSeries },
-    items: { live: itemLive, movie: itemMovie, series: itemSeries }
-  };
+  return { categories, channels, epgCount };
 }
 
-/* Estado do utilizador: favoritos, histórico recente e retoma */
+/* EPG em memória indexado por tvgKey para renderização instantânea a 60 FPS */
+export async function loadProfileEpgMap(profileId) {
+  const db = await openDatabase();
+  const tx = db.transaction('epg', 'readonly');
+  const all = await reqToPromise(tx.objectStore('epg').index('by_profile').getAll(IDBKeyRange.only(profileId)));
+  const map = new Map();
 
-function userStateKey(profileId, itemId) {
-  return `${profileId}::${itemId}`;
+  for (const prog of all) {
+    let arr = map.get(prog.tvgKey);
+    if (!arr) {
+      arr = [];
+      map.set(prog.tvgKey, arr);
+    }
+    arr.push(prog);
+  }
+
+  for (const arr of map.values()) {
+    arr.sort((a, b) => a.startTs - b.startTs);
+  }
+
+  return map;
+}
+
+/* Favoritos e Histórico Recente */
+
+function userStateKey(profileId, channelId) {
+  return `${profileId}::${channelId}`;
 }
 
 export async function getUserStates(profileId) {
   const db = await openDatabase();
   const tx = db.transaction('user_state', 'readonly');
-  const index = tx.objectStore('user_state').index('by_profile');
-  return reqToPromise(index.getAll(IDBKeyRange.only(profileId)));
+  return reqToPromise(tx.objectStore('user_state').index('by_profile').getAll(IDBKeyRange.only(profileId)));
 }
 
 export async function getFavoritesSet(profileId) {
   const states = await getUserStates(profileId);
   const favs = new Set();
   for (const st of states) {
-    if (st.isFavorite) favs.add(st.itemId);
+    if (st.isFavorite) favs.add(st.channelId);
   }
   return favs;
 }
 
-export async function toggleFavorite(profileId, item) {
+export async function toggleFavorite(profileId, channel) {
   const db = await openDatabase();
-  const key = userStateKey(profileId, item.id);
+  const key = userStateKey(profileId, channel.id);
   const tx = db.transaction('user_state', 'readwrite');
   const store = tx.objectStore('user_state');
   const existing = await reqToPromise(store.get(key));
@@ -286,22 +269,19 @@ export async function toggleFavorite(profileId, item) {
   store.put({
     id: key,
     profileId,
-    itemId: item.id,
-    section: item.section,
+    channelId: channel.id,
     isFavorite: nextFav,
     lastWatchedTs: existing?.lastWatchedTs || 0,
-    resumeSec: existing?.resumeSec || 0,
-    durationSec: existing?.durationSec || 0,
-    itemSnapshot: item
+    channelSnapshot: channel
   });
 
   await txDone(tx);
   return nextFav;
 }
 
-export async function recordWatchHistory(profileId, item, resumeSec = 0, durationSec = 0) {
+export async function recordWatchHistory(profileId, channel) {
   const db = await openDatabase();
-  const key = userStateKey(profileId, item.id);
+  const key = userStateKey(profileId, channel.id);
   const tx = db.transaction('user_state', 'readwrite');
   const store = tx.objectStore('user_state');
   const existing = await reqToPromise(store.get(key));
@@ -309,30 +289,25 @@ export async function recordWatchHistory(profileId, item, resumeSec = 0, duratio
   store.put({
     id: key,
     profileId,
-    itemId: item.id,
-    section: item.section,
+    channelId: channel.id,
     isFavorite: Boolean(existing?.isFavorite),
     lastWatchedTs: Date.now(),
-    resumeSec: Math.max(0, Math.floor(resumeSec || 0)),
-    durationSec: Math.max(0, Math.floor(durationSec || 0)),
-    itemSnapshot: item
+    channelSnapshot: channel
   });
 
   await txDone(tx);
 }
 
-export async function getFavoriteItems(profileId, section) {
+export async function getFavoriteChannels(profileId) {
   const states = await getUserStates(profileId);
-  return states
-    .filter((s) => s.isFavorite && s.section === section && s.itemSnapshot)
-    .map((s) => s.itemSnapshot);
+  return states.filter((s) => s.isFavorite && s.channelSnapshot).map((s) => s.channelSnapshot);
 }
 
-export async function getRecentItems(profileId, section, limit = 40) {
+export async function getRecentChannels(profileId, limit = 50) {
   const states = await getUserStates(profileId);
   return states
-    .filter((s) => s.lastWatchedTs > 0 && s.section === section && s.itemSnapshot)
+    .filter((s) => s.lastWatchedTs > 0 && s.channelSnapshot)
     .sort((a, b) => b.lastWatchedTs - a.lastWatchedTs)
     .slice(0, limit)
-    .map((s) => s.itemSnapshot);
+    .map((s) => s.channelSnapshot);
 }

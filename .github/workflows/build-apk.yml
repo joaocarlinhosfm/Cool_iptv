@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build VORTA APK
 
 on:
   push:
@@ -37,7 +37,7 @@ jobs:
       - name: Instalar dependências
         run: npm install
 
-      - name: Gerar e configurar projeto Android (HTTP + TV + Media3 FFmpeg)
+      - name: Gerar e configurar projeto Android (VORTA + Media3 FFmpeg)
         run: |
           if [ ! -d "android" ]; then
             npx cap add android
@@ -54,6 +54,6 @@ jobs:
       - name: Publicar APK nos Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: iptv-player-debug-apk
+          name: vorta-tv-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14

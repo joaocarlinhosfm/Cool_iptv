@@ -1,9 +1,10 @@
 /**
- * Web Worker para parsing assíncrono e por blocos de listas M3U / M3U8.
+ * Web Worker M3U — 100% TV em Direto
+ * Processa listas remotas e ficheiros locais em blocos de 2 MB e filtra VOD/Séries.
  */
 
-const SERIES_REGEX = /(?:S\d{1,2}\s*E\d{1,2}|T\d{1,2}\s*E\d{1,2}|Temporada\s*\d+|Season\s*\d+|\/series\/)/i;
-const MOVIE_EXT_REGEX = /\.(mp4|mkv|avi|mov|m4v|webm)(?:\?.*)?$/i;
+const NON_LIVE_URL_REGEX = /(?:\/movie\/|\/series\/|\.(?:mp4|mkv|avi|mov|m4v|webm)(?:\?.*)?$)/i;
+const SERIES_EP_REGEX = /(?:\bS\d{1,2}\s*E\d{1,2}\b|\bT\d{1,2}\s*E\d{1,2}\b)/i;
 
 function parseExtInf(line) {
   const attrs = {};
@@ -24,21 +25,14 @@ function parseExtInf(line) {
     }
   }
 
-  const title = commaIdx >= 0 ? line.slice(commaIdx + 1).trim() : (attrs['tvg-name'] || 'Sem título');
+  const title = commaIdx >= 0 ? line.slice(commaIdx + 1).trim() : (attrs['tvg-name'] || 'Canal');
 
   return {
-    title: title || attrs['tvg-name'] || 'Sem título',
+    title: title || attrs['tvg-name'] || 'Canal',
     tvgId: attrs['tvg-id'] || '',
     logo: attrs['tvg-logo'] || '',
-    group: attrs['group-title'] || 'Geral'
+    group: attrs['group-title'] || 'Generalistas'
   };
-}
-
-function classifySection(title, group, url) {
-  const combined = `${title} ${group} ${url}`;
-  if (SERIES_REGEX.test(combined)) return 'series';
-  if (MOVIE_EXT_REGEX.test(url) || /\/movie\//i.test(url)) return 'movie';
-  return 'live';
 }
 
 function slugKey(str) {
@@ -52,19 +46,19 @@ function slugKey(str) {
 
 function createParserState(profileId, batchSize) {
   const categoriesMap = new Map();
-  const counts = { live: 0, movie: 0, series: 0 };
   let batch = [];
   let pendingMeta = null;
-  let totalItems = 0;
+  let totalChannels = 0;
+  let skippedVod = 0;
+  let detectedEpgUrl = '';
 
-  function ensureCategory(section, groupName) {
-    const cleanGroup = groupName || 'Geral';
-    const catId = `${profileId}:${section}:${slugKey(cleanGroup)}`;
+  function ensureCategory(groupName) {
+    const cleanGroup = groupName || 'Generalistas';
+    const catId = `${profileId}:live:${slugKey(cleanGroup)}`;
     if (!categoriesMap.has(catId)) {
       categoriesMap.set(catId, {
         id: catId,
         profileId,
-        section,
         rawCategoryId: slugKey(cleanGroup),
         name: cleanGroup,
         sortOrder: categoriesMap.size
@@ -77,46 +71,50 @@ function createParserState(profileId, batchSize) {
     const line = rawLine.trim();
     if (!line) return;
 
+    if (line.startsWith('#EXTM3U')) {
+      const m = line.match(/(?:url-tvg|x-tvg-url)="([^"]+)"/i);
+      if (m && m[1]) detectedEpgUrl = m[1].trim();
+      return;
+    }
+
     if (line.startsWith('#EXTINF')) {
       pendingMeta = parseExtInf(line);
       return;
     }
 
-    if (line.startsWith('#')) {
-      return;
-    }
+    if (line.startsWith('#')) return;
 
     if (/^(https?|rtmp|rtsp|mms):\/\//i.test(line)) {
-      const meta = pendingMeta || { title: `Canal ${totalItems + 1}`, tvgId: '', logo: '', group: 'Geral' };
+      const meta = pendingMeta || { title: `Canal ${totalChannels + 1}`, tvgId: '', logo: '', group: 'Generalistas' };
       pendingMeta = null;
 
-      const section = classifySection(meta.title, meta.group, line);
-      const categoryId = ensureCategory(section, meta.group);
-      totalItems += 1;
-      counts[section] += 1;
+      // Foco 100% TV em Direto: ignorar filmes e séries em listas mistas
+      if (NON_LIVE_URL_REGEX.test(line) || SERIES_EP_REGEX.test(meta.title)) {
+        skippedVod += 1;
+        return;
+      }
 
-      const extMatch = line.match(/\.([a-z0-9]{2,5})(?:\?.*)?$/i);
+      const categoryId = ensureCategory(meta.group);
+      totalChannels += 1;
 
       batch.push({
-        id: `${profileId}:${section}:m3u_${totalItems}`,
+        id: `${profileId}:live:m3u_${totalChannels}`,
         profileId,
-        section,
         categoryId,
-        streamId: `m3u_${totalItems}`,
+        streamId: `m3u_${totalChannels}`,
         name: meta.title,
         nameLower: meta.title.toLowerCase(),
         logo: meta.logo,
         tvgId: meta.tvgId,
-        containerExt: extMatch ? extMatch[1].toLowerCase() : 'm3u8',
-        streamUrl: line,
-        meta: {}
+        tvgKey: (meta.tvgId || '').toLowerCase(),
+        streamUrl: line
       });
 
       if (batch.length >= batchSize) {
         self.postMessage({
           type: 'batch',
-          items: batch,
-          totalItems,
+          channels: batch,
+          totalChannels,
           progress: progressPct
         });
         batch = [];
@@ -128,8 +126,8 @@ function createParserState(profileId, batchSize) {
     if (batch.length > 0) {
       self.postMessage({
         type: 'batch',
-        items: batch,
-        totalItems,
+        channels: batch,
+        totalChannels,
         progress: 98
       });
       batch = [];
@@ -138,8 +136,9 @@ function createParserState(profileId, batchSize) {
     self.postMessage({
       type: 'done',
       categories: Array.from(categoriesMap.values()),
-      totalItems,
-      counts
+      totalChannels,
+      skippedVod,
+      detectedEpgUrl
     });
   }
 
@@ -200,7 +199,7 @@ self.onmessage = (event) => {
   } catch (err) {
     self.postMessage({
       type: 'error',
-      message: err?.message || 'Erro ao processar ficheiro M3U.'
+      message: err?.message || 'Erro ao processar lista M3U.'
     });
   }
 };

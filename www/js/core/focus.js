@@ -1,7 +1,5 @@
 /**
- * Motor de navegação espacial por comando D-Pad e teclado.
- * Suporta zonas (topbar, sections, categories, channels, player, player-drawer)
- * e integração limpa com a lista virtualizada.
+ * Motor de navegação espacial por comando D-Pad e teclado (VORTA)
  */
 
 class FocusManager {
@@ -47,7 +45,6 @@ class FocusManager {
 
     if (!isNavKey) return;
 
-    // Deixar inputs de texto receberem teclas normais
     const active = document.activeElement;
     const isTypingInput =
       active &&
@@ -59,7 +56,6 @@ class FocusManager {
 
     document.body.classList.add('tv-mode');
 
-    // Dar prioridade a handlers registados (ex.: player fullscreen ou lista virtualizada)
     for (const handler of this.handlers) {
       if (handler(event) === true) {
         return;
@@ -84,7 +80,10 @@ class FocusManager {
 
   moveSpatially(event, direction) {
     const active = document.activeElement;
-    const modalRoot = document.querySelector('#player-overlay:not(.hidden)') || document;
+    const modalRoot =
+      document.querySelector('#settings-modal:not(.hidden)') ||
+      document.querySelector('#player-overlay:not(.hidden)') ||
+      document;
     const candidates = this.getVisibleFocusables(modalRoot);
     if (candidates.length === 0) return;
 

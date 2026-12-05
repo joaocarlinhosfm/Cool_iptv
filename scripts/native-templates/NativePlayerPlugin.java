@@ -1,4 +1,4 @@
-package com.iptvplayer.app;
+package com.vorta.tv;
 
 import android.app.Activity;
 import android.content.Intent;
@@ -30,7 +30,7 @@ public class NativePlayerPlugin extends Plugin {
         String liveFormat = call.getString("liveFormat", "m3u8");
 
         if (playlist == null || playlist.length() == 0) {
-            call.reject("Playlist vazia.");
+            call.reject("Lista de canais vazia.");
             return;
         }
 
@@ -50,8 +50,6 @@ public class NativePlayerPlugin extends Plugin {
         Intent data = result.getData();
         if (data != null) {
             ret.put("lastIndex", data.getIntExtra("lastIndex", 0));
-            ret.put("lastPositionMs", data.getLongExtra("lastPositionMs", 0L));
-            ret.put("durationMs", data.getLongExtra("durationMs", 0L));
             ret.put("liveFormat", data.getStringExtra("liveFormat"));
             String favJson = data.getStringExtra("favoriteChanges");
             try {
@@ -69,7 +67,7 @@ public class NativePlayerPlugin extends Plugin {
         String title = call.getString("title", "");
 
         if (url == null || url.trim().isEmpty()) {
-            call.reject("URL do stream em falta.");
+            call.reject("URL do canal em falta.");
             return;
         }
 
@@ -86,7 +84,7 @@ public class NativePlayerPlugin extends Plugin {
                 intent.putExtra("title", title);
             }
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            Intent chooser = Intent.createChooser(intent, "Abrir stream com");
+            Intent chooser = Intent.createChooser(intent, "Abrir canal com");
             chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             activity.startActivity(chooser);
             call.resolve();

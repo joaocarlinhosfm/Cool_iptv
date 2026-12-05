@@ -1,16 +1,14 @@
 /**
- * Adaptador da API Xtream Codes (player_api.php)
- * Suporta autenticação, sincronização de categorias, carregamento sob demanda
- * e resolução dinâmica de URLs HLS (.m3u8) / MPEG-TS (.ts).
+ * Adaptador Xtream Codes — 100% TV em Direto (player_api.php)
  */
 
 import { httpGetJson, normalizeServerUrl } from '../core/http.js';
 import {
   bulkPut,
-  clearCategoryItems,
+  clearCategoryChannels,
   clearProfileCatalog,
   countProfileStats,
-  getItemsByCategory,
+  getChannelsByCategory,
   saveProfile
 } from '../core/db.js';
 
@@ -40,36 +38,34 @@ export async function authenticateXtream(serverUrl, username, password) {
     status: userInfo.status || 'Active',
     expiresAt: expTs && !Number.isNaN(expTs) ? expTs : null,
     maxConnections: Number(userInfo.max_connections) || 1,
-    activeCons: Number(userInfo.active_cons) || 0,
-    allowedFormats: Array.isArray(userInfo.allowed_output_formats)
-      ? userInfo.allowed_output_formats
-      : ['m3u8', 'ts'],
     epgUrl: `${cleanServer}/xmltv.php?username=${encodeURIComponent(username)}&password=${encodeURIComponent(password)}`
   };
 }
 
-export async function syncXtreamCategories(profile, onProgress = () => {}) {
+export async function syncXtreamLiveCategories(profile, onProgress = () => {}) {
   const baseUrl = apiEndpoint(profile.serverUrl);
-  const baseParams = { username: profile.username, password: profile.password };
+  const params = {
+    username: profile.username,
+    password: profile.password,
+    action: 'get_live_categories'
+  };
 
-  onProgress({ title: 'Xtream Codes', detail: 'A obter categorias de TV em direto...', percent: 20 });
-  const liveRaw = await safeCategoryFetch(baseUrl, { ...baseParams, action: 'get_live_categories' });
+  onProgress({ title: 'VORTA · Xtream Codes', detail: 'A obter categorias de TV em direto...', percent: 35 });
 
-  onProgress({ title: 'Xtream Codes', detail: 'A obter categorias de Filmes...', percent: 50 });
-  const vodRaw = await safeCategoryFetch(baseUrl, { ...baseParams, action: 'get_vod_categories' });
+  const raw = await httpGetJson(baseUrl, { params });
+  const liveRaw = Array.isArray(raw) ? raw : [];
 
-  onProgress({ title: 'Xtream Codes', detail: 'A obter categorias de Séries...', percent: 75 });
-  const seriesRaw = await safeCategoryFetch(baseUrl, { ...baseParams, action: 'get_series_categories' });
-
-  onProgress({ title: 'Xtream Codes', detail: 'A guardar categorias no IndexedDB...', percent: 90 });
+  onProgress({ title: 'VORTA · Xtream Codes', detail: 'A guardar categorias localmente...', percent: 80 });
 
   await clearProfileCatalog(profile.id);
 
-  const normalized = [
-    ...mapCategories(profile.id, 'live', liveRaw),
-    ...mapCategories(profile.id, 'movie', vodRaw),
-    ...mapCategories(profile.id, 'series', seriesRaw)
-  ];
+  const normalized = liveRaw.map((cat, idx) => ({
+    id: `${profile.id}:live:${cat.category_id}`,
+    profileId: profile.id,
+    rawCategoryId: String(cat.category_id),
+    name: String(cat.category_name || 'Sem categoria').trim(),
+    sortOrder: idx
+  }));
 
   await bulkPut('categories', normalized);
 
@@ -81,116 +77,68 @@ export async function syncXtreamCategories(profile, onProgress = () => {}) {
   };
   await saveProfile(updated);
 
-  onProgress({ title: 'Xtream Codes', detail: 'Categorias sincronizadas.', percent: 100 });
+  onProgress({ title: 'Sincronizado', detail: `${normalized.length} categorias de TV guardadas.`, percent: 100 });
   return updated;
 }
 
-async function safeCategoryFetch(url, params) {
-  try {
-    const res = await httpGetJson(url, { params });
-    return Array.isArray(res) ? res : [];
-  } catch {
-    return [];
-  }
-}
-
-function mapCategories(profileId, section, rawList) {
-  return rawList.map((cat, idx) => ({
-    id: `${profileId}:${section}:${cat.category_id}`,
-    profileId,
-    section,
-    rawCategoryId: String(cat.category_id),
-    name: String(cat.category_name || 'Sem categoria').trim(),
-    sortOrder: idx
-  }));
-}
-
-export async function loadXtreamCategoryItems(profile, section, category, { forceRefresh = false } = {}) {
+export async function loadXtreamLiveChannels(profile, category, { forceRefresh = false } = {}) {
   if (!forceRefresh) {
-    const cached = await getItemsByCategory(profile.id, section, category.id, 10000);
+    const cached = await getChannelsByCategory(profile.id, category.id, 10000);
     if (cached.length > 0) {
-      return { items: cached, fromCache: true };
+      return { channels: cached, fromCache: true };
     }
   }
 
-  const actionMap = {
-    live: 'get_live_streams',
-    movie: 'get_vod_streams',
-    series: 'get_series'
-  };
-
-  const action = actionMap[section];
-  if (!action) throw new Error(`Secção desconhecida: ${section}`);
-
-  const rawItems = await httpGetJson(apiEndpoint(profile.serverUrl), {
+  const rawChannels = await httpGetJson(apiEndpoint(profile.serverUrl), {
     params: {
       username: profile.username,
       password: profile.password,
-      action,
+      action: 'get_live_streams',
       category_id: category.rawCategoryId
     },
     timeoutMs: 35000
   });
 
-  if (!Array.isArray(rawItems)) {
-    return { items: [], fromCache: false };
+  if (!Array.isArray(rawChannels)) {
+    return { channels: [], fromCache: false };
   }
 
-  const normalized = rawItems.map((entry, idx) =>
-    normalizeXtreamItem(profile, section, category.id, entry, idx)
-  );
+  const normalized = rawChannels.map((entry, idx) => {
+    const streamId = String(entry.stream_id ?? idx);
+    const name = String(entry.name || `Canal ${streamId}`).trim();
+    const tvgId = String(entry.epg_channel_id || '').trim();
+    return {
+      id: `${profile.id}:live:${streamId}`,
+      profileId: profile.id,
+      categoryId: category.id,
+      streamId,
+      name,
+      nameLower: name.toLowerCase(),
+      logo: entry.stream_icon || '',
+      tvgId,
+      tvgKey: tvgId.toLowerCase(),
+      streamUrl: buildXtreamLiveUrl(profile, streamId, 'm3u8')
+    };
+  });
 
-  await clearCategoryItems(profile.id, section, category.id);
-  await bulkPut('items', normalized);
+  await clearCategoryChannels(profile.id, category.id);
+  await bulkPut('channels', normalized);
 
-  return { items: normalized, fromCache: false };
+  return { channels: normalized, fromCache: false };
 }
 
-function normalizeXtreamItem(profile, section, categoryId, entry, idx) {
-  const streamId = String(entry.stream_id ?? entry.series_id ?? idx);
-  const name = String(entry.name || entry.title || `Item ${streamId}`).trim();
-  const containerExt = entry.container_extension || (section === 'live' ? 'm3u8' : 'mp4');
-
-  return {
-    id: `${profile.id}:${section}:${streamId}`,
-    profileId: profile.id,
-    section,
-    categoryId,
-    streamId,
-    name,
-    nameLower: name.toLowerCase(),
-    logo: entry.stream_icon || entry.cover || '',
-    tvgId: entry.epg_channel_id || '',
-    containerExt,
-    streamUrl: buildXtreamStreamUrl(profile, section, streamId, containerExt),
-    meta: {
-      rating: entry.rating || '',
-      plot: entry.plot || '',
-      releaseDate: entry.releaseDate || entry.added || ''
-    }
-  };
-}
-
-export function buildXtreamStreamUrl(profile, section, streamId, containerExt = 'm3u8', liveFormat = 'm3u8') {
+export function buildXtreamLiveUrl(profile, streamId, liveFormat = 'm3u8') {
   const base = normalizeServerUrl(profile.serverUrl);
   const user = encodeURIComponent(profile.username);
   const pass = encodeURIComponent(profile.password);
-
-  if (section === 'live') {
-    const ext = liveFormat === 'ts' ? 'ts' : 'm3u8';
-    return `${base}/live/${user}/${pass}/${streamId}.${ext}`;
-  }
-  if (section === 'movie') {
-    const ext = containerExt || 'mp4';
-    return `${base}/movie/${user}/${pass}/${streamId}.${ext}`;
-  }
-  return `${base}/player_api.php?username=${user}&password=${pass}&action=get_series_info&series_id=${streamId}`;
+  const ext = liveFormat === 'ts' ? 'ts' : 'm3u8';
+  return `${base}/live/${user}/${pass}/${streamId}.${ext}`;
 }
 
-export function resolvePlayableUrl(profile, item, liveFormatOverride = null) {
+export function resolveChannelUrl(profile, channel, liveFormatOverride = null) {
   if (profile.type === 'xtream') {
-    const liveFormat = liveFormatOverride || profile.preferences?.liveFormat || 'm3u8';
-    return buildXtreamStreamUrl(profile, item.section, item.streamId, item.containerExt, liveFormat);
+    const fmt = liveFormatOverride || profile.preferences?.liveFormat || 'm3u8';
+    return buildXtreamLiveUrl(profile, channel.streamId, fmt);
   }
-  return item.streamUrl;
+  return channel.streamUrl;
 }

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <defs>
+    <linearGradient id="vLeft" x1="12" y1="18" x2="58" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#38BDF8"/>
+    </linearGradient>
+    <linearGradient id="vRight" x1="104" y1="18" x2="56" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F8FAFC"/>
+      <stop offset="100%" stop-color="#93C5FD"/>
+    </linearGradient>
+  </defs>
+  <path d="M40 31A26 26 0 0 1 74 31" stroke="#38BDF8" stroke-width="4" stroke-linecap="round" opacity="0.85"/>
+  <path d="M33 22A36 36 0 0 1 81 22" stroke="#2563EB" stroke-width="4" stroke-linecap="round" opacity="0.75"/>
+  <path d="M87 43A26 26 0 0 1 87 79" stroke="#38BDF8" stroke-width="4" stroke-linecap="round" opacity="0.85"/>
+  <path d="M96 36A36 36 0 0 1 96 86" stroke="#2563EB" stroke-width="4" stroke-linecap="round" opacity="0.7"/>
+  <polygon points="10,18 29,18 57,84 57,108" fill="url(#vLeft)"/>
+  <polygon points="104,18 85,18 57,84 57,108" fill="url(#vRight)"/>
+  <polygon points="31,30 40,30 57,70 74,30 83,30 57,86" fill="#0EA5E9" opacity="0.9"/>
+</svg>

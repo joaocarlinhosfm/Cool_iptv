@@ -1,9 +1,9 @@
 /**
- * Ecrã de Gestão de Perfis (Xtream Codes + Listas M3U)
+ * Ecrã de Perfis VORTA (100% TV em Direto — Xtream Codes e Listas M3U)
  */
 
 import { deleteProfile, getProfiles, saveProfile } from '../../core/db.js';
-import { authenticateXtream, syncXtreamCategories } from '../../providers/xtream-adapter.js';
+import { authenticateXtream, syncXtreamLiveCategories } from '../../providers/xtream-adapter.js';
 import { importM3uFromFile, importM3uFromUrl } from '../../providers/m3u-importer.js';
 
 function createId(prefix) {
@@ -11,7 +11,7 @@ function createId(prefix) {
 }
 
 function formatDate(ts) {
-  if (!ts) return 'Sem limite / N/D';
+  if (!ts) return 'Sem limite';
   return new Date(ts).toLocaleDateString('pt-PT');
 }
 
@@ -25,18 +25,29 @@ function escapeHtml(str) {
 
 export async function renderProfilesView(container, ctx) {
   container.innerHTML = `
+    <section class="profiles-hero">
+      <div class="profiles-hero-left">
+        <img src="assets/vorta-logo.svg" alt="VORTA" class="profiles-hero-logo" />
+        <div>
+          <h1>VORTA · TV em Direto</h1>
+          <p>Liga a tua conta Xtream Codes ou lista M3U com motor Media3 + FFmpeg e guia EPG.</p>
+        </div>
+      </div>
+      <span class="live-badge">100% DIRETO</span>
+    </section>
+
     <div class="grid-two">
       <section class="card">
         <div class="card-header">
-          <h2>Perfis Guardados</h2>
-          <span id="profiles-count" class="badge">0</span>
+          <h2>As Tuas Listas</h2>
+          <span id="profiles-count" class="pill">0</span>
         </div>
         <div id="profiles-list" class="profile-list"></div>
       </section>
 
       <section class="card">
         <div class="card-header">
-          <h2>Adicionar Nova Fonte</h2>
+          <h2>Adicionar Fonte de TV</h2>
         </div>
 
         <div class="tabs" role="tablist">
@@ -61,13 +72,13 @@ export async function renderProfilesView(container, ctx) {
             <label for="xt-pass">Palavra-passe</label>
             <input id="xt-pass" type="password" autocomplete="current-password" required />
           </div>
-          <button type="submit" data-focusable="true">Autenticar e Sincronizar</button>
+          <button type="submit" data-focusable="true">Ligar Conta Xtream</button>
         </form>
 
         <form id="form-m3u" class="form-grid hidden">
           <div class="field">
             <label for="m3u-name">Nome da lista</label>
-            <input id="m3u-name" type="text" placeholder="Ex.: Lista M3U Portugal" required />
+            <input id="m3u-name" type="text" placeholder="Ex.: Canais Portugal" required />
           </div>
 
           <div class="field">
@@ -97,7 +108,7 @@ export async function renderProfilesView(container, ctx) {
             <input id="m3u-epg" type="url" placeholder="http://exemplo.com/epg.xml" />
           </div>
 
-          <button type="submit" data-focusable="true">Importar Lista M3U</button>
+          <button type="submit" data-focusable="true">Importar Canais M3U</button>
         </form>
       </section>
     </div>
@@ -139,8 +150,8 @@ export async function renderProfilesView(container, ctx) {
     try {
       ctx.setLoading(true, {
         title: 'Xtream Codes',
-        detail: 'A validar credenciais no servidor...',
-        percent: 10
+        detail: 'A autenticar no servidor...',
+        percent: 15
       });
 
       const authInfo = await authenticateXtream(serverUrl, username, password);
@@ -155,18 +166,18 @@ export async function renderProfilesView(container, ctx) {
         status: authInfo.status,
         expiresAt: authInfo.expiresAt,
         maxConnections: authInfo.maxConnections,
-        allowedFormats: authInfo.allowedFormats,
-        preferences: { liveFormat: 'm3u8' },
+        preferences: { liveFormat: 'm3u8', epgShiftHours: 0 },
         createdAt: Date.now(),
         lastSync: null,
+        epgLastSync: null,
         stats: null
       };
 
       await saveProfile(profile);
-      await syncXtreamCategories(profile, (p) => ctx.setLoading(true, p));
+      await syncXtreamLiveCategories(profile, (p) => ctx.setLoading(true, p));
 
       formXtream.reset();
-      ctx.toast('Conta Xtream autenticada e categorias guardadas.');
+      ctx.toast('Conta Xtream pronta.');
       await paintList();
     } catch (err) {
       ctx.toast(`Erro Xtream: ${err.message || err}`);
@@ -184,12 +195,8 @@ export async function renderProfilesView(container, ctx) {
     const epgUrl = container.querySelector('#m3u-epg').value.trim();
 
     try {
-      if (mode === 'url' && !m3uUrl) {
-        throw new Error('Indica o URL da lista M3U.');
-      }
-      if (mode === 'file' && !fileInput.files?.[0]) {
-        throw new Error('Seleciona um ficheiro .m3u ou .m3u8.');
-      }
+      if (mode === 'url' && !m3uUrl) throw new Error('Indica o URL da lista M3U.');
+      if (mode === 'file' && !fileInput.files?.[0]) throw new Error('Seleciona um ficheiro .m3u ou .m3u8.');
 
       const profile = {
         id: createId('m3u'),
@@ -201,24 +208,24 @@ export async function renderProfilesView(container, ctx) {
         status: 'Local',
         expiresAt: null,
         maxConnections: null,
-        preferences: {},
+        preferences: { epgShiftHours: 0 },
         createdAt: Date.now(),
         lastSync: null,
+        epgLastSync: null,
         stats: null
       };
 
       await saveProfile(profile);
 
-      if (mode === 'url') {
-        await importM3uFromUrl(profile, (p) => ctx.setLoading(true, p));
-      } else {
-        await importM3uFromFile(profile, fileInput.files[0], (p) => ctx.setLoading(true, p));
-      }
+      const res =
+        mode === 'url'
+          ? await importM3uFromUrl(profile, (p) => ctx.setLoading(true, p))
+          : await importM3uFromFile(profile, fileInput.files[0], (p) => ctx.setLoading(true, p));
 
       formM3u.reset();
       urlWrap.classList.remove('hidden');
       fileWrap.classList.add('hidden');
-      ctx.toast('Lista M3U importada com sucesso.');
+      ctx.toast(`${res.totalChannels.toLocaleString('pt-PT')} canais de TV importados.`);
       await paintList();
     } catch (err) {
       ctx.toast(`Erro M3U: ${err.message || err}`);
@@ -236,7 +243,7 @@ export async function renderProfilesView(container, ctx) {
     if (profiles.length === 0) {
       listEl.innerHTML = `
         <div class="empty-state">
-          Ainda não existem perfis guardados. Adiciona uma conta Xtream Codes ou importa uma lista M3U ao lado.
+          Sem perfis configurados. Adiciona uma conta Xtream Codes ou importa uma lista M3U ao lado.
         </div>
       `;
       return;
@@ -246,16 +253,12 @@ export async function renderProfilesView(container, ctx) {
       .map((p) => {
         const typeLabel =
           p.type === 'xtream' ? 'Xtream Codes' : p.type === 'm3u_url' ? 'M3U (URL)' : 'M3U (Ficheiro)';
-        const catLive = p.stats?.categories?.live ?? 0;
-        const catMovie = p.stats?.categories?.movie ?? 0;
-        const catSeries = p.stats?.categories?.series ?? 0;
-        const totalItems =
-          (p.stats?.items?.live ?? 0) + (p.stats?.items?.movie ?? 0) + (p.stats?.items?.series ?? 0);
-
+        const cats = p.stats?.categories ?? 0;
+        const chs = p.stats?.channels ?? 0;
         const summary =
           p.type === 'xtream'
-            ? `Categorias: ${catLive} TV · ${catMovie} Filmes · ${catSeries} Séries`
-            : `Importados: ${totalItems.toLocaleString('pt-PT')} itens (${catLive + catMovie + catSeries} grupos)`;
+            ? `${cats} categorias de TV em direto`
+            : `${chs.toLocaleString('pt-PT')} canais em ${cats} grupos`;
 
         return `
           <article class="profile-item" data-id="${escapeHtml(p.id)}">
@@ -264,7 +267,7 @@ export async function renderProfilesView(container, ctx) {
                 <div class="profile-title">${escapeHtml(p.name)}</div>
                 <div class="muted" style="font-size:0.8rem;">${escapeHtml(summary)}</div>
               </div>
-              <span class="badge ${p.type === 'xtream' ? 'badge-accent' : 'badge-success'}">
+              <span class="pill ${p.type === 'xtream' ? 'pill-accent' : 'pill-live'}">
                 ${escapeHtml(typeLabel)}
               </span>
             </div>
@@ -272,11 +275,11 @@ export async function renderProfilesView(container, ctx) {
             <div class="profile-meta">
               ${p.type === 'xtream' ? `<span>Validade: ${escapeHtml(formatDate(p.expiresAt))}</span>` : ''}
               ${p.maxConnections ? `<span>Ligações máx.: ${p.maxConnections}</span>` : ''}
-              <span>Última sincronização: ${p.lastSync ? new Date(p.lastSync).toLocaleString('pt-PT') : 'Nunca'}</span>
+              <span>EPG: ${p.epgLastSync ? new Date(p.epgLastSync).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' }) : 'Por atualizar'}</span>
             </div>
 
             <div class="profile-actions">
-              <button type="button" data-action="open" data-focusable="true">Abrir</button>
+              <button type="button" data-action="open" data-focusable="true">Abrir TV</button>
               ${
                 p.type !== 'm3u_file'
                   ? '<button type="button" class="btn-secondary" data-action="sync" data-focusable="true">Sincronizar</button>'
@@ -302,11 +305,11 @@ export async function renderProfilesView(container, ctx) {
         syncBtn.addEventListener('click', async () => {
           try {
             if (profile.type === 'xtream') {
-              await syncXtreamCategories(profile, (p) => ctx.setLoading(true, p));
+              await syncXtreamLiveCategories(profile, (p) => ctx.setLoading(true, p));
             } else if (profile.type === 'm3u_url') {
               await importM3uFromUrl(profile, (p) => ctx.setLoading(true, p));
             }
-            ctx.toast('Perfil sincronizado com sucesso.');
+            ctx.toast('Canais sincronizados.');
             await paintList();
           } catch (err) {
             ctx.toast(`Erro na sincronização: ${err.message || err}`);
@@ -317,9 +320,7 @@ export async function renderProfilesView(container, ctx) {
       }
 
       card.querySelector('[data-action="delete"]').addEventListener('click', async () => {
-        if (!window.confirm(`Eliminar o perfil "${profile.name}" e todos os seus dados locais?`)) {
-          return;
-        }
+        if (!window.confirm(`Eliminar o perfil "${profile.name}" e todos os dados guardados?`)) return;
         await deleteProfile(profile.id);
         ctx.toast('Perfil eliminado.');
         await paintList();

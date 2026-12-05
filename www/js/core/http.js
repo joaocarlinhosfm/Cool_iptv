@@ -1,7 +1,7 @@
 /**
- * Cliente HTTP unificado:
+ * Cliente HTTP unificado VORTA:
  * - No APK Android/TV usa CapacitorHttp (ignora CORS e permite http:// sem SSL).
- * - No browser usa fetch() padrão para desenvolvimento rápido.
+ * - No browser usa fetch() padrão.
  */
 
 export function isNativePlatform() {
@@ -49,7 +49,7 @@ export async function httpGetJson(url, { params = null, timeoutMs = 25000 } = {}
       readTimeout: timeoutMs,
       headers: {
         Accept: 'application/json, text/plain, */*',
-        'User-Agent': 'IPTVPlayer/1.0'
+        'User-Agent': 'VORTA/1.0'
       }
     });
 
@@ -85,7 +85,7 @@ export async function httpGetJson(url, { params = null, timeoutMs = 25000 } = {}
   }
 }
 
-export async function httpGetText(url, { timeoutMs = 60000 } = {}) {
+export async function httpGetText(url, { timeoutMs = 65000 } = {}) {
   const capHttp = getCapacitorHttp();
 
   if (capHttp) {
@@ -95,13 +95,13 @@ export async function httpGetText(url, { timeoutMs = 60000 } = {}) {
       connectTimeout: 20000,
       readTimeout: timeoutMs,
       headers: {
-        Accept: 'text/plain, application/x-mpegURL, */*',
-        'User-Agent': 'IPTVPlayer/1.0'
+        Accept: 'text/plain, application/xml, text/xml, application/x-mpegURL, */*',
+        'User-Agent': 'VORTA/1.0'
       }
     });
 
     if (res.status < 200 || res.status >= 300) {
-      throw new Error(`Falha ao descarregar lista (HTTP ${res.status})`);
+      throw new Error(`Falha ao descarregar dados (HTTP ${res.status})`);
     }
 
     return typeof res.data === 'string' ? res.data : JSON.stringify(res.data);
@@ -112,7 +112,7 @@ export async function httpGetText(url, { timeoutMs = 60000 } = {}) {
   try {
     const res = await fetch(url, { signal: controller.signal });
     if (!res.ok) {
-      throw new Error(`Falha ao descarregar lista (HTTP ${res.status})`);
+      throw new Error(`Falha ao descarregar dados (HTTP ${res.status})`);
     }
     return await res.text();
   } finally {

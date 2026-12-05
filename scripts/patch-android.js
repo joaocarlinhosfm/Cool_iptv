@@ -3,15 +3,18 @@ const path = require('path');
 
 const rootDir = path.join(__dirname, '..');
 const tplDir = path.join(__dirname, 'native-templates');
+const assetsDir = path.join(__dirname, 'native-assets');
 const androidRoot = path.join(rootDir, 'android');
 const androidAppRoot = path.join(androidRoot, 'app');
 const androidMainDir = path.join(androidAppRoot, 'src', 'main');
 const manifestPath = path.join(androidMainDir, 'AndroidManifest.xml');
 const rootGradlePath = path.join(androidRoot, 'build.gradle');
 const appGradlePath = path.join(androidAppRoot, 'build.gradle');
-const javaPkgDir = path.join(androidMainDir, 'java', 'com', 'iptvplayer', 'app');
-const resLayoutDir = path.join(androidMainDir, 'res', 'layout');
-const resDrawableDir = path.join(androidMainDir, 'res', 'drawable');
+const javaPkgDir = path.join(androidMainDir, 'java', 'com', 'vorta', 'tv');
+const resDir = path.join(androidMainDir, 'res');
+const resLayoutDir = path.join(resDir, 'layout');
+const resDrawableDir = path.join(resDir, 'drawable');
+const resValuesDir = path.join(resDir, 'values');
 
 if (!fs.existsSync(manifestPath)) {
   console.error('AndroidManifest.xml não encontrado em:', manifestPath);
@@ -31,7 +34,7 @@ if (fs.existsSync(rootGradlePath)) {
   }
 }
 
-// 2. Patch AndroidManifest.xml (HTTP cleartext + Android TV Leanback + ExoPlayerActivity)
+// 2. Patch AndroidManifest.xml (HTTP cleartext + Banner Android TV + ExoPlayerActivity)
 let manifest = fs.readFileSync(manifestPath, 'utf8');
 
 if (!manifest.includes('android:usesCleartextTraffic')) {
@@ -41,10 +44,12 @@ if (!manifest.includes('android:usesCleartextTraffic')) {
   );
 }
 
-if (!manifest.includes('android:banner')) {
+if (manifest.includes('android:banner=')) {
+  manifest = manifest.replace(/android:banner="[^"]*"/, 'android:banner="@drawable/tv_banner"');
+} else {
   manifest = manifest.replace(
     '<application',
-    '<application\n        android:banner="@mipmap/ic_launcher"'
+    '<application\n        android:banner="@drawable/tv_banner"'
   );
 }
 
@@ -80,7 +85,7 @@ if (!manifest.includes('ExoPlayerActivity')) {
 
 fs.writeFileSync(manifestPath, manifest, 'utf8');
 
-// 3. Patch android/app/build.gradle (Core Library Desugaring + Media3 + FFmpeg Áudio)
+// 3. Patch android/app/build.gradle (Core Library Desugaring + Media3 1.3.1 + FFmpeg 1.3.1+2)
 if (!fs.existsSync(appGradlePath)) {
   console.error('android/app/build.gradle não encontrado em:', appGradlePath);
   process.exit(1);
@@ -115,18 +120,28 @@ if (!gradle.includes('androidx.media3:media3-exoplayer')) {
 
 fs.writeFileSync(appGradlePath, gradle, 'utf8');
 
-// 4. Copiar recursos XML e classes Java do motor nativo
+// 4. Copiar layouts, drawables, cores e classes Java VORTA
 fs.mkdirSync(javaPkgDir, { recursive: true });
 fs.mkdirSync(resLayoutDir, { recursive: true });
 fs.mkdirSync(resDrawableDir, { recursive: true });
+fs.mkdirSync(resValuesDir, { recursive: true });
 
-fs.copyFileSync(
-  path.join(tplDir, 'iptv_btn_bg.xml'),
-  path.join(resDrawableDir, 'iptv_btn_bg.xml')
-);
+for (const drawableXml of [
+  'vorta_btn_bg.xml',
+  'vorta_live_pill.xml',
+  'vorta_osd_top.xml',
+  'vorta_osd_bottom.xml'
+]) {
+  fs.copyFileSync(path.join(tplDir, drawableXml), path.join(resDrawableDir, drawableXml));
+}
+
 fs.copyFileSync(
   path.join(tplDir, 'activity_exo_player.xml'),
   path.join(resLayoutDir, 'activity_exo_player.xml')
+);
+fs.copyFileSync(
+  path.join(tplDir, 'ic_launcher_background.xml'),
+  path.join(resValuesDir, 'ic_launcher_background.xml')
 );
 
 for (const javaFile of [
@@ -138,4 +153,22 @@ for (const javaFile of [
   fs.copyFileSync(path.join(tplDir, javaFile), path.join(javaPkgDir, javaFile));
 }
 
-console.log('Android atualizado com sucesso: Desugaring + Espelho Maven + HTTP + TV + Media3 + FFmpeg.');
+// 5. Copiar ícones VORTA e banner Android TV
+if (fs.existsSync(path.join(assetsDir, 'tv_banner.png'))) {
+  fs.copyFileSync(path.join(assetsDir, 'tv_banner.png'), path.join(resDrawableDir, 'tv_banner.png'));
+}
+
+for (const density of ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi']) {
+  const srcMipmap = path.join(assetsDir, `mipmap-${density}`);
+  const dstMipmap = path.join(resDir, `mipmap-${density}`);
+  if (!fs.existsSync(srcMipmap)) continue;
+  fs.mkdirSync(dstMipmap, { recursive: true });
+  for (const iconFile of ['ic_launcher.png', 'ic_launcher_round.png', 'ic_launcher_foreground.png']) {
+    const src = path.join(srcMipmap, iconFile);
+    if (fs.existsSync(src)) {
+      fs.copyFileSync(src, path.join(dstMipmap, iconFile));
+    }
+  }
+}
+
+console.log('VORTA Android configurado com sucesso: Identidade, Banner TV, Desugaring, Espelho Maven e Media3 + FFmpeg.');

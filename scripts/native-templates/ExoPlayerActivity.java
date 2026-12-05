@@ -1,4 +1,4 @@
-package com.iptvplayer.app;
+package com.vorta.tv;
 
 import android.app.AlertDialog;
 import android.content.Intent;
@@ -18,7 +18,6 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.ProgressBar;
-import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -81,25 +80,21 @@ public class ExoPlayerActivity extends AppCompatActivity {
     private LinearLayout osd;
     private Button btnClose;
     private TextView txtTitle;
+    private TextView txtLivePill;
     private TextView txtSubtitle;
-    private TextView txtBadge;
     private Button btnFav;
     private View tapZone;
 
-    private LinearLayout seekRow;
-    private TextView txtPos;
-    private SeekBar seekBar;
-    private TextView txtDur;
+    private LinearLayout epgBox;
+    private TextView txtEpgNow;
+    private TextView txtEpgNext;
+    private ProgressBar epgProgress;
 
     private Button btnPrev;
     private Button btnPlayPause;
     private Button btnNext;
     private Button btnList;
-    private Button btnTracks;
-    private Button btnAspect;
-    private Button btnFmt;
-    private Button btnRotate;
-    private Button btnVlc;
+    private Button btnOptions;
 
     private LinearLayout drawer;
     private Button btnDrawerClose;
@@ -110,12 +105,10 @@ public class ExoPlayerActivity extends AppCompatActivity {
     private boolean isXtream = false;
     private String liveFormat = "m3u8";
     private String currentUrl = "";
-    private String currentSection = "live";
     private int aspectIdx = 0;
     private boolean isLandscapeLocked = false;
+    private boolean isTvDevice = false;
     private boolean hasFfmpegDecoder = false;
-    private boolean isSeeking = false;
-    private boolean hasAppliedInitialResume = false;
 
     private int playToken = 0;
     private int reconnectAttempt = 0;
@@ -127,14 +120,6 @@ public class ExoPlayerActivity extends AppCompatActivity {
     private final Runnable osdHideRunnable = () -> {
         if (drawer.getVisibility() != View.VISIBLE && statusBox.getVisibility() != View.VISIBLE) {
             osd.setVisibility(View.GONE);
-        }
-    };
-
-    private final Runnable progressRunnable = new Runnable() {
-        @Override
-        public void run() {
-            updateSeekProgress();
-            handler.postDelayed(this, 1000L);
         }
     };
 
@@ -152,6 +137,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
         currentIndex = Math.max(0, Math.min(PlayerSession.startIndex, Math.max(0, playlist.length() - 1)));
         isXtream = PlayerSession.isXtream;
         liveFormat = PlayerSession.liveFormat != null ? PlayerSession.liveFormat : "m3u8";
+        isTvDevice = getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK);
         hasFfmpegDecoder = detectFfmpegDecoder();
 
         bindViews();
@@ -190,41 +176,30 @@ public class ExoPlayerActivity extends AppCompatActivity {
         osd = findViewById(R.id.exo_osd);
         btnClose = findViewById(R.id.btn_exo_close);
         txtTitle = findViewById(R.id.txt_exo_title);
+        txtLivePill = findViewById(R.id.txt_exo_live_pill);
         txtSubtitle = findViewById(R.id.txt_exo_subtitle);
-        txtBadge = findViewById(R.id.txt_exo_badge);
         btnFav = findViewById(R.id.btn_exo_fav);
         tapZone = findViewById(R.id.exo_tap_zone);
 
-        seekRow = findViewById(R.id.exo_seek_row);
-        txtPos = findViewById(R.id.txt_exo_pos);
-        seekBar = findViewById(R.id.exo_seekbar);
-        txtDur = findViewById(R.id.txt_exo_dur);
+        epgBox = findViewById(R.id.exo_epg_box);
+        txtEpgNow = findViewById(R.id.txt_exo_epg_now);
+        txtEpgNext = findViewById(R.id.txt_exo_epg_next);
+        epgProgress = findViewById(R.id.exo_epg_progress);
 
         btnPrev = findViewById(R.id.btn_exo_prev);
         btnPlayPause = findViewById(R.id.btn_exo_playpause);
         btnNext = findViewById(R.id.btn_exo_next);
         btnList = findViewById(R.id.btn_exo_list);
-        btnTracks = findViewById(R.id.btn_exo_tracks);
-        btnAspect = findViewById(R.id.btn_exo_aspect);
-        btnFmt = findViewById(R.id.btn_exo_fmt);
-        btnRotate = findViewById(R.id.btn_exo_rotate);
-        btnVlc = findViewById(R.id.btn_exo_vlc);
+        btnOptions = findViewById(R.id.btn_exo_options);
 
         drawer = findViewById(R.id.exo_drawer);
         btnDrawerClose = findViewById(R.id.btn_exo_drawer_close);
         drawerList = findViewById(R.id.exo_drawer_list);
-
-        txtBadge.setText(hasFfmpegDecoder ? "Media3 + FFmpeg" : "Media3");
-
-        boolean isTv = getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK);
-        if (isTv) {
-            btnRotate.setVisibility(View.GONE);
-        }
     }
 
     private void initExoPlayer() {
         DefaultHttpDataSource.Factory httpFactory = new DefaultHttpDataSource.Factory()
-            .setUserAgent("VLC/3.0.20 (Linux; Android; Media3)")
+            .setUserAgent("VLC/3.0.20 (Linux; Android; VORTA)")
             .setAllowCrossProtocolRedirects(true)
             .setConnectTimeoutMs(15000)
             .setReadTimeoutMs(15000);
@@ -270,18 +245,17 @@ public class ExoPlayerActivity extends AppCompatActivity {
                 } else if (playbackState == Player.STATE_READY) {
                     reconnectAttempt = 0;
                     hideStatus();
-                    btnPlayPause.setText(player.isPlaying() ? "Pausa" : "Reproduzir");
-                    applyPendingResumeIfNeeded();
+                    btnPlayPause.setText(player.isPlaying() ? "Pausa" : "Retomar");
                     bumpOsdHide();
                 } else if (playbackState == Player.STATE_ENDED) {
-                    btnPlayPause.setText("Reproduzir");
+                    btnPlayPause.setText("Retomar");
                     showOsd(false);
                 }
             }
 
             @Override
             public void onIsPlayingChanged(boolean isPlaying) {
-                btnPlayPause.setText(isPlaying ? "Pausa" : "Reproduzir");
+                btnPlayPause.setText(isPlaying ? "Pausa" : "Retomar");
             }
 
             @Override
@@ -339,72 +313,68 @@ public class ExoPlayerActivity extends AppCompatActivity {
 
         btnList.setOnClickListener(v -> openDrawer());
         btnDrawerClose.setOnClickListener(v -> closeDrawer());
-
-        btnTracks.setOnClickListener(v -> {
-            handler.removeCallbacks(osdHideRunnable);
-            openTrackSelectorDialog();
-        });
-
-        btnAspect.setOnClickListener(v -> {
-            aspectIdx = (aspectIdx + 1) % RESIZE_MODES.length;
-            playerView.setResizeMode(RESIZE_MODES[aspectIdx]);
-            btnAspect.setText(RESIZE_LABELS[aspectIdx]);
-            bumpOsdHide();
-        });
-
         btnFav.setOnClickListener(v -> toggleCurrentFavorite());
 
-        View.OnClickListener switchFormatClick = v -> {
-            if (!isXtream || !"live".equals(currentSection)) return;
-            liveFormat = "m3u8".equalsIgnoreCase(liveFormat) ? "ts" : "m3u8";
-            PlayerSession.liveFormat = liveFormat;
-            updateFormatButtons();
-            Toast.makeText(this, "Formato alterado para " + liveFormat.toUpperCase(Locale.ROOT), Toast.LENGTH_SHORT).show();
-            playAtIndex(currentIndex);
-        };
-        btnFmt.setOnClickListener(switchFormatClick);
-        btnErrFmt.setOnClickListener(switchFormatClick);
+        btnOptions.setOnClickListener(v -> {
+            handler.removeCallbacks(osdHideRunnable);
+            openOptionsSheet();
+        });
 
-        btnRotate.setOnClickListener(v -> {
-            isLandscapeLocked = !isLandscapeLocked;
-            setRequestedOrientation(
-                isLandscapeLocked
-                    ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                    : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-            );
+        btnErrFmt.setOnClickListener(v -> switchXtreamFormat());
+        btnErrVlc.setOnClickListener(v -> openInExternalPlayer());
+        btnRetry.setOnClickListener(v -> playAtIndex(currentIndex));
+    }
+
+    private void switchXtreamFormat() {
+        if (!isXtream) return;
+        liveFormat = "m3u8".equalsIgnoreCase(liveFormat) ? "ts" : "m3u8";
+        PlayerSession.liveFormat = liveFormat;
+        Toast.makeText(this, "Stream alterado para " + liveFormat.toUpperCase(Locale.ROOT), Toast.LENGTH_SHORT).show();
+        playAtIndex(currentIndex);
+    }
+
+    private void openOptionsSheet() {
+        final List<String> items = new ArrayList<>();
+        final List<Runnable> actions = new ArrayList<>();
+
+        items.add("Áudio, Legendas e Qualidade");
+        actions.add(this::openTrackSelectorDialog);
+
+        items.add("Ajuste de Ecrã: " + RESIZE_LABELS[aspectIdx]);
+        actions.add(() -> {
+            aspectIdx = (aspectIdx + 1) % RESIZE_MODES.length;
+            playerView.setResizeMode(RESIZE_MODES[aspectIdx]);
+            Toast.makeText(this, "Ecrã: " + RESIZE_LABELS[aspectIdx], Toast.LENGTH_SHORT).show();
             bumpOsdHide();
         });
 
-        View.OnClickListener openVlcClick = v -> openInExternalPlayer();
-        btnVlc.setOnClickListener(openVlcClick);
-        btnErrVlc.setOnClickListener(openVlcClick);
+        if (isXtream) {
+            String nextFmt = "m3u8".equalsIgnoreCase(liveFormat) ? "TS" : "HLS";
+            items.add("Alternar protocolo (atual: " + ("ts".equalsIgnoreCase(liveFormat) ? "TS" : "HLS") + " → " + nextFmt + ")");
+            actions.add(this::switchXtreamFormat);
+        }
 
-        btnRetry.setOnClickListener(v -> playAtIndex(currentIndex));
-
-        seekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) {
-                if (fromUser) {
-                    txtPos.setText(formatMs(progress * 1000L));
-                    bumpOsdHide();
-                }
-            }
-
-            @Override
-            public void onStartTrackingTouch(SeekBar sb) {
-                isSeeking = true;
-                handler.removeCallbacks(osdHideRunnable);
-            }
-
-            @Override
-            public void onStopTrackingTouch(SeekBar sb) {
-                isSeeking = false;
-                if (player != null) {
-                    player.seekTo(sb.getProgress() * 1000L);
-                }
+        if (!isTvDevice) {
+            items.add(isLandscapeLocked ? "Orientação: Automática" : "Orientação: Bloquear Horizontal");
+            actions.add(() -> {
+                isLandscapeLocked = !isLandscapeLocked;
+                setRequestedOrientation(
+                    isLandscapeLocked
+                        ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                        : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                );
                 bumpOsdHide();
-            }
-        });
+            });
+        }
+
+        items.add("Abrir no VLC / Leitor Externo");
+        actions.add(this::openInExternalPlayer);
+
+        new AlertDialog.Builder(this)
+            .setTitle("Opções VORTA")
+            .setItems(items.toArray(new String[0]), (dialog, which) -> actions.get(which).run())
+            .setOnCancelListener(d -> bumpOsdHide())
+            .show();
     }
 
     private JSONObject getCurrentItem() {
@@ -413,7 +383,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
 
     private String resolveUrlForItem(JSONObject item) {
         if (item == null) return "";
-        if (isXtream && "live".equals(item.optString("section", "live"))) {
+        if (isXtream) {
             String hlsUrl = item.optString("hlsUrl", "");
             String tsUrl = item.optString("tsUrl", "");
             if ("ts".equalsIgnoreCase(liveFormat) && !tsUrl.isEmpty()) return tsUrl;
@@ -433,34 +403,32 @@ public class ExoPlayerActivity extends AppCompatActivity {
         final int token = ++playToken;
         reconnectAttempt = 0;
         streamTechInfo = "";
-        hasAppliedInitialResume = false;
         cancelPendingTimers();
 
-        currentSection = item.optString("section", "live");
         currentUrl = resolveUrlForItem(item);
 
         txtTitle.setText(item.optString("name", "Canal"));
+        txtLivePill.setVisibility(View.VISIBLE);
         updateSubtitleText();
+        updateEpgUi(item);
         updateFavButton(item);
-        updateFormatButtons();
 
         boolean multi = playlist.length() > 1;
         btnPrev.setVisibility(multi ? View.VISIBLE : View.GONE);
         btnNext.setVisibility(multi ? View.VISIBLE : View.GONE);
         btnList.setVisibility(multi ? View.VISIBLE : View.GONE);
-        seekRow.setVisibility("live".equals(currentSection) ? View.GONE : View.VISIBLE);
 
-        // Encerrar imediatamente o socket anterior antes de abrir o novo canal (evita erro 403/458)
+        // Encerrar imediatamente o socket anterior antes de abrir o novo canal
         player.stop();
         player.clearMediaItems();
 
-        showLoading("A ligar ao stream...");
+        showLoading("A sintonizar canal...");
         showOsd(true);
 
         pendingZapRunnable = () -> {
             if (token != playToken || player == null) return;
             if (currentUrl == null || currentUrl.trim().isEmpty()) {
-                showError("URL do stream vazio.");
+                showError("URL do canal vazio.");
                 return;
             }
             MediaItem mediaItem = new MediaItem.Builder().setUri(Uri.parse(currentUrl)).build();
@@ -471,16 +439,31 @@ public class ExoPlayerActivity extends AppCompatActivity {
         handler.postDelayed(pendingZapRunnable, 120L);
     }
 
-    private void applyPendingResumeIfNeeded() {
-        if (hasAppliedInitialResume || player == null || "live".equals(currentSection)) return;
-        hasAppliedInitialResume = true;
-        JSONObject item = getCurrentItem();
-        if (item == null) return;
-        long resumeMs = item.optLong("resumeMs", 0L);
-        long dur = player.getDuration();
-        if (resumeMs > 10000L && dur > 0 && resumeMs < (dur - 15000L)) {
-            player.seekTo(resumeMs);
+    private void updateEpgUi(JSONObject item) {
+        if (item == null) {
+            epgBox.setVisibility(View.GONE);
+            return;
         }
+        String nowTitle = item.optString("epgNow", "");
+        String nextTitle = item.optString("epgNext", "");
+        long startMs = item.optLong("epgStartMs", 0L);
+        long endMs = item.optLong("epgEndMs", 0L);
+
+        if (nowTitle.isEmpty()) {
+            epgBox.setVisibility(View.GONE);
+            return;
+        }
+
+        epgBox.setVisibility(View.VISIBLE);
+        txtEpgNow.setText(nowTitle);
+        txtEpgNext.setText(nextTitle.isEmpty() ? "" : ("A seguir: " + nextTitle));
+
+        int pct = 0;
+        long now = System.currentTimeMillis();
+        if (endMs > startMs && now >= startMs) {
+            pct = (int) Math.max(0, Math.min(100, ((now - startMs) * 100L) / (endMs - startMs)));
+        }
+        epgProgress.setProgress(pct);
     }
 
     private void zap(int delta) {
@@ -490,10 +473,10 @@ public class ExoPlayerActivity extends AppCompatActivity {
 
     private void handlePlaybackError(PlaybackException error) {
         final int token = playToken;
-        if ("live".equals(currentSection) && reconnectAttempt < RECONNECT_DELAYS_MS.length) {
+        if (reconnectAttempt < RECONNECT_DELAYS_MS.length) {
             long delay = RECONNECT_DELAYS_MS[reconnectAttempt];
             reconnectAttempt++;
-            showLoading("Ligação instável. A reconectar (" + reconnectAttempt + "/" + RECONNECT_DELAYS_MS.length + ")...");
+            showLoading("Sinal instável. A reconectar (" + reconnectAttempt + "/" + RECONNECT_DELAYS_MS.length + ")...");
 
             if (player != null) {
                 player.stop();
@@ -511,8 +494,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
             return;
         }
 
-        String code = error.getErrorCodeName();
-        showError("Não foi possível reproduzir (" + code + ").");
+        showError("Sem sinal (" + error.getErrorCodeName() + ").");
     }
 
     private void refreshStreamTechInfo() {
@@ -521,7 +503,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
 
         VideoSize vs = player.getVideoSize();
         if (vs.width > 0 && vs.height > 0) {
-            parts.add(vs.width + "x" + vs.height);
+            parts.add(vs.height + "p");
         }
 
         Tracks tracks = player.getCurrentTracks();
@@ -543,9 +525,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
             }
         }
 
-        if (fps > 0) {
-            parts.add(Math.round(fps) + "fps");
-        }
+        if (fps > 0) parts.add(Math.round(fps) + "fps");
         if (!videoCodec.isEmpty()) parts.add(videoCodec);
         if (!audioCodec.isEmpty()) parts.add(audioCodec);
 
@@ -576,13 +556,12 @@ public class ExoPlayerActivity extends AppCompatActivity {
     }
 
     private void updateSubtitleText() {
-        String base = "live".equals(currentSection)
-            ? "Canal " + (currentIndex + 1) + " de " + playlist.length()
-            : currentSection.toUpperCase(Locale.ROOT);
+        String engine = hasFfmpegDecoder ? "Media3 + FFmpeg" : "Media3";
+        String base = "Canal " + (currentIndex + 1) + "/" + playlist.length();
         if (!streamTechInfo.isEmpty()) {
-            txtSubtitle.setText(base + "  |  " + streamTechInfo);
+            txtSubtitle.setText(base + "  ·  " + streamTechInfo);
         } else {
-            txtSubtitle.setText(base);
+            txtSubtitle.setText(base + "  ·  " + engine);
         }
     }
 
@@ -609,14 +588,6 @@ public class ExoPlayerActivity extends AppCompatActivity {
         bumpOsdHide();
     }
 
-    private void updateFormatButtons() {
-        boolean show = isXtream && "live".equals(currentSection);
-        btnFmt.setVisibility(show ? View.VISIBLE : View.GONE);
-        if (show) {
-            btnFmt.setText("ts".equalsIgnoreCase(liveFormat) ? "TS" : "HLS");
-        }
-    }
-
     private void openTrackSelectorDialog() {
         if (player == null) return;
         Tracks tracks = player.getCurrentTracks();
@@ -624,7 +595,6 @@ public class ExoPlayerActivity extends AppCompatActivity {
         final List<String> labels = new ArrayList<>();
         final List<Runnable> actions = new ArrayList<>();
 
-        // Faixas de Áudio
         int audioCount = 0;
         for (Tracks.Group g : tracks.getGroups()) {
             if (g.getType() != C.TRACK_TYPE_AUDIO) continue;
@@ -653,7 +623,6 @@ public class ExoPlayerActivity extends AppCompatActivity {
             }
         }
 
-        // Legendas
         int subCount = 0;
         for (Tracks.Group g : tracks.getGroups()) {
             if (g.getType() != C.TRACK_TYPE_TEXT) continue;
@@ -690,7 +659,6 @@ public class ExoPlayerActivity extends AppCompatActivity {
             }
         }
 
-        // Qualidade de Vídeo (se existirem múltiplas variantes HLS)
         List<String> videoLabels = new ArrayList<>();
         List<Runnable> videoActions = new ArrayList<>();
         for (Tracks.Group g : tracks.getGroups()) {
@@ -729,7 +697,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
         }
 
         if (labels.isEmpty()) {
-            Toast.makeText(this, "Sem faixas alternativas disponíveis neste stream.", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Sem faixas alternativas neste canal.", Toast.LENGTH_SHORT).show();
             bumpOsdHide();
             return;
         }
@@ -750,7 +718,9 @@ public class ExoPlayerActivity extends AppCompatActivity {
         final List<String> names = new ArrayList<>(total);
         for (int i = 0; i < total; i++) {
             JSONObject obj = playlist.optJSONObject(i);
-            names.add((i + 1) + ". " + (obj != null ? obj.optString("name", "Canal") : "Canal"));
+            String title = obj != null ? obj.optString("name", "Canal") : "Canal";
+            String epg = obj != null ? obj.optString("epgNow", "") : "";
+            names.add((i + 1) + ". " + title + (epg.isEmpty() ? "" : "  ·  " + epg));
         }
 
         ArrayAdapter<String> adapter = new ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, names) {
@@ -758,9 +728,9 @@ public class ExoPlayerActivity extends AppCompatActivity {
             @Override
             public View getView(int position, @Nullable View convertView, @NonNull ViewGroup parent) {
                 TextView tv = (TextView) super.getView(position, convertView, parent);
-                tv.setTextColor(position == currentIndex ? Color.parseColor("#93C5FD") : Color.WHITE);
+                tv.setTextColor(position == currentIndex ? Color.parseColor("#38BDF8") : Color.parseColor("#F8FAFC"));
                 tv.setBackgroundColor(position == currentIndex ? Color.parseColor("#332563EB") : Color.TRANSPARENT);
-                tv.setTextSize(14f);
+                tv.setTextSize(13.5f);
                 tv.setSingleLine(true);
                 return tv;
             }
@@ -796,7 +766,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
             if (item != null) {
                 intent.putExtra("title", item.optString("name", ""));
             }
-            startActivity(Intent.createChooser(intent, "Abrir stream com"));
+            startActivity(Intent.createChooser(intent, "Abrir canal com"));
         } catch (Exception e) {
             Toast.makeText(this, "Nenhum leitor externo encontrado.", Toast.LENGTH_SHORT).show();
         }
@@ -814,7 +784,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
         spinner.setVisibility(View.GONE);
         statusText.setText(msg);
         errorActions.setVisibility(View.VISIBLE);
-        btnErrFmt.setVisibility((isXtream && "live".equals(currentSection)) ? View.VISIBLE : View.GONE);
+        btnErrFmt.setVisibility(isXtream ? View.VISIBLE : View.GONE);
         showOsd(false);
         btnRetry.requestFocus();
     }
@@ -824,6 +794,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
     }
 
     private void showOsd(boolean autoHide) {
+        updateEpgUi(getCurrentItem());
         osd.setVisibility(View.VISIBLE);
         handler.removeCallbacks(osdHideRunnable);
         if (autoHide) {
@@ -833,31 +804,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
 
     private void bumpOsdHide() {
         handler.removeCallbacks(osdHideRunnable);
-        handler.postDelayed(osdHideRunnable, 4500L);
-    }
-
-    private void updateSeekProgress() {
-        if (player == null || isSeeking || seekRow.getVisibility() != View.VISIBLE) return;
-        long dur = player.getDuration();
-        long pos = player.getCurrentPosition();
-        if (dur > 0 && dur != C.TIME_UNSET) {
-            seekBar.setMax((int) (dur / 1000L));
-            seekBar.setProgress((int) (pos / 1000L));
-            txtPos.setText(formatMs(pos));
-            txtDur.setText(formatMs(dur));
-        }
-    }
-
-    private String formatMs(long ms) {
-        if (ms <= 0) return "00:00";
-        long totalSec = ms / 1000L;
-        long h = totalSec / 3600L;
-        long m = (totalSec % 3600L) / 60L;
-        long s = totalSec % 60L;
-        if (h > 0) {
-            return String.format(Locale.US, "%d:%02d:%02d", h, m, s);
-        }
-        return String.format(Locale.US, "%02d:%02d", m, s);
+        handler.postDelayed(osdHideRunnable, 4000L);
     }
 
     @Override
@@ -896,23 +843,13 @@ public class ExoPlayerActivity extends AppCompatActivity {
                 }
 
                 if (osdHidden && code == KeyEvent.KEYCODE_DPAD_LEFT) {
-                    if (!"live".equals(currentSection) && player != null) {
-                        player.seekTo(Math.max(0L, player.getCurrentPosition() - 10000L));
-                        showOsd(true);
-                    } else {
-                        openDrawer();
-                    }
+                    openDrawer();
                     return true;
                 }
 
                 if (osdHidden && code == KeyEvent.KEYCODE_DPAD_RIGHT) {
-                    if (!"live".equals(currentSection) && player != null) {
-                        player.seekTo(player.getCurrentPosition() + 10000L);
-                        showOsd(true);
-                    } else {
-                        showOsd(true);
-                        btnPlayPause.requestFocus();
-                    }
+                    showOsd(true);
+                    btnOptions.requestFocus();
                     return true;
                 }
 
@@ -945,15 +882,8 @@ public class ExoPlayerActivity extends AppCompatActivity {
     }
 
     @Override
-    protected void onResume() {
-        super.onResume();
-        handler.post(progressRunnable);
-    }
-
-    @Override
     protected void onPause() {
         super.onPause();
-        handler.removeCallbacks(progressRunnable);
         if (player != null && player.isPlaying()) {
             player.pause();
         }
@@ -971,14 +901,6 @@ public class ExoPlayerActivity extends AppCompatActivity {
     }
 
     private void finishWithResult() {
-        long posMs = 0L;
-        long durMs = 0L;
-        if (player != null) {
-            posMs = Math.max(0L, player.getCurrentPosition());
-            long d = player.getDuration();
-            durMs = (d > 0 && d != C.TIME_UNSET) ? d : 0L;
-        }
-
         JSONArray favChanges = new JSONArray();
         for (Map.Entry<String, Boolean> entry : toggledFavorites.entrySet()) {
             try {
@@ -991,8 +913,6 @@ public class ExoPlayerActivity extends AppCompatActivity {
 
         Intent data = new Intent();
         data.putExtra("lastIndex", currentIndex);
-        data.putExtra("lastPositionMs", posMs);
-        data.putExtra("durationMs", durMs);
         data.putExtra("liveFormat", liveFormat);
         data.putExtra("favoriteChanges", favChanges.toString());
         setResult(RESULT_OK, data);
@@ -1003,7 +923,6 @@ public class ExoPlayerActivity extends AppCompatActivity {
     protected void onDestroy() {
         cancelPendingTimers();
         handler.removeCallbacks(osdHideRunnable);
-        handler.removeCallbacks(progressRunnable);
         if (player != null) {
             player.stop();
             player.release();

@@ -1,4 +1,4 @@
-package com.iptvplayer.app;
+package com.vorta.tv;
 
 import android.os.Bundle;
 import com.getcapacitor.BridgeActivity;
