@@ -1,16 +1,22 @@
 const fs = require('fs');
 const path = require('path');
 
-const androidAppDir = path.join(__dirname, '..', 'android', 'app', 'src', 'main');
-const manifestPath = path.join(androidAppDir, 'AndroidManifest.xml');
-const javaPkgDir = path.join(androidAppDir, 'java', 'com', 'iptvplayer', 'app');
+const rootDir = path.join(__dirname, '..');
+const tplDir = path.join(__dirname, 'native-templates');
+const androidAppRoot = path.join(rootDir, 'android', 'app');
+const androidMainDir = path.join(androidAppRoot, 'src', 'main');
+const manifestPath = path.join(androidMainDir, 'AndroidManifest.xml');
+const appGradlePath = path.join(androidAppRoot, 'build.gradle');
+const javaPkgDir = path.join(androidMainDir, 'java', 'com', 'iptvplayer', 'app');
+const resLayoutDir = path.join(androidMainDir, 'res', 'layout');
+const resDrawableDir = path.join(androidMainDir, 'res', 'drawable');
 
 if (!fs.existsSync(manifestPath)) {
   console.error('AndroidManifest.xml não encontrado em:', manifestPath);
   process.exit(1);
 }
 
-// 1. Patch AndroidManifest.xml (Cleartext HTTP + Android TV Leanback)
+// 1. Patch AndroidManifest.xml (HTTP cleartext + Android TV Leanback + ExoPlayerActivity)
 let manifest = fs.readFileSync(manifestPath, 'utf8');
 
 if (!manifest.includes('android:usesCleartextTraffic')) {
@@ -46,130 +52,60 @@ if (!manifest.includes('LEANBACK_LAUNCHER')) {
   );
 }
 
+if (!manifest.includes('ExoPlayerActivity')) {
+  const activityDecl = `        <activity
+            android:name=".ExoPlayerActivity"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.AppCompat.NoActionBar" />
+    </application>`;
+  manifest = manifest.replace('</application>', activityDecl);
+}
+
 fs.writeFileSync(manifestPath, manifest, 'utf8');
 
-// 2. Criar plugin nativo leve (Leitor Externo + Keep Awake + Ecrã Inteiro / Orientação)
+// 2. Patch android/app/build.gradle (Adicionar Media3 ExoPlayer + Extensão FFmpeg Áudio)
+if (!fs.existsSync(appGradlePath)) {
+  console.error('android/app/build.gradle não encontrado em:', appGradlePath);
+  process.exit(1);
+}
+
+let gradle = fs.readFileSync(appGradlePath, 'utf8');
+if (!gradle.includes('androidx.media3:media3-exoplayer')) {
+  const media3Deps = `dependencies {
+    // Media3 (ExoPlayer) + Extensão FFmpeg Áudio (AC3, EAC3, DTS, MP2)
+    implementation "androidx.media3:media3-exoplayer:1.4.1"
+    implementation "androidx.media3:media3-exoplayer-hls:1.4.1"
+    implementation "androidx.media3:media3-exoplayer-dash:1.4.1"
+    implementation "androidx.media3:media3-ui:1.4.1"
+    implementation "org.jellyfin.media3:media3-ffmpeg-decoder:1.4.1+1"`;
+
+  gradle = gradle.replace('dependencies {', media3Deps);
+  fs.writeFileSync(appGradlePath, gradle, 'utf8');
+}
+
+// 3. Copiar recursos XML e classes Java do motor nativo
 fs.mkdirSync(javaPkgDir, { recursive: true });
+fs.mkdirSync(resLayoutDir, { recursive: true });
+fs.mkdirSync(resDrawableDir, { recursive: true });
 
-const nativePlayerJava = `package com.iptvplayer.app;
+fs.copyFileSync(
+  path.join(tplDir, 'iptv_btn_bg.xml'),
+  path.join(resDrawableDir, 'iptv_btn_bg.xml')
+);
+fs.copyFileSync(
+  path.join(tplDir, 'activity_exo_player.xml'),
+  path.join(resLayoutDir, 'activity_exo_player.xml')
+);
 
-import android.app.Activity;
-import android.content.Intent;
-import android.content.pm.ActivityInfo;
-import android.net.Uri;
-import android.view.View;
-import android.view.WindowManager;
-
-import com.getcapacitor.Plugin;
-import com.getcapacitor.PluginCall;
-import com.getcapacitor.PluginMethod;
-import com.getcapacitor.annotation.CapacitorPlugin;
-
-@CapacitorPlugin(name = "NativePlayer")
-public class NativePlayerPlugin extends Plugin {
-
-    @PluginMethod
-    public void openExternal(PluginCall call) {
-        String url = call.getString("url", "");
-        String title = call.getString("title", "");
-
-        if (url == null || url.trim().isEmpty()) {
-            call.reject("URL do stream em falta.");
-            return;
-        }
-
-        Activity activity = getActivity();
-        if (activity == null) {
-            call.reject("Atividade Android indisponível.");
-            return;
-        }
-
-        try {
-            Intent intent = new Intent(Intent.ACTION_VIEW);
-            intent.setDataAndType(Uri.parse(url), "video/*");
-            if (title != null && !title.isEmpty()) {
-                intent.putExtra("title", title);
-            }
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            Intent chooser = Intent.createChooser(intent, "Abrir stream com");
-            chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            activity.startActivity(chooser);
-            call.resolve();
-        } catch (Exception e) {
-            call.reject("Nenhum leitor externo disponível: " + e.getMessage());
-        }
-    }
-
-    @PluginMethod
-    public void setKeepAwake(PluginCall call) {
-        final boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", false));
-        final Activity activity = getActivity();
-        if (activity == null) {
-            call.resolve();
-            return;
-        }
-
-        activity.runOnUiThread(() -> {
-            if (enabled) {
-                activity.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-            } else {
-                activity.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-            }
-            call.resolve();
-        });
-    }
-
-    @PluginMethod
-    public void setFullscreen(PluginCall call) {
-        final boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", false));
-        final boolean landscape = Boolean.TRUE.equals(call.getBoolean("landscape", false));
-        final Activity activity = getActivity();
-        if (activity == null) {
-            call.resolve();
-            return;
-        }
-
-        activity.runOnUiThread(() -> {
-            View decorView = activity.getWindow().getDecorView();
-            if (enabled) {
-                decorView.setSystemUiVisibility(
-                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                        | View.SYSTEM_UI_FLAG_FULLSCREEN
-                        | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                        | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                        | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                        | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                );
-                if (landscape) {
-                    activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
-                }
-            } else {
-                decorView.setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
-                activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
-            }
-            call.resolve();
-        });
-    }
+for (const javaFile of [
+  'PlayerSession.java',
+  'ExoPlayerActivity.java',
+  'NativePlayerPlugin.java',
+  'MainActivity.java'
+]) {
+  fs.copyFileSync(path.join(tplDir, javaFile), path.join(javaPkgDir, javaFile));
 }
-`;
 
-fs.writeFileSync(path.join(javaPkgDir, 'NativePlayerPlugin.java'), nativePlayerJava, 'utf8');
-
-// 3. Registar NativePlayerPlugin na MainActivity
-const mainActivityJava = `package com.iptvplayer.app;
-
-import android.os.Bundle;
-import com.getcapacitor.BridgeActivity;
-
-public class MainActivity extends BridgeActivity {
-    @Override
-    public void onCreate(Bundle savedInstanceState) {
-        registerPlugin(NativePlayerPlugin.class);
-        super.onCreate(savedInstanceState);
-    }
-}
-`;
-
-fs.writeFileSync(path.join(javaPkgDir, 'MainActivity.java'), mainActivityJava, 'utf8');
-
-console.log('AndroidManifest.xml, NativePlayerPlugin e MainActivity atualizados com sucesso.');
+console.log('Android atualizado com sucesso: HTTP + Android TV + Media3 (ExoPlayer) + FFmpeg Áudio.');

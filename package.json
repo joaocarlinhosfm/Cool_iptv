@@ -1,8 +1,8 @@
 {
   "name": "iptv-player",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
-  "description": "Leitor de IPTV híbrido com suporte M3U e Xtream Codes",
+  "description": "Leitor de IPTV híbrido com Media3 (ExoPlayer) + FFmpeg Áudio, M3U e Xtream Codes",
   "scripts": {
     "android:prepare": "npx cap add android && npx cap sync android && node scripts/patch-android.js",
     "cap:sync": "npx cap sync android && node scripts/patch-android.js"

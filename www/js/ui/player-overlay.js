@@ -1,10 +1,12 @@
 /**
- * Interface de Leitor em Ecrã Inteiro (OSD, Zapping, Gaveta Rápida, Faixas e Leitor Externo)
+ * Interface de Leitor em Ecrã Inteiro:
+ * - No APK Android/TV abre diretamente o motor nativo Media3 (ExoPlayer) + FFmpeg Áudio
+ * - No browser usa o overlay HTML5 (hls.js / mpegts.js) para desenvolvimento rápido
  */
 
 import { PlayerManager } from '../player/player-manager.js';
-import { resolvePlayableUrl } from '../providers/xtream-adapter.js';
-import { recordWatchHistory, saveProfile, toggleFavorite } from '../core/db.js';
+import { buildXtreamStreamUrl, resolvePlayableUrl } from '../providers/xtream-adapter.js';
+import { getUserStates, recordWatchHistory, saveProfile, toggleFavorite } from '../core/db.js';
 import { focusManager } from '../core/focus.js';
 
 const ASPECT_MODES = [
@@ -89,7 +91,6 @@ export class PlayerOverlay {
   }
 
   bindUi() {
-    // Tocar no vídeo alterna visibilidade do OSD
     this.els.video.addEventListener('click', () => {
       if (!this.els.drawer.classList.contains('hidden')) {
         this.closeDrawer();
@@ -195,19 +196,103 @@ export class PlayerOverlay {
     this.els.drawerClose.addEventListener('click', () => this.closeDrawer());
   }
 
-  open({ profile, playlist, startIndex, favoritesSet, onStateChange }) {
+  async open({ profile, playlist, startIndex, favoritesSet, onStateChange }) {
     this.profile = profile;
     this.playlist = playlist || [];
     this.favoritesSet = favoritesSet || new Set();
     this.onStateChange = onStateChange || (() => {});
-    this.isOpen = true;
 
+    // No APK Android/TV: usar motor nativo Media3 (ExoPlayer) + FFmpeg Áudio
+    const nativePlugin = window.Capacitor?.Plugins?.NativePlayer;
+    if (nativePlugin && typeof nativePlugin.play === 'function') {
+      await this.openNativeMedia3(nativePlugin, startIndex);
+      return;
+    }
+
+    // Fallback Web (Browser / Codespaces)
+    this.isOpen = true;
     this.els.overlay.classList.remove('hidden');
     PlayerManager.setKeepAwake(true);
     PlayerManager.setFullscreen(true, false);
 
     this.playIndex(startIndex);
     this.showOsd();
+  }
+
+  async openNativeMedia3(nativePlugin, startIndex) {
+    try {
+      const states = await getUserStates(this.profile.id);
+      const resumeMap = new Map();
+      for (const st of states) {
+        if (st.resumeSec > 0) resumeMap.set(st.itemId, st.resumeSec * 1000);
+      }
+
+      const isXtream = this.profile.type === 'xtream';
+      const liveFormat = this.profile.preferences?.liveFormat || 'm3u8';
+
+      const nativePlaylist = this.playlist.map((item) => {
+        const entry = {
+          id: item.id,
+          name: item.name,
+          section: item.section,
+          url: resolvePlayableUrl(this.profile, item, liveFormat),
+          isFav: this.favoritesSet.has(item.id),
+          resumeMs: resumeMap.get(item.id) || 0
+        };
+        if (isXtream && item.section === 'live') {
+          entry.hlsUrl = buildXtreamStreamUrl(this.profile, 'live', item.streamId, item.containerExt, 'm3u8');
+          entry.tsUrl = buildXtreamStreamUrl(this.profile, 'live', item.streamId, item.containerExt, 'ts');
+        }
+        return entry;
+      });
+
+      const initialItem = this.playlist[startIndex];
+      if (initialItem) {
+        recordWatchHistory(this.profile.id, initialItem).catch(() => {});
+        this.onStateChange({ type: 'playing', item: initialItem, index: startIndex });
+      }
+
+      const result = await nativePlugin.play({
+        playlist: nativePlaylist,
+        startIndex,
+        isXtream,
+        liveFormat
+      });
+
+      // Sincronizar alterações feitas dentro do leitor nativo
+      if (result) {
+        if (isXtream && result.liveFormat && result.liveFormat !== liveFormat) {
+          this.profile.preferences = { ...(this.profile.preferences || {}), liveFormat: result.liveFormat };
+          await saveProfile(this.profile);
+        }
+
+        const favChanges = Array.isArray(result.favoriteChanges) ? result.favoriteChanges : [];
+        for (const change of favChanges) {
+          const target = this.playlist.find((it) => it.id === change.id);
+          if (!target) continue;
+          const currentlyFav = this.favoritesSet.has(target.id);
+          if (Boolean(change.isFav) !== currentlyFav) {
+            await toggleFavorite(this.profile.id, target);
+            if (change.isFav) this.favoritesSet.add(target.id);
+            else this.favoritesSet.delete(target.id);
+            this.onStateChange({ type: 'favorite', itemId: target.id, isFav: Boolean(change.isFav) });
+          }
+        }
+
+        const lastIdx = typeof result.lastIndex === 'number' ? result.lastIndex : startIndex;
+        const lastItem = this.playlist[lastIdx];
+        if (lastItem) {
+          const resumeSec = Math.floor((result.lastPositionMs || 0) / 1000);
+          const durationSec = Math.floor((result.durationMs || 0) / 1000);
+          await recordWatchHistory(this.profile.id, lastItem, resumeSec, durationSec);
+          this.onStateChange({ type: 'playing', item: lastItem, index: lastIdx });
+        }
+      }
+
+      this.onStateChange({ type: 'closed', item: this.playlist[startIndex] });
+    } catch (err) {
+      this.ctx.toast(`Erro no leitor Media3: ${err?.message || err}`);
+    }
   }
 
   close() {
@@ -342,7 +427,6 @@ export class PlayerOverlay {
     this.els.drawer.classList.remove('hidden');
     clearTimeout(this.osdTimer);
 
-    // Mostrar janela de até 200 canais em torno do canal atual para abertura instantânea
     const start = Math.max(0, this.currentIndex - 40);
     const end = Math.min(this.playlist.length, start + 200);
     this.els.drawerList.innerHTML = '';
@@ -415,12 +499,10 @@ export class PlayerOverlay {
       return true;
     }
 
-    // Se a gaveta de canais estiver aberta, deixar a navegação espacial gerir a lista
     if (!this.els.drawer.classList.contains('hidden')) {
       return false;
     }
 
-    // Zapping direto com teclas de canal ou setas quando o OSD está oculto
     const osdHidden = this.els.osd.classList.contains('osd-hidden');
 
     if (key === 'ChannelUp' || key === 'PageUp' || (osdHidden && key === 'ArrowUp')) {
