@@ -85,6 +85,8 @@ if (!manifest.includes('ExoPlayerActivity')) {
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
             android:exported="false"
             android:launchMode="singleTop"
+            android:resizeableActivity="true"
+            android:supportsPictureInPicture="true"
             android:theme="@style/Theme.AppCompat.NoActionBar" />
     </application>`;
   manifest = manifest.replace('</application>', activityDecl);
@@ -137,6 +139,7 @@ for (const drawableXml of [
   'vorta_btn_bg.xml',
   'vorta_glass_dock.xml',
   'vorta_live_pill.xml',
+  'vorta_live_chip_bg.xml',
   'vorta_osd_top.xml',
   'vorta_osd_bottom.xml'
 ]) {

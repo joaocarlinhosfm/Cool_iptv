@@ -1,7 +1,7 @@
 /**
- * Ponto de entrada VORTA — Liquid Obsidian Glass
- * - Entra automaticamente nos canais do último perfil usado
- * - Barra superior única adaptável consoante o ecrã ativo
+ * Ponto de entrada VORTA — Liquid Obsidian Glass (v1.7)
+ * - Entra automaticamente no ecrã principal "Início" do último perfil usado
+ * - Navegação unificada Início / Jogos / Canais (topo na TV, dock inferior no telemóvel)
  */
 
 import { getProfiles, openDatabase } from './core/db.js';
@@ -17,6 +17,9 @@ const viewEl = document.getElementById('app-view');
 const sidebarToggleBtn = document.getElementById('btn-sidebar-toggle');
 const headerDivider = document.getElementById('header-divider');
 const headerContext = document.getElementById('header-context');
+const headerNavPills = document.getElementById('header-nav-pills');
+const mobileBottomDock = document.getElementById('mobile-bottom-dock');
+const dockGamesDot = document.getElementById('dock-games-dot');
 const searchWrap = document.getElementById('header-search-wrap');
 const searchInput = document.getElementById('ws-search');
 const btnEpgSync = document.getElementById('btn-epg-sync');
@@ -138,6 +141,17 @@ sidebarToggleBtn.addEventListener('click', () => workspaceHandlers?.onToggleSide
 btnEpgSync.addEventListener('click', () => workspaceHandlers?.onSyncEpg?.());
 btnSettings.addEventListener('click', () => workspaceHandlers?.onOpenSettings?.());
 
+// Navegação unificada Início / Jogos / Canais (topo + dock móvel)
+function handleNavClick(event) {
+  const btn = event.target.closest('[data-nav-tab]');
+  if (!btn) return;
+  const tab = btn.dataset.navTab;
+  if (searchInput.value) searchInput.value = '';
+  workspaceHandlers?.onSelectTab?.(tab);
+}
+headerNavPills.addEventListener('click', handleNavClick);
+mobileBottomDock.addEventListener('click', handleNavClick);
+
 searchInput.addEventListener('input', () => {
   clearTimeout(searchDebounce);
   searchDebounce = setTimeout(() => {
@@ -167,6 +181,21 @@ const appContext = {
     headerContext.textContent = label || '';
   },
 
+  setActiveNavTab: (tab) => {
+    headerNavPills.querySelectorAll('[data-nav-tab]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.navTab === tab);
+    });
+    mobileBottomDock.querySelectorAll('[data-nav-tab]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.navTab === tab);
+    });
+    // Mostrar botão de categorias (☰) apenas quando o separador Canais está ativo
+    sidebarToggleBtn.classList.toggle('hidden', tab !== 'channels');
+  },
+
+  setLiveGamesIndicator: (hasLive) => {
+    dockGamesDot.classList.toggle('hidden', !hasLive);
+  },
+
   setEpgActive: (active) => {
     btnEpgSync.classList.toggle('is-active', Boolean(active));
   },
@@ -187,7 +216,9 @@ const appContext = {
   bindWorkspaceHeader: (handlers) => {
     workspaceHandlers = handlers;
     searchInput.value = '';
-    sidebarToggleBtn.classList.remove('hidden');
+    headerNavPills.classList.remove('hidden');
+    mobileBottomDock.classList.remove('hidden');
+    document.body.classList.add('has-bottom-dock');
     searchWrap.classList.remove('hidden');
     btnEpgSync.classList.remove('hidden');
     btnSettings.classList.remove('hidden');
@@ -195,11 +226,16 @@ const appContext = {
     btnBackTv.classList.add('hidden');
     btnOpenAddSource.classList.add('hidden');
     appContext.setEpgActive(handlers.epgActive);
+    appContext.setActiveNavTab(handlers.initialTab || 'home');
   },
 
   unbindWorkspaceHeader: () => {
     workspaceHandlers = null;
     sidebarToggleBtn.classList.add('hidden');
+    headerNavPills.classList.add('hidden');
+    mobileBottomDock.classList.add('hidden');
+    document.body.classList.remove('has-bottom-dock');
+    dockGamesDot.classList.add('hidden');
     searchWrap.classList.add('hidden');
     btnEpgSync.classList.add('hidden');
     btnSettings.classList.add('hidden');
@@ -278,6 +314,12 @@ async function bootstrap() {
 
       if (viewController?.isSidebarOpenMobile && viewController.isSidebarOpenMobile()) {
         viewController.closeSidebar();
+        return;
+      }
+
+      // Se estiver em Jogos ou Canais, Voltar regressa primeiro ao Início
+      if (viewController?.getActiveTab && viewController.getActiveTab() !== 'home') {
+        viewController.selectTab('home');
         return;
       }
 

@@ -1,9 +1,9 @@
 /**
- * Área de Canais & Hub de Jogos VORTA — Liquid Obsidian Glass
- * - Sincronização EPG automática e silenciosa em background (quando vazio ou > 6h)
- * - Indexação silenciosa global de canais Xtream para o botão "Ver Jogo" funcionar de imediato
- * - Secção "Jogos" no topo da barra lateral + faixa compacta "Os Teus Jogos" em dias de jogo
- * - Lista compacta no telemóvel (< 860px) e Grelha de cartões na TV (>= 860px)
+ * Workspace Unificado VORTA (v1.7 — Liquid Obsidian Glass)
+ * 3 separadores principais:
+ *  - Início: Hero dinâmico + Continuar a Ver + Jogos Hoje + Favoritos + Categorias Rápidas
+ *  - Jogos: Hub completo de jogos oficiais ESPN + ligação automática aos canais IPTV
+ *  - Canais: Barra lateral recolhível + lista compacta (telemóvel) / grelha virtualizada (TV)
  */
 
 import {
@@ -22,11 +22,11 @@ import { loadXtreamLiveChannels, syncAllXtreamLiveChannels } from '../../provide
 import { getEpgNowNext, shouldAutoSyncEpg, syncProfileEpg } from '../../providers/epg-importer.js';
 import { buildMatchesFromEspn, getRequiredEspnSlugs, getSportsPrefs } from '../../providers/sports-matcher.js';
 import { didLastScheduleFetchFail, fetchEspnSchedule, getCachedEspnSchedule } from '../../providers/sports-artwork.js';
-import { renderMatchesSection, renderMatchesStrip } from './matches.js';
+import { renderHomeView } from './home.js';
+import { renderMatchesSection } from './matches.js';
 import { VirtualChannelView } from '../virtual-channels.js';
 import { focusManager } from '../../core/focus.js';
 
-const BALL_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="12 7.5 15.8 10.3 14.3 14.8 9.7 14.8 8.2 10.3 12 7.5"/></svg>`;
 const STAR_SVG = `<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><polygon points="12 2.8 14.9 8.7 21.4 9.6 16.7 14.2 17.8 20.6 12 17.5 6.2 20.6 7.3 14.2 2.6 9.6 9.1 8.7 12 2.8"/></svg>`;
 const STAR_OUTLINE_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><polygon points="12 2.8 14.9 8.7 21.4 9.6 16.7 14.2 17.8 20.6 12 17.5 6.2 20.6 7.3 14.2 2.6 9.6 9.1 8.7 12 2.8"/></svg>`;
 const CLOCK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>`;
@@ -55,51 +55,70 @@ function setLastCatKey(profileId, key) {
 
 export async function renderWorkspaceView(container, profile, ctx) {
   let activeProfile = profile;
+  let activeTab = 'home'; // 'home' | 'games' | 'channels'
+  let tabBeforeSearch = 'home';
+  let isSearching = false;
+
+  let allCategories = [];
   let activeCategoryKey = null;
   let activeCategoryObj = null;
+  let channelsLoadedOnce = false;
+
   let currentChannels = [];
   let allProfileChannels = [];
   let channelsCacheDirty = true;
+
+  let recentChannels = [];
+  let favoriteChannels = [];
+  let favoritesSet = new Set();
+
   let matchedGames = [];
   let matchesFilter = 'all';
   let playingChannelId = null;
-  let favoritesSet = new Set();
   let epgMap = new Map();
   let epgLoadedFromDb = false;
   let activeCatBtnEl = null;
+
   let sidebarCollapsed = window.innerWidth < 860;
   let isBackgroundSyncing = false;
   let destroyed = false;
   let vview = null;
 
-  container.innerHTML = `
-    <div id="tv-workspace" class="tv-workspace ${sidebarCollapsed ? 'sidebar-collapsed' : ''}">
-      <div id="sidebar-backdrop" class="sidebar-backdrop ${sidebarCollapsed ? 'hidden' : ''}"></div>
+  let gamesLoadToken = 0;
+  let isLoadingGames = false;
+  let latestEspnEvents = [];
 
-      <aside id="tv-sidebar" class="tv-sidebar" data-focus-zone="categories" aria-label="Categorias">
+  container.innerHTML = `
+    <div id="tv-workspace" class="tv-workspace workspace-full-width ${sidebarCollapsed ? 'sidebar-collapsed' : ''}">
+      <div id="sidebar-backdrop" class="sidebar-backdrop hidden"></div>
+
+      <aside id="tv-sidebar" class="tv-sidebar hidden" data-focus-zone="categories" aria-label="Categorias">
         <div id="ws-cat-list" class="tv-sidebar-list"></div>
       </aside>
 
       <section class="tv-stage" data-focus-zone="channels">
-        <div id="ws-matches-strip" class="matches-strip hidden"></div>
+        <div id="ws-home-panel" class="home-panel"></div>
         <div id="ws-matches-panel" class="matches-panel hidden"></div>
-        <div id="ws-vview-viewport" class="vview-viewport"></div>
+        <div id="ws-vview-viewport" class="vview-viewport hidden"></div>
       </section>
     </div>
   `;
 
   const workspaceEl = container.querySelector('#tv-workspace');
   const backdropEl = container.querySelector('#sidebar-backdrop');
+  const sidebarEl = container.querySelector('#tv-sidebar');
   const catListEl = container.querySelector('#ws-cat-list');
-  const matchesStripEl = container.querySelector('#ws-matches-strip');
+  const homePanelEl = container.querySelector('#ws-home-panel');
   const matchesPanelEl = container.querySelector('#ws-matches-panel');
   const viewportEl = container.querySelector('#ws-vview-viewport');
 
   function setSidebarCollapsed(collapsed) {
     sidebarCollapsed = collapsed;
     workspaceEl.classList.toggle('sidebar-collapsed', collapsed);
-    backdropEl.classList.toggle('hidden', collapsed || window.innerWidth >= 860);
-    setTimeout(() => vview?.recomputeLayout(true), 240);
+    backdropEl.classList.toggle('hidden', activeTab !== 'channels' || collapsed || window.innerWidth >= 860);
+    if (activeTab === 'channels') {
+      setTimeout(() => vview?.recomputeLayout(true), 240);
+    }
   }
 
   backdropEl.addEventListener('click', () => setSidebarCollapsed(true));
@@ -112,6 +131,18 @@ export async function renderWorkspaceView(container, profile, ctx) {
     return allProfileChannels;
   }
 
+  async function refreshUserLists() {
+    const [favsSet, favList, recList] = await Promise.all([
+      getFavoritesSet(activeProfile.id),
+      getFavoriteChannels(activeProfile.id),
+      getRecentChannels(activeProfile.id, 30)
+    ]);
+    if (destroyed) return;
+    favoritesSet = favsSet;
+    favoriteChannels = favList;
+    recentChannels = recList;
+  }
+
   function collectAllowedTvgKeys() {
     if (!allProfileChannels || allProfileChannels.length === 0) return null;
     const set = new Set();
@@ -122,6 +153,11 @@ export async function renderWorkspaceView(container, profile, ctx) {
     return set.size > 0 ? Array.from(set) : null;
   }
 
+  function buildEpg(channel) {
+    const shift = activeProfile.preferences?.epgShiftHours || 0;
+    return getEpgNowNext(epgMap, channel.tvgKey, shift);
+  }
+
   function patchChannelElement(btn, ch) {
     const isFav = favoritesSet.has(ch.id);
     const isPlaying = ch.id === playingChannelId;
@@ -130,9 +166,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
     btn.classList.toggle('is-playing', isPlaying);
 
     const liveDot = btn.querySelector('.live-dot');
-    if (liveDot) {
-      liveDot.classList.toggle('hidden', !isPlaying);
-    }
+    if (liveDot) liveDot.classList.toggle('hidden', !isPlaying);
 
     const favEl = btn.querySelector('[data-fav-btn="true"]');
     if (favEl) {
@@ -167,83 +201,60 @@ export async function renderWorkspaceView(container, profile, ctx) {
     }
   }
 
-  function buildEpg(channel) {
-    const shift = activeProfile.preferences?.epgShiftHours || 0;
-    return getEpgNowNext(epgMap, channel.tvgKey, shift);
+  function paintHome() {
+    if (destroyed || activeTab !== 'home') return;
+    renderHomeView(homePanelEl, {
+      matches: matchedGames,
+      recentChannels,
+      favoriteChannels,
+      categories: allCategories,
+      epgMap,
+      profile: activeProfile,
+      playingChannelId,
+      onWatchChannel: (ch, list) => openChannelDirect(ch, list),
+      onOpenTab: (tab) => selectTab(tab),
+      onOpenCategory: async (cat) => {
+        await selectTab('channels');
+        await openCategory(cat);
+      },
+      onOpenSpecial: async (specialKey) => {
+        await selectTab('channels');
+        await openSpecialCategory(specialKey);
+      },
+      onOpenSportsPrefs: openSportsPrefsModal
+    });
   }
 
-  function openChannelDirect(channel, playlist = null) {
-    if (!channel) return;
-    const list = playlist && playlist.length > 0 ? playlist : [channel];
-    const startIdx = Math.max(0, list.findIndex((c) => c.id === channel.id));
-
-    ctx.player.open({
+  function paintMatchesView() {
+    if (destroyed || activeTab !== 'games') return;
+    renderMatchesSection(matchesPanelEl, {
+      matches: matchedGames,
       profile: activeProfile,
-      playlist: list,
-      startIndex: startIdx,
-      favoritesSet,
-      epgMap,
-      onStateChange: (ev) => {
-        if (ev.type === 'playing') {
-          playingChannelId = ev.channel?.id || null;
-          vview?.updateVisible(patchChannelElement);
-        } else if (ev.type === 'favorite') {
-          if (ev.isFav) favoritesSet.add(ev.channelId);
-          else favoritesSet.delete(ev.channelId);
-          vview?.updateVisible(patchChannelElement);
-          recomputeMatches();
-        }
+      isLoadingGames,
+      fetchFailed: didLastScheduleFetchFail(),
+      filter: matchesFilter,
+      onFilterChange: (nextFilter) => {
+        matchesFilter = nextFilter;
+        paintMatchesView();
+      },
+      onWatchChannel: (ch, sources) => openChannelDirect(ch, sources),
+      onOpenPrefs: openSportsPrefsModal,
+      onRefreshGames: async () => {
+        await recomputeMatches({ forceScoreboard: true });
+        ctx.toast('Jogos e resultados atualizados');
       }
     });
   }
-
-  function openSportsPrefsModal() {
-    const currentPrefs = getSportsPrefs(activeProfile);
-    ctx.openSportsPrefs(currentPrefs, async (newSportsPrefs) => {
-      activeProfile = {
-        ...activeProfile,
-        preferences: {
-          ...(activeProfile.preferences || {}),
-          sports: newSportsPrefs
-        }
-      };
-      await saveProfile(activeProfile);
-      await recomputeMatches({ forceScoreboard: true });
-      ctx.toast('Preferências de futebol guardadas');
-    });
-  }
-
-  let gamesLoadToken = 0;
-  let isLoadingGames = false;
-  let latestEspnEvents = [];
 
   function paintMatchesSurfaces() {
     if (destroyed) return;
-    const gamesCountBadge = catListEl.querySelector('#sidebar-games-badge');
-    if (gamesCountBadge) {
-      const liveNow = matchedGames.filter((g) => g.isNow || g.artwork?.liveScore?.state === 'in').length;
-      const upcoming = matchedGames.filter((g) => !g.isFinished).length;
-      if (liveNow > 0) {
-        gamesCountBadge.textContent = String(liveNow);
-        gamesCountBadge.classList.remove('hidden');
-        gamesCountBadge.classList.add('is-live');
-      } else if (upcoming > 0) {
-        gamesCountBadge.textContent = String(upcoming);
-        gamesCountBadge.classList.remove('hidden', 'is-live');
-      } else {
-        gamesCountBadge.classList.add('hidden');
-      }
-    }
+    const hasLive = matchedGames.some((g) => g.isNow || g.artwork?.liveScore?.state === 'in');
+    ctx.setLiveGamesIndicator(hasLive);
 
-    if (activeCategoryKey === '__games__') {
-      matchesStripEl.classList.add('hidden');
+    if (activeTab === 'home') {
+      paintHome();
+    } else if (activeTab === 'games') {
       paintMatchesView();
-    } else {
-      renderMatchesStrip(matchesStripEl, matchedGames, {
-        onWatchChannel: (ch, sources) => openChannelDirect(ch, sources),
-        onOpenAllMatches: () => openSpecialCategory('__games__'),
-        onOpenPrefs: openSportsPrefsModal
-      });
     }
   }
 
@@ -267,7 +278,6 @@ export async function renderWorkspaceView(container, profile, ctx) {
     const sportsPrefs = getSportsPrefs(activeProfile);
     const slugs = getRequiredEspnSlugs(sportsPrefs);
 
-    // 1. Mostrar imediatamente a última agenda ESPN em cache (zero espera)
     if (latestEspnEvents.length === 0) {
       latestEspnEvents = await getCachedEspnSchedule();
     }
@@ -275,10 +285,9 @@ export async function renderWorkspaceView(container, profile, ctx) {
       rebuildMatchesSync();
     }
 
-    // 2. Atualizar calendário oficial + placares ao vivo da ESPN
     if (slugs.length > 0) {
       isLoadingGames = true;
-      if (activeCategoryKey === '__games__' && matchedGames.length === 0) {
+      if (activeTab === 'games' && matchedGames.length === 0) {
         paintMatchesView();
       }
       try {
@@ -308,27 +317,61 @@ export async function renderWorkspaceView(container, profile, ctx) {
     }
   }
 
-  function paintMatchesView() {
-    renderMatchesSection(matchesPanelEl, {
-      matches: matchedGames,
+  function openChannelDirect(channel, playlist = null) {
+    if (!channel) return;
+    const list = playlist && playlist.length > 0 ? playlist : [channel];
+    const startIdx = Math.max(0, list.findIndex((c) => c.id === channel.id));
+
+    const liveMatchesNow = (matchedGames || []).filter(
+      (m) => !m.isFinished && (m.isNow || m.artwork?.liveScore?.state === 'in') && m.sources && m.sources.length > 0
+    );
+
+    ctx.player.open({
       profile: activeProfile,
-      isLoadingGames,
-      fetchFailed: didLastScheduleFetchFail(),
-      filter: matchesFilter,
-      onFilterChange: (nextFilter) => {
-        matchesFilter = nextFilter;
-        paintMatchesView();
-      },
-      onWatchChannel: (ch, sources) => openChannelDirect(ch, sources),
-      onOpenPrefs: openSportsPrefsModal,
-      onRefreshGames: async () => {
-        await recomputeMatches({ forceScoreboard: true });
-        ctx.toast('Jogos e resultados atualizados');
+      playlist: list,
+      startIndex: startIdx,
+      favoritesSet,
+      epgMap,
+      liveMatches: liveMatchesNow,
+      onStateChange: async (ev) => {
+        if (ev.type === 'playing') {
+          playingChannelId = ev.channel?.id || null;
+          vview?.updateVisible(patchChannelElement);
+          // Atualizar lista de recentes em memória imediatamente
+          if (ev.channel) {
+            recentChannels = [ev.channel, ...recentChannels.filter((c) => c.id !== ev.channel.id)].slice(0, 30);
+            if (activeTab === 'home') paintHome();
+          }
+        } else if (ev.type === 'favorite') {
+          await refreshUserLists();
+          vview?.updateVisible(patchChannelElement);
+          if (activeTab === 'home') paintHome();
+          rebuildMatchesSync();
+        } else if (ev.type === 'closed') {
+          await refreshUserLists();
+          if (activeTab === 'home') paintHome();
+        }
       }
     });
   }
 
-  // Event Delegation única no viewport (zero closures/listeners anexados durante o scroll)
+  function openSportsPrefsModal() {
+    const currentPrefs = getSportsPrefs(activeProfile);
+    ctx.openSportsPrefs(currentPrefs, async (newSportsPrefs) => {
+      activeProfile = {
+        ...activeProfile,
+        preferences: {
+          ...(activeProfile.preferences || {}),
+          sports: newSportsPrefs
+        }
+      };
+      await saveProfile(activeProfile);
+      await recomputeMatches({ forceScoreboard: true });
+      ctx.toast('Preferências de futebol guardadas');
+    });
+  }
+
+  // Event Delegation única para a lista/grelha de canais
   viewportEl.addEventListener('click', async (event) => {
     const rowEl = event.target.closest('[data-ch-index]');
     if (!rowEl) return;
@@ -341,6 +384,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
       const nextFav = await toggleFavorite(activeProfile.id, channel);
       if (nextFav) favoritesSet.add(channel.id);
       else favoritesSet.delete(channel.id);
+      favoriteChannels = await getFavoriteChannels(activeProfile.id);
       vview.updateVisible(patchChannelElement);
       ctx.toast(nextFav ? 'Adicionado aos favoritos' : 'Removido dos favoritos');
       return;
@@ -438,31 +482,27 @@ export async function renderWorkspaceView(container, profile, ctx) {
     }
   });
 
-  // Atualizar barras EPG e resultados em direto da ESPN a cada 60 segundos
+  // Atualização periódica de 60 s (EPG + placares ao vivo sem flicker)
   const epgTickInterval = setInterval(() => {
     const hasLiveGames = matchedGames.some((g) => g.isNow || g.artwork?.liveScore?.state === 'in');
-    if (epgMap && epgMap.size > 0 && activeCategoryKey !== '__games__') {
-      vview.updateVisible(patchChannelElement);
+    if (epgMap && epgMap.size > 0) {
+      if (activeTab === 'channels') vview.updateVisible(patchChannelElement);
+      else if (activeTab === 'home') paintHome();
     }
-    if (hasLiveGames || activeCategoryKey === '__games__') {
-      recomputeMatches({ forceScoreboard: true });
+    if (hasLiveGames || activeTab === 'games' || activeTab === 'home') {
+      recomputeMatches({ forceScoreboard: hasLiveGames });
     }
   }, 60000);
 
-  // Navegação D-Pad para Lista, Grelha e Barra Recolhível
+  // Navegação D-Pad para Lista, Grelha e Barra Recolhível em Canais
   const unregisterFocus = focusManager.registerHandler((event) => {
     if (ctx.player.isOpen || ctx.isModalOpen()) return false;
+    if (activeTab !== 'channels') return false;
+
     const active = document.activeElement;
 
     if (active && active.classList.contains('cat-btn') && event.key === 'ArrowRight') {
-      if (activeCategoryKey === '__games__') {
-        const firstBtn = matchesPanelEl.querySelector('[data-focusable="true"]');
-        if (firstBtn) {
-          event.preventDefault();
-          firstBtn.focus();
-          return true;
-        }
-      } else if (currentChannels.length > 0) {
+      if (currentChannels.length > 0) {
         event.preventDefault();
         vview.scrollToItemIndex(0, { focus: true });
         return true;
@@ -543,7 +583,6 @@ export async function renderWorkspaceView(container, profile, ctx) {
     if (isBackgroundSyncing) return;
     isBackgroundSyncing = true;
     ctx.setEpgSyncing(true);
-    if (activeCategoryKey === '__games__') paintMatchesView();
 
     try {
       await ensureAllChannelsLoaded();
@@ -559,7 +598,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
       activeProfile = res.profile;
       epgMap = await loadProfileEpgMap(activeProfile.id);
       ctx.setEpgActive(epgMap.size > 0);
-      vview.updateVisible(patchChannelElement);
+      if (activeTab === 'channels') vview.updateVisible(patchChannelElement);
       await recomputeMatches();
       if (!silent) {
         ctx.toast(`Guia EPG atualizado (${res.count.toLocaleString('pt-PT')} programas)`);
@@ -573,16 +612,10 @@ export async function renderWorkspaceView(container, profile, ctx) {
       if (!destroyed) {
         ctx.setEpgSyncing(false);
         if (!silent) ctx.setLoading(false);
-        if (activeCategoryKey === '__games__') paintMatchesView();
       }
     }
   }
 
-  /**
-   * Arranque automático invisível:
-   * 1) Indexa todos os canais Xtream em background (se ainda não indexados há 24h)
-   * 2) Sincroniza o guia EPG automaticamente em background (se vazio ou > 6h)
-   */
   async function runBackgroundBootstrap() {
     try {
       const needsXtreamIndex =
@@ -602,9 +635,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
       if (!destroyed && epgLoadedFromDb && shouldAutoSyncEpg(activeProfile, epgMap)) {
         await runEpgSync({ silent: true });
       }
-    } catch {
-      // Falhas em background são silenciosas para não interromper a visualização
-    }
+    } catch {}
   }
 
   function openSettings() {
@@ -612,7 +643,8 @@ export async function renderWorkspaceView(container, profile, ctx) {
       onSave: async (updated) => {
         activeProfile = updated;
         await saveProfile(activeProfile);
-        vview.updateVisible(patchChannelElement);
+        if (activeTab === 'channels') vview.updateVisible(patchChannelElement);
+        else if (activeTab === 'home') paintHome();
         await recomputeMatches();
         ctx.toast('Definições guardadas');
       },
@@ -624,64 +656,11 @@ export async function renderWorkspaceView(container, profile, ctx) {
     });
   }
 
-  ctx.bindWorkspaceHeader({
-    epgActive: epgMap.size > 0,
-    onToggleSidebar: () => {
-      setSidebarCollapsed(!sidebarCollapsed);
-      if (!sidebarCollapsed) {
-        const activeBtn = catListEl.querySelector('.cat-btn.active') || catListEl.querySelector('.cat-btn');
-        if (activeBtn) activeBtn.focus();
-      }
-    },
-    onSyncEpg: () => runEpgSync({ silent: false }),
-    onOpenSettings: openSettings,
-    onSearch: async (query) => {
-      const q = query.trim();
-      if (!q) {
-        if (activeCategoryKey === '__games__') await openSpecialCategory('__games__');
-        else if (activeCategoryKey === '__favs__') await openSpecialCategory('__favs__');
-        else if (activeCategoryKey === '__recent__') await openSpecialCategory('__recent__');
-        else if (activeCategoryObj) await openCategory(activeCategoryObj);
-        else setChannels([], activeProfile.name);
-        return;
-      }
-      showChannelsMode();
-      await ensureAllChannelsLoaded();
-      let found;
-      if (allProfileChannels.length > 0) {
-        const needle = q.toLowerCase();
-        found = [];
-        for (let i = 0; i < allProfileChannels.length && found.length < 300; i++) {
-          const ch = allProfileChannels[i];
-          if (ch.nameLower && ch.nameLower.includes(needle)) found.push(ch);
-        }
-      } else {
-        found = await searchChannels(activeProfile.id, q, 300);
-      }
-      setChannels(found, `"${q}"`);
-    }
-  });
-
-  function showChannelsMode() {
-    matchesPanelEl.classList.add('hidden');
-    viewportEl.classList.remove('hidden');
-    renderMatchesStrip(matchesStripEl, matchedGames, {
-      onWatchChannel: (ch, sources) => openChannelDirect(ch, sources),
-      onOpenAllMatches: () => openSpecialCategory('__games__'),
-      onOpenPrefs: openSportsPrefsModal
-    });
-  }
-
-  function showMatchesMode() {
-    matchesStripEl.classList.add('hidden');
-    viewportEl.classList.add('hidden');
-    matchesPanelEl.classList.remove('hidden');
-    paintMatchesView();
-  }
-
   function setChannels(channels, heading) {
     currentChannels = channels || [];
-    ctx.setHeaderContext(heading);
+    if (activeTab === 'channels') {
+      ctx.setHeaderContext(heading);
+    }
     vview.setItems(currentChannels, { resetScroll: true });
   }
 
@@ -708,20 +687,13 @@ export async function renderWorkspaceView(container, profile, ctx) {
     highlightCat(key);
     if (window.innerWidth < 860) setSidebarCollapsed(true);
 
-    if (key === '__games__') {
-      ctx.setHeaderContext('Jogos');
-      if (matchedGames.length === 0) isLoadingGames = true;
-      showMatchesMode();
-      await recomputeMatches();
-      return;
-    }
-
-    showChannelsMode();
     if (key === '__favs__') {
       const favs = await getFavoriteChannels(activeProfile.id);
+      favoriteChannels = favs;
       setChannels(favs, 'Favoritos');
     } else if (key === '__recent__') {
       const recents = await getRecentChannels(activeProfile.id, 50);
+      recentChannels = recents;
       setChannels(recents, 'Recentes');
     }
   }
@@ -731,12 +703,11 @@ export async function renderWorkspaceView(container, profile, ctx) {
     activeCategoryObj = category;
     setLastCatKey(activeProfile.id, category.id);
     highlightCat(category.id);
-    showChannelsMode();
     if (window.innerWidth < 860) setSidebarCollapsed(true);
 
     try {
       if (activeProfile.type === 'xtream') {
-        ctx.setHeaderContext(category.name);
+        if (activeTab === 'channels') ctx.setHeaderContext(category.name);
         const { channels, fromCache } = await loadXtreamLiveChannels(activeProfile, category);
         if (!fromCache && channels.length > 0) channelsCacheDirty = true;
         setChannels(channels, category.name);
@@ -750,14 +721,57 @@ export async function renderWorkspaceView(container, profile, ctx) {
     }
   }
 
-  async function loadCategories() {
-    const categories = await getCategories(activeProfile.id);
+  async function ensureChannelsTabInitialized() {
+    if (channelsLoadedOnce) {
+      vview.recomputeLayout(true);
+      return;
+    }
+    channelsLoadedOnce = true;
 
+    const savedCat = getLastCatKey(activeProfile.id);
+    if (savedCat === '__favs__') {
+      await openSpecialCategory('__favs__');
+    } else if (savedCat === '__recent__') {
+      await openSpecialCategory('__recent__');
+    } else {
+      const matched = allCategories.find((c) => c.id === savedCat) || allCategories[0];
+      if (matched) await openCategory(matched);
+      else setChannels([], activeProfile.name);
+    }
+  }
+
+  async function selectTab(tab) {
+    if (!['home', 'games', 'channels'].includes(tab)) return;
+    isSearching = false;
+    activeTab = tab;
+    ctx.setActiveNavTab(tab);
+
+    const isChannels = tab === 'channels';
+    workspaceEl.classList.toggle('workspace-full-width', !isChannels);
+    sidebarEl.classList.toggle('hidden', !isChannels);
+    backdropEl.classList.toggle('hidden', !isChannels || sidebarCollapsed || window.innerWidth >= 860);
+
+    homePanelEl.classList.toggle('hidden', tab !== 'home');
+    matchesPanelEl.classList.toggle('hidden', tab !== 'games');
+    viewportEl.classList.toggle('hidden', !isChannels);
+
+    if (tab === 'home') {
+      ctx.setHeaderContext('');
+      paintHome();
+      recomputeMatches();
+    } else if (tab === 'games') {
+      ctx.setHeaderContext('');
+      if (matchedGames.length === 0) isLoadingGames = true;
+      paintMatchesView();
+      await recomputeMatches();
+    } else {
+      ctx.setHeaderContext(activeCategoryObj?.name || (activeCategoryKey === '__favs__' ? 'Favoritos' : activeCategoryKey === '__recent__' ? 'Recentes' : 'Canais'));
+      await ensureChannelsTabInitialized();
+    }
+  }
+
+  function renderCategoriesSidebar() {
     const specialHtml = `
-      <button type="button" class="cat-btn" data-cat-key="__games__" data-focusable="true">
-        ${BALL_SVG}<span>Jogos</span>
-        <span id="sidebar-games-badge" class="cat-mini-badge hidden">0</span>
-      </button>
       <button type="button" class="cat-btn" data-cat-key="__favs__" data-focusable="true">
         ${STAR_OUTLINE_SVG}<span>Favoritos</span>
       </button>
@@ -767,7 +781,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
       <div class="cat-divider"></div>
     `;
 
-    const catsHtml = categories
+    const catsHtml = allCategories
       .map(
         (cat) => `
           <button type="button" class="cat-btn" data-cat-key="${escapeHtml(cat.id)}" data-focusable="true">
@@ -779,46 +793,104 @@ export async function renderWorkspaceView(container, profile, ctx) {
 
     catListEl.innerHTML = specialHtml + (catsHtml || '<div class="empty-state">Sem categorias</div>');
 
-    const catById = new Map(categories.map((c) => [c.id, c]));
+    const catById = new Map(allCategories.map((c) => [c.id, c]));
     catListEl.onclick = (event) => {
       const btn = event.target.closest('.cat-btn[data-cat-key]');
       if (!btn) return;
       const key = btn.dataset.catKey;
-      if (key === '__games__' || key === '__favs__' || key === '__recent__') {
+      if (key === '__favs__' || key === '__recent__') {
         openSpecialCategory(key);
         return;
       }
       const cat = catById.get(key);
       if (cat) openCategory(cat);
     };
+  }
 
-    const savedCat = getLastCatKey(activeProfile.id);
-    if (savedCat === '__games__') {
-      await openSpecialCategory('__games__');
-    } else if (savedCat === '__favs__') {
-      await openSpecialCategory('__favs__');
-    } else if (savedCat === '__recent__') {
-      await openSpecialCategory('__recent__');
-    } else {
-      const matched = categories.find((c) => c.id === savedCat) || categories[0];
-      if (matched) await openCategory(matched);
-      else setChannels([], activeProfile.name);
+  ctx.bindWorkspaceHeader({
+    initialTab: 'home',
+    epgActive: epgMap.size > 0,
+    onSelectTab: (tab) => selectTab(tab),
+    onToggleSidebar: () => {
+      setSidebarCollapsed(!sidebarCollapsed);
+      if (!sidebarCollapsed) {
+        const activeBtn = catListEl.querySelector('.cat-btn.active') || catListEl.querySelector('.cat-btn');
+        if (activeBtn) activeBtn.focus();
+      }
+    },
+    onSyncEpg: () => runEpgSync({ silent: false }),
+    onOpenSettings: openSettings,
+    onSearch: async (query) => {
+      const q = query.trim();
+      if (!q) {
+        if (isSearching) {
+          isSearching = false;
+          if (tabBeforeSearch !== 'channels') {
+            await selectTab(tabBeforeSearch);
+          } else if (activeCategoryKey === '__favs__') {
+            await openSpecialCategory('__favs__');
+          } else if (activeCategoryKey === '__recent__') {
+            await openSpecialCategory('__recent__');
+          } else if (activeCategoryObj) {
+            await openCategory(activeCategoryObj);
+          }
+        }
+        return;
+      }
+
+      if (!isSearching) {
+        tabBeforeSearch = activeTab;
+        isSearching = true;
+      }
+
+      if (activeTab !== 'channels') {
+        activeTab = 'channels';
+        ctx.setActiveNavTab('channels');
+        workspaceEl.classList.remove('workspace-full-width');
+        sidebarEl.classList.remove('hidden');
+        homePanelEl.classList.add('hidden');
+        matchesPanelEl.classList.add('hidden');
+        viewportEl.classList.remove('hidden');
+      }
+
+      await ensureAllChannelsLoaded();
+      let found;
+      if (allProfileChannels.length > 0) {
+        const needle = q.toLowerCase();
+        found = [];
+        for (let i = 0; i < allProfileChannels.length && found.length < 300; i++) {
+          const ch = allProfileChannels[i];
+          if (ch.nameLower && ch.nameLower.includes(needle)) found.push(ch);
+        }
+      } else {
+        found = await searchChannels(activeProfile.id, q, 300);
+      }
+      setChannels(found, `"${q}"`);
     }
-  }
+  });
 
-  // Arranque rápido não-bloqueante: favoritos + categorias em paralelo (sem esperar pelo EPG)
-  const [loadedFavs] = await Promise.all([
-    getFavoritesSet(activeProfile.id),
-    loadCategories()
+  // Arranque rápido não-bloqueante: categorias + recentes + favoritos em paralelo (sem esperar pelo EPG)
+  const [loadedCats] = await Promise.all([
+    getCategories(activeProfile.id),
+    refreshUserLists()
   ]);
-  if (destroyed) return { isSidebarOpenMobile: () => false, closeSidebar: () => {}, cleanup: () => {} };
-
-  favoritesSet = loadedFavs;
-  vview.updateVisible(patchChannelElement);
-
-  if (activeCategoryKey !== '__games__') {
-    recomputeMatches();
+  if (destroyed) {
+    return {
+      getActiveTab: () => 'home',
+      selectTab: () => {},
+      isSidebarOpenMobile: () => false,
+      closeSidebar: () => {},
+      cleanup: () => {}
+    };
   }
+
+  allCategories = loadedCats;
+  renderCategoriesSidebar();
+
+  // Abrir imediatamente no ecrã principal "Início"
+  ctx.setHeaderContext('');
+  paintHome();
+  recomputeMatches();
 
   // Carregar EPG do IndexedDB em segundo plano (descarta expirados) e só depois verificar auto-sync
   (async () => {
@@ -828,7 +900,8 @@ export async function renderWorkspaceView(container, profile, ctx) {
       epgMap = loadedEpg;
       epgLoadedFromDb = true;
       ctx.setEpgActive(epgMap.size > 0);
-      vview.updateVisible(patchChannelElement);
+      if (activeTab === 'channels') vview.updateVisible(patchChannelElement);
+      else if (activeTab === 'home') paintHome();
       if (latestEspnEvents.length > 0) {
         rebuildMatchesSync();
       }
@@ -839,13 +912,16 @@ export async function renderWorkspaceView(container, profile, ctx) {
   })();
 
   return {
-    isSidebarOpenMobile: () => window.innerWidth < 860 && !sidebarCollapsed,
+    getActiveTab: () => activeTab,
+    selectTab,
+    isSidebarOpenMobile: () => activeTab === 'channels' && window.innerWidth < 860 && !sidebarCollapsed,
     closeSidebar: () => setSidebarCollapsed(true),
     cleanup: () => {
       destroyed = true;
       clearInterval(epgTickInterval);
       unregisterFocus();
       ctx.setEpgSyncing(false);
+      ctx.setLiveGamesIndicator(false);
       ctx.unbindWorkspaceHeader();
       if (vview) vview.destroy();
     }

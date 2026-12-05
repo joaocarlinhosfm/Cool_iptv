@@ -25,6 +25,7 @@ public class NativePlayerPlugin extends Plugin {
     @PluginMethod
     public void play(PluginCall call) {
         JSArray playlist = call.getArray("playlist");
+        JSArray liveMatches = call.getArray("liveMatches");
         int startIndex = call.getInt("startIndex", 0);
         boolean isXtream = Boolean.TRUE.equals(call.getBoolean("isXtream", false));
         String liveFormat = call.getString("liveFormat", "m3u8");
@@ -35,6 +36,7 @@ public class NativePlayerPlugin extends Plugin {
         }
 
         PlayerSession.playlist = playlist;
+        PlayerSession.liveMatches = liveMatches != null ? liveMatches : new JSONArray();
         PlayerSession.startIndex = startIndex;
         PlayerSession.isXtream = isXtream;
         PlayerSession.liveFormat = liveFormat;
@@ -50,6 +52,7 @@ public class NativePlayerPlugin extends Plugin {
         Intent data = result.getData();
         if (data != null) {
             ret.put("lastIndex", data.getIntExtra("lastIndex", 0));
+            ret.put("lastChannelId", data.getStringExtra("lastChannelId"));
             ret.put("liveFormat", data.getStringExtra("liveFormat"));
             String favJson = data.getStringExtra("favoriteChanges");
             try {

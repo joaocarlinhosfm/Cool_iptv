@@ -1,8 +1,8 @@
 {
   "name": "vorta-tv",
-  "version": "1.6.2",
+  "version": "1.8.0",
   "private": true,
-  "description": "VORTA - TV em Direto (arranque nao-bloqueante, IndexedDB nos Workers, Event Delegation, Diff Jogos, Media3 + FFmpeg)",
+  "description": "VORTA - TV em Direto com PiP, Gestos Brilho/Volume, Ultimo Canal, Zapping entre Jogos a Dar e Media3 + FFmpeg",
   "scripts": {
     "android:prepare": "npx cap add android && npx cap sync android && node scripts/patch-android.js",
     "cap:sync": "npx cap sync android && node scripts/patch-android.js"

@@ -32,8 +32,15 @@
         <span id="header-context" class="header-context hidden"></span>
       </div>
 
+      <!-- Navegação principal em vidro (TV / Ecrã largo) -->
+      <nav id="header-nav-pills" class="header-nav-pills hidden" aria-label="Navegação principal">
+        <button type="button" class="nav-pill-btn active" data-nav-tab="home" data-focusable="true">Início</button>
+        <button type="button" class="nav-pill-btn" data-nav-tab="games" data-focusable="true">Jogos</button>
+        <button type="button" class="nav-pill-btn" data-nav-tab="channels" data-focusable="true">Canais</button>
+      </nav>
+
       <div id="header-actions" class="header-right">
-        <!-- Pesquisa em vidro líquido (visível apenas nos canais) -->
+        <!-- Pesquisa em vidro líquido -->
         <div id="header-search-wrap" class="glass-search hidden">
           <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
             <circle cx="11" cy="11" r="6.5"/><line x1="16" y1="16" x2="20.5" y2="20.5"/>
@@ -63,7 +70,7 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="15 18 9 12 15 6"/>
           </svg>
-          <span>TV</span>
+          <span>Voltar</span>
         </button>
 
         <button id="btn-open-add-source" class="pill-primary-btn hidden" type="button" data-focusable="true">
@@ -76,6 +83,29 @@
     </header>
 
     <main id="app-view" class="main-content"></main>
+
+    <!-- Dock inferior flutuante em vidro para telemóvel (< 860px) -->
+    <nav id="mobile-bottom-dock" class="mobile-bottom-dock hidden" aria-label="Navegação rápida">
+      <button type="button" class="dock-tab-btn active" data-nav-tab="home">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4.5v-6h3v6H18a1 1 0 0 0 1-1V9.5"/>
+        </svg>
+        <span>Início</span>
+      </button>
+      <button type="button" class="dock-tab-btn" data-nav-tab="games">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9"/><polygon points="12 7.5 15.8 10.3 14.3 14.8 9.7 14.8 8.2 10.3 12 7.5"/>
+        </svg>
+        <span>Jogos</span>
+        <span id="dock-games-dot" class="dock-live-dot hidden"></span>
+      </button>
+      <button type="button" class="dock-tab-btn" data-nav-tab="channels">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2.5" y="5" width="19" height="13" rx="2.5"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="18" x2="12" y2="21"/>
+        </svg>
+        <span>Canais</span>
+      </button>
+    </nav>
   </div>
 
   <!-- Fallback Web Player (usado apenas no browser; no Android APK corre Media3 + FFmpeg) -->
@@ -212,7 +242,6 @@
       </div>
     </div>
   </div>
-
 
   <!-- Modal O Meu Futebol (Equipas e Ligas preferidas) -->
   <div id="sports-modal" class="modal-scrim hidden" role="dialog" aria-modal="true">

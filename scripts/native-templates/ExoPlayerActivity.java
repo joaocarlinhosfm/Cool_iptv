@@ -1,20 +1,28 @@
 package com.vorta.tv;
 
 import android.app.AlertDialog;
+import android.app.PictureInPictureParams;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.graphics.Color;
-import android.util.DisplayMetrics;
+import android.media.AudioManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
+import android.util.DisplayMetrics;
+import android.util.Rational;
 import android.view.KeyEvent;
+import android.view.LayoutInflater;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.WindowManager;
-import android.view.LayoutInflater;
 import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -71,8 +79,19 @@ public class ExoPlayerActivity extends AppCompatActivity {
     };
     private static final String[] RESIZE_LABELS = new String[]{"Original", "Preencher", "Esticar"};
 
+    private static final int GESTURE_NONE = 0;
+    private static final int GESTURE_BRIGHTNESS = 1;
+    private static final int GESTURE_VOLUME = 2;
+
     private ExoPlayer player;
     private PlayerView playerView;
+
+    private LinearLayout diagBox;
+    private TextView txtDiag;
+
+    private LinearLayout gesturePill;
+    private TextView txtGestureLabel;
+    private ProgressBar gestureProgress;
 
     private LinearLayout statusBox;
     private ProgressBar spinner;
@@ -87,6 +106,8 @@ public class ExoPlayerActivity extends AppCompatActivity {
     private TextView txtTitle;
     private View txtLivePill;
     private TextView txtSubtitle;
+    private Button btnLiveGames;
+    private Button btnPip;
     private Button btnFav;
     private View tapZone;
 
@@ -98,6 +119,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
     private Button btnPrev;
     private Button btnPlayPause;
     private Button btnNext;
+    private Button btnLast;
     private Button btnList;
     private Button btnOptions;
 
@@ -107,17 +129,31 @@ public class ExoPlayerActivity extends AppCompatActivity {
     private BaseAdapter drawerAdapter = null;
 
     private JSONArray playlist = new JSONArray();
+    private JSONArray liveMatches = new JSONArray();
     private int currentIndex = 0;
+    private int previousIndex = -1;
+    private boolean hasPlayedOnce = false;
     private boolean isXtream = false;
     private String liveFormat = "m3u8";
     private String currentUrl = "";
     private int aspectIdx = 0;
     private boolean isLandscapeLocked = false;
     private boolean isTvDevice = false;
+    private boolean supportsPip = false;
     private boolean hasFfmpegDecoder = false;
     private boolean wasPlayingBeforePause = false;
+    private boolean diagVisible = false;
     private HlsMediaSource.Factory hlsMediaSourceFactory;
     private DefaultMediaSourceFactory defaultMediaSourceFactory;
+
+    private AudioManager audioManager;
+    private int touchSlop = 24;
+    private float touchDownX = 0f;
+    private float touchDownY = 0f;
+    private int gestureMode = GESTURE_NONE;
+    private float initialBrightness = 0.5f;
+    private int initialVolume = 0;
+    private int maxVolume = 15;
 
     private int playToken = 0;
     private int reconnectAttempt = 0;
@@ -132,6 +168,22 @@ public class ExoPlayerActivity extends AppCompatActivity {
         }
     };
 
+    private final Runnable gestureHideRunnable = () -> {
+        if (gesturePill != null) {
+            gesturePill.setVisibility(View.GONE);
+        }
+    };
+
+    private final Runnable diagRefreshRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (diagVisible && !isInPipModeSafe()) {
+                updateDiagnosticsHud();
+                handler.postDelayed(this, 2000L);
+            }
+        }
+    };
+
     private Runnable pendingZapRunnable = null;
     private Runnable pendingReconnectRunnable = null;
 
@@ -143,11 +195,21 @@ public class ExoPlayerActivity extends AppCompatActivity {
         applyImmersiveMode();
 
         playlist = PlayerSession.playlist != null ? PlayerSession.playlist : new JSONArray();
+        liveMatches = PlayerSession.liveMatches != null ? PlayerSession.liveMatches : new JSONArray();
         currentIndex = Math.max(0, Math.min(PlayerSession.startIndex, Math.max(0, playlist.length() - 1)));
         isXtream = PlayerSession.isXtream;
         liveFormat = PlayerSession.liveFormat != null ? PlayerSession.liveFormat : "m3u8";
         isTvDevice = getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK);
+        supportsPip = !isTvDevice
+            && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+            && getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE);
         hasFfmpegDecoder = detectFfmpegDecoder();
+
+        audioManager = (AudioManager) getSystemService(AUDIO_SERVICE);
+        if (audioManager != null) {
+            maxVolume = Math.max(1, audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+        }
+        touchSlop = Math.max(16, ViewConfiguration.get(this).getScaledTouchSlop());
 
         bindViews();
         initExoPlayer();
@@ -171,8 +233,19 @@ public class ExoPlayerActivity extends AppCompatActivity {
         }
     }
 
+    private boolean isInPipModeSafe() {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode();
+    }
+
     private void bindViews() {
         playerView = findViewById(R.id.exo_player_view);
+
+        diagBox = findViewById(R.id.exo_diag_box);
+        txtDiag = findViewById(R.id.txt_exo_diag);
+
+        gesturePill = findViewById(R.id.exo_gesture_pill);
+        txtGestureLabel = findViewById(R.id.txt_exo_gesture_label);
+        gestureProgress = findViewById(R.id.exo_gesture_progress);
 
         statusBox = findViewById(R.id.exo_status_box);
         spinner = findViewById(R.id.exo_spinner);
@@ -187,6 +260,8 @@ public class ExoPlayerActivity extends AppCompatActivity {
         txtTitle = findViewById(R.id.txt_exo_title);
         txtLivePill = findViewById(R.id.txt_exo_live_pill);
         txtSubtitle = findViewById(R.id.txt_exo_subtitle);
+        btnLiveGames = findViewById(R.id.btn_exo_live_games);
+        btnPip = findViewById(R.id.btn_exo_pip);
         btnFav = findViewById(R.id.btn_exo_fav);
         tapZone = findViewById(R.id.exo_tap_zone);
 
@@ -198,12 +273,26 @@ public class ExoPlayerActivity extends AppCompatActivity {
         btnPrev = findViewById(R.id.btn_exo_prev);
         btnPlayPause = findViewById(R.id.btn_exo_playpause);
         btnNext = findViewById(R.id.btn_exo_next);
+        btnLast = findViewById(R.id.btn_exo_last);
         btnList = findViewById(R.id.btn_exo_list);
         btnOptions = findViewById(R.id.btn_exo_options);
 
         drawer = findViewById(R.id.exo_drawer);
         btnDrawerClose = findViewById(R.id.btn_exo_drawer_close);
         drawerList = findViewById(R.id.exo_drawer_list);
+
+        btnPip.setVisibility(supportsPip ? View.VISIBLE : View.GONE);
+        updateLiveGamesButton();
+    }
+
+    private void updateLiveGamesButton() {
+        int count = liveMatches != null ? liveMatches.length() : 0;
+        if (count > 0) {
+            btnLiveGames.setText(count == 1 ? "● 1 Jogo" : ("● Jogos (" + count + ")"));
+            btnLiveGames.setVisibility(View.VISIBLE);
+        } else {
+            btnLiveGames.setVisibility(View.GONE);
+        }
     }
 
     private void initExoPlayer() {
@@ -264,15 +353,15 @@ public class ExoPlayerActivity extends AppCompatActivity {
             @Override
             public void onPlaybackStateChanged(int playbackState) {
                 if (playbackState == Player.STATE_BUFFERING) {
-                    showLoading("A carregar buffer...");
+                    if (!isInPipModeSafe()) showLoading("A carregar buffer...");
                 } else if (playbackState == Player.STATE_READY) {
                     reconnectAttempt = 0;
                     hideStatus();
                     btnPlayPause.setText(player.isPlaying() ? "Pausa" : "Retomar");
-                    bumpOsdHide();
+                    if (!isInPipModeSafe()) bumpOsdHide();
                 } else if (playbackState == Player.STATE_ENDED) {
                     btnPlayPause.setText("Retomar");
-                    showOsd(false);
+                    if (!isInPipModeSafe()) showOsd(false);
                 }
             }
 
@@ -298,26 +387,142 @@ public class ExoPlayerActivity extends AppCompatActivity {
         });
     }
 
-    private void bindEvents() {
-        View.OnClickListener toggleOsdClick = v -> {
-            if (drawer.getVisibility() == View.VISIBLE) {
-                closeDrawer();
-                return;
-            }
-            if (osd.getVisibility() == View.VISIBLE) {
-                osd.setVisibility(View.GONE);
-                handler.removeCallbacks(osdHideRunnable);
-            } else {
-                showOsd(true);
-            }
-        };
+    private void toggleOsdVisibility() {
+        if (isInPipModeSafe()) return;
+        if (drawer.getVisibility() == View.VISIBLE) {
+            closeDrawer();
+            return;
+        }
+        if (osd.getVisibility() == View.VISIBLE) {
+            osd.setVisibility(View.GONE);
+            handler.removeCallbacks(osdHideRunnable);
+        } else {
+            showOsd(true);
+        }
+    }
 
-        playerView.setOnClickListener(toggleOsdClick);
-        tapZone.setOnClickListener(toggleOsdClick);
+    private float readCurrentBrightness() {
+        WindowManager.LayoutParams lp = getWindow().getAttributes();
+        if (lp.screenBrightness >= 0f && lp.screenBrightness <= 1f) {
+            return lp.screenBrightness;
+        }
+        try {
+            int sys = Settings.System.getInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, 128);
+            return Math.max(0.05f, Math.min(1f, sys / 255f));
+        } catch (Exception ignored) {
+            return 0.5f;
+        }
+    }
+
+    private void showGestureFeedback(String label, int percent) {
+        int clamped = Math.max(0, Math.min(100, percent));
+        txtGestureLabel.setText(label + "  " + clamped + "%");
+        gestureProgress.setProgress(clamped);
+        gesturePill.setVisibility(View.VISIBLE);
+        handler.removeCallbacks(gestureHideRunnable);
+    }
+
+    private void bindEvents() {
+        if (isTvDevice) {
+            View.OnClickListener toggleOsdClick = v -> toggleOsdVisibility();
+            playerView.setOnClickListener(toggleOsdClick);
+            tapZone.setOnClickListener(toggleOsdClick);
+        } else {
+            // Toque simples alterna OSD; deslizar vertical à esquerda ajusta Brilho, à direita ajusta Volume
+            View.OnTouchListener surfaceGestureListener = (v, event) -> {
+                if (isInPipModeSafe()) return false;
+                if (drawer.getVisibility() == View.VISIBLE) {
+                    if (event.getActionMasked() == MotionEvent.ACTION_UP) {
+                        closeDrawer();
+                    }
+                    return true;
+                }
+
+                int viewW = Math.max(1, v.getWidth());
+                int viewH = Math.max(1, v.getHeight());
+
+                switch (event.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        touchDownX = event.getX();
+                        touchDownY = event.getY();
+                        gestureMode = GESTURE_NONE;
+                        initialBrightness = readCurrentBrightness();
+                        if (audioManager != null) {
+                            maxVolume = Math.max(1, audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+                            initialVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC);
+                        }
+                        return true;
+
+                    case MotionEvent.ACTION_MOVE: {
+                        float dx = event.getX() - touchDownX;
+                        float dy = event.getY() - touchDownY;
+
+                        if (gestureMode == GESTURE_NONE) {
+                            // Ignorar margens extremas (gestos de sistema Android)
+                            float rawY = event.getRawY();
+                            DisplayMetrics dm = getResources().getDisplayMetrics();
+                            boolean inEdgeZone = rawY < dm.heightPixels * 0.08f || rawY > dm.heightPixels * 0.92f;
+                            if (!inEdgeZone && Math.abs(dy) > touchSlop && Math.abs(dy) > Math.abs(dx) * 1.25f) {
+                                if (touchDownX < viewW * 0.48f) {
+                                    gestureMode = GESTURE_BRIGHTNESS;
+                                } else if (touchDownX > viewW * 0.52f) {
+                                    gestureMode = GESTURE_VOLUME;
+                                }
+                            }
+                        }
+
+                        if (gestureMode == GESTURE_BRIGHTNESS) {
+                            float delta = -dy / (viewH * 0.65f);
+                            float nextB = Math.max(0.02f, Math.min(1.0f, initialBrightness + delta));
+                            WindowManager.LayoutParams lp = getWindow().getAttributes();
+                            lp.screenBrightness = nextB;
+                            getWindow().setAttributes(lp);
+                            showGestureFeedback("☀ Brilho", Math.round(nextB * 100f));
+                            return true;
+                        }
+
+                        if (gestureMode == GESTURE_VOLUME && audioManager != null) {
+                            float delta = -dy / (viewH * 0.65f);
+                            int nextVol = Math.max(0, Math.min(maxVolume, Math.round(initialVolume + delta * maxVolume)));
+                            audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, nextVol, 0);
+                            int pct = Math.round((nextVol * 100f) / maxVolume);
+                            showGestureFeedback(nextVol == 0 ? "🔇 Sem som" : "🔊 Volume", pct);
+                            return true;
+                        }
+                        return true;
+                    }
+
+                    case MotionEvent.ACTION_UP:
+                    case MotionEvent.ACTION_CANCEL:
+                        if (gestureMode != GESTURE_NONE) {
+                            gestureMode = GESTURE_NONE;
+                            handler.removeCallbacks(gestureHideRunnable);
+                            handler.postDelayed(gestureHideRunnable, 750L);
+                        } else if (event.getActionMasked() == MotionEvent.ACTION_UP) {
+                            float dx = Math.abs(event.getX() - touchDownX);
+                            float dy = Math.abs(event.getY() - touchDownY);
+                            if (dx < touchSlop && dy < touchSlop) {
+                                toggleOsdVisibility();
+                            }
+                        }
+                        return true;
+                }
+                return false;
+            };
+
+            playerView.setOnTouchListener(surfaceGestureListener);
+            tapZone.setOnTouchListener(surfaceGestureListener);
+        }
 
         btnClose.setOnClickListener(v -> finishWithResult());
         btnPrev.setOnClickListener(v -> zap(-1));
         btnNext.setOnClickListener(v -> zap(1));
+        btnLast.setOnClickListener(v -> switchToPreviousChannel());
+        btnPip.setOnClickListener(v -> enterPipMode());
+        btnLiveGames.setOnClickListener(v -> {
+            handler.removeCallbacks(osdHideRunnable);
+            openLiveGamesDialog();
+        });
 
         btnPlayPause.setOnClickListener(v -> {
             if (player == null) return;
@@ -348,12 +553,209 @@ public class ExoPlayerActivity extends AppCompatActivity {
         btnRetry.setOnClickListener(v -> playAtIndex(currentIndex));
     }
 
+    private void enterPipMode() {
+        if (!supportsPip || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+        try {
+            osd.setVisibility(View.GONE);
+            drawer.setVisibility(View.GONE);
+            gesturePill.setVisibility(View.GONE);
+            diagBox.setVisibility(View.GONE);
+            handler.removeCallbacks(osdHideRunnable);
+            handler.removeCallbacks(diagRefreshRunnable);
+
+            Rational aspect = new Rational(16, 9);
+            if (player != null) {
+                VideoSize vs = player.getVideoSize();
+                if (vs.width > 0 && vs.height > 0) {
+                    float ratio = (float) vs.width / (float) vs.height;
+                    if (ratio >= 0.45f && ratio <= 2.35f) {
+                        aspect = new Rational(vs.width, vs.height);
+                    }
+                }
+            }
+            PictureInPictureParams params = new PictureInPictureParams.Builder()
+                .setAspectRatio(aspect)
+                .build();
+            enterPictureInPictureMode(params);
+        } catch (Exception e) {
+            Toast.makeText(this, "PiP indisponível neste dispositivo.", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        if (supportsPip && player != null && player.isPlaying() && !isFinishing() && !isInPipModeSafe()) {
+            enterPipMode();
+        }
+    }
+
+    @Override
+    public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode, @NonNull Configuration newConfig) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
+        if (isInPictureInPictureMode) {
+            osd.setVisibility(View.GONE);
+            drawer.setVisibility(View.GONE);
+            gesturePill.setVisibility(View.GONE);
+            diagBox.setVisibility(View.GONE);
+            statusBox.setVisibility(View.GONE);
+            handler.removeCallbacks(osdHideRunnable);
+            handler.removeCallbacks(diagRefreshRunnable);
+        } else {
+            applyImmersiveMode();
+            if (diagVisible) {
+                diagBox.setVisibility(View.VISIBLE);
+                handler.post(diagRefreshRunnable);
+            }
+        }
+    }
+
+    private void switchToPreviousChannel() {
+        if (previousIndex >= 0 && previousIndex < playlist.length() && previousIndex != currentIndex) {
+            playAtIndex(previousIndex);
+        } else {
+            Toast.makeText(this, "Sem canal anterior nesta sessão.", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void openLiveGamesDialog() {
+        if (liveMatches == null || liveMatches.length() == 0) {
+            Toast.makeText(this, "Sem outros jogos a decorrer agora.", Toast.LENGTH_SHORT).show();
+            bumpOsdHide();
+            return;
+        }
+
+        JSONObject curItem = getCurrentItem();
+        String curId = curItem != null ? curItem.optString("id", "") : "";
+
+        final int count = liveMatches.length();
+        final String[] labels = new String[count];
+        for (int i = 0; i < count; i++) {
+            JSONObject gm = liveMatches.optJSONObject(i);
+            if (gm == null) {
+                labels[i] = "Jogo " + (i + 1);
+                continue;
+            }
+            String title = gm.optString("title", "Jogo");
+            String score = gm.optString("score", "");
+            String clock = gm.optString("clock", "");
+            String chName = gm.optString("channelName", "");
+            String chId = gm.optString("channelId", "");
+
+            StringBuilder sb = new StringBuilder();
+            if (!curId.isEmpty() && curId.equals(chId)) sb.append("▶ ");
+            sb.append(title);
+            if (!score.isEmpty()) sb.append("  (").append(score).append(")");
+            if (!clock.isEmpty()) sb.append(" · ").append(clock);
+            if (!chName.isEmpty()) sb.append("\n   ").append(chName);
+            labels[i] = sb.toString();
+        }
+
+        new AlertDialog.Builder(this)
+            .setTitle("Jogos a Dar Agora")
+            .setItems(labels, (dialog, which) -> jumpToLiveMatch(liveMatches.optJSONObject(which)))
+            .setOnCancelListener(d -> bumpOsdHide())
+            .show();
+    }
+
+    private void jumpToLiveMatch(@Nullable JSONObject matchObj) {
+        if (matchObj == null) return;
+        String targetId = matchObj.optString("channelId", "");
+
+        // 1. Verificar se o canal do jogo já existe na playlist atual
+        if (!targetId.isEmpty()) {
+            for (int i = 0; i < playlist.length(); i++) {
+                JSONObject item = playlist.optJSONObject(i);
+                if (item != null && targetId.equals(item.optString("id", ""))) {
+                    playAtIndex(i);
+                    return;
+                }
+            }
+        }
+
+        // 2. Caso pertença a outra categoria, anexar à playlist da sessão atual (mantém ⇄ Último Canal)
+        try {
+            JSONObject chEntry = new JSONObject();
+            chEntry.put("id", targetId);
+            chEntry.put("name", matchObj.optString("channelName", matchObj.optString("title", "Jogo")));
+            chEntry.put("url", matchObj.optString("url", ""));
+            chEntry.put("hlsUrl", matchObj.optString("hlsUrl", ""));
+            chEntry.put("tsUrl", matchObj.optString("tsUrl", ""));
+            chEntry.put("isFav", matchObj.optBoolean("isFav", false));
+            chEntry.put("epgNow", matchObj.optString("epgNow", matchObj.optString("title", "")));
+            chEntry.put("epgNext", matchObj.optString("epgNext", ""));
+            chEntry.put("epgStartMs", matchObj.optLong("epgStartMs", 0L));
+            chEntry.put("epgEndMs", matchObj.optLong("epgEndMs", 0L));
+
+            playlist.put(chEntry);
+            if (drawerAdapter != null) {
+                drawerAdapter.notifyDataSetChanged();
+            }
+            playAtIndex(playlist.length() - 1);
+        } catch (Exception e) {
+            Toast.makeText(this, "Não foi possível abrir o canal do jogo.", Toast.LENGTH_SHORT).show();
+        }
+    }
+
     private void switchXtreamFormat() {
         if (!isXtream) return;
         liveFormat = "m3u8".equalsIgnoreCase(liveFormat) ? "ts" : "m3u8";
         PlayerSession.liveFormat = liveFormat;
         Toast.makeText(this, "Stream alterado para " + liveFormat.toUpperCase(Locale.ROOT), Toast.LENGTH_SHORT).show();
         playAtIndex(currentIndex);
+    }
+
+    private void toggleDiagnosticsHud() {
+        diagVisible = !diagVisible;
+        handler.removeCallbacks(diagRefreshRunnable);
+        if (diagVisible) {
+            diagBox.setVisibility(View.VISIBLE);
+            handler.post(diagRefreshRunnable);
+        } else {
+            diagBox.setVisibility(View.GONE);
+        }
+        bumpOsdHide();
+    }
+
+    private void updateDiagnosticsHud() {
+        if (player == null) return;
+        VideoSize vs = player.getVideoSize();
+        String res = (vs.width > 0 && vs.height > 0) ? (vs.width + "x" + vs.height) : "—";
+
+        String vCodec = "—";
+        String aCodec = "—";
+        float fps = 0f;
+        int vBitrate = -1;
+        int aChannels = 0;
+
+        Tracks tracks = player.getCurrentTracks();
+        for (Tracks.Group g : tracks.getGroups()) {
+            if (!g.isSelected()) continue;
+            for (int i = 0; i < g.length; i++) {
+                if (!g.isTrackSelected(i)) continue;
+                Format f = g.getTrackFormat(i);
+                if (g.getType() == C.TRACK_TYPE_VIDEO) {
+                    if (f.frameRate > 0) fps = f.frameRate;
+                    if (f.bitrate > 0) vBitrate = f.bitrate;
+                    vCodec = prettyMime(f.sampleMimeType);
+                } else if (g.getType() == C.TRACK_TYPE_AUDIO) {
+                    aCodec = prettyMime(f.sampleMimeType);
+                    aChannels = f.channelCount;
+                }
+            }
+        }
+
+        String lowerUrl = currentUrl != null ? currentUrl.toLowerCase(Locale.ROOT) : "";
+        String proto = (lowerUrl.contains(".m3u8") || lowerUrl.contains("output=m3u8")) ? "HLS" : "MPEG-TS";
+        String bitrateStr = vBitrate > 0
+            ? String.format(Locale.US, "%.1f Mbps", vBitrate / 1000000.0)
+            : "Auto";
+        long bufferedMs = Math.max(0L, player.getBufferedPosition() - player.getCurrentPosition());
+
+        String text = "Vídeo:  " + res + (fps > 0 ? (" @ " + Math.round(fps) + "fps") : "") + " (" + vCodec + ")\n"
+            + "Áudio:  " + aCodec + (aChannels > 0 ? (" " + aChannels + "ch") : "") + (hasFfmpegDecoder ? " · FFmpeg" : "") + "\n"
+            + "Stream: " + proto + " · " + bitrateStr + " · Buf " + String.format(Locale.US, "%.1fs", bufferedMs / 1000.0);
+        txtDiag.setText(text);
     }
 
     private void openOptionsSheet() {
@@ -377,6 +779,11 @@ public class ExoPlayerActivity extends AppCompatActivity {
             actions.add(this::switchXtreamFormat);
         }
 
+        if (supportsPip) {
+            items.add("Janela Flutuante (Picture-in-Picture)");
+            actions.add(this::enterPipMode);
+        }
+
         if (!isTvDevice) {
             items.add(isLandscapeLocked ? "Orientação: Automática" : "Orientação: Bloquear Horizontal");
             actions.add(() -> {
@@ -389,6 +796,9 @@ public class ExoPlayerActivity extends AppCompatActivity {
                 bumpOsdHide();
             });
         }
+
+        items.add(diagVisible ? "Diagnóstico de Stream: Ocultar" : "Diagnóstico de Stream: Mostrar");
+        actions.add(this::toggleDiagnosticsHud);
 
         items.add("Abrir no VLC / Leitor Externo");
         actions.add(this::openInExternalPlayer);
@@ -419,7 +829,12 @@ public class ExoPlayerActivity extends AppCompatActivity {
         if (playlist.length() == 0 || player == null) return;
 
         int bounded = ((index % playlist.length()) + playlist.length()) % playlist.length();
+        if (hasPlayedOnce && bounded != currentIndex) {
+            previousIndex = currentIndex;
+        }
+        hasPlayedOnce = true;
         currentIndex = bounded;
+
         JSONObject item = getCurrentItem();
         if (item == null) return;
 
@@ -440,13 +855,16 @@ public class ExoPlayerActivity extends AppCompatActivity {
         btnPrev.setVisibility(multi ? View.VISIBLE : View.GONE);
         btnNext.setVisibility(multi ? View.VISIBLE : View.GONE);
         btnList.setVisibility(multi ? View.VISIBLE : View.GONE);
+        btnLast.setVisibility(previousIndex >= 0 && previousIndex != currentIndex ? View.VISIBLE : View.GONE);
 
         // Encerrar imediatamente o socket anterior antes de abrir o novo canal
         player.stop();
         player.clearMediaItems();
 
-        showLoading("A sintonizar canal...");
-        showOsd(true);
+        if (!isInPipModeSafe()) {
+            showLoading("A sintonizar canal...");
+            showOsd(true);
+        }
 
         pendingZapRunnable = () -> {
             if (token != playToken || player == null) return;
@@ -511,7 +929,9 @@ public class ExoPlayerActivity extends AppCompatActivity {
         if (reconnectAttempt < RECONNECT_DELAYS_MS.length) {
             long delay = RECONNECT_DELAYS_MS[reconnectAttempt];
             reconnectAttempt++;
-            showLoading("Sinal instável. A reconectar (" + reconnectAttempt + "/" + RECONNECT_DELAYS_MS.length + ")...");
+            if (!isInPipModeSafe()) {
+                showLoading("Sinal instável. A reconectar (" + reconnectAttempt + "/" + RECONNECT_DELAYS_MS.length + ")...");
+            }
 
             if (player != null) {
                 player.stop();
@@ -526,7 +946,9 @@ public class ExoPlayerActivity extends AppCompatActivity {
             return;
         }
 
-        showError("Sem sinal (" + error.getErrorCodeName() + ").");
+        if (!isInPipModeSafe()) {
+            showError("Sem sinal (" + error.getErrorCodeName() + ").");
+        }
     }
 
     private void refreshStreamTechInfo() {
@@ -568,6 +990,9 @@ public class ExoPlayerActivity extends AppCompatActivity {
         }
         streamTechInfo = sb.toString();
         updateSubtitleText();
+        if (diagVisible && !isInPipModeSafe()) {
+            updateDiagnosticsHud();
+        }
     }
 
     private String prettyMime(@Nullable String mime) {
@@ -852,6 +1277,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
     }
 
     private void showOsd(boolean autoHide) {
+        if (isInPipModeSafe()) return;
         updateEpgUi(getCurrentItem());
         osd.setVisibility(View.VISIBLE);
         handler.removeCallbacks(osdHideRunnable);
@@ -880,6 +1306,14 @@ public class ExoPlayerActivity extends AppCompatActivity {
             }
 
             if (drawer.getVisibility() != View.VISIBLE) {
+                // Atalho comando TV: Tecla 0 ou Last Channel alterna para o Último Canal
+                if (code == KeyEvent.KEYCODE_LAST_CHANNEL || code == KeyEvent.KEYCODE_0) {
+                    if (previousIndex >= 0 && previousIndex != currentIndex) {
+                        switchToPreviousChannel();
+                        return true;
+                    }
+                }
+
                 boolean osdHidden = osd.getVisibility() != View.VISIBLE;
 
                 if (code == KeyEvent.KEYCODE_CHANNEL_UP || code == KeyEvent.KEYCODE_PAGE_UP
@@ -934,7 +1368,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (hasFocus) {
+        if (hasFocus && !isInPipModeSafe()) {
             applyImmersiveMode();
         }
     }
@@ -942,6 +1376,10 @@ public class ExoPlayerActivity extends AppCompatActivity {
     @Override
     protected void onPause() {
         super.onPause();
+        // Em modo Picture-in-Picture o vídeo DEVE continuar a reproduzir!
+        if (isInPipModeSafe()) {
+            return;
+        }
         if (player != null) {
             wasPlayingBeforePause = player.isPlaying();
             if (wasPlayingBeforePause) {
@@ -951,9 +1389,21 @@ public class ExoPlayerActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onStop() {
+        super.onStop();
+        // Se o utilizador fechar a janela PiP ou sair totalmente, pausar a reprodução
+        if (player != null && player.isPlaying()) {
+            wasPlayingBeforePause = true;
+            player.pause();
+        }
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
-        applyImmersiveMode();
+        if (!isInPipModeSafe()) {
+            applyImmersiveMode();
+        }
         if (player != null && wasPlayingBeforePause) {
             wasPlayingBeforePause = false;
             if (player.getPlaybackState() == Player.STATE_IDLE && currentUrl != null && !currentUrl.isEmpty()) {
@@ -986,8 +1436,10 @@ public class ExoPlayerActivity extends AppCompatActivity {
             } catch (Exception ignored) {}
         }
 
+        JSONObject curItem = getCurrentItem();
         Intent data = new Intent();
         data.putExtra("lastIndex", currentIndex);
+        data.putExtra("lastChannelId", curItem != null ? curItem.optString("id", "") : "");
         data.putExtra("liveFormat", liveFormat);
         data.putExtra("favoriteChanges", favChanges.toString());
         setResult(RESULT_OK, data);
@@ -998,12 +1450,15 @@ public class ExoPlayerActivity extends AppCompatActivity {
     protected void onDestroy() {
         cancelPendingTimers();
         handler.removeCallbacks(osdHideRunnable);
+        handler.removeCallbacks(gestureHideRunnable);
+        handler.removeCallbacks(diagRefreshRunnable);
         if (player != null) {
             player.stop();
             player.release();
             player = null;
         }
         PlayerSession.playlist = new JSONArray();
+        PlayerSession.liveMatches = new JSONArray();
         super.onDestroy();
     }
 }

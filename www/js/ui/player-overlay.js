@@ -153,11 +153,12 @@ export class PlayerOverlay {
     this.els.drawerClose.addEventListener('click', () => this.closeDrawer());
   }
 
-  async open({ profile, playlist, startIndex, favoritesSet, epgMap, onStateChange }) {
+  async open({ profile, playlist, startIndex, favoritesSet, epgMap, liveMatches = [], onStateChange }) {
     this.profile = profile;
     this.playlist = playlist || [];
     this.favoritesSet = favoritesSet || new Set();
     this.epgMap = epgMap || null;
+    this.liveMatches = Array.isArray(liveMatches) ? liveMatches : [];
     this.onStateChange = onStateChange || (() => {});
 
     const nativePlugin = window.Capacitor?.Plugins?.NativePlayer;
@@ -216,8 +217,36 @@ export class PlayerOverlay {
         this.onStateChange({ type: 'playing', channel: initialCh, index: startIndex });
       }
 
+      const nativeLiveMatches = [];
+      for (let i = 0; i < this.liveMatches.length; i++) {
+        const m = this.liveMatches[i];
+        const ch = m?.sources?.[0];
+        if (!ch) continue;
+        const epg = getEpgNowNext(this.epgMap, ch.tvgKey, shiftHours, nowTs);
+        const sc = m.artwork?.liveScore;
+        const entry = {
+          title: m.title || ch.name,
+          score: sc ? `${sc.home}-${sc.away}` : '',
+          clock: sc?.clock || '',
+          channelId: ch.id,
+          channelName: ch.name,
+          url: resolveChannelUrl(this.profile, ch, liveFormat),
+          isFav: this.favoritesSet.has(ch.id),
+          epgNow: epg?.current ? `${epg.current.timeRange} · ${epg.current.title}` : (m.title || ''),
+          epgNext: epg?.next ? `${epg.next.time} ${epg.next.title}` : '',
+          epgStartMs: epg?.current?.startTs || m.startTs || 0,
+          epgEndMs: epg?.current?.endTs || m.endTs || 0
+        };
+        if (isXtream) {
+          entry.hlsUrl = buildXtreamLiveUrl(this.profile, ch.streamId, 'm3u8');
+          entry.tsUrl = buildXtreamLiveUrl(this.profile, ch.streamId, 'ts');
+        }
+        nativeLiveMatches.push(entry);
+      }
+
       const result = await nativePlugin.play({
         playlist: nativePlaylist,
+        liveMatches: nativeLiveMatches,
         startIndex: localStartIndex,
         isXtream,
         liveFormat
@@ -244,7 +273,14 @@ export class PlayerOverlay {
 
         const localLastIdx = typeof result.lastIndex === 'number' ? result.lastIndex : localStartIndex;
         const globalLastIdx = Math.max(0, Math.min(total - 1, winStart + localLastIdx));
-        const lastCh = this.playlist[globalLastIdx];
+        let lastCh = null;
+        if (result.lastChannelId) {
+          lastCh =
+            this.playlist.find((c) => c.id === result.lastChannelId) ||
+            this.liveMatches.map((m) => m.sources?.[0]).find((c) => c && c.id === result.lastChannelId) ||
+            null;
+        }
+        if (!lastCh) lastCh = this.playlist[globalLastIdx];
         if (lastCh) {
           await recordWatchHistory(this.profile.id, lastCh);
           this.onStateChange({ type: 'playing', channel: lastCh, index: globalLastIdx });
