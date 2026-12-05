@@ -128,6 +128,7 @@ fs.mkdirSync(resValuesDir, { recursive: true });
 
 for (const drawableXml of [
   'vorta_btn_bg.xml',
+  'vorta_glass_dock.xml',
   'vorta_live_pill.xml',
   'vorta_osd_top.xml',
   'vorta_osd_bottom.xml'

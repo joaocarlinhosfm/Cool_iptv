@@ -81,6 +81,8 @@ class FocusManager {
   moveSpatially(event, direction) {
     const active = document.activeElement;
     const modalRoot =
+      document.querySelector('#sports-modal:not(.hidden)') ||
+      document.querySelector('#add-source-modal:not(.hidden)') ||
       document.querySelector('#settings-modal:not(.hidden)') ||
       document.querySelector('#player-overlay:not(.hidden)') ||
       document;

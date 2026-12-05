@@ -1,9 +1,18 @@
 /**
- * Orquestrador EPG XMLTV + Cálculo em tempo real (Agora / A seguir / Progresso)
+ * Orquestrador EPG XMLTV — Sincronização manual ou silenciosa em background (48h)
  */
 
 import { httpGetText } from '../core/http.js';
 import { bulkPut, clearProfileEpg, countProfileStats, saveProfile } from '../core/db.js';
+
+const EPG_AUTO_TTL_MS = 6 * 3600 * 1000;
+
+export function shouldAutoSyncEpg(profile, epgMap) {
+  if (!profile?.epgUrl) return false;
+  if (!epgMap || epgMap.size === 0) return true;
+  if (!profile.epgLastSync) return true;
+  return Date.now() - profile.epgLastSync > EPG_AUTO_TTL_MS;
+}
 
 export async function syncProfileEpg(profile, onProgress = () => {}) {
   const epgUrl = String(profile.epgUrl || '').trim();
@@ -11,14 +20,14 @@ export async function syncProfileEpg(profile, onProgress = () => {}) {
     throw new Error('Este perfil não tem um URL EPG XMLTV configurado.');
   }
 
-  onProgress({ title: 'Guia EPG XMLTV', detail: 'A descarregar programação...', percent: 12 });
-  const xmlText = await httpGetText(epgUrl, { timeoutMs: 75000 });
+  onProgress({ title: 'Guia EPG XMLTV', detail: 'A descarregar programação (48h)...', percent: 12 });
+  const xmlText = await httpGetText(epgUrl, { timeoutMs: 85000 });
 
   if (!xmlText || (!xmlText.includes('<programme') && !xmlText.includes('<tv'))) {
     throw new Error('O ficheiro EPG não contém dados XMLTV válidos.');
   }
 
-  onProgress({ title: 'Guia EPG XMLTV', detail: 'A limpar guia anterior...', percent: 22 });
+  onProgress({ title: 'Guia EPG XMLTV', detail: 'A preparar base local...', percent: 22 });
   await clearProfileEpg(profile.id);
 
   return new Promise((resolve, reject) => {
@@ -34,7 +43,7 @@ export async function syncProfileEpg(profile, onProgress = () => {}) {
           await bulkPut('epg', batch);
           onProgress({
             title: 'Guia EPG XMLTV',
-            detail: `${msg.count.toLocaleString('pt-PT')} programas (próximas 24h)...`,
+            detail: `${msg.count.toLocaleString('pt-PT')} programas (próximas 48h)...`,
             percent: Math.max(25, msg.progress)
           });
         });
@@ -105,6 +114,7 @@ export function getEpgNowNext(epgMap, tvgKey, shiftHours = 0, nowTs = Date.now()
       const progressPct = Math.max(0, Math.min(100, Math.round(((nowTs - s) / Math.max(1, e - s)) * 100)));
       current = {
         title: p.title,
+        desc: p.desc || '',
         startTs: s,
         endTs: e,
         timeRange: `${fmtHour(s)}–${fmtHour(e)}`,

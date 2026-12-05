@@ -15,7 +15,7 @@ export class VirtualChannelView {
     this.renderedRows = new Map();
     this.mode = 'list';
     this.columns = 1;
-    this.rowHeight = 76;
+    this.rowHeight = 74;
     this.overscan = 4;
     this.rafId = null;
 
@@ -38,14 +38,14 @@ export class VirtualChannelView {
     const cw = this.viewport.clientWidth || vw;
     const nextMode = vw >= 860 ? 'grid' : 'list';
     let nextCols = 1;
-    let nextRowHeight = 76;
+    let nextRowHeight = 74;
 
     if (nextMode === 'grid') {
       if (cw >= 1260) nextCols = 5;
       else if (cw >= 980) nextCols = 4;
       else if (cw >= 700) nextCols = 3;
       else nextCols = 2;
-      nextRowHeight = 148;
+      nextRowHeight = 142;
     }
 
     const changed = nextMode !== this.mode || nextCols !== this.columns || nextRowHeight !== this.rowHeight;
@@ -158,7 +158,7 @@ export class VirtualChannelView {
       wrap.style.height = `${this.rowHeight}px`;
 
       if (this.mode === 'list') {
-        wrap.style.padding = '3px 0';
+        wrap.style.padding = '4px 0';
         const el = this.renderListItem(this.items[r], r);
         wrap.appendChild(el);
       } else {

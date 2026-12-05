@@ -1,8 +1,8 @@
 {
   "name": "vorta-tv",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "private": true,
-  "description": "VORTA - Leitor 100% TV em Direto com Media3 (ExoPlayer) + FFmpeg, EPG XMLTV, M3U e Xtream Codes",
+  "description": "VORTA - TV em Direto com Liquid Obsidian Glass, Hub de Jogos EPG, Media3 + FFmpeg, M3U e Xtream Codes",
   "scripts": {
     "android:prepare": "npx cap add android && npx cap sync android && node scripts/patch-android.js",
     "cap:sync": "npx cap sync android && node scripts/patch-android.js"

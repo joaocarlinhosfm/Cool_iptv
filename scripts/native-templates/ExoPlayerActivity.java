@@ -80,7 +80,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
     private LinearLayout osd;
     private Button btnClose;
     private TextView txtTitle;
-    private TextView txtLivePill;
+    private View txtLivePill;
     private TextView txtSubtitle;
     private Button btnFav;
     private View tapZone;

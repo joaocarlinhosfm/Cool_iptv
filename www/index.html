@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>VORTA — TV em Direto</title>
+  <title>VORTA</title>
   <link rel="icon" href="assets/vorta-icon.png" />
   <link rel="stylesheet" href="css/theme.css" />
   <link rel="stylesheet" href="css/layout.css" />
@@ -12,156 +12,250 @@
   <script src="https://cdn.jsdelivr.net/npm/mpegts.js@1.7.3/dist/mpegts.js" defer></script>
 </head>
 <body>
+  <!-- Fundo atmosférico líquido (profundidade subtil atrás do vidro fumado) -->
+  <div class="ambient-canvas" aria-hidden="true">
+    <div class="ambient-orb orb-cobalt"></div>
+    <div class="ambient-orb orb-cyan"></div>
+    <div class="ambient-orb orb-petrol"></div>
+  </div>
+
   <div class="app-shell">
-    <header class="topbar" data-focus-zone="topbar">
-      <div class="topbar-left">
-        <button id="btn-sidebar-toggle" class="btn-ghost hidden" type="button" data-focusable="true" aria-label="Mostrar ou recolher categorias" title="Categorias">
-          &#9776;
+    <!-- Barra única flutuante em vidro líquido -->
+    <header class="glass-header" data-focus-zone="topbar">
+      <div class="header-left">
+        <button id="btn-sidebar-toggle" class="icon-glass-btn hidden" type="button" data-focusable="true" aria-label="Categorias" title="Categorias">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="15" y2="12"/><line x1="4" y1="17" x2="18" y2="17"/>
+          </svg>
         </button>
-        <button id="btn-nav-back" class="btn-ghost hidden" type="button" data-focusable="true" aria-label="Voltar aos perfis">
-          &larr; Perfis
-        </button>
+
         <div class="brand-lockup">
           <img src="assets/vorta-logo.svg" alt="VORTA" class="brand-emblem" />
           <span class="brand-wordmark">VORTA</span>
-          <span class="brand-live-dot" aria-hidden="true"></span>
         </div>
+
+        <span id="header-divider" class="header-divider hidden" aria-hidden="true"></span>
+        <span id="header-context" class="header-context hidden"></span>
       </div>
 
-      <div class="topbar-right">
-        <span id="active-profile-pill" class="pill pill-accent hidden"></span>
-        <span id="epg-status-pill" class="pill hidden">EPG</span>
+      <div id="header-actions" class="header-right">
+        <!-- Pesquisa em vidro líquido (visível apenas nos canais) -->
+        <div id="header-search-wrap" class="glass-search hidden">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <circle cx="11" cy="11" r="6.5"/><line x1="16" y1="16" x2="20.5" y2="20.5"/>
+          </svg>
+          <input id="ws-search" type="search" placeholder="Pesquisar..." autocomplete="off" />
+        </div>
+
+        <button id="btn-epg-sync" class="icon-glass-btn hidden" type="button" data-focusable="true" aria-label="Atualizar EPG" title="Atualizar Guia EPG">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="5" width="18" height="14" rx="3"/><line x1="7" y1="10" x2="17" y2="10"/><line x1="7" y1="14" x2="13" y2="14"/>
+          </svg>
+        </button>
+
+        <button id="btn-ws-settings" class="icon-glass-btn hidden" type="button" data-focusable="true" aria-label="Definições" title="Definições">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </button>
+
+        <button id="btn-nav-profiles" class="icon-glass-btn hidden" type="button" data-focusable="true" aria-label="Perfis" title="Gerir listas">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7.5" cy="7" r="1" fill="currentColor"/><circle cx="7.5" cy="17" r="1" fill="currentColor"/>
+          </svg>
+        </button>
+
+        <button id="btn-back-tv" class="pill-glass-btn hidden" type="button" data-focusable="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 18 9 12 15 6"/>
+          </svg>
+          <span>TV</span>
+        </button>
+
+        <button id="btn-open-add-source" class="pill-primary-btn hidden" type="button" data-focusable="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+          <span>Nova lista</span>
+        </button>
       </div>
     </header>
 
     <main id="app-view" class="main-content"></main>
   </div>
 
-  <!-- Fallback Web Player (usado apenas no browser; no Android APK abre o Media3 nativo) -->
+  <!-- Fallback Web Player (usado apenas no browser; no Android APK corre Media3 + FFmpeg) -->
   <div id="player-overlay" class="player-overlay hidden" role="dialog" aria-modal="true">
     <video id="video-element" class="video-surface fit-contain" playsinline webkit-playsinline autoplay></video>
 
     <div id="player-status" class="player-status hidden">
-      <div id="player-spinner" class="spinner"></div>
-      <p id="player-status-text">A sintonizar canal...</p>
-      <div id="player-error-actions" class="player-error-actions hidden">
-        <button id="btn-err-retry" type="button" data-focusable="true">Tentar</button>
-        <button id="btn-err-format" type="button" class="btn-secondary hidden" data-focusable="true">HLS / TS</button>
-        <button id="btn-err-external" type="button" class="btn-secondary" data-focusable="true">Abrir no VLC</button>
+      <div class="glass-status-pill">
+        <div id="player-spinner" class="spinner"></div>
+        <p id="player-status-text">A sintonizar...</p>
+        <div id="player-error-actions" class="player-error-actions hidden">
+          <button id="btn-err-retry" class="pill-primary-btn" type="button" data-focusable="true">Tentar</button>
+          <button id="btn-err-format" class="pill-glass-btn hidden" type="button" data-focusable="true">HLS / TS</button>
+          <button id="btn-err-external" class="pill-glass-btn" type="button" data-focusable="true">VLC</button>
+        </div>
       </div>
     </div>
 
     <aside id="player-drawer" class="player-drawer hidden" data-focus-zone="player-drawer">
       <div class="drawer-head">
-        <h3>Canais em Direto</h3>
-        <button id="btn-drawer-close" type="button" class="btn-ghost" data-focusable="true">&times;</button>
+        <h3>Canais</h3>
+        <button id="btn-drawer-close" type="button" class="icon-glass-btn" data-focusable="true" aria-label="Fechar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+        </button>
       </div>
       <div id="player-drawer-list" class="drawer-list"></div>
     </aside>
 
-    <!-- OSD Minimalista Web -->
+    <!-- OSD Liquid Glass Web -->
     <div id="player-osd" class="player-osd" data-focus-zone="player">
       <div class="osd-top">
         <div class="osd-channel-meta">
-          <button id="btn-player-close" type="button" class="btn-ghost" data-focusable="true">&larr;</button>
+          <button id="btn-player-close" type="button" class="icon-glass-btn" data-focusable="true" aria-label="Fechar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="15 18 9 12 15 6"/></svg>
+          </button>
           <div class="osd-titles">
             <div class="osd-title-row">
+              <span class="live-dot"></span>
               <div id="osd-title" class="osd-title">Canal</div>
-              <span class="live-badge">DIRETO</span>
             </div>
-            <div id="osd-subtitle" class="osd-subtitle">VORTA</div>
+            <div id="osd-subtitle" class="osd-subtitle"></div>
           </div>
         </div>
         <div class="osd-badges">
-          <span id="osd-engine-badge" class="pill">Auto</span>
-          <button id="btn-player-fav" type="button" class="btn-ghost" data-focusable="true" title="Favorito">&#9734;</button>
+          <span id="osd-engine-badge" class="subtle-tag">Web</span>
+          <button id="btn-player-fav" type="button" class="icon-glass-btn" data-focusable="true" title="Favorito">&#9734;</button>
         </div>
       </div>
 
-      <div class="osd-bottom">
-        <div id="osd-epg-block" class="osd-epg-block hidden">
-          <div class="osd-epg-texts">
-            <span id="osd-epg-now" class="osd-epg-now"></span>
-            <span id="osd-epg-next" class="osd-epg-next"></span>
-          </div>
-          <div class="epg-track">
-            <div id="osd-epg-fill" class="epg-fill" style="width: 0%"></div>
-          </div>
-        </div>
-
-        <div class="osd-controls">
-          <div class="osd-group">
-            <button id="btn-ch-prev" type="button" class="btn-ghost" data-focusable="true">&lsaquo;</button>
-            <button id="btn-play-pause" type="button" class="btn-ghost" data-focusable="true">Pausa</button>
-            <button id="btn-ch-next" type="button" class="btn-ghost" data-focusable="true">&rsaquo;</button>
+      <div class="osd-bottom-wrap">
+        <div class="osd-glass-dock">
+          <div id="osd-epg-block" class="osd-epg-block hidden">
+            <div class="osd-epg-texts">
+              <span id="osd-epg-now" class="osd-epg-now"></span>
+              <span id="osd-epg-next" class="osd-epg-next"></span>
+            </div>
+            <div class="epg-track">
+              <div id="osd-epg-fill" class="epg-fill" style="width: 0%"></div>
+            </div>
           </div>
 
-          <div class="osd-group">
-            <button id="btn-drawer-open" type="button" class="btn-ghost" data-focusable="true">Canais</button>
-            <button id="btn-aspect" type="button" class="btn-ghost" data-focusable="true">Original</button>
-            <button id="btn-format-toggle" type="button" class="btn-ghost hidden" data-focusable="true">HLS</button>
-            <button id="btn-external" type="button" class="btn-ghost" data-focusable="true">VLC</button>
+          <div class="osd-controls">
+            <div class="osd-group">
+              <button id="btn-ch-prev" type="button" class="icon-glass-btn" data-focusable="true">&lsaquo;</button>
+              <button id="btn-play-pause" type="button" class="pill-glass-btn" data-focusable="true">Pausa</button>
+              <button id="btn-ch-next" type="button" class="icon-glass-btn" data-focusable="true">&rsaquo;</button>
+            </div>
+            <div class="osd-group">
+              <button id="btn-drawer-open" type="button" class="pill-glass-btn" data-focusable="true">Canais</button>
+              <button id="btn-aspect" type="button" class="pill-glass-btn" data-focusable="true">Original</button>
+              <button id="btn-format-toggle" type="button" class="pill-glass-btn hidden" data-focusable="true">HLS</button>
+              <button id="btn-external" type="button" class="pill-glass-btn" data-focusable="true">VLC</button>
+            </div>
           </div>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Overlay de progresso -->
-  <div id="loading-overlay" class="overlay hidden" role="dialog" aria-modal="true">
-    <div class="overlay-card">
-      <div class="overlay-head">
-        <img src="assets/vorta-logo.svg" alt="" class="overlay-emblem" />
-        <h3 id="loading-title">A processar...</h3>
+  <!-- Overlay de progresso em vidro líquido -->
+  <div id="loading-overlay" class="modal-scrim hidden" role="dialog" aria-modal="true">
+    <div class="glass-modal progress-modal">
+      <div class="modal-head-brand">
+        <img src="assets/vorta-logo.svg" alt="" class="modal-emblem" />
+        <div>
+          <h3 id="loading-title">A processar...</h3>
+          <p id="loading-detail" class="muted-sm">Aguarda um momento</p>
+        </div>
       </div>
-      <p id="loading-detail" class="muted">Aguarda um momento.</p>
       <div class="progress-track">
         <div id="loading-bar" class="progress-fill" style="width: 0%"></div>
       </div>
-      <span id="loading-percent" class="mono muted">0%</span>
+      <div id="loading-percent" class="mono-dim">0%</div>
     </div>
   </div>
 
-  <!-- Modal rápido de EPG / Definições do perfil -->
-  <div id="settings-modal" class="overlay hidden" role="dialog" aria-modal="true">
-    <div class="overlay-card settings-card">
-      <div class="card-header">
-        <h3>Definições do Guia e Stream</h3>
-        <button id="btn-settings-close" type="button" class="btn-ghost" data-focusable="true">&times;</button>
+  <!-- Modal Definições (EPG & Protocolo) -->
+  <div id="settings-modal" class="modal-scrim hidden" role="dialog" aria-modal="true">
+    <div class="glass-modal">
+      <div class="modal-header">
+        <h3>Definições</h3>
+        <button id="btn-settings-close" type="button" class="icon-glass-btn" data-focusable="true" aria-label="Fechar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+        </button>
       </div>
-      <div class="form-grid">
-        <div class="field">
-          <label for="set-epg-url">URL EPG XMLTV</label>
-          <input id="set-epg-url" type="url" placeholder="http://servidor/xmltv.php..." />
+      <div class="form-stack">
+        <div class="glass-field">
+          <label for="set-epg-url">Guia EPG (XMLTV)</label>
+          <input id="set-epg-url" type="url" placeholder="http://servidor/xmltv.php" />
         </div>
-        <div class="field">
-          <label for="set-epg-shift">Ajuste de Fuso Horário EPG (horas)</label>
+        <div class="glass-field">
+          <label for="set-epg-shift">Ajuste de hora EPG</label>
           <select id="set-epg-shift">
             <option value="-3">-3 horas</option>
             <option value="-2">-2 horas</option>
             <option value="-1">-1 hora</option>
-            <option value="0" selected>0 horas (Automático)</option>
+            <option value="0" selected>Automático (0h)</option>
             <option value="1">+1 hora</option>
             <option value="2">+2 horas</option>
             <option value="3">+3 horas</option>
           </select>
         </div>
-        <div id="set-format-wrap" class="field hidden">
-          <label for="set-live-format">Protocolo Xtream em Direto</label>
+        <div id="set-format-wrap" class="glass-field hidden">
+          <label for="set-live-format">Protocolo em direto</label>
           <select id="set-live-format">
-            <option value="m3u8">HLS (.m3u8) — Recomendado</option>
+            <option value="m3u8">HLS (.m3u8)</option>
             <option value="ts">MPEG-TS (.ts)</option>
           </select>
         </div>
-        <div class="settings-actions">
-          <button id="btn-settings-sync-epg" type="button" class="btn-secondary" data-focusable="true">Atualizar EPG Agora</button>
-          <button id="btn-settings-save" type="button" data-focusable="true">Guardar</button>
+        <div class="modal-footer">
+          <button id="btn-settings-sync-epg" type="button" class="pill-glass-btn" data-focusable="true">Atualizar EPG</button>
+          <button id="btn-settings-save" type="button" class="pill-primary-btn" data-focusable="true">Guardar</button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Notificações rápidas -->
+
+  <!-- Modal O Meu Futebol (Equipas e Ligas preferidas) -->
+  <div id="sports-modal" class="modal-scrim hidden" role="dialog" aria-modal="true">
+    <div class="glass-modal sports-modal-card">
+      <div class="modal-header">
+        <h3>O Meu Futebol</h3>
+        <button id="btn-sports-close" type="button" class="icon-glass-btn" data-focusable="true" aria-label="Fechar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="glass-field">
+        <input id="sports-filter-input" type="search" placeholder="Filtrar ligas ou equipas..." autocomplete="off" />
+      </div>
+
+      <div class="sports-scroll-area">
+        <div class="sports-group-label">Ligas e Competições</div>
+        <div id="sports-leagues-chips" class="chips-wrap"></div>
+
+        <div class="sports-group-label">Equipas</div>
+        <div id="sports-teams-chips" class="chips-wrap"></div>
+
+        <div class="sports-group-label">Adicionar equipa ou modalidade livre</div>
+        <div class="custom-term-row">
+          <input id="sports-custom-input" type="text" placeholder="Ex.: Formula 1, MotoGP, Farense..." />
+          <button id="btn-sports-add-custom" type="button" class="pill-glass-btn" data-focusable="true">+</button>
+        </div>
+        <div id="sports-custom-chips" class="chips-wrap"></div>
+      </div>
+
+      <div class="modal-footer">
+        <button id="btn-sports-save" type="button" class="pill-primary-btn" data-focusable="true">Guardar Preferências</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast flutuante em vidro -->
   <div id="toast" class="toast hidden" role="status"></div>
 
   <script type="module" src="js/app.js"></script>

@@ -148,6 +148,13 @@ export async function getCategories(profileId) {
   return list.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
 }
 
+export async function getAllChannels(profileId) {
+  const db = await openDatabase();
+  const tx = db.transaction('channels', 'readonly');
+  const index = tx.objectStore('channels').index('by_profile');
+  return reqToPromise(index.getAll(IDBKeyRange.only(profileId)));
+}
+
 export async function getChannelsByCategory(profileId, categoryId, limit = 10000) {
   const db = await openDatabase();
   const tx = db.transaction('channels', 'readonly');

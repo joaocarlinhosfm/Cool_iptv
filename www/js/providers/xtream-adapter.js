@@ -1,5 +1,6 @@
 /**
  * Adaptador Xtream Codes — 100% TV em Direto (player_api.php)
+ * Inclui indexação global em background de todos os canais em direto para o Hub de Jogos.
  */
 
 import { httpGetJson, normalizeServerUrl } from '../core/http.js';
@@ -73,12 +74,31 @@ export async function syncXtreamLiveCategories(profile, onProgress = () => {}) {
   const updated = {
     ...profile,
     lastSync: Date.now(),
+    allStreamsIndexedAt: null,
     stats
   };
   await saveProfile(updated);
 
   onProgress({ title: 'Sincronizado', detail: `${normalized.length} categorias de TV guardadas.`, percent: 100 });
   return updated;
+}
+
+function mapXtreamLiveEntry(profile, categoryId, entry, idx) {
+  const streamId = String(entry.stream_id ?? idx);
+  const name = String(entry.name || `Canal ${streamId}`).trim();
+  const tvgId = String(entry.epg_channel_id || '').trim();
+  return {
+    id: `${profile.id}:live:${streamId}`,
+    profileId: profile.id,
+    categoryId,
+    streamId,
+    name,
+    nameLower: name.toLowerCase(),
+    logo: entry.stream_icon || '',
+    tvgId,
+    tvgKey: tvgId.toLowerCase(),
+    streamUrl: buildXtreamLiveUrl(profile, streamId, 'm3u8')
+  };
 }
 
 export async function loadXtreamLiveChannels(profile, category, { forceRefresh = false } = {}) {
@@ -103,28 +123,57 @@ export async function loadXtreamLiveChannels(profile, category, { forceRefresh =
     return { channels: [], fromCache: false };
   }
 
-  const normalized = rawChannels.map((entry, idx) => {
-    const streamId = String(entry.stream_id ?? idx);
-    const name = String(entry.name || `Canal ${streamId}`).trim();
-    const tvgId = String(entry.epg_channel_id || '').trim();
-    return {
-      id: `${profile.id}:live:${streamId}`,
-      profileId: profile.id,
-      categoryId: category.id,
-      streamId,
-      name,
-      nameLower: name.toLowerCase(),
-      logo: entry.stream_icon || '',
-      tvgId,
-      tvgKey: tvgId.toLowerCase(),
-      streamUrl: buildXtreamLiveUrl(profile, streamId, 'm3u8')
-    };
-  });
+  const normalized = rawChannels.map((entry, idx) =>
+    mapXtreamLiveEntry(profile, category.id, entry, idx)
+  );
 
   await clearCategoryChannels(profile.id, category.id);
   await bulkPut('channels', normalized);
 
   return { channels: normalized, fromCache: false };
+}
+
+/**
+ * Indexação silenciosa em segundo plano de todos os canais em direto da conta Xtream.
+ * Garante que o botão "Ver Jogo" encontra sempre o canal (mesmo em categorias nunca abertas).
+ */
+export async function syncAllXtreamLiveChannels(profile) {
+  if (!profile || profile.type !== 'xtream') return { profile, count: 0 };
+
+  const rawChannels = await httpGetJson(apiEndpoint(profile.serverUrl), {
+    params: {
+      username: profile.username,
+      password: profile.password,
+      action: 'get_live_streams'
+    },
+    timeoutMs: 60000
+  });
+
+  if (!Array.isArray(rawChannels) || rawChannels.length === 0) {
+    return { profile, count: 0 };
+  }
+
+  const batchSize = 1500;
+  for (let i = 0; i < rawChannels.length; i += batchSize) {
+    const slice = rawChannels.slice(i, i + batchSize);
+    const normalized = slice.map((entry, offset) => {
+      const catId = `${profile.id}:live:${entry.category_id ?? '0'}`;
+      return mapXtreamLiveEntry(profile, catId, entry, i + offset);
+    });
+    await bulkPut('channels', normalized);
+    // Ceder um frame ao browser para não travar animações/scroll
+    await new Promise((r) => setTimeout(r, 12));
+  }
+
+  const stats = await countProfileStats(profile.id);
+  const updated = {
+    ...profile,
+    allStreamsIndexedAt: Date.now(),
+    stats
+  };
+  await saveProfile(updated);
+
+  return { profile: updated, count: rawChannels.length };
 }
 
 export function buildXtreamLiveUrl(profile, streamId, liveFormat = 'm3u8') {

@@ -1,5 +1,8 @@
 /**
- * Ecrã de Perfis VORTA (100% TV em Direto — Xtream Codes e Listas M3U)
+ * Ecrã de Perfis VORTA — Liquid Obsidian Glass
+ * - Sem perfis: cartão centrado minimalista para ligar Xtream ou M3U
+ * - Com perfis: galeria limpa de cartões em vidro + modal "+ Nova lista"
+ * - Ao concluir a importação entra automaticamente nos canais
  */
 
 import { deleteProfile, getProfiles, saveProfile } from '../../core/db.js';
@@ -11,8 +14,8 @@ function createId(prefix) {
 }
 
 function formatDate(ts) {
-  if (!ts) return 'Sem limite';
-  return new Date(ts).toLocaleDateString('pt-PT');
+  if (!ts) return '';
+  return `Válida até ${new Date(ts).toLocaleDateString('pt-PT')}`;
 }
 
 function escapeHtml(str) {
@@ -23,100 +26,76 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
-export async function renderProfilesView(container, ctx) {
-  container.innerHTML = `
-    <section class="profiles-hero">
-      <div class="profiles-hero-left">
-        <img src="assets/vorta-logo.svg" alt="VORTA" class="profiles-hero-logo" />
-        <div>
-          <h1>VORTA · TV em Direto</h1>
-          <p>Liga a tua conta Xtream Codes ou lista M3U com motor Media3 + FFmpeg e guia EPG.</p>
-        </div>
-      </div>
-      <span class="live-badge">100% DIRETO</span>
-    </section>
-
-    <div class="grid-two">
-      <section class="card">
-        <div class="card-header">
-          <h2>As Tuas Listas</h2>
-          <span id="profiles-count" class="pill">0</span>
-        </div>
-        <div id="profiles-list" class="profile-list"></div>
-      </section>
-
-      <section class="card">
-        <div class="card-header">
-          <h2>Adicionar Fonte de TV</h2>
-        </div>
-
-        <div class="tabs" role="tablist">
-          <button type="button" class="tab-btn active" data-tab="xtream" data-focusable="true">Xtream Codes</button>
-          <button type="button" class="tab-btn" data-tab="m3u" data-focusable="true">Lista M3U</button>
-        </div>
-
-        <form id="form-xtream" class="form-grid">
-          <div class="field">
-            <label for="xt-name">Nome do perfil</label>
-            <input id="xt-name" type="text" placeholder="Ex.: Sala / Conta Principal" required />
-          </div>
-          <div class="field">
-            <label for="xt-server">URL do servidor (com porta se aplicável)</label>
-            <input id="xt-server" type="url" placeholder="http://servidor.exemplo:8080" required />
-          </div>
-          <div class="field">
-            <label for="xt-user">Utilizador</label>
-            <input id="xt-user" type="text" autocomplete="username" required />
-          </div>
-          <div class="field">
-            <label for="xt-pass">Palavra-passe</label>
-            <input id="xt-pass" type="password" autocomplete="current-password" required />
-          </div>
-          <button type="submit" data-focusable="true">Ligar Conta Xtream</button>
-        </form>
-
-        <form id="form-m3u" class="form-grid hidden">
-          <div class="field">
-            <label for="m3u-name">Nome da lista</label>
-            <input id="m3u-name" type="text" placeholder="Ex.: Canais Portugal" required />
-          </div>
-
-          <div class="field">
-            <label>Origem da lista</label>
-            <div class="radio-row">
-              <label class="radio-label">
-                <input type="radio" name="m3u-mode" value="url" checked /> Link remoto (URL)
-              </label>
-              <label class="radio-label">
-                <input type="radio" name="m3u-mode" value="file" /> Ficheiro local (.m3u / .m3u8)
-              </label>
-            </div>
-          </div>
-
-          <div id="m3u-url-wrap" class="field">
-            <label for="m3u-url">Link da lista M3U</label>
-            <input id="m3u-url" type="url" placeholder="http://exemplo.com/lista.m3u" />
-          </div>
-
-          <div id="m3u-file-wrap" class="field hidden">
-            <label for="m3u-file">Selecionar ficheiro .m3u ou .m3u8</label>
-            <input id="m3u-file" type="file" accept=".m3u,.m3u8,text/plain,audio/x-mpegurl" />
-          </div>
-
-          <div class="field">
-            <label for="m3u-epg">Link EPG XMLTV (opcional)</label>
-            <input id="m3u-epg" type="url" placeholder="http://exemplo.com/epg.xml" />
-          </div>
-
-          <button type="submit" data-focusable="true">Importar Canais M3U</button>
-        </form>
-      </section>
+function buildSourceFormsHtml() {
+  return `
+    <div class="glass-tabs" role="tablist">
+      <button type="button" class="glass-tab active" data-tab="xtream" data-focusable="true">Xtream Codes</button>
+      <button type="button" class="glass-tab" data-tab="m3u" data-focusable="true">Lista M3U</button>
     </div>
-  `;
 
-  const tabBtns = container.querySelectorAll('.tab-btn');
-  const formXtream = container.querySelector('#form-xtream');
-  const formM3u = container.querySelector('#form-m3u');
+    <form id="form-xtream" class="form-stack">
+      <div class="glass-field">
+        <label for="xt-name">Nome</label>
+        <input id="xt-name" type="text" placeholder="Ex.: Sala" required />
+      </div>
+      <div class="glass-field">
+        <label for="xt-server">Servidor</label>
+        <input id="xt-server" type="url" placeholder="http://servidor:8080" required />
+      </div>
+      <div class="glass-field">
+        <label for="xt-user">Utilizador</label>
+        <input id="xt-user" type="text" autocomplete="username" required />
+      </div>
+      <div class="glass-field">
+        <label for="xt-pass">Palavra-passe</label>
+        <input id="xt-pass" type="password" autocomplete="current-password" required />
+      </div>
+      <button type="submit" class="pill-primary-btn" style="height:44px;margin-top:4px;" data-focusable="true">
+        Entrar na TV
+      </button>
+    </form>
+
+    <form id="form-m3u" class="form-stack hidden">
+      <div class="glass-field">
+        <label for="m3u-name">Nome</label>
+        <input id="m3u-name" type="text" placeholder="Ex.: Canais PT" required />
+      </div>
+
+      <div class="radio-row">
+        <label class="radio-label">
+          <input type="radio" name="m3u-mode" value="url" checked /> Link (URL)
+        </label>
+        <label class="radio-label">
+          <input type="radio" name="m3u-mode" value="file" /> Ficheiro .m3u
+        </label>
+      </div>
+
+      <div id="m3u-url-wrap" class="glass-field">
+        <label for="m3u-url">Link da lista</label>
+        <input id="m3u-url" type="url" placeholder="http://exemplo.com/lista.m3u" />
+      </div>
+
+      <div id="m3u-file-wrap" class="glass-field hidden">
+        <label for="m3u-file">Ficheiro local</label>
+        <input id="m3u-file" type="file" accept=".m3u,.m3u8,text/plain,audio/x-mpegurl" />
+      </div>
+
+      <div class="glass-field">
+        <label for="m3u-epg">EPG XMLTV (opcional)</label>
+        <input id="m3u-epg" type="url" placeholder="http://exemplo.com/epg.xml" />
+      </div>
+
+      <button type="submit" class="pill-primary-btn" style="height:44px;margin-top:4px;" data-focusable="true">
+        Importar e Abrir TV
+      </button>
+    </form>
+  `;
+}
+
+function wireSourceForms(scopeEl, ctx, onDone) {
+  const tabBtns = scopeEl.querySelectorAll('.glass-tab');
+  const formXtream = scopeEl.querySelector('#form-xtream');
+  const formM3u = scopeEl.querySelector('#form-m3u');
 
   tabBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -128,9 +107,9 @@ export async function renderProfilesView(container, ctx) {
     });
   });
 
-  const modeRadios = container.querySelectorAll('input[name="m3u-mode"]');
-  const urlWrap = container.querySelector('#m3u-url-wrap');
-  const fileWrap = container.querySelector('#m3u-file-wrap');
+  const modeRadios = scopeEl.querySelectorAll('input[name="m3u-mode"]');
+  const urlWrap = scopeEl.querySelector('#m3u-url-wrap');
+  const fileWrap = scopeEl.querySelector('#m3u-file-wrap');
 
   modeRadios.forEach((radio) => {
     radio.addEventListener('change', () => {
@@ -142,15 +121,15 @@ export async function renderProfilesView(container, ctx) {
 
   formXtream.addEventListener('submit', async (event) => {
     event.preventDefault();
-    const name = container.querySelector('#xt-name').value.trim();
-    const serverUrl = container.querySelector('#xt-server').value.trim();
-    const username = container.querySelector('#xt-user').value.trim();
-    const password = container.querySelector('#xt-pass').value.trim();
+    const name = scopeEl.querySelector('#xt-name').value.trim();
+    const serverUrl = scopeEl.querySelector('#xt-server').value.trim();
+    const username = scopeEl.querySelector('#xt-user').value.trim();
+    const password = scopeEl.querySelector('#xt-pass').value.trim();
 
     try {
       ctx.setLoading(true, {
-        title: 'Xtream Codes',
-        detail: 'A autenticar no servidor...',
+        title: 'A ligar à conta',
+        detail: 'A autenticar servidor Xtream...',
         percent: 15
       });
 
@@ -174,25 +153,24 @@ export async function renderProfilesView(container, ctx) {
       };
 
       await saveProfile(profile);
-      await syncXtreamLiveCategories(profile, (p) => ctx.setLoading(true, p));
+      const synced = await syncXtreamLiveCategories(profile, (p) => ctx.setLoading(true, p));
 
-      formXtream.reset();
-      ctx.toast('Conta Xtream pronta.');
-      await paintList();
-    } catch (err) {
-      ctx.toast(`Erro Xtream: ${err.message || err}`);
-    } finally {
       ctx.setLoading(false);
+      if (onDone) onDone();
+      await ctx.openProfile(synced);
+    } catch (err) {
+      ctx.setLoading(false);
+      ctx.toast(`Erro Xtream: ${err.message || err}`);
     }
   });
 
   formM3u.addEventListener('submit', async (event) => {
     event.preventDefault();
-    const name = container.querySelector('#m3u-name').value.trim();
-    const mode = container.querySelector('input[name="m3u-mode"]:checked').value;
-    const m3uUrl = container.querySelector('#m3u-url').value.trim();
-    const fileInput = container.querySelector('#m3u-file');
-    const epgUrl = container.querySelector('#m3u-epg').value.trim();
+    const name = scopeEl.querySelector('#m3u-name').value.trim();
+    const mode = scopeEl.querySelector('input[name="m3u-mode"]:checked').value;
+    const m3uUrl = scopeEl.querySelector('#m3u-url').value.trim();
+    const fileInput = scopeEl.querySelector('#m3u-file');
+    const epgUrl = scopeEl.querySelector('#m3u-epg').value.trim();
 
     try {
       if (mode === 'url' && !m3uUrl) throw new Error('Indica o URL da lista M3U.');
@@ -222,77 +200,130 @@ export async function renderProfilesView(container, ctx) {
           ? await importM3uFromUrl(profile, (p) => ctx.setLoading(true, p))
           : await importM3uFromFile(profile, fileInput.files[0], (p) => ctx.setLoading(true, p));
 
-      formM3u.reset();
-      urlWrap.classList.remove('hidden');
-      fileWrap.classList.add('hidden');
-      ctx.toast(`${res.totalChannels.toLocaleString('pt-PT')} canais de TV importados.`);
-      await paintList();
-    } catch (err) {
-      ctx.toast(`Erro M3U: ${err.message || err}`);
-    } finally {
       ctx.setLoading(false);
+      if (onDone) onDone();
+      ctx.toast(`${res.totalChannels.toLocaleString('pt-PT')} canais importados.`);
+      await ctx.openProfile(res.profile);
+    } catch (err) {
+      ctx.setLoading(false);
+      ctx.toast(`Erro M3U: ${err.message || err}`);
     }
   });
+}
 
-  async function paintList() {
-    const listEl = container.querySelector('#profiles-list');
-    const countEl = container.querySelector('#profiles-count');
+export async function renderProfilesView(container, ctx) {
+  let addModalEl = null;
+
+  function closeAddModal() {
+    if (!addModalEl || addModalEl.classList.contains('hidden')) return false;
+    addModalEl.classList.add('hidden');
+    return true;
+  }
+
+  async function render() {
     const profiles = await getProfiles();
-    countEl.textContent = String(profiles.length);
 
+    // Estado 1: Primeira utilização (sem listas) -> Onboarding limpo e centrado
     if (profiles.length === 0) {
-      listEl.innerHTML = `
-        <div class="empty-state">
-          Sem perfis configurados. Adiciona uma conta Xtream Codes ou importa uma lista M3U ao lado.
-        </div>
+      ctx.setAddSourceHandler(null);
+      ctx.setHeaderContext('');
+      container.innerHTML = `
+        <section class="onboarding-wrap">
+          <div class="onboarding-card">
+            <div class="onboarding-brand">
+              <img src="assets/vorta-logo.svg" alt="VORTA" />
+              <h1>VORTA</h1>
+              <p>Adiciona a tua conta Xtream Codes ou lista M3U para começar.</p>
+            </div>
+            <div id="onboarding-forms">${buildSourceFormsHtml()}</div>
+          </div>
+        </section>
       `;
+      wireSourceForms(container.querySelector('#onboarding-forms'), ctx);
       return;
     }
 
-    listEl.innerHTML = profiles
+    // Estado 2: Galeria limpa de listas + Modal "+ Nova lista" no topo
+    ctx.setHeaderContext('Listas');
+    container.innerHTML = `
+      <section class="profiles-stage">
+        <div id="profiles-grid" class="profiles-grid"></div>
+      </section>
+
+      <div id="add-source-modal" class="modal-scrim hidden" role="dialog" aria-modal="true">
+        <div class="glass-modal">
+          <div class="modal-header">
+            <h3>Nova lista de TV</h3>
+            <button id="btn-close-add-modal" type="button" class="icon-glass-btn" data-focusable="true" aria-label="Fechar">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+            </button>
+          </div>
+          <div id="modal-source-forms">${buildSourceFormsHtml()}</div>
+        </div>
+      </div>
+    `;
+
+    addModalEl = container.querySelector('#add-source-modal');
+    container.querySelector('#btn-close-add-modal').addEventListener('click', closeAddModal);
+    wireSourceForms(container.querySelector('#modal-source-forms'), ctx, closeAddModal);
+
+    ctx.setAddSourceHandler(() => {
+      addModalEl.classList.remove('hidden');
+      const firstInput = addModalEl.querySelector('input');
+      if (firstInput) firstInput.focus();
+    });
+
+    const gridEl = container.querySelector('#profiles-grid');
+    gridEl.innerHTML = profiles
       .map((p) => {
-        const typeLabel =
-          p.type === 'xtream' ? 'Xtream Codes' : p.type === 'm3u_url' ? 'M3U (URL)' : 'M3U (Ficheiro)';
+        const typeLabel = p.type === 'xtream' ? 'Xtream' : 'M3U';
         const cats = p.stats?.categories ?? 0;
         const chs = p.stats?.channels ?? 0;
-        const summary =
-          p.type === 'xtream'
-            ? `${cats} categorias de TV em direto`
-            : `${chs.toLocaleString('pt-PT')} canais em ${cats} grupos`;
+        const metaParts = [];
+        if (p.type === 'xtream') {
+          if (cats) metaParts.push(`${cats} categorias`);
+          if (p.expiresAt) metaParts.push(formatDate(p.expiresAt));
+        } else if (chs) {
+          metaParts.push(`${chs.toLocaleString('pt-PT')} canais`);
+        }
 
         return `
-          <article class="profile-item" data-id="${escapeHtml(p.id)}">
-            <div class="profile-head">
+          <article class="profile-glass-tile" data-id="${escapeHtml(p.id)}">
+            <div class="profile-tile-top">
               <div>
-                <div class="profile-title">${escapeHtml(p.name)}</div>
-                <div class="muted" style="font-size:0.8rem;">${escapeHtml(summary)}</div>
+                <div class="profile-tile-name">${escapeHtml(p.name)}</div>
+                <div class="profile-tile-sub">${escapeHtml(metaParts.join(' · ') || 'TV em direto')}</div>
               </div>
-              <span class="pill ${p.type === 'xtream' ? 'pill-accent' : 'pill-live'}">
-                ${escapeHtml(typeLabel)}
-              </span>
+              <span class="subtle-tag">${escapeHtml(typeLabel)}</span>
             </div>
 
-            <div class="profile-meta">
-              ${p.type === 'xtream' ? `<span>Validade: ${escapeHtml(formatDate(p.expiresAt))}</span>` : ''}
-              ${p.maxConnections ? `<span>Ligações máx.: ${p.maxConnections}</span>` : ''}
-              <span>EPG: ${p.epgLastSync ? new Date(p.epgLastSync).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' }) : 'Por atualizar'}</span>
-            </div>
-
-            <div class="profile-actions">
-              <button type="button" data-action="open" data-focusable="true">Abrir TV</button>
-              ${
-                p.type !== 'm3u_file'
-                  ? '<button type="button" class="btn-secondary" data-action="sync" data-focusable="true">Sincronizar</button>'
-                  : ''
-              }
-              <button type="button" class="btn-danger" data-action="delete" data-focusable="true">Eliminar</button>
+            <div class="profile-tile-footer">
+              <button type="button" class="pill-primary-btn" data-action="open" data-focusable="true">
+                Abrir
+              </button>
+              <div class="profile-tile-tools">
+                ${
+                  p.type !== 'm3u_file'
+                    ? `<button type="button" class="icon-glass-btn" data-action="sync" data-focusable="true" title="Sincronizar">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                          <polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+                        </svg>
+                      </button>`
+                    : ''
+                }
+                <button type="button" class="icon-glass-btn is-danger" data-action="delete" data-focusable="true" title="Eliminar">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/>
+                  </svg>
+                </button>
+              </div>
             </div>
           </article>
         `;
       })
       .join('');
 
-    listEl.querySelectorAll('.profile-item').forEach((card) => {
+    gridEl.querySelectorAll('.profile-glass-tile').forEach((card) => {
       const id = card.dataset.id;
       const profile = profiles.find((p) => p.id === id);
 
@@ -309,10 +340,10 @@ export async function renderProfilesView(container, ctx) {
             } else if (profile.type === 'm3u_url') {
               await importM3uFromUrl(profile, (p) => ctx.setLoading(true, p));
             }
-            ctx.toast('Canais sincronizados.');
-            await paintList();
+            ctx.toast('Lista atualizada.');
+            await render();
           } catch (err) {
-            ctx.toast(`Erro na sincronização: ${err.message || err}`);
+            ctx.toast(`Erro: ${err.message || err}`);
           } finally {
             ctx.setLoading(false);
           }
@@ -320,16 +351,24 @@ export async function renderProfilesView(container, ctx) {
       }
 
       card.querySelector('[data-action="delete"]').addEventListener('click', async () => {
-        if (!window.confirm(`Eliminar o perfil "${profile.name}" e todos os dados guardados?`)) return;
+        if (!window.confirm(`Eliminar "${profile.name}"?`)) return;
         await deleteProfile(profile.id);
-        ctx.toast('Perfil eliminado.');
-        await paintList();
+        ctx.onProfileDeleted?.(profile.id);
+        ctx.toast('Lista eliminada.');
+        await render();
       });
     });
 
-    const firstOpen = listEl.querySelector('[data-action="open"]');
+    const firstOpen = gridEl.querySelector('[data-action="open"]');
     if (firstOpen) firstOpen.focus();
   }
 
-  await paintList();
+  await render();
+
+  return {
+    closeModal: closeAddModal,
+    cleanup: () => {
+      ctx.setAddSourceHandler(null);
+    }
+  };
 }

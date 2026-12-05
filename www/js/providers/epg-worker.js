@@ -1,6 +1,6 @@
 /**
  * Web Worker EPG XMLTV — Leitura por blocos sem DOMParser pesado.
- * Filtra apenas a janela temporal relevante [-2h .. +24h] para manter a base de dados leve e rápida.
+ * Extrai título, descrição e categoria na janela [-2h .. +48h] para EPG e Hub de Jogos.
  */
 
 function parseXmltvTime(raw) {
@@ -38,6 +38,7 @@ function decodeXmlEntities(str) {
     .replace(/&quot;/g, '"')
     .replace(/&apos;/g, "'")
     .replace(/&#(\d+);/g, (_m, n) => String.fromCharCode(Number(n)))
+    .replace(/\s+/g, ' ')
     .trim();
 }
 
@@ -47,7 +48,7 @@ self.onmessage = (event) => {
   try {
     const now = Date.now();
     const minWindow = now - 2 * 3600 * 1000;
-    const maxWindow = now + 24 * 3600 * 1000;
+    const maxWindow = now + 48 * 3600 * 1000;
 
     const totalLen = xmlText.length || 1;
     const progRegex = /<programme\b([^>]*)>([\s\S]*?)<\/programme>/gi;
@@ -73,6 +74,13 @@ self.onmessage = (event) => {
       const title = titleMatch ? decodeXmlEntities(titleMatch[1]) : '';
       if (!title) continue;
 
+      const descMatch = inner.match(/<desc\b[^>]*>([\s\S]*?)<\/desc>/i);
+      const rawDesc = descMatch ? decodeXmlEntities(descMatch[1]) : '';
+      const desc = rawDesc.length > 260 ? rawDesc.slice(0, 260) : rawDesc;
+
+      const catMatch = inner.match(/<category\b[^>]*>([\s\S]*?)<\/category>/i);
+      const category = catMatch ? decodeXmlEntities(catMatch[1]) : '';
+
       const tvgKey = decodeXmlEntities(chMatch[1]).toLowerCase();
       count += 1;
 
@@ -82,7 +90,9 @@ self.onmessage = (event) => {
         tvgKey,
         startTs,
         endTs,
-        title
+        title,
+        desc,
+        category
       });
 
       if (batch.length >= batchSize) {
