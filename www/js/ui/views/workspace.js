@@ -21,7 +21,7 @@ import {
 import { loadXtreamLiveChannels, syncAllXtreamLiveChannels } from '../../providers/xtream-adapter.js';
 import { getEpgNowNext, shouldAutoSyncEpg, syncProfileEpg } from '../../providers/epg-importer.js';
 import { buildMatchesFromEspn, getRequiredEspnSlugs, getSportsPrefs } from '../../providers/sports-matcher.js';
-import { fetchEspnSchedule, getCachedEspnSchedule } from '../../providers/sports-artwork.js';
+import { didLastScheduleFetchFail, fetchEspnSchedule, getCachedEspnSchedule } from '../../providers/sports-artwork.js';
 import { renderMatchesSection, renderMatchesStrip } from './matches.js';
 import { VirtualChannelView } from '../virtual-channels.js';
 import { focusManager } from '../../core/focus.js';
@@ -282,7 +282,15 @@ export async function renderWorkspaceView(container, profile, ctx) {
         paintMatchesView();
       }
       try {
-        const freshEvents = await fetchEspnSchedule(slugs, { force: forceScoreboard });
+        const freshEvents = await fetchEspnSchedule(slugs, {
+          force: forceScoreboard,
+          onPartialUpdate: (partialEvents) => {
+            if (!destroyed && passToken === gamesLoadToken && partialEvents.length > 0) {
+              latestEspnEvents = partialEvents;
+              rebuildMatchesSync();
+            }
+          }
+        });
         if (!destroyed && passToken === gamesLoadToken) {
           latestEspnEvents = freshEvents;
           isLoadingGames = false;
@@ -305,6 +313,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
       matches: matchedGames,
       profile: activeProfile,
       isLoadingGames,
+      fetchFailed: didLastScheduleFetchFail(),
       filter: matchesFilter,
       onFilterChange: (nextFilter) => {
         matchesFilter = nextFilter;
@@ -701,6 +710,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
 
     if (key === '__games__') {
       ctx.setHeaderContext('Jogos');
+      if (matchedGames.length === 0) isLoadingGames = true;
       showMatchesMode();
       await recomputeMatches();
       return;

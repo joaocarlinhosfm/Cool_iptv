@@ -269,6 +269,7 @@ export function renderMatchesSection(containerEl, {
   matches,
   profile,
   isLoadingGames,
+  fetchFailed = false,
   filter = 'all',
   onFilterChange,
   onWatchChannel,
@@ -289,7 +290,7 @@ export function renderMatchesSection(containerEl, {
   const liveCount = (matches || []).filter((m) => m.isNow || m.artwork?.liveScore?.state === 'in').length;
   const sig = computeMatchStructureSig(
     filtered,
-    `${filter}|${hasSelection ? 1 : 0}|${isLoadingGames ? 1 : 0}|${(matches || []).length}|${liveCount}`
+    `${filter}|${hasSelection ? 1 : 0}|${isLoadingGames ? 1 : 0}|${fetchFailed ? 1 : 0}|${(matches || []).length}|${liveCount}`
   );
   const prevState = sectionStateMap.get(containerEl);
 
@@ -389,12 +390,22 @@ export function renderMatchesSection(containerEl, {
       </div>
     `;
   } else if (filtered.length === 0) {
+    const emptyTitle = fetchFailed
+      ? 'Não foi possível carregar o calendário de jogos'
+      : filter === 'live'
+      ? 'Sem jogos a decorrer neste momento'
+      : 'Sem jogos previstos nos próximos 4 dias';
+    const emptyDesc = fetchFailed
+      ? 'Verifica a ligação à internet e toca em Tentar Novamente.'
+      : filter === 'live'
+      ? 'Muda para o filtro Todos para ver os jogos de hoje e amanhã.'
+      : 'Não há jogos oficiais agendados para os filtros selecionados. Podes adicionar mais ligas ou atualizar.';
     gridEl.innerHTML = `
       <div class="matches-empty-glass">
-        <h3>Sem jogos previstos nos próximos 4 dias</h3>
-        <p class="muted-sm">Não há jogos oficiais agendados para os filtros selecionados. Podes adicionar mais ligas ou atualizar.</p>
+        <h3>${emptyTitle}</h3>
+        <p class="muted-sm">${emptyDesc}</p>
         <div class="matches-empty-btns">
-          <button type="button" class="pill-glass-btn" data-matches-action="refresh" data-focusable="true">Atualizar</button>
+          <button type="button" class="pill-glass-btn" data-matches-action="refresh" data-focusable="true">${fetchFailed ? 'Tentar Novamente' : 'Atualizar'}</button>
           <button type="button" class="pill-primary-btn" data-matches-action="prefs" data-focusable="true">Editar Equipas e Ligas</button>
         </div>
       </div>

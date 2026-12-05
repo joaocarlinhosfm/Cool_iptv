@@ -166,49 +166,56 @@ const BTV_RIGHTS_SLOT = {
   patterns: ['btv 1', 'btv1', 'benfica tv 1', 'benfica tv', 'btv']
 };
 
+const PT_CLUB_LEAGUES = ['liga_portugal', 'taca_portugal', 'taca_liga', 'champions', 'europa_league', 'conference_league'];
+const EN_CLUB_LEAGUES = ['premier_league', 'champions', 'europa_league', 'conference_league'];
+const ES_CLUB_LEAGUES = ['la_liga', 'champions', 'europa_league', 'conference_league'];
+const IT_CLUB_LEAGUES = ['serie_a', 'champions', 'europa_league', 'conference_league'];
+const DE_CLUB_LEAGUES = ['bundesliga', 'champions', 'europa_league', 'conference_league'];
+const FR_CLUB_LEAGUES = ['ligue_1', 'champions', 'europa_league', 'conference_league'];
+
 export const TEAM_CATALOG = [
   // Portugal
-  { id: 'sporting', name: 'Sporting CP', group: 'Portugal', aliases: ['sporting cp', 'sporting lisboa', 'sporting lisbon', 'sporting clube de portugal', 'sporting', 'scp'] },
-  { id: 'benfica', name: 'SL Benfica', group: 'Portugal', aliases: ['sl benfica', 'benfica', 'slb'] },
-  { id: 'porto', name: 'FC Porto', group: 'Portugal', aliases: ['fc porto', 'porto', 'fcp'] },
-  { id: 'braga', name: 'SC Braga', group: 'Portugal', aliases: ['sc braga', 'sporting de braga', 'sp braga', 'braga'] },
-  { id: 'vitoria_sc', name: 'Vitória SC', group: 'Portugal', aliases: ['vitoria sc', 'vitoria de guimaraes', 'vitoria guimaraes', 'vit guimaraes', 'guimaraes'] },
-  { id: 'famalicao', name: 'FC Famalicão', group: 'Portugal', aliases: ['fc famalicao', 'famalicao'] },
-  { id: 'boavista', name: 'Boavista', group: 'Portugal', aliases: ['boavista fc', 'boavista'] },
-  { id: 'rio_ave', name: 'Rio Ave', group: 'Portugal', aliases: ['rio ave fc', 'rio ave'] },
-  { id: 'gil_vicente', name: 'Gil Vicente', group: 'Portugal', aliases: ['gil vicente fc', 'gil vicente'] },
-  { id: 'estoril', name: 'Estoril Praia', group: 'Portugal', aliases: ['estoril praia', 'estoril'] },
-  { id: 'moreirense', name: 'Moreirense', group: 'Portugal', aliases: ['moreirense fc', 'moreirense'] },
-  { id: 'santa_clara', name: 'Santa Clara', group: 'Portugal', aliases: ['cd santa clara', 'santa clara acores', 'santa clara'] },
-  { id: 'arouca', name: 'FC Arouca', group: 'Portugal', aliases: ['fc arouca', 'arouca'] },
-  { id: 'casa_pia', name: 'Casa Pia AC', group: 'Portugal', aliases: ['casa pia ac', 'casa pia'] },
-  { id: 'nacional', name: 'CD Nacional', group: 'Portugal', aliases: ['cd nacional', 'nacional da madeira', 'nacional madeira', 'nacional'] },
-  { id: 'estrela', name: 'Estrela Amadora', group: 'Portugal', aliases: ['estrela da amadora', 'estrela amadora', 'cf estrela'] },
-  { id: 'avs', name: 'AVS', group: 'Portugal', aliases: ['avs futebol', 'avs sad', 'aves'] },
-  { id: 'farense', name: 'SC Farense', group: 'Portugal', aliases: ['sc farense', 'farense'] },
-  { id: 'alverca', name: 'FC Alverca', group: 'Portugal', aliases: ['fc alverca', 'alverca'] },
-  { id: 'tondela', name: 'CD Tondela', group: 'Portugal', aliases: ['cd tondela', 'tondela'] },
-  { id: 'vizela', name: 'FC Vizela', group: 'Portugal', aliases: ['fc vizela', 'vizela'] },
-  { id: 'chaves', name: 'GD Chaves', group: 'Portugal', aliases: ['gd chaves', 'chaves'] },
-  { id: 'portugal', name: 'Seleção Portugal', group: 'Portugal', aliases: ['selecao de portugal', 'portugal'] },
+  { id: 'sporting', name: 'Sporting CP', group: 'Portugal', leagueIds: PT_CLUB_LEAGUES, aliases: ['sporting cp', 'sporting lisboa', 'sporting lisbon', 'sporting clube de portugal', 'sporting', 'scp'] },
+  { id: 'benfica', name: 'SL Benfica', group: 'Portugal', leagueIds: PT_CLUB_LEAGUES, aliases: ['sl benfica', 'benfica', 'slb'] },
+  { id: 'porto', name: 'FC Porto', group: 'Portugal', leagueIds: PT_CLUB_LEAGUES, aliases: ['fc porto', 'porto', 'fcp'] },
+  { id: 'braga', name: 'SC Braga', group: 'Portugal', leagueIds: PT_CLUB_LEAGUES, aliases: ['sc braga', 'sporting de braga', 'sp braga', 'braga'] },
+  { id: 'vitoria_sc', name: 'Vitória SC', group: 'Portugal', leagueIds: PT_CLUB_LEAGUES, aliases: ['vitoria sc', 'vitoria de guimaraes', 'vitoria guimaraes', 'vit guimaraes', 'guimaraes'] },
+  { id: 'famalicao', name: 'FC Famalicão', group: 'Portugal', leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['fc famalicao', 'famalicao'] },
+  { id: 'boavista', name: 'Boavista', group: 'Portugal', leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['boavista fc', 'boavista'] },
+  { id: 'rio_ave', name: 'Rio Ave', group: 'Portugal', leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['rio ave fc', 'rio ave'] },
+  { id: 'gil_vicente', name: 'Gil Vicente', group: 'Portugal', leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['gil vicente fc', 'gil vicente'] },
+  { id: 'estoril', name: 'Estoril Praia', group: 'Portugal', leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['estoril praia', 'estoril'] },
+  { id: 'moreirense', name: 'Moreirense', group: 'Portugal', leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['moreirense fc', 'moreirense'] },
+  { id: 'santa_clara', name: 'Santa Clara', group: 'Portugal', leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['cd santa clara', 'santa clara acores', 'santa clara'] },
+  { id: 'arouca', name: 'FC Arouca', group: 'Portugal', leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['fc arouca', 'arouca'] },
+  { id: 'casa_pia', name: 'Casa Pia AC', group: 'Portugal', leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['casa pia ac', 'casa pia'] },
+  { id: 'nacional', name: 'CD Nacional', group: 'Portugal', leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['cd nacional', 'nacional da madeira', 'nacional madeira', 'nacional'] },
+  { id: 'estrela', name: 'Estrela Amadora', group: 'Portugal', leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['estrela da amadora', 'estrela amadora', 'cf estrela'] },
+  { id: 'avs', name: 'AVS', group: 'Portugal', leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['avs futebol', 'avs sad', 'aves'] },
+  { id: 'farense', name: 'SC Farense', group: 'Portugal', leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['sc farense', 'farense'] },
+  { id: 'alverca', name: 'FC Alverca', group: 'Portugal', leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['fc alverca', 'alverca'] },
+  { id: 'tondela', name: 'CD Tondela', group: 'Portugal', leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['cd tondela', 'tondela'] },
+  { id: 'vizela', name: 'FC Vizela', group: 'Portugal', leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['fc vizela', 'vizela'] },
+  { id: 'chaves', name: 'GD Chaves', group: 'Portugal', leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['gd chaves', 'chaves'] },
+  { id: 'portugal', name: 'Seleção Portugal', group: 'Portugal', leagueIds: ['selecoes'], aliases: ['selecao de portugal', 'portugal'] },
 
   // Europa
-  { id: 'real_madrid', name: 'Real Madrid', group: 'Europa', aliases: ['real madrid'] },
-  { id: 'barcelona', name: 'FC Barcelona', group: 'Europa', aliases: ['fc barcelona', 'barcelona', 'barca'] },
-  { id: 'atletico', name: 'Atlético Madrid', group: 'Europa', aliases: ['atletico de madrid', 'atletico madrid', 'atl madrid'] },
-  { id: 'man_city', name: 'Manchester City', group: 'Europa', aliases: ['manchester city', 'man city'] },
-  { id: 'arsenal', name: 'Arsenal', group: 'Europa', aliases: ['arsenal fc', 'arsenal'] },
-  { id: 'liverpool', name: 'Liverpool', group: 'Europa', aliases: ['liverpool fc', 'liverpool'] },
-  { id: 'man_utd', name: 'Manchester Utd', group: 'Europa', aliases: ['manchester united', 'man united', 'man utd'] },
-  { id: 'chelsea', name: 'Chelsea', group: 'Europa', aliases: ['chelsea fc', 'chelsea'] },
-  { id: 'tottenham', name: 'Tottenham', group: 'Europa', aliases: ['tottenham hotspur', 'tottenham', 'spurs'] },
-  { id: 'bayern', name: 'Bayern Munique', group: 'Europa', aliases: ['bayern munique', 'bayern munich', 'fc bayern', 'bayern'] },
-  { id: 'dortmund', name: 'B. Dortmund', group: 'Europa', aliases: ['borussia dortmund', 'dortmund', 'bvb'] },
-  { id: 'psg', name: 'PSG', group: 'Europa', aliases: ['paris saint-germain', 'paris saint germain', 'paris sg', 'psg'] },
-  { id: 'inter', name: 'Inter Milão', group: 'Europa', aliases: ['inter milao', 'inter milan', 'inter de milao', 'fc internazionale', 'internazionale'] },
-  { id: 'milan', name: 'AC Milan', group: 'Europa', aliases: ['ac milan', 'milan'] },
-  { id: 'juventus', name: 'Juventus', group: 'Europa', aliases: ['juventus', 'juve'] },
-  { id: 'napoli', name: 'Napoli', group: 'Europa', aliases: ['ssc napoli', 'napoli', 'napoles'] }
+  { id: 'real_madrid', name: 'Real Madrid', group: 'Europa', leagueIds: ES_CLUB_LEAGUES, aliases: ['real madrid'] },
+  { id: 'barcelona', name: 'FC Barcelona', group: 'Europa', leagueIds: ES_CLUB_LEAGUES, aliases: ['fc barcelona', 'barcelona', 'barca'] },
+  { id: 'atletico', name: 'Atlético Madrid', group: 'Europa', leagueIds: ES_CLUB_LEAGUES, aliases: ['atletico de madrid', 'atletico madrid', 'atl madrid'] },
+  { id: 'man_city', name: 'Manchester City', group: 'Europa', leagueIds: EN_CLUB_LEAGUES, aliases: ['manchester city', 'man city'] },
+  { id: 'arsenal', name: 'Arsenal', group: 'Europa', leagueIds: EN_CLUB_LEAGUES, aliases: ['arsenal fc', 'arsenal'] },
+  { id: 'liverpool', name: 'Liverpool', group: 'Europa', leagueIds: EN_CLUB_LEAGUES, aliases: ['liverpool fc', 'liverpool'] },
+  { id: 'man_utd', name: 'Manchester Utd', group: 'Europa', leagueIds: EN_CLUB_LEAGUES, aliases: ['manchester united', 'man united', 'man utd'] },
+  { id: 'chelsea', name: 'Chelsea', group: 'Europa', leagueIds: EN_CLUB_LEAGUES, aliases: ['chelsea fc', 'chelsea'] },
+  { id: 'tottenham', name: 'Tottenham', group: 'Europa', leagueIds: EN_CLUB_LEAGUES, aliases: ['tottenham hotspur', 'tottenham', 'spurs'] },
+  { id: 'bayern', name: 'Bayern Munique', group: 'Europa', leagueIds: DE_CLUB_LEAGUES, aliases: ['bayern munique', 'bayern munich', 'fc bayern', 'bayern'] },
+  { id: 'dortmund', name: 'B. Dortmund', group: 'Europa', leagueIds: DE_CLUB_LEAGUES, aliases: ['borussia dortmund', 'dortmund', 'bvb'] },
+  { id: 'psg', name: 'PSG', group: 'Europa', leagueIds: FR_CLUB_LEAGUES, aliases: ['paris saint-germain', 'paris saint germain', 'paris sg', 'psg'] },
+  { id: 'inter', name: 'Inter Milão', group: 'Europa', leagueIds: IT_CLUB_LEAGUES, aliases: ['inter milao', 'inter milan', 'inter de milao', 'fc internazionale', 'internazionale'] },
+  { id: 'milan', name: 'AC Milan', group: 'Europa', leagueIds: IT_CLUB_LEAGUES, aliases: ['ac milan', 'milan'] },
+  { id: 'juventus', name: 'Juventus', group: 'Europa', leagueIds: IT_CLUB_LEAGUES, aliases: ['juventus', 'juve'] },
+  { id: 'napoli', name: 'Napoli', group: 'Europa', leagueIds: IT_CLUB_LEAGUES, aliases: ['ssc napoli', 'napoli', 'napoles'] }
 ];
 
 const REPLAY_EXCLUDE_TERMS = [
@@ -397,16 +404,22 @@ export function getLeagueByEspnSlug(slug) {
 
 export function getRequiredEspnSlugs(sportsPrefs) {
   const prefs = sportsPrefs || getDefaultSportsPrefs();
-  const slugs = new Set();
+  const leagueIds = new Set(prefs.leagues || []);
 
-  if (prefs.teams.length > 0 || prefs.customTerms.length > 0) {
-    for (const league of LEAGUE_CATALOG) {
-      for (const s of league.espnSlugs) slugs.add(s);
+  for (const teamId of prefs.teams || []) {
+    const team = TEAM_BY_ID.get(teamId);
+    if (team?.leagueIds) {
+      for (const lid of team.leagueIds) leagueIds.add(lid);
     }
-    return Array.from(slugs);
   }
 
-  for (const lid of prefs.leagues) {
+  // Se existem termos livres sem ligas/equipas específicas, incluir as ligas principais
+  if ((prefs.customTerms || []).length > 0 && leagueIds.size === 0) {
+    for (const league of LEAGUE_CATALOG) leagueIds.add(league.id);
+  }
+
+  const slugs = new Set();
+  for (const lid of leagueIds) {
     const l = LEAGUE_BY_ID.get(lid);
     if (l) {
       for (const s of l.espnSlugs) slugs.add(s);
@@ -860,7 +873,7 @@ export function buildMatchesFromEspn({
 
   const channelIndex = getOrBuildChannelIndex(channels || [], favoritesSet);
   const shiftMs = (Number(shiftHours) || 0) * 3600000;
-  const maxHorizon = nowTs + 4 * 24 * 3600 * 1000;
+  const maxHorizon = nowTs + 5 * 24 * 3600 * 1000;
 
   // Pré-indexação única do EPG para todo o lote de jogos (evita O(E * P))
   const sortedEpg = buildSortedEpgEntries(epgMap, channelIndex, shiftMs, nowTs - 2 * 3600000, maxHorizon);

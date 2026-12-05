@@ -1,8 +1,9 @@
 /**
- * Motor Oficial de Calendário, Emblemas e Resultados em Direto via ESPN (VORTA v1.6)
- * - Leitura direta O(1) do calendário em cache (getArtworkCacheByKey)
- * - Pool de concorrência limitado a 4 pedidos HTTPS simultâneos (ideal para 4G/5G e Wi-Fi de boxes)
- * - Limpeza silenciosa de registos legados da cache
+ * Motor Oficial de Calendário, Emblemas e Resultados em Direto via ESPN (VORTA v1.6.2)
+ * - Corrige HTTP 400 da ESPN ao usar pedidos diários individuais (?dates=YYYYMMDD) em vez de intervalo
+ * - Carregamento progressivo em 2 fases: Hoje + Amanhã primeiro (rápido), depois Dias +2 e +3
+ * - Fallback automático de host (site.api.espn.com -> site.web.api.espn.com)
+ * - Pool de concorrência limitado a 4 pedidos HTTPS simultâneos + cache O(1) no IndexedDB
  */
 
 import { httpGetPublicJson } from '../core/http.js';
@@ -10,7 +11,7 @@ import { getArtworkCacheByKey, pruneLegacyArtworkCache, putArtworkCacheBatch } f
 import { canonicalTeamKey, getLeagueByEspnSlug } from './sports-matcher.js';
 
 const SCOREBOARD_TTL_MS = 60 * 1000;
-const SCHEDULE_CACHE_KEY = '__espn_schedule_v5__';
+const SCHEDULE_CACHE_KEY = '__espn_schedule_v6__';
 const MAX_CONCURRENT_REQUESTS = 4;
 
 const BUILTIN_TEAM_COLORS = {
@@ -59,13 +60,30 @@ let cachedEvents = [];
 let lastFetchedAt = 0;
 let lastFetchedSlugsKey = '';
 let inFlightPromise = null;
+let inFlightSlugsKey = '';
 let didPruneLegacy = false;
+let lastFetchFailed = false;
+
+export function didLastScheduleFetchFail() {
+  return lastFetchFailed;
+}
 
 function formatEspnDate(dateObj) {
   const y = dateObj.getFullYear();
   const m = String(dateObj.getMonth() + 1).padStart(2, '0');
   const d = String(dateObj.getDate()).padStart(2, '0');
   return `${y}${m}${d}`;
+}
+
+function getUpcomingDateStrings(nowMs, numDays = 4) {
+  const base = new Date(nowMs);
+  base.setHours(12, 0, 0, 0);
+  const dates = [];
+  for (let offset = 0; offset < numDays; offset++) {
+    const d = new Date(base.getTime() + offset * 24 * 3600 * 1000);
+    dates.push(formatEspnDate(d));
+  }
+  return dates;
 }
 
 function sanitizeHexColor(raw) {
@@ -131,6 +149,105 @@ async function runWithConcurrency(items, maxConcurrency, workerFn) {
   return results;
 }
 
+async function fetchSingleDaySlug(slug, dateStr) {
+  const path = `/apis/site/v2/sports/soccer/${slug}/scoreboard`;
+  try {
+    const data = await httpGetPublicJson(`https://site.api.espn.com${path}`, {
+      params: { dates: dateStr, limit: 100 },
+      timeoutMs: 10000
+    });
+    return {
+      ok: true,
+      slug,
+      apiLeagueName: data?.leagues?.[0]?.name || '',
+      events: Array.isArray(data?.events) ? data.events : []
+    };
+  } catch {
+    try {
+      const data = await httpGetPublicJson(`https://site.web.api.espn.com${path}`, {
+        params: { dates: dateStr, limit: 100 },
+        timeoutMs: 10000
+      });
+      return {
+        ok: true,
+        slug,
+        apiLeagueName: data?.leagues?.[0]?.name || '',
+        events: Array.isArray(data?.events) ? data.events : []
+      };
+    } catch {
+      return { ok: false, slug, apiLeagueName: '', events: [] };
+    }
+  }
+}
+
+function parseSettledBatch(settled, targetList, seenIds) {
+  let okCount = 0;
+
+  for (let i = 0; i < settled.length; i++) {
+    const { ok, slug, apiLeagueName, events } = settled[i];
+    if (ok) okCount += 1;
+    const leagueMeta = getLeagueByEspnSlug(slug);
+
+    for (let j = 0; j < events.length; j++) {
+      const ev = events[j];
+      const comp = ev?.competitions?.[0];
+      const competitors = comp?.competitors;
+      if (!Array.isArray(competitors) || competitors.length < 2) continue;
+
+      const evId = String(ev.id || `${slug}_${ev.date}`);
+      if (seenIds.has(evId)) continue;
+      seenIds.add(evId);
+
+      const homeObj = competitors.find((c) => c.homeAway === 'home') || competitors[0];
+      const awayObj = competitors.find((c) => c.homeAway === 'away') || competitors[1];
+
+      const homeTeamObj = homeObj?.team || {};
+      const awayTeamObj = awayObj?.team || {};
+
+      const homeName = homeTeamObj.shortDisplayName || homeTeamObj.displayName || '';
+      const awayName = awayTeamObj.shortDisplayName || awayTeamObj.displayName || '';
+      const homeFull = homeTeamObj.displayName || homeName;
+      const awayFull = awayTeamObj.displayName || awayName;
+      const homeLogo = homeTeamObj.logo || homeTeamObj.logos?.[0]?.href || '';
+      const awayLogo = awayTeamObj.logo || awayTeamObj.logos?.[0]?.href || '';
+
+      const hKey = canonicalTeamKey(homeFull);
+      const aKey = canonicalTeamKey(awayFull);
+      const homeColor = sanitizeHexColor(homeTeamObj.color) || BUILTIN_TEAM_COLORS[hKey] || '#2563EB';
+      const awayColor = sanitizeHexColor(awayTeamObj.color) || BUILTIN_TEAM_COLORS[aKey] || '#38BDF8';
+
+      const statusType = comp?.status?.type || ev?.status?.type || {};
+      const state = statusType.state || 'pre';
+      const completed = Boolean(statusType.completed);
+      const startTs = ev?.date ? Date.parse(ev.date) : 0;
+      if (!startTs || Number.isNaN(startTs)) continue;
+
+      const homeScore = homeObj?.score != null ? String(homeObj.score) : '';
+      const awayScore = awayObj?.score != null ? String(awayObj.score) : '';
+
+      targetList.push({
+        id: evId,
+        leagueSlug: slug,
+        leagueName: leagueMeta?.name || apiLeagueName || 'Futebol',
+        startTs,
+        homeName,
+        awayName,
+        homeFull,
+        awayFull,
+        homeLogo,
+        awayLogo,
+        homeColor,
+        awayColor,
+        state,
+        completed,
+        liveScore: formatScoreDetail(ev, homeScore, awayScore)
+      });
+    }
+  }
+
+  return okCount;
+}
+
 export async function getCachedEspnSchedule() {
   if (cachedEvents.length > 0) return cachedEvents;
   try {
@@ -143,7 +260,12 @@ export async function getCachedEspnSchedule() {
   return [];
 }
 
-export async function fetchEspnSchedule(slugs, { force = false } = {}) {
+/**
+ * Descarrega os jogos oficiais da ESPN dia a dia (?dates=YYYYMMDD) em 2 fases:
+ *  Fase 1: Hoje + Amanhã (notifica onPartialUpdate imediatamente)
+ *  Fase 2: Dias +2 e +3 (funde no calendário e grava cache no IndexedDB)
+ */
+export async function fetchEspnSchedule(slugs, { force = false, onPartialUpdate = null } = {}) {
   const cleanSlugs = Array.from(new Set((slugs || []).filter(Boolean))).sort();
   if (cleanSlugs.length === 0) return [];
 
@@ -152,6 +274,7 @@ export async function fetchEspnSchedule(slugs, { force = false } = {}) {
 
   if (
     !force &&
+    !lastFetchFailed &&
     cachedEvents.length > 0 &&
     slugsKey === lastFetchedSlugsKey &&
     now - lastFetchedAt < SCOREBOARD_TTL_MS
@@ -159,95 +282,49 @@ export async function fetchEspnSchedule(slugs, { force = false } = {}) {
     return cachedEvents;
   }
 
-  if (inFlightPromise && slugsKey === lastFetchedSlugsKey && !force) {
+  if (inFlightPromise && slugsKey === inFlightSlugsKey && !force) {
     return inFlightPromise;
   }
 
+  inFlightSlugsKey = slugsKey;
   inFlightPromise = (async () => {
-    const dStart = new Date(now - 3 * 3600 * 1000);
-    const dEnd = new Date(now + 4 * 24 * 3600 * 1000);
-    const dateRange = `${formatEspnDate(dStart)}-${formatEspnDate(dEnd)}`;
+    const dates = getUpcomingDateStrings(now, 4); // [Hoje, Amanhã, +2d, +3d]
+    const phase1Tasks = [];
+    const phase2Tasks = [];
 
-    const settled = await runWithConcurrency(cleanSlugs, MAX_CONCURRENT_REQUESTS, async (slug) => {
-      try {
-        const url = `https://site.api.espn.com/apis/site/v2/sports/soccer/${slug}/scoreboard`;
-        const data = await httpGetPublicJson(url, {
-          params: { dates: dateRange },
-          timeoutMs: 12000
-        });
-        const events = Array.isArray(data?.events) ? data.events : [];
-        const apiLeagueName = data?.leagues?.[0]?.name || '';
-        return { slug, apiLeagueName, events };
-      } catch {
-        return { slug, apiLeagueName: '', events: [] };
-      }
-    });
+    for (let i = 0; i < cleanSlugs.length; i++) {
+      const slug = cleanSlugs[i];
+      phase1Tasks.push({ slug, dateStr: dates[0] });
+      phase1Tasks.push({ slug, dateStr: dates[1] });
+      phase2Tasks.push({ slug, dateStr: dates[2] });
+      phase2Tasks.push({ slug, dateStr: dates[3] });
+    }
 
     const parsed = [];
     const seenIds = new Set();
 
-    for (let i = 0; i < settled.length; i++) {
-      const { slug, apiLeagueName, events } = settled[i];
-      const leagueMeta = getLeagueByEspnSlug(slug);
+    // Fase 1: Hoje + Amanhã (resposta rápida)
+    const settled1 = await runWithConcurrency(phase1Tasks, MAX_CONCURRENT_REQUESTS, ({ slug, dateStr }) =>
+      fetchSingleDaySlug(slug, dateStr)
+    );
+    const ok1 = parseSettledBatch(settled1, parsed, seenIds);
 
-      for (let j = 0; j < events.length; j++) {
-        const ev = events[j];
-        const comp = ev?.competitions?.[0];
-        const competitors = comp?.competitors;
-        if (!Array.isArray(competitors) || competitors.length < 2) continue;
-
-        const evId = String(ev.id || `${slug}_${ev.date}`);
-        if (seenIds.has(evId)) continue;
-        seenIds.add(evId);
-
-        const homeObj = competitors.find((c) => c.homeAway === 'home') || competitors[0];
-        const awayObj = competitors.find((c) => c.homeAway === 'away') || competitors[1];
-
-        const homeTeamObj = homeObj?.team || {};
-        const awayTeamObj = awayObj?.team || {};
-
-        const homeName = homeTeamObj.shortDisplayName || homeTeamObj.displayName || '';
-        const awayName = awayTeamObj.shortDisplayName || awayTeamObj.displayName || '';
-        const homeFull = homeTeamObj.displayName || homeName;
-        const awayFull = awayTeamObj.displayName || awayName;
-        const homeLogo = homeTeamObj.logo || homeTeamObj.logos?.[0]?.href || '';
-        const awayLogo = awayTeamObj.logo || awayTeamObj.logos?.[0]?.href || '';
-
-        const hKey = canonicalTeamKey(homeFull);
-        const aKey = canonicalTeamKey(awayFull);
-        const homeColor = sanitizeHexColor(homeTeamObj.color) || BUILTIN_TEAM_COLORS[hKey] || '#2563EB';
-        const awayColor = sanitizeHexColor(awayTeamObj.color) || BUILTIN_TEAM_COLORS[aKey] || '#38BDF8';
-
-        const statusType = comp?.status?.type || ev?.status?.type || {};
-        const state = statusType.state || 'pre';
-        const completed = Boolean(statusType.completed);
-        const startTs = ev?.date ? Date.parse(ev.date) : 0;
-        if (!startTs || Number.isNaN(startTs)) continue;
-
-        const homeScore = homeObj?.score != null ? String(homeObj.score) : '';
-        const awayScore = awayObj?.score != null ? String(awayObj.score) : '';
-
-        parsed.push({
-          id: evId,
-          leagueSlug: slug,
-          leagueName: leagueMeta?.name || apiLeagueName || 'Futebol',
-          startTs,
-          homeName,
-          awayName,
-          homeFull,
-          awayFull,
-          homeLogo,
-          awayLogo,
-          homeColor,
-          awayColor,
-          state,
-          completed,
-          liveScore: formatScoreDetail(ev, homeScore, awayScore)
-        });
-      }
+    if (parsed.length > 0 && typeof onPartialUpdate === 'function') {
+      try {
+        onPartialUpdate([...parsed]);
+      } catch {}
     }
 
-    if (parsed.length > 0) {
+    // Fase 2: Dias +2 e +3
+    const settled2 = await runWithConcurrency(phase2Tasks, MAX_CONCURRENT_REQUESTS, ({ slug, dateStr }) =>
+      fetchSingleDaySlug(slug, dateStr)
+    );
+    const ok2 = parseSettledBatch(settled2, parsed, seenIds);
+
+    const totalOk = ok1 + ok2;
+    lastFetchFailed = totalOk === 0;
+
+    if (!lastFetchFailed) {
       cachedEvents = parsed;
       lastFetchedAt = Date.now();
       lastFetchedSlugsKey = slugsKey;
@@ -263,6 +340,7 @@ export async function fetchEspnSchedule(slugs, { force = false } = {}) {
     }
 
     inFlightPromise = null;
+    inFlightSlugsKey = '';
     return cachedEvents;
   })();
 
