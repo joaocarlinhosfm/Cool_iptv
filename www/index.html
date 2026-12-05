@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>IPTV Player</title>
+  <link rel="stylesheet" href="css/theme.css" />
+</head>
+<body>
+  <main class="shell">
+    <header class="header">
+      <h1>IPTV Player</h1>
+      <span id="env-badge" class="badge">A detetar...</span>
+    </header>
+
+    <section class="card">
+      <h2>Diagnóstico da Etapa 1</h2>
+      <ul class="status-list">
+        <li><span>Plataforma:</span> <strong id="status-platform">-</strong></li>
+        <li><span>CapacitorHttp:</span> <strong id="status-http">-</strong></li>
+        <li><span>Última tecla (D-Pad):</span> <strong id="status-key">Nenhuma</strong></li>
+      </ul>
+      <div class="actions">
+        <button id="btn-test-http" type="button" autofocus>Testar Ligação HTTP</button>
+      </div>
+      <p id="test-output" class="output"></p>
+    </section>
+  </main>
+
+  <script src="js/app.js"></script>
+</body>
+</html>
