@@ -1,60 +1,47 @@
 /**
- * Orquestrador de importação M3U (100% TV em Direto)
+ * Orquestrador de importação M3U (100% TV em Direto) — escrita direta no Worker
  */
 
 import { httpGetText } from '../core/http.js';
-import { bulkPut, clearProfileCatalog, countProfileStats, saveProfile } from '../core/db.js';
+import { clearProfileCatalog, countProfileStats, openDatabase, saveProfile } from '../core/db.js';
 
 function runWorkerImport(payload, profile, onProgress) {
   return new Promise((resolve, reject) => {
     const worker = new Worker('js/providers/m3u-worker.js');
-    let writeChain = Promise.resolve();
 
-    worker.onmessage = (event) => {
+    worker.onmessage = async (event) => {
       const msg = event.data;
 
-      if (msg.type === 'batch') {
-        const batch = msg.channels;
-        writeChain = writeChain.then(async () => {
-          await bulkPut('channels', batch);
-          onProgress({
-            title: 'A importar canais M3U',
-            detail: `${msg.totalChannels.toLocaleString('pt-PT')} canais de TV processados...`,
-            percent: Math.max(15, msg.progress)
-          });
+      if (msg.type === 'progress') {
+        onProgress({
+          title: 'A importar canais M3U',
+          detail: `${msg.totalChannels.toLocaleString('pt-PT')} canais de TV guardados...`,
+          percent: Math.max(15, msg.progress)
         });
         return;
       }
 
       if (msg.type === 'done') {
-        writeChain
-          .then(async () => {
-            onProgress({
-              title: 'A finalizar',
-              detail: 'A guardar categorias no IndexedDB...',
-              percent: 98
-            });
-            await bulkPut('categories', msg.categories);
-            const stats = await countProfileStats(profile.id);
-            const updated = {
-              ...profile,
-              epgUrl: profile.epgUrl || msg.detectedEpgUrl || '',
-              lastSync: Date.now(),
-              stats
-            };
-            await saveProfile(updated);
-            worker.terminate();
-            onProgress({
-              title: 'Concluído',
-              detail: `${msg.totalChannels} canais de TV importados.`,
-              percent: 100
-            });
-            resolve({ profile: updated, totalChannels: msg.totalChannels, skippedVod: msg.skippedVod });
-          })
-          .catch((err) => {
-            worker.terminate();
-            reject(err);
+        try {
+          const stats = await countProfileStats(profile.id);
+          const updated = {
+            ...profile,
+            epgUrl: profile.epgUrl || msg.detectedEpgUrl || '',
+            lastSync: Date.now(),
+            stats
+          };
+          await saveProfile(updated);
+          worker.terminate();
+          onProgress({
+            title: 'Concluído',
+            detail: `${msg.totalChannels} canais de TV importados.`,
+            percent: 100
           });
+          resolve({ profile: updated, totalChannels: msg.totalChannels, skippedVod: msg.skippedVod });
+        } catch (err) {
+          worker.terminate();
+          reject(err);
+        }
         return;
       }
 
@@ -85,10 +72,11 @@ export async function importM3uFromUrl(profile, onProgress = () => {}) {
     throw new Error('O link devolveu conteúdo inválido (não parece uma lista M3U).');
   }
 
+  await openDatabase();
   await clearProfileCatalog(profile.id);
 
   return runWorkerImport(
-    { type: 'parse_text', text, profileId: profile.id, batchSize: 1000 },
+    { type: 'parse_text', text, profileId: profile.id, batchSize: 1500 },
     profile,
     onProgress
   );
@@ -105,10 +93,11 @@ export async function importM3uFromFile(profile, file, onProgress = () => {}) {
     percent: 8
   });
 
+  await openDatabase();
   await clearProfileCatalog(profile.id);
 
   return runWorkerImport(
-    { type: 'parse_file', file, profileId: profile.id, batchSize: 1000 },
+    { type: 'parse_file', file, profileId: profile.id, batchSize: 1500 },
     profile,
     onProgress
   );

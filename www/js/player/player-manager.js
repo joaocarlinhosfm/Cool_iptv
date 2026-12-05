@@ -1,8 +1,28 @@
 /**
  * Motor Web Fallback VORTA (usado apenas no browser; no Android APK corre Media3 + FFmpeg)
+ * Carrega hls.js e mpegts.js sob demanda apenas no browser (zero downloads CDN no APK).
  */
 
+import { isNativePlatform } from '../core/http.js';
+
 const RECONNECT_DELAYS = [2000, 4000, 6000];
+const HLS_CDN = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js';
+const MPEGTS_CDN = 'https://cdn.jsdelivr.net/npm/mpegts.js@1.7.3/dist/mpegts.js';
+
+const loadedScripts = new Map();
+function loadExternalScriptOnce(src) {
+  if (loadedScripts.has(src)) return loadedScripts.get(src);
+  const promise = new Promise((resolve) => {
+    const s = document.createElement('script');
+    s.src = src;
+    s.async = true;
+    s.onload = () => resolve(true);
+    s.onerror = () => resolve(false);
+    document.head.appendChild(s);
+  });
+  loadedScripts.set(src, promise);
+  return promise;
+}
 
 export class PlayerManager {
   constructor(videoEl, callbacks = {}) {
@@ -98,18 +118,29 @@ export class PlayerManager {
     this.currentUrl = url;
     this.cb.onState({ status: 'loading', text: 'A sintonizar canal...' });
 
-    await new Promise((r) => setTimeout(r, 120));
+    await new Promise((r) => setTimeout(r, 90));
     if (token !== this.playToken) return;
 
-    this.startEngine(url, token, { forceNative });
+    await this.startEngine(url, token, { forceNative });
   }
 
-  startEngine(url, token, { forceNative }) {
+  async startEngine(url, token, { forceNative }) {
     if (token !== this.playToken) return;
 
     const lower = url.toLowerCase();
     const isHls = lower.includes('.m3u8') || lower.includes('output=m3u8');
     const isTs = !isHls && (lower.includes('.ts') || lower.includes('output=ts'));
+
+    // Carregamento sob demanda de hls.js / mpegts.js apenas fora do APK nativo
+    if (!forceNative && !isNativePlatform()) {
+      if (isHls && !window.Hls) {
+        await loadExternalScriptOnce(HLS_CDN);
+        if (token !== this.playToken) return;
+      } else if (isTs && !window.mpegts) {
+        await loadExternalScriptOnce(MPEGTS_CDN);
+        if (token !== this.playToken) return;
+      }
+    }
 
     if (!forceNative && isHls && window.Hls && window.Hls.isSupported()) {
       this.cb.onEngine('HLS.js');

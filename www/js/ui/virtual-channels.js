@@ -18,6 +18,7 @@ export class VirtualChannelView {
     this.rowHeight = 74;
     this.overscan = 4;
     this.rafId = null;
+    this.resizeRafId = null;
 
     this.viewport.innerHTML = '';
     this.spacer = document.createElement('div');
@@ -25,7 +26,13 @@ export class VirtualChannelView {
     this.viewport.appendChild(this.spacer);
 
     this.onScrollBound = () => this.scheduleRender();
-    this.onResizeBound = () => this.recomputeLayout(false);
+    this.onResizeBound = () => {
+      if (this.resizeRafId !== null) return;
+      this.resizeRafId = requestAnimationFrame(() => {
+        this.resizeRafId = null;
+        this.recomputeLayout(false);
+      });
+    };
 
     this.viewport.addEventListener('scroll', this.onScrollBound, { passive: true });
     window.addEventListener('resize', this.onResizeBound, { passive: true });
@@ -101,6 +108,23 @@ export class VirtualChannelView {
     }
   }
 
+  /**
+   * Atualiza os nós já montados no DOM sem destruir imagens/logótipos (zero flicker).
+   */
+  updateVisible(updaterFn) {
+    if (typeof updaterFn !== 'function' || this.renderedRows.size === 0) return;
+    for (const wrap of this.renderedRows.values()) {
+      const els = wrap.querySelectorAll('[data-ch-index]');
+      for (let i = 0; i < els.length; i++) {
+        const el = els[i];
+        const idx = Number(el.dataset.chIndex);
+        if (!Number.isNaN(idx) && idx >= 0 && idx < this.items.length) {
+          updaterFn(el, this.items[idx], idx);
+        }
+      }
+    }
+  }
+
   scrollToItemIndex(itemIndex, { focus = false } = {}) {
     if (itemIndex < 0 || itemIndex >= this.items.length) return;
     const rowIdx = Math.floor(itemIndex / this.columns);
@@ -127,6 +151,7 @@ export class VirtualChannelView {
     if (this.rafId !== null) return;
     this.rafId = requestAnimationFrame(() => {
       this.rafId = null;
+    this.resizeRafId = null;
       this.renderNow();
     });
   }
@@ -192,6 +217,7 @@ export class VirtualChannelView {
 
   destroy() {
     if (this.rafId !== null) cancelAnimationFrame(this.rafId);
+    if (this.resizeRafId !== null) cancelAnimationFrame(this.resizeRafId);
     this.viewport.removeEventListener('scroll', this.onScrollBound);
     window.removeEventListener('resize', this.onResizeBound);
     this.clearNodes();

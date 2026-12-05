@@ -20,8 +20,8 @@ import {
 } from '../../core/db.js';
 import { loadXtreamLiveChannels, syncAllXtreamLiveChannels } from '../../providers/xtream-adapter.js';
 import { getEpgNowNext, shouldAutoSyncEpg, syncProfileEpg } from '../../providers/epg-importer.js';
-import { getSportsPrefs, matchGamesFromEpg } from '../../providers/sports-matcher.js';
-import { attachCachedArtworkSync, enrichMatchesWithArtwork } from '../../providers/sports-artwork.js';
+import { buildMatchesFromEspn, getRequiredEspnSlugs, getSportsPrefs } from '../../providers/sports-matcher.js';
+import { fetchEspnSchedule, getCachedEspnSchedule } from '../../providers/sports-artwork.js';
 import { renderMatchesSection, renderMatchesStrip } from './matches.js';
 import { VirtualChannelView } from '../virtual-channels.js';
 import { focusManager } from '../../core/focus.js';
@@ -59,11 +59,14 @@ export async function renderWorkspaceView(container, profile, ctx) {
   let activeCategoryObj = null;
   let currentChannels = [];
   let allProfileChannels = [];
+  let channelsCacheDirty = true;
   let matchedGames = [];
   let matchesFilter = 'all';
   let playingChannelId = null;
-  let favoritesSet = await getFavoritesSet(activeProfile.id);
-  let epgMap = await loadProfileEpgMap(activeProfile.id);
+  let favoritesSet = new Set();
+  let epgMap = new Map();
+  let epgLoadedFromDb = false;
+  let activeCatBtnEl = null;
   let sidebarCollapsed = window.innerWidth < 860;
   let isBackgroundSyncing = false;
   let destroyed = false;
@@ -101,6 +104,69 @@ export async function renderWorkspaceView(container, profile, ctx) {
 
   backdropEl.addEventListener('click', () => setSidebarCollapsed(true));
 
+  async function ensureAllChannelsLoaded(force = false) {
+    if (force || channelsCacheDirty || allProfileChannels.length === 0) {
+      await ensureAllChannelsLoaded();
+      channelsCacheDirty = false;
+    }
+    return allProfileChannels;
+  }
+
+  function collectAllowedTvgKeys() {
+    if (!allProfileChannels || allProfileChannels.length === 0) return null;
+    const set = new Set();
+    for (let i = 0; i < allProfileChannels.length; i++) {
+      const k = allProfileChannels[i].tvgKey;
+      if (k) set.add(k);
+    }
+    return set.size > 0 ? Array.from(set) : null;
+  }
+
+  function patchChannelElement(btn, ch) {
+    const isFav = favoritesSet.has(ch.id);
+    const isPlaying = ch.id === playingChannelId;
+    const epg = buildEpg(ch);
+
+    btn.classList.toggle('is-playing', isPlaying);
+
+    const liveDot = btn.querySelector('.live-dot');
+    if (liveDot) {
+      liveDot.classList.toggle('hidden', !isPlaying);
+    }
+
+    const favEl = btn.querySelector('[data-fav-btn="true"]');
+    if (favEl) {
+      const wasActive = favEl.classList.contains('active');
+      if (wasActive !== isFav) {
+        favEl.classList.toggle('active', isFav);
+        favEl.innerHTML = isFav ? STAR_SVG : STAR_OUTLINE_SVG;
+      }
+    }
+
+    const epgLine = epg?.current
+      ? `${epg.current.timeRange} · ${epg.current.title}`
+      : epg?.next
+      ? `${epg.next.time} · ${epg.next.title}`
+      : '';
+
+    const epgEl = btn.querySelector('.ch-epg-text');
+    if (epgEl) {
+      epgEl.textContent = epgLine;
+      epgEl.classList.toggle('hidden', !epgLine);
+    }
+
+    const progressWrap = btn.querySelector('.ch-edge-progress');
+    const progressFill = btn.querySelector('.ch-edge-progress-fill');
+    if (progressWrap && progressFill) {
+      if (epg?.current) {
+        progressWrap.classList.remove('hidden');
+        progressFill.style.width = `${epg.current.progressPct}%`;
+      } else {
+        progressWrap.classList.add('hidden');
+      }
+    }
+  }
+
   function buildEpg(channel) {
     const shift = activeProfile.preferences?.epgShiftHours || 0;
     return getEpgNowNext(epgMap, channel.tvgKey, shift);
@@ -120,11 +186,11 @@ export async function renderWorkspaceView(container, profile, ctx) {
       onStateChange: (ev) => {
         if (ev.type === 'playing') {
           playingChannelId = ev.channel?.id || null;
-          vview?.refreshVisible();
+          vview?.updateVisible(patchChannelElement);
         } else if (ev.type === 'favorite') {
           if (ev.isFav) favoritesSet.add(ev.channelId);
           else favoritesSet.delete(ev.channelId);
-          vview?.refreshVisible();
+          vview?.updateVisible(patchChannelElement);
           recomputeMatches();
         }
       }
@@ -142,24 +208,27 @@ export async function renderWorkspaceView(container, profile, ctx) {
         }
       };
       await saveProfile(activeProfile);
-      await recomputeMatches();
+      await recomputeMatches({ forceScoreboard: true });
       ctx.toast('Preferências de futebol guardadas');
     });
   }
 
-  let artworkPassToken = 0;
+  let gamesLoadToken = 0;
+  let isLoadingGames = false;
+  let latestEspnEvents = [];
 
   function paintMatchesSurfaces() {
     if (destroyed) return;
     const gamesCountBadge = catListEl.querySelector('#sidebar-games-badge');
     if (gamesCountBadge) {
       const liveNow = matchedGames.filter((g) => g.isNow || g.artwork?.liveScore?.state === 'in').length;
+      const upcoming = matchedGames.filter((g) => !g.isFinished).length;
       if (liveNow > 0) {
         gamesCountBadge.textContent = String(liveNow);
         gamesCountBadge.classList.remove('hidden');
         gamesCountBadge.classList.add('is-live');
-      } else if (matchedGames.length > 0) {
-        gamesCountBadge.textContent = String(matchedGames.length);
+      } else if (upcoming > 0) {
+        gamesCountBadge.textContent = String(upcoming);
         gamesCountBadge.classList.remove('hidden', 'is-live');
       } else {
         gamesCountBadge.classList.add('hidden');
@@ -178,32 +247,56 @@ export async function renderWorkspaceView(container, profile, ctx) {
     }
   }
 
-  async function recomputeMatches({ forceScoreboard = false } = {}) {
-    if (destroyed) return;
-    const passToken = ++artworkPassToken;
-    allProfileChannels = await getAllChannels(activeProfile.id);
-
-    const rawMatches = matchGamesFromEpg({
+  function rebuildMatchesSync() {
+    matchedGames = buildMatchesFromEspn({
+      espnEvents: latestEspnEvents,
       epgMap,
       channels: allProfileChannels,
       favoritesSet,
       sportsPrefs: getSportsPrefs(activeProfile),
       shiftHours: activeProfile.preferences?.epgShiftHours || 0
     });
-
-    // 1. Pintar de imediato com emblemas e cores já em cache (zero atraso)
-    matchedGames = attachCachedArtworkSync(rawMatches);
     paintMatchesSurfaces();
+  }
 
-    // 2. Enriquecer em background com ESPN (emblemas + resultados em direto) e TheSportsDB
-    if (rawMatches.length > 0) {
+  async function recomputeMatches({ forceScoreboard = false } = {}) {
+    if (destroyed) return;
+    const passToken = ++gamesLoadToken;
+    await ensureAllChannelsLoaded();
+
+    const sportsPrefs = getSportsPrefs(activeProfile);
+    const slugs = getRequiredEspnSlugs(sportsPrefs);
+
+    // 1. Mostrar imediatamente a última agenda ESPN em cache (zero espera)
+    if (latestEspnEvents.length === 0) {
+      latestEspnEvents = await getCachedEspnSchedule();
+    }
+    if (latestEspnEvents.length > 0) {
+      rebuildMatchesSync();
+    }
+
+    // 2. Atualizar calendário oficial + placares ao vivo da ESPN
+    if (slugs.length > 0) {
+      isLoadingGames = true;
+      if (activeCategoryKey === '__games__' && matchedGames.length === 0) {
+        paintMatchesView();
+      }
       try {
-        const enriched = await enrichMatchesWithArtwork(rawMatches, { forceScoreboard });
-        if (!destroyed && passToken === artworkPassToken) {
-          matchedGames = enriched;
-          paintMatchesSurfaces();
+        const freshEvents = await fetchEspnSchedule(slugs, { force: forceScoreboard });
+        if (!destroyed && passToken === gamesLoadToken) {
+          latestEspnEvents = freshEvents;
+          isLoadingGames = false;
+          rebuildMatchesSync();
         }
-      } catch {}
+      } catch {
+        if (!destroyed && passToken === gamesLoadToken) {
+          isLoadingGames = false;
+          rebuildMatchesSync();
+        }
+      }
+    } else {
+      isLoadingGames = false;
+      rebuildMatchesSync();
     }
   }
 
@@ -211,8 +304,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
     renderMatchesSection(matchesPanelEl, {
       matches: matchedGames,
       profile: activeProfile,
-      hasEpg: Boolean(epgMap && epgMap.size > 0),
-      isSyncing: isBackgroundSyncing,
+      isLoadingGames,
       filter: matchesFilter,
       onFilterChange: (nextFilter) => {
         matchesFilter = nextFilter;
@@ -220,24 +312,32 @@ export async function renderWorkspaceView(container, profile, ctx) {
       },
       onWatchChannel: (ch, sources) => openChannelDirect(ch, sources),
       onOpenPrefs: openSportsPrefsModal,
-      onSyncEpg: () => runEpgSync({ silent: false })
+      onRefreshGames: async () => {
+        await recomputeMatches({ forceScoreboard: true });
+        ctx.toast('Jogos e resultados atualizados');
+      }
     });
   }
 
-  function makeChannelClickHandler(channel, idx) {
-    return async (event) => {
-      if (event.target.closest('[data-fav-btn="true"]')) {
-        event.stopPropagation();
-        const nextFav = await toggleFavorite(activeProfile.id, channel);
-        if (nextFav) favoritesSet.add(channel.id);
-        else favoritesSet.delete(channel.id);
-        vview.refreshVisible();
-        ctx.toast(nextFav ? 'Adicionado aos favoritos' : 'Removido dos favoritos');
-        return;
-      }
-      openChannelDirect(currentChannels[idx], currentChannels);
-    };
-  }
+  // Event Delegation única no viewport (zero closures/listeners anexados durante o scroll)
+  viewportEl.addEventListener('click', async (event) => {
+    const rowEl = event.target.closest('[data-ch-index]');
+    if (!rowEl) return;
+    const idx = Number(rowEl.dataset.chIndex);
+    const channel = currentChannels[idx];
+    if (!channel) return;
+
+    if (event.target.closest('[data-fav-btn="true"]')) {
+      event.stopPropagation();
+      const nextFav = await toggleFavorite(activeProfile.id, channel);
+      if (nextFav) favoritesSet.add(channel.id);
+      else favoritesSet.delete(channel.id);
+      vview.updateVisible(patchChannelElement);
+      ctx.toast(nextFav ? 'Adicionado aos favoritos' : 'Removido dos favoritos');
+      return;
+    }
+    openChannelDirect(channel, currentChannels);
+  });
 
   vview = new VirtualChannelView(viewportEl, {
     renderListItem: (ch, idx) => {
@@ -262,28 +362,23 @@ export async function renderWorkspaceView(container, profile, ctx) {
         <div class="ch-logo-disc">
           ${
             ch.logo
-              ? `<img src="${escapeHtml(ch.logo)}" alt="" loading="lazy" onerror="this.remove()" />`
+              ? `<img src="${escapeHtml(ch.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" />`
               : escapeHtml(initials)
           }
         </div>
         <div class="ch-list-body">
           <div class="ch-title-line">
-            ${isPlaying ? '<span class="live-dot"></span>' : ''}
+            <span class="live-dot${isPlaying ? '' : ' hidden'}"></span>
             <span class="ch-name">${escapeHtml(ch.name)}</span>
           </div>
-          ${epgLine ? `<div class="ch-epg-text">${escapeHtml(epgLine)}</div>` : ''}
+          <div class="ch-epg-text${epgLine ? '' : ' hidden'}">${escapeHtml(epgLine)}</div>
         </div>
         <span class="ch-fav-btn ${isFav ? 'active' : ''}" data-fav-btn="true" title="Favorito">
           ${isFav ? STAR_SVG : STAR_OUTLINE_SVG}
         </span>
-        ${
-          epg?.current
-            ? `<div class="ch-edge-progress"><div class="ch-edge-progress-fill" style="width:${epg.current.progressPct}%"></div></div>`
-            : ''
-        }
+        <div class="ch-edge-progress${epg?.current ? '' : ' hidden'}"><div class="ch-edge-progress-fill" style="width:${epg?.current ? epg.current.progressPct : 0}%"></div></div>
       `;
 
-      btn.addEventListener('click', makeChannelClickHandler(ch, idx));
       return btn;
     },
 
@@ -310,12 +405,12 @@ export async function renderWorkspaceView(container, profile, ctx) {
           <div class="ch-card-logo">
             ${
               ch.logo
-                ? `<img src="${escapeHtml(ch.logo)}" alt="" loading="lazy" onerror="this.remove()" />`
+                ? `<img src="${escapeHtml(ch.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" />`
                 : escapeHtml(initials)
             }
           </div>
           <div class="ch-card-corner">
-            ${isPlaying ? '<span class="live-dot"></span>' : ''}
+            <span class="live-dot${isPlaying ? '' : ' hidden'}"></span>
             <span class="ch-fav-btn ${isFav ? 'active' : ''}" data-fav-btn="true" title="Favorito">
               ${isFav ? STAR_SVG : STAR_OUTLINE_SVG}
             </span>
@@ -324,29 +419,24 @@ export async function renderWorkspaceView(container, profile, ctx) {
 
         <div class="ch-card-bottom">
           <div class="ch-name">${escapeHtml(ch.name)}</div>
-          ${epgLine ? `<div class="ch-epg-text">${escapeHtml(epgLine)}</div>` : ''}
+          <div class="ch-epg-text${epgLine ? '' : ' hidden'}">${escapeHtml(epgLine)}</div>
         </div>
 
-        ${
-          epg?.current
-            ? `<div class="ch-edge-progress"><div class="ch-edge-progress-fill" style="width:${epg.current.progressPct}%"></div></div>`
-            : ''
-        }
+        <div class="ch-edge-progress${epg?.current ? '' : ' hidden'}"><div class="ch-edge-progress-fill" style="width:${epg?.current ? epg.current.progressPct : 0}%"></div></div>
       `;
 
-      btn.addEventListener('click', makeChannelClickHandler(ch, idx));
       return btn;
     }
   });
 
-  // Atualizar barras EPG e resultados em direto a cada 60 segundos
+  // Atualizar barras EPG e resultados em direto da ESPN a cada 60 segundos
   const epgTickInterval = setInterval(() => {
-    if (epgMap && epgMap.size > 0) {
-      const hasLiveGames = matchedGames.some((g) => g.isNow || g.artwork?.liveScore?.state === 'in');
-      if (activeCategoryKey !== '__games__') {
-        vview.refreshVisible();
-      }
-      recomputeMatches({ forceScoreboard: hasLiveGames });
+    const hasLiveGames = matchedGames.some((g) => g.isNow || g.artwork?.liveScore?.state === 'in');
+    if (epgMap && epgMap.size > 0 && activeCategoryKey !== '__games__') {
+      vview.updateVisible(patchChannelElement);
+    }
+    if (hasLiveGames || activeCategoryKey === '__games__') {
+      recomputeMatches({ forceScoreboard: true });
     }
   }, 60000);
 
@@ -447,14 +537,20 @@ export async function renderWorkspaceView(container, profile, ctx) {
     if (activeCategoryKey === '__games__') paintMatchesView();
 
     try {
-      const res = await syncProfileEpg(activeProfile, (p) => {
-        if (!silent) ctx.setLoading(true, p);
-      });
+      await ensureAllChannelsLoaded();
+      const allowedTvgKeys = collectAllowedTvgKeys();
+      const res = await syncProfileEpg(
+        activeProfile,
+        (p) => {
+          if (!silent) ctx.setLoading(true, p);
+        },
+        { allowedTvgKeys }
+      );
       if (destroyed) return;
       activeProfile = res.profile;
       epgMap = await loadProfileEpgMap(activeProfile.id);
       ctx.setEpgActive(epgMap.size > 0);
-      vview.refreshVisible();
+      vview.updateVisible(patchChannelElement);
       await recomputeMatches();
       if (!silent) {
         ctx.toast(`Guia EPG atualizado (${res.count.toLocaleString('pt-PT')} programas)`);
@@ -488,11 +584,13 @@ export async function renderWorkspaceView(container, profile, ctx) {
         const idxRes = await syncAllXtreamLiveChannels(activeProfile);
         if (!destroyed && idxRes.count > 0) {
           activeProfile = idxRes.profile;
+          channelsCacheDirty = true;
+          await ensureAllChannelsLoaded(true);
           await recomputeMatches();
         }
       }
 
-      if (!destroyed && shouldAutoSyncEpg(activeProfile, epgMap)) {
+      if (!destroyed && epgLoadedFromDb && shouldAutoSyncEpg(activeProfile, epgMap)) {
         await runEpgSync({ silent: true });
       }
     } catch {
@@ -505,7 +603,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
       onSave: async (updated) => {
         activeProfile = updated;
         await saveProfile(activeProfile);
-        vview.refreshVisible();
+        vview.updateVisible(patchChannelElement);
         await recomputeMatches();
         ctx.toast('Definições guardadas');
       },
@@ -539,7 +637,18 @@ export async function renderWorkspaceView(container, profile, ctx) {
         return;
       }
       showChannelsMode();
-      const found = await searchChannels(activeProfile.id, q, 300);
+      await ensureAllChannelsLoaded();
+      let found;
+      if (allProfileChannels.length > 0) {
+        const needle = q.toLowerCase();
+        found = [];
+        for (let i = 0; i < allProfileChannels.length && found.length < 300; i++) {
+          const ch = allProfileChannels[i];
+          if (ch.nameLower && ch.nameLower.includes(needle)) found.push(ch);
+        }
+      } else {
+        found = await searchChannels(activeProfile.id, q, 300);
+      }
       setChannels(found, `"${q}"`);
     }
   });
@@ -568,9 +677,15 @@ export async function renderWorkspaceView(container, profile, ctx) {
   }
 
   function highlightCat(key) {
-    catListEl.querySelectorAll('.cat-btn').forEach((b) => {
-      b.classList.toggle('active', b.dataset.catKey === key);
-    });
+    if (activeCatBtnEl) {
+      activeCatBtnEl.classList.remove('active');
+      activeCatBtnEl = null;
+    }
+    const target = catListEl.querySelector(`.cat-btn[data-cat-key="${CSS.escape(key)}"]`);
+    if (target) {
+      target.classList.add('active');
+      activeCatBtnEl = target;
+    }
   }
 
   async function openSpecialCategory(key) {
@@ -608,7 +723,8 @@ export async function renderWorkspaceView(container, profile, ctx) {
     try {
       if (activeProfile.type === 'xtream') {
         ctx.setHeaderContext(category.name);
-        const { channels } = await loadXtreamLiveChannels(activeProfile, category);
+        const { channels, fromCache } = await loadXtreamLiveChannels(activeProfile, category);
+        if (!fromCache && channels.length > 0) channelsCacheDirty = true;
         setChannels(channels, category.name);
       } else {
         const channels = await getChannelsByCategory(activeProfile.id, category.id, 10000);
@@ -649,26 +765,18 @@ export async function renderWorkspaceView(container, profile, ctx) {
 
     catListEl.innerHTML = specialHtml + (catsHtml || '<div class="empty-state">Sem categorias</div>');
 
-    catListEl.querySelector('[data-cat-key="__games__"]').addEventListener('click', () => {
-      openSpecialCategory('__games__');
-    });
-
-    catListEl.querySelector('[data-cat-key="__favs__"]').addEventListener('click', () => {
-      openSpecialCategory('__favs__');
-    });
-
-    catListEl.querySelector('[data-cat-key="__recent__"]').addEventListener('click', () => {
-      openSpecialCategory('__recent__');
-    });
-
-    catListEl.querySelectorAll('.cat-btn[data-cat-key]').forEach((btn) => {
+    const catById = new Map(categories.map((c) => [c.id, c]));
+    catListEl.onclick = (event) => {
+      const btn = event.target.closest('.cat-btn[data-cat-key]');
+      if (!btn) return;
       const key = btn.dataset.catKey;
-      if (key === '__games__' || key === '__favs__' || key === '__recent__') return;
-      btn.addEventListener('click', () => {
-        const cat = categories.find((c) => c.id === key);
-        if (cat) openCategory(cat);
-      });
-    });
+      if (key === '__games__' || key === '__favs__' || key === '__recent__') {
+        openSpecialCategory(key);
+        return;
+      }
+      const cat = catById.get(key);
+      if (cat) openCategory(cat);
+    };
 
     const savedCat = getLastCatKey(activeProfile.id);
     if (savedCat === '__games__') {
@@ -684,12 +792,37 @@ export async function renderWorkspaceView(container, profile, ctx) {
     }
   }
 
-  await loadCategories();
+  // Arranque rápido não-bloqueante: favoritos + categorias em paralelo (sem esperar pelo EPG)
+  const [loadedFavs] = await Promise.all([
+    getFavoritesSet(activeProfile.id),
+    loadCategories()
+  ]);
+  if (destroyed) return { isSidebarOpenMobile: () => false, closeSidebar: () => {}, cleanup: () => {} };
+
+  favoritesSet = loadedFavs;
+  vview.updateVisible(patchChannelElement);
+
   if (activeCategoryKey !== '__games__') {
     recomputeMatches();
   }
-  // Disparar indexação e EPG silenciosos em segundo plano sem bloquear a abertura
-  runBackgroundBootstrap();
+
+  // Carregar EPG do IndexedDB em segundo plano (descarta expirados) e só depois verificar auto-sync
+  (async () => {
+    try {
+      const loadedEpg = await loadProfileEpgMap(activeProfile.id);
+      if (destroyed) return;
+      epgMap = loadedEpg;
+      epgLoadedFromDb = true;
+      ctx.setEpgActive(epgMap.size > 0);
+      vview.updateVisible(patchChannelElement);
+      if (latestEspnEvents.length > 0) {
+        rebuildMatchesSync();
+      }
+    } catch {}
+    if (!destroyed) {
+      runBackgroundBootstrap();
+    }
+  })();
 
   return {
     isSidebarOpenMobile: () => window.innerWidth < 860 && !sidebarCollapsed,

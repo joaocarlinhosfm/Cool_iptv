@@ -8,16 +8,10 @@
   <link rel="stylesheet" href="css/theme.css" />
   <link rel="stylesheet" href="css/layout.css" />
   <link rel="stylesheet" href="css/tv-focus.css" />
-  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js" defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/mpegts.js@1.7.3/dist/mpegts.js" defer></script>
 </head>
 <body>
-  <!-- Fundo atmosférico líquido (profundidade subtil atrás do vidro fumado) -->
-  <div class="ambient-canvas" aria-hidden="true">
-    <div class="ambient-orb orb-cobalt"></div>
-    <div class="ambient-orb orb-cyan"></div>
-    <div class="ambient-orb orb-petrol"></div>
-  </div>
+  <!-- Fundo atmosférico estático (zero custo contínuo de GPU) -->
+  <div class="ambient-canvas" aria-hidden="true"></div>
 
   <div class="app-shell">
     <!-- Barra única flutuante em vidro líquido -->

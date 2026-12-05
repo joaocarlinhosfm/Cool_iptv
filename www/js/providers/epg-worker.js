@@ -1,28 +1,52 @@
 /**
- * Web Worker EPG XMLTV — Leitura por blocos sem DOMParser pesado.
- * Extrai título, descrição e categoria na janela [-2h .. +48h] para EPG e Hub de Jogos.
+ * Web Worker EPG XMLTV — Scanner linear + escrita direta no IndexedDB (backpressure natural).
+ * Evita acumular dezenas de MB na fila de mensagens da thread principal em boxes Android TV de 2 GB.
  */
+
+const DB_NAME = 'vorta_db';
+const DB_VERSION = 2;
+
+function openWorkerDb() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error || new Error('Worker não conseguiu abrir IndexedDB.'));
+  });
+}
+
+function workerBulkPut(db, storeName, records) {
+  if (!records || records.length === 0) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    const store = tx.objectStore(storeName);
+    for (let i = 0; i < records.length; i++) {
+      store.put(records[i]);
+    }
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error || new Error('Erro ao gravar lote EPG no Worker.'));
+    tx.onabort = () => reject(tx.error || new Error('Transação EPG abortada no Worker.'));
+  });
+}
 
 function parseXmltvTime(raw) {
   if (!raw) return 0;
   const m = raw.trim().match(/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})?\s*([+-]\d{4})?/);
   if (!m) return 0;
 
-  const year = Number(m[1]);
-  const month = Number(m[2]) - 1;
-  const day = Number(m[3]);
-  const hour = Number(m[4]);
-  const min = Number(m[5]);
-  const sec = Number(m[6] || 0);
-
-  let utcMs = Date.UTC(year, month, day, hour, min, sec);
+  let utcMs = Date.UTC(
+    Number(m[1]),
+    Number(m[2]) - 1,
+    Number(m[3]),
+    Number(m[4]),
+    Number(m[5]),
+    Number(m[6] || 0)
+  );
 
   if (m[7]) {
     const sign = m[7][0] === '-' ? -1 : 1;
     const tzH = Number(m[7].slice(1, 3));
     const tzM = Number(m[7].slice(3, 5));
-    const offsetMs = sign * ((tzH * 60 + tzM) * 60000);
-    utcMs -= offsetMs;
+    utcMs -= sign * ((tzH * 60 + tzM) * 60000);
   }
 
   return utcMs;
@@ -30,6 +54,9 @@ function parseXmltvTime(raw) {
 
 function decodeXmlEntities(str) {
   if (!str) return '';
+  if (str.indexOf('&') === -1 && str.indexOf('<![CDATA[') === -1) {
+    return str.replace(/\s+/g, ' ').trim();
+  }
   return str
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
     .replace(/&amp;/g, '&')
@@ -42,49 +69,107 @@ function decodeXmlEntities(str) {
     .trim();
 }
 
-self.onmessage = (event) => {
-  const { profileId, xmlText = '', batchSize = 1500 } = event.data;
+function extractAttr(tagHeader, attrName) {
+  const needle = `${attrName}="`;
+  const idx = tagHeader.indexOf(needle);
+  if (idx === -1) return '';
+  const start = idx + needle.length;
+  const end = tagHeader.indexOf('"', start);
+  return end === -1 ? '' : tagHeader.slice(start, end);
+}
+
+function extractTagInner(block, tagName) {
+  const openToken = `<${tagName}`;
+  const idx = block.indexOf(openToken);
+  if (idx === -1) return '';
+  const openEnd = block.indexOf('>', idx + openToken.length);
+  if (openEnd === -1) return '';
+  const closeIdx = block.indexOf(`</${tagName}>`, openEnd + 1);
+  if (closeIdx === -1) return '';
+  return block.slice(openEnd + 1, closeIdx);
+}
+
+function extractIconSrc(block) {
+  const idx = block.indexOf('<icon');
+  if (idx === -1) return '';
+  const end = block.indexOf('>', idx + 5);
+  if (end === -1) return '';
+  return extractAttr(block.slice(idx, end), 'src');
+}
+
+function stripDomainKey(k) {
+  return k.replace(/\.[a-z]{2,4}$/i, '').replace(/[_.\-\s]+/g, '');
+}
+
+self.onmessage = async (event) => {
+  const { profileId, xmlText = '', allowedTvgKeys = null, batchSize = 1500 } = event.data;
+  let db = null;
 
   try {
+    db = await openWorkerDb();
+
     const now = Date.now();
     const minWindow = now - 2 * 3600 * 1000;
     const maxWindow = now + 48 * 3600 * 1000;
 
-    const totalLen = xmlText.length || 1;
-    const progRegex = /<programme\b([^>]*)>([\s\S]*?)<\/programme>/gi;
+    const useFilter = Array.isArray(allowedTvgKeys) && allowedTvgKeys.length > 0;
+    const allowedExact = useFilter ? new Set() : null;
+    const allowedBare = useFilter ? new Set() : null;
 
+    if (useFilter) {
+      for (let i = 0; i < allowedTvgKeys.length; i++) {
+        const k = String(allowedTvgKeys[i] || '').toLowerCase().trim();
+        if (!k) continue;
+        allowedExact.add(k);
+        const bare = stripDomainKey(k);
+        if (bare.length >= 3) allowedBare.add(bare);
+      }
+    }
+
+    const totalLen = xmlText.length || 1;
     let batch = [];
     let count = 0;
-    let match;
+    let pos = 0;
 
-    while ((match = progRegex.exec(xmlText)) !== null) {
-      const attrs = match[1];
-      const inner = match[2];
+    while (pos < totalLen) {
+      const startTag = xmlText.indexOf('<programme', pos);
+      if (startTag === -1) break;
 
-      const chMatch = attrs.match(/channel="([^"]+)"/i);
-      const startMatch = attrs.match(/start="([^"]+)"/i);
-      const stopMatch = attrs.match(/stop="([^"]+)"/i);
-      if (!chMatch || !startMatch || !stopMatch) continue;
+      const headerEnd = xmlText.indexOf('>', startTag + 10);
+      if (headerEnd === -1) break;
 
-      const startTs = parseXmltvTime(startMatch[1]);
-      const endTs = parseXmltvTime(stopMatch[1]);
+      const closeTag = xmlText.indexOf('</programme>', headerEnd + 1);
+      if (closeTag === -1) break;
+
+      pos = closeTag + 12;
+
+      const header = xmlText.slice(startTag + 10, headerEnd);
+      const rawChannel = extractAttr(header, 'channel');
+      if (!rawChannel) continue;
+
+      const tvgKey = decodeXmlEntities(rawChannel).toLowerCase();
+      if (useFilter && !allowedExact.has(tvgKey)) {
+        const bare = stripDomainKey(tvgKey);
+        if (!allowedBare.has(bare)) continue;
+      }
+
+      const rawStart = extractAttr(header, 'start');
+      const rawStop = extractAttr(header, 'stop');
+      if (!rawStart || !rawStop) continue;
+
+      const startTs = parseXmltvTime(rawStart);
+      const endTs = parseXmltvTime(rawStop);
       if (!startTs || !endTs || endTs < minWindow || startTs > maxWindow) continue;
 
-      const titleMatch = inner.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
-      const title = titleMatch ? decodeXmlEntities(titleMatch[1]) : '';
+      const inner = xmlText.slice(headerEnd + 1, closeTag);
+      const title = decodeXmlEntities(extractTagInner(inner, 'title'));
       if (!title) continue;
 
-      const descMatch = inner.match(/<desc\b[^>]*>([\s\S]*?)<\/desc>/i);
-      const rawDesc = descMatch ? decodeXmlEntities(descMatch[1]) : '';
+      const rawDesc = decodeXmlEntities(extractTagInner(inner, 'desc'));
       const desc = rawDesc.length > 260 ? rawDesc.slice(0, 260) : rawDesc;
+      const category = decodeXmlEntities(extractTagInner(inner, 'category'));
+      const icon = decodeXmlEntities(extractIconSrc(inner));
 
-      const catMatch = inner.match(/<category\b[^>]*>([\s\S]*?)<\/category>/i);
-      const category = catMatch ? decodeXmlEntities(catMatch[1]) : '';
-
-      const iconMatch = inner.match(/<icon\b[^>]*src="([^"]+)"/i);
-      const icon = iconMatch ? decodeXmlEntities(iconMatch[1]) : '';
-
-      const tvgKey = decodeXmlEntities(chMatch[1]).toLowerCase();
       count += 1;
 
       batch.push({
@@ -100,19 +185,25 @@ self.onmessage = (event) => {
       });
 
       if (batch.length >= batchSize) {
-        const pct = Math.min(95, Math.round((progRegex.lastIndex / totalLen) * 95));
-        self.postMessage({ type: 'batch', records: batch, count, progress: pct });
+        await workerBulkPut(db, 'epg', batch);
         batch = [];
+        const pct = Math.min(95, Math.round((pos / totalLen) * 95));
+        self.postMessage({ type: 'progress', count, progress: pct });
       }
     }
 
     if (batch.length > 0) {
-      self.postMessage({ type: 'batch', records: batch, count, progress: 98 });
+      await workerBulkPut(db, 'epg', batch);
       batch = [];
+      self.postMessage({ type: 'progress', count, progress: 98 });
     }
 
+    db.close();
     self.postMessage({ type: 'done', count });
   } catch (err) {
+    if (db) {
+      try { db.close(); } catch {}
+    }
     self.postMessage({
       type: 'error',
       message: err?.message || 'Erro ao processar XMLTV.'

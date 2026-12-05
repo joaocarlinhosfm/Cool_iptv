@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.util.DisplayMetrics;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -13,7 +14,8 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
-import android.widget.ArrayAdapter;
+import android.view.LayoutInflater;
+import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ListView;
@@ -40,7 +42,10 @@ import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.hls.HlsMediaSource;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
+import androidx.media3.exoplayer.source.MediaSource;
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
 import androidx.media3.extractor.DefaultExtractorsFactory;
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory;
 import androidx.media3.ui.AspectRatioFrameLayout;
@@ -99,6 +104,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
     private LinearLayout drawer;
     private Button btnDrawerClose;
     private ListView drawerList;
+    private BaseAdapter drawerAdapter = null;
 
     private JSONArray playlist = new JSONArray();
     private int currentIndex = 0;
@@ -109,6 +115,9 @@ public class ExoPlayerActivity extends AppCompatActivity {
     private boolean isLandscapeLocked = false;
     private boolean isTvDevice = false;
     private boolean hasFfmpegDecoder = false;
+    private boolean wasPlayingBeforePause = false;
+    private HlsMediaSource.Factory hlsMediaSourceFactory;
+    private DefaultMediaSourceFactory defaultMediaSourceFactory;
 
     private int playToken = 0;
     private int reconnectAttempt = 0;
@@ -212,15 +221,28 @@ public class ExoPlayerActivity extends AppCompatActivity {
                     | DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS
             );
 
-        DefaultMediaSourceFactory mediaSourceFactory =
+        defaultMediaSourceFactory =
             new DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory);
+
+        hlsMediaSourceFactory = new HlsMediaSource.Factory(dataSourceFactory)
+            .setAllowChunklessPreparation(true);
 
         DefaultRenderersFactory renderersFactory = new DefaultRenderersFactory(this)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
             .setEnableDecoderFallback(true);
 
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        int maxW = Math.max(dm.widthPixels, dm.heightPixels);
+        int maxH = Math.min(dm.widthPixels, dm.heightPixels);
+        DefaultTrackSelector trackSelector = new DefaultTrackSelector(this);
+        trackSelector.setParameters(
+            trackSelector.buildUponParameters()
+                .setMaxVideoSize(maxW, maxH)
+                .setExceedVideoConstraintsIfNecessary(true)
+        );
+
         DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
-            .setBufferDurationsMs(15000, 50000, 1500, 3000)
+            .setBufferDurationsMs(12000, 32000, 850, 2200)
             .build();
 
         AudioAttributes audioAttributes = new AudioAttributes.Builder()
@@ -229,7 +251,8 @@ public class ExoPlayerActivity extends AppCompatActivity {
             .build();
 
         player = new ExoPlayer.Builder(this, renderersFactory)
-            .setMediaSourceFactory(mediaSourceFactory)
+            .setTrackSelector(trackSelector)
+            .setMediaSourceFactory(defaultMediaSourceFactory)
             .setLoadControl(loadControl)
             .setAudioAttributes(audioAttributes, true)
             .build();
@@ -431,12 +454,24 @@ public class ExoPlayerActivity extends AppCompatActivity {
                 showError("URL do canal vazio.");
                 return;
             }
-            MediaItem mediaItem = new MediaItem.Builder().setUri(Uri.parse(currentUrl)).build();
-            player.setMediaItem(mediaItem);
-            player.prepare();
-            player.play();
+            prepareAndPlayUrl(currentUrl);
         };
-        handler.postDelayed(pendingZapRunnable, 120L);
+        handler.postDelayed(pendingZapRunnable, 90L);
+    }
+
+    private void prepareAndPlayUrl(String url) {
+        if (player == null || url == null || url.trim().isEmpty()) return;
+        MediaItem mediaItem = new MediaItem.Builder().setUri(Uri.parse(url)).build();
+        String lower = url.toLowerCase(Locale.ROOT);
+        boolean isHls = lower.contains(".m3u8") || lower.contains("output=m3u8");
+        if (isHls && hlsMediaSourceFactory != null) {
+            MediaSource hlsSource = hlsMediaSourceFactory.createMediaSource(mediaItem);
+            player.setMediaSource(hlsSource);
+        } else {
+            player.setMediaItem(mediaItem);
+        }
+        player.prepare();
+        player.play();
     }
 
     private void updateEpgUi(JSONObject item) {
@@ -485,10 +520,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
 
             pendingReconnectRunnable = () -> {
                 if (token != playToken || player == null) return;
-                MediaItem mediaItem = new MediaItem.Builder().setUri(Uri.parse(currentUrl)).build();
-                player.setMediaItem(mediaItem);
-                player.prepare();
-                player.play();
+                prepareAndPlayUrl(currentUrl);
             };
             handler.postDelayed(pendingReconnectRunnable, delay);
             return;
@@ -714,33 +746,59 @@ public class ExoPlayerActivity extends AppCompatActivity {
 
     private void openDrawer() {
         handler.removeCallbacks(osdHideRunnable);
-        final int total = playlist.length();
-        final List<String> names = new ArrayList<>(total);
-        for (int i = 0; i < total; i++) {
-            JSONObject obj = playlist.optJSONObject(i);
-            String title = obj != null ? obj.optString("name", "Canal") : "Canal";
-            String epg = obj != null ? obj.optString("epgNow", "") : "";
-            names.add((i + 1) + ". " + title + (epg.isEmpty() ? "" : "  ·  " + epg));
+
+        if (drawerAdapter == null) {
+            final LayoutInflater inflater = LayoutInflater.from(this);
+            final int colorActive = Color.parseColor("#38BDF8");
+            final int colorNormal = Color.parseColor("#F8FAFC");
+            final int bgActive = Color.parseColor("#332563EB");
+
+            drawerAdapter = new BaseAdapter() {
+                @Override
+                public int getCount() {
+                    return playlist != null ? playlist.length() : 0;
+                }
+
+                @Override
+                public Object getItem(int position) {
+                    return playlist != null ? playlist.optJSONObject(position) : null;
+                }
+
+                @Override
+                public long getItemId(int position) {
+                    return position;
+                }
+
+                @Override
+                public View getView(int position, @Nullable View convertView, @NonNull ViewGroup parent) {
+                    TextView tv;
+                    if (convertView instanceof TextView) {
+                        tv = (TextView) convertView;
+                    } else {
+                        tv = (TextView) inflater.inflate(android.R.layout.simple_list_item_1, parent, false);
+                        tv.setTextSize(13.5f);
+                        tv.setSingleLine(true);
+                    }
+
+                    JSONObject obj = playlist != null ? playlist.optJSONObject(position) : null;
+                    String title = obj != null ? obj.optString("name", "Canal") : "Canal";
+                    String epg = obj != null ? obj.optString("epgNow", "") : "";
+                    tv.setText((position + 1) + ". " + title + (epg.isEmpty() ? "" : "  ·  " + epg));
+                    boolean isCurrent = position == currentIndex;
+                    tv.setTextColor(isCurrent ? colorActive : colorNormal);
+                    tv.setBackgroundColor(isCurrent ? bgActive : Color.TRANSPARENT);
+                    return tv;
+                }
+            };
+
+            drawerList.setAdapter(drawerAdapter);
+            drawerList.setOnItemClickListener((parent, view, position, id) -> {
+                closeDrawer();
+                playAtIndex(position);
+            });
+        } else {
+            drawerAdapter.notifyDataSetChanged();
         }
-
-        ArrayAdapter<String> adapter = new ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, names) {
-            @NonNull
-            @Override
-            public View getView(int position, @Nullable View convertView, @NonNull ViewGroup parent) {
-                TextView tv = (TextView) super.getView(position, convertView, parent);
-                tv.setTextColor(position == currentIndex ? Color.parseColor("#38BDF8") : Color.parseColor("#F8FAFC"));
-                tv.setBackgroundColor(position == currentIndex ? Color.parseColor("#332563EB") : Color.TRANSPARENT);
-                tv.setTextSize(13.5f);
-                tv.setSingleLine(true);
-                return tv;
-            }
-        };
-
-        drawerList.setAdapter(adapter);
-        drawerList.setOnItemClickListener((parent, view, position, id) -> {
-            closeDrawer();
-            playAtIndex(position);
-        });
 
         drawer.setVisibility(View.VISIBLE);
         drawerList.setSelection(Math.max(0, currentIndex - 3));
@@ -884,8 +942,25 @@ public class ExoPlayerActivity extends AppCompatActivity {
     @Override
     protected void onPause() {
         super.onPause();
-        if (player != null && player.isPlaying()) {
-            player.pause();
+        if (player != null) {
+            wasPlayingBeforePause = player.isPlaying();
+            if (wasPlayingBeforePause) {
+                player.pause();
+            }
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        applyImmersiveMode();
+        if (player != null && wasPlayingBeforePause) {
+            wasPlayingBeforePause = false;
+            if (player.getPlaybackState() == Player.STATE_IDLE && currentUrl != null && !currentUrl.isEmpty()) {
+                prepareAndPlayUrl(currentUrl);
+            } else {
+                player.play();
+            }
         }
     }
 
@@ -928,6 +1003,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
             player.release();
             player = null;
         }
+        PlayerSession.playlist = new JSONArray();
         super.onDestroy();
     }
 }

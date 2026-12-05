@@ -1,9 +1,9 @@
 /**
- * Orquestrador EPG XMLTV — Sincronização manual ou silenciosa em background (48h)
+ * Orquestrador EPG XMLTV — Escrita direta no Worker + Pesquisa binária O(log N) em getEpgNowNext()
  */
 
 import { httpGetText } from '../core/http.js';
-import { bulkPut, clearProfileEpg, countProfileStats, saveProfile } from '../core/db.js';
+import { clearProfileEpg, countProfileStats, openDatabase, saveProfile } from '../core/db.js';
 
 const EPG_AUTO_TTL_MS = 6 * 3600 * 1000;
 
@@ -14,7 +14,7 @@ export function shouldAutoSyncEpg(profile, epgMap) {
   return Date.now() - profile.epgLastSync > EPG_AUTO_TTL_MS;
 }
 
-export async function syncProfileEpg(profile, onProgress = () => {}) {
+export async function syncProfileEpg(profile, onProgress = () => {}, { allowedTvgKeys = null } = {}) {
   const epgUrl = String(profile.epgUrl || '').trim();
   if (!epgUrl) {
     throw new Error('Este perfil não tem um URL EPG XMLTV configurado.');
@@ -28,50 +28,44 @@ export async function syncProfileEpg(profile, onProgress = () => {}) {
   }
 
   onProgress({ title: 'Guia EPG XMLTV', detail: 'A preparar base local...', percent: 22 });
+  await openDatabase();
   await clearProfileEpg(profile.id);
 
   return new Promise((resolve, reject) => {
     const worker = new Worker('js/providers/epg-worker.js');
-    let writeChain = Promise.resolve();
 
-    worker.onmessage = (event) => {
+    worker.onmessage = async (event) => {
       const msg = event.data;
 
-      if (msg.type === 'batch') {
-        const batch = msg.records;
-        writeChain = writeChain.then(async () => {
-          await bulkPut('epg', batch);
-          onProgress({
-            title: 'Guia EPG XMLTV',
-            detail: `${msg.count.toLocaleString('pt-PT')} programas (próximas 48h)...`,
-            percent: Math.max(25, msg.progress)
-          });
+      if (msg.type === 'progress') {
+        onProgress({
+          title: 'Guia EPG XMLTV',
+          detail: `${msg.count.toLocaleString('pt-PT')} programas guardados...`,
+          percent: Math.max(25, msg.progress)
         });
         return;
       }
 
       if (msg.type === 'done') {
-        writeChain
-          .then(async () => {
-            const stats = await countProfileStats(profile.id);
-            const updated = {
-              ...profile,
-              epgLastSync: Date.now(),
-              stats
-            };
-            await saveProfile(updated);
-            worker.terminate();
-            onProgress({
-              title: 'EPG Atualizado',
-              detail: `${msg.count.toLocaleString('pt-PT')} programas guardados.`,
-              percent: 100
-            });
-            resolve({ profile: updated, count: msg.count });
-          })
-          .catch((err) => {
-            worker.terminate();
-            reject(err);
+        try {
+          const stats = await countProfileStats(profile.id);
+          const updated = {
+            ...profile,
+            epgLastSync: Date.now(),
+            stats
+          };
+          await saveProfile(updated);
+          worker.terminate();
+          onProgress({
+            title: 'EPG Atualizado',
+            detail: `${msg.count.toLocaleString('pt-PT')} programas guardados.`,
+            percent: 100
           });
+          resolve({ profile: updated, count: msg.count });
+        } catch (err) {
+          worker.terminate();
+          reject(err);
+        }
         return;
       }
 
@@ -86,7 +80,12 @@ export async function syncProfileEpg(profile, onProgress = () => {}) {
       reject(new Error(err.message || 'Erro no Web Worker EPG.'));
     };
 
-    worker.postMessage({ profileId: profile.id, xmlText, batchSize: 1500 });
+    worker.postMessage({
+      profileId: profile.id,
+      xmlText,
+      allowedTvgKeys: Array.isArray(allowedTvgKeys) && allowedTvgKeys.length > 0 ? allowedTvgKeys : null,
+      batchSize: 1500
+    });
   });
 }
 
@@ -95,21 +94,33 @@ function fmtHour(ts) {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
+/**
+ * Pesquisa binária O(log N) sobre o array ordenado por startTs para obter programa atual e seguinte.
+ */
 export function getEpgNowNext(epgMap, tvgKey, shiftHours = 0, nowTs = Date.now()) {
   if (!epgMap || !tvgKey) return null;
   const list = epgMap.get(tvgKey);
   if (!list || list.length === 0) return null;
 
   const shiftMs = (Number(shiftHours) || 0) * 3600000;
+  const targetStart = nowTs - shiftMs;
+
+  let lo = 0;
+  let hi = list.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (list[mid].startTs <= targetStart) lo = mid + 1;
+    else hi = mid;
+  }
 
   let current = null;
   let next = null;
 
-  for (let i = 0; i < list.length; i++) {
-    const p = list[i];
+  const curIdx = lo - 1;
+  if (curIdx >= 0) {
+    const p = list[curIdx];
     const s = p.startTs + shiftMs;
     const e = p.endTs + shiftMs;
-
     if (nowTs >= s && nowTs < e) {
       const progressPct = Math.max(0, Math.min(100, Math.round(((nowTs - s) / Math.max(1, e - s)) * 100)));
       current = {
@@ -120,26 +131,17 @@ export function getEpgNowNext(epgMap, tvgKey, shiftHours = 0, nowTs = Date.now()
         timeRange: `${fmtHour(s)}–${fmtHour(e)}`,
         progressPct
       };
-      if (i + 1 < list.length) {
-        const np = list[i + 1];
-        const ns = np.startTs + shiftMs;
-        next = {
-          title: np.title,
-          startTs: ns,
-          time: fmtHour(ns)
-        };
-      }
-      break;
     }
+  }
 
-    if (s > nowTs) {
-      next = {
-        title: p.title,
-        startTs: s,
-        time: fmtHour(s)
-      };
-      break;
-    }
+  if (lo < list.length) {
+    const np = list[lo];
+    const ns = np.startTs + shiftMs;
+    next = {
+      title: np.title,
+      startTs: ns,
+      time: fmtHour(ns)
+    };
   }
 
   if (!current && !next) return null;

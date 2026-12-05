@@ -1,9 +1,7 @@
 /**
- * Hub de Jogos & Seletor "O Meu Futebol" (VORTA — Liquid Obsidian Glass)
- * - Confronto visual com emblemas oficiais das equipas (Casa vs Fora)
- * - Brilho subtil das cores dos clubes por trás do vidro fumado
- * - Resultado e minuto em direto (ESPN Scoreboard) + contagem decrescente
- * - Botão direto "Ver Jogo" e seletor de qualidade (4K / FHD / HD)
+ * Hub de Jogos & Seletor "O Meu Futebol" (VORTA v1.6 — Liquid Obsidian Glass)
+ * - Atualização in-place por assinatura estrutural (zero flicker nos emblemas, preserva scroll e foco D-Pad)
+ * - Debounce de 150 ms no filtro do modal O Meu Futebol
  */
 
 import {
@@ -60,24 +58,99 @@ function buildGlassGlowStyle(artwork) {
   return `--home-glow:${homeGlow};--away-glow:${awayGlow};`;
 }
 
+function formatSourcePillLabel(src, sIdx, allSources, matchMode) {
+  if (matchMode === 'rights' && src._slotLabel) {
+    return src._slotLabel;
+  }
+  const q = extractQualityBadge(src.name);
+  const sameQCount = allSources.filter((s) => extractQualityBadge(s.name) === q).length;
+  const shortCh = String(src.name || '')
+    .replace(/^(?:PT|POR|UK|ES|FR|IT|DE|VIP)\s*[:|\-]\s*/i, '')
+    .replace(/\b(?:4K|UHD|FHD|HD|SD|HEVC|RAW|50FPS)\b/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 14);
+
+  if (q === 'STD') return shortCh || `Fonte ${sIdx + 1}`;
+  if (sameQCount > 1 && shortCh) return `${q} · ${shortCh}`;
+  return q;
+}
+
+function computeMatchStructureSig(list, extraKey = '') {
+  const parts = [extraKey, String(list.length)];
+  for (let i = 0; i < list.length; i++) {
+    const m = list[i];
+    const p = m.sources?.[0];
+    const art = m.artwork || {};
+    parts.push(
+      `${m.id}|${m.matchMode}|${p?.id || ''}|${(m.sources || []).length}|${art.homeBadge || ''}|${art.awayBadge || ''}|${m.isFinished ? 1 : 0}|${art.liveScore ? 1 : 0}`
+    );
+  }
+  return parts.join('~');
+}
+
 const PLAY_SVG = `<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
 const TUNE_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2" fill="currentColor"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2" fill="currentColor"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="11" cy="18" r="2" fill="currentColor"/></svg>`;
+const REFRESH_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>`;
 
-/**
- * Faixa horizontal compacta "Os Teus Jogos" no topo do ecrã de canais.
- */
+const stripStateMap = new WeakMap();
+
 export function renderMatchesStrip(stripEl, matches, { onWatchChannel, onOpenAllMatches, onOpenPrefs }) {
   const nowTs = Date.now();
-  const next24h = nowTs + 24 * 3600 * 1000;
-  const relevant = (matches || []).filter((m) => m.isNow || m.startTs <= next24h).slice(0, 10);
+  const next36h = nowTs + 36 * 3600 * 1000;
+  const relevant = (matches || [])
+    .filter((m) => !m.isFinished && (m.isNow || m.startTs <= next36h))
+    .slice(0, 10);
 
   if (relevant.length === 0) {
     stripEl.innerHTML = '';
     stripEl.classList.add('hidden');
+    stripStateMap.delete(stripEl);
     return;
   }
 
   stripEl.classList.remove('hidden');
+
+  const sig = computeMatchStructureSig(relevant, String(matches.length));
+  const prevState = stripStateMap.get(stripEl);
+
+  if (prevState && prevState.sig === sig && stripEl.querySelector('.matches-strip-rail')) {
+    prevState.relevant = relevant;
+    prevState.callbacks = { onWatchChannel, onOpenAllMatches, onOpenPrefs };
+
+    for (let idx = 0; idx < relevant.length; idx++) {
+      const m = relevant[idx];
+      const card = stripEl.querySelector(`[data-mini-idx="${idx}"]`);
+      if (!card) continue;
+      const timeInfo = formatMatchCountdown(m.startTs, m.endTs, nowTs);
+      const score = m.artwork?.liveScore;
+      const isLiveNow = Boolean(m.isNow || score?.state === 'in');
+      card.classList.toggle('is-live', isLiveNow);
+
+      const scoreEl = card.querySelector('[data-mini-score]');
+      if (scoreEl && score) {
+        scoreEl.innerHTML = `${escapeHtml(score.home)}<span class="score-sep">-</span>${escapeHtml(score.away)}`;
+      }
+      const clockEl = card.querySelector('[data-mini-clock]');
+      if (clockEl && score) {
+        clockEl.textContent = score.clock || '';
+        clockEl.classList.toggle('is-live', score.state === 'in');
+      }
+      const timeChip = card.querySelector('.mini-time-chip');
+      if (timeChip && !isLiveNow) {
+        timeChip.textContent = timeInfo.label;
+      }
+      const progFill = card.querySelector('.ch-edge-progress-fill');
+      if (progFill && isLiveNow) {
+        progFill.style.width = `${timeInfo.progressPct || 50}%`;
+      }
+    }
+    return;
+  }
+
+  const prevRail = stripEl.querySelector('.matches-strip-rail');
+  const savedScrollLeft = prevRail ? prevRail.scrollLeft : 0;
+
   stripEl.innerHTML = `
     <div class="matches-strip-head">
       <div class="matches-strip-title">
@@ -93,30 +166,30 @@ export function renderMatchesStrip(stripEl, matches, { onWatchChannel, onOpenAll
       ${relevant
         .map((m, idx) => {
           const timeInfo = formatMatchCountdown(m.startTs, m.endTs, nowTs);
-          const primaryCh = m.sources[0];
-          const qBadge = extractQualityBadge(primaryCh?.name);
+          const primaryCh = m.sources?.[0] || null;
+          const qBadge = primaryCh ? extractQualityBadge(primaryCh.name) : '';
           const art = m.artwork || {};
           const hasMatchup = Boolean(art.homeName && art.awayName);
           const score = art.liveScore;
-          const isLiveScore = score?.state === 'in' || timeInfo.isLive;
+          const isLiveNow = Boolean(m.isNow || score?.state === 'in');
           const glowStyle = buildGlassGlowStyle(art);
 
           const centerHtml = score
             ? `<div class="mini-score-box">
-                 <span class="mini-score">${escapeHtml(score.home)}<span class="score-sep">-</span>${escapeHtml(score.away)}</span>
-                 ${score.clock ? `<span class="mini-clock ${score.state === 'in' ? 'is-live' : ''}">${escapeHtml(score.clock)}</span>` : ''}
+                 <span class="mini-score" data-mini-score>${escapeHtml(score.home)}<span class="score-sep">-</span>${escapeHtml(score.away)}</span>
+                 <span class="mini-clock ${score.state === 'in' ? 'is-live' : ''}" data-mini-clock>${escapeHtml(score.clock || '')}</span>
                </div>`
-            : `<div class="mini-vs">${timeInfo.isLive ? 'A DAR' : 'VS'}</div>`;
+            : `<div class="mini-vs">${isLiveNow ? 'A DAR' : 'VS'}</div>`;
 
           return `
-            <button type="button" class="match-mini-card has-club-glow ${isLiveScore ? 'is-live' : ''}" style="${glowStyle}" data-mini-idx="${idx}" data-focusable="true">
+            <button type="button" class="match-mini-card has-club-glow ${isLiveNow ? 'is-live' : ''}" style="${glowStyle}" data-mini-idx="${idx}" data-focusable="true">
               <div class="mini-card-top">
                 ${
-                  isLiveScore
+                  isLiveNow
                     ? '<span class="match-live-chip"><span class="live-dot"></span>A DAR</span>'
                     : `<span class="mini-time-chip">${escapeHtml(timeInfo.label)}</span>`
                 }
-                <span class="mini-tag">${escapeHtml(m.matchedLeagues[0] || m.matchedTeams[0] || m.matchedCustom[0] || 'Futebol')}</span>
+                <span class="mini-tag">${escapeHtml(m.leagueName || m.matchedTeams[0] || 'Futebol')}</span>
               </div>
 
               ${
@@ -136,11 +209,15 @@ export function renderMatchesStrip(stripEl, matches, { onWatchChannel, onOpenAll
               }
 
               <div class="mini-bottom">
-                <span class="mini-channel">${escapeHtml(primaryCh?.name || '')}</span>
-                <span class="mini-play-pill">${PLAY_SVG}<span>${qBadge !== 'STD' ? qBadge : 'Ver'}</span></span>
+                <span class="mini-channel">${escapeHtml(primaryCh ? primaryCh.name : 'Sem canal na lista')}</span>
+                ${
+                  primaryCh
+                    ? `<span class="mini-play-pill">${PLAY_SVG}<span>${qBadge && qBadge !== 'STD' ? qBadge : 'Ver'}</span></span>`
+                    : ''
+                }
               </div>
               ${
-                isLiveScore
+                isLiveNow
                   ? `<div class="ch-edge-progress"><div class="ch-edge-progress-fill" style="width:${timeInfo.progressPct || 50}%"></div></div>`
                   : ''
               }
@@ -151,32 +228,52 @@ export function renderMatchesStrip(stripEl, matches, { onWatchChannel, onOpenAll
     </div>
   `;
 
-  stripEl.querySelector('[data-strip-action="prefs"]')?.addEventListener('click', onOpenPrefs);
-  stripEl.querySelector('[data-strip-action="all"]')?.addEventListener('click', onOpenAllMatches);
+  const newRail = stripEl.querySelector('.matches-strip-rail');
+  if (newRail && savedScrollLeft > 0) newRail.scrollLeft = savedScrollLeft;
 
-  stripEl.querySelectorAll('[data-mini-idx]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const m = relevant[Number(btn.dataset.miniIdx)];
-      if (m?.sources?.[0]) {
-        onWatchChannel(m.sources[0], m.sources);
+  stripStateMap.set(stripEl, {
+    sig,
+    relevant,
+    callbacks: { onWatchChannel, onOpenAllMatches, onOpenPrefs }
+  });
+
+  if (!stripEl._vortaStripDelegated) {
+    stripEl._vortaStripDelegated = true;
+    stripEl.addEventListener('click', (event) => {
+      const st = stripStateMap.get(stripEl);
+      if (!st) return;
+
+      const actionBtn = event.target.closest('[data-strip-action]');
+      if (actionBtn) {
+        if (actionBtn.dataset.stripAction === 'prefs') st.callbacks.onOpenPrefs?.();
+        else if (actionBtn.dataset.stripAction === 'all') st.callbacks.onOpenAllMatches?.();
+        return;
+      }
+
+      const cardBtn = event.target.closest('[data-mini-idx]');
+      if (cardBtn) {
+        const m = st.relevant[Number(cardBtn.dataset.miniIdx)];
+        if (m?.sources?.[0]) {
+          st.callbacks.onWatchChannel?.(m.sources[0], m.sources);
+        } else {
+          st.callbacks.onOpenAllMatches?.();
+        }
       }
     });
-  });
+  }
 }
 
-/**
- * Vista completa da secção "Jogos" com emblemas oficiais, cores no vidro e resultado em direto.
- */
+const sectionStateMap = new WeakMap();
+
 export function renderMatchesSection(containerEl, {
   matches,
   profile,
-  hasEpg,
-  isSyncing,
+  isLoadingGames,
   filter = 'all',
   onFilterChange,
   onWatchChannel,
   onOpenPrefs,
-  onSyncEpg
+  onRefreshGames
 }) {
   const prefs = getSportsPrefs(profile);
   const nowTs = Date.now();
@@ -190,6 +287,57 @@ export function renderMatchesSection(containerEl, {
   }
 
   const liveCount = (matches || []).filter((m) => m.isNow || m.artwork?.liveScore?.state === 'in').length;
+  const sig = computeMatchStructureSig(
+    filtered,
+    `${filter}|${hasSelection ? 1 : 0}|${isLoadingGames ? 1 : 0}|${(matches || []).length}|${liveCount}`
+  );
+  const prevState = sectionStateMap.get(containerEl);
+
+  if (prevState && prevState.sig === sig && filtered.length > 0 && containerEl.querySelector('#matches-cards-grid')) {
+    prevState.filtered = filtered;
+    prevState.callbacks = { onFilterChange, onWatchChannel, onOpenPrefs, onRefreshGames };
+
+    const refreshBtn = containerEl.querySelector('[data-matches-action="refresh"]');
+    if (refreshBtn) refreshBtn.classList.toggle('is-syncing', Boolean(isLoadingGames));
+
+    for (let idx = 0; idx < filtered.length; idx++) {
+      const m = filtered[idx];
+      const card = containerEl.querySelector(`[data-match-idx="${idx}"]`);
+      if (!card) continue;
+
+      const timeInfo = formatMatchCountdown(m.startTs, m.endTs, nowTs);
+      const score = m.artwork?.liveScore;
+      const isLiveNow = Boolean(m.isNow || score?.state === 'in');
+      card.classList.toggle('is-live', isLiveNow);
+
+      const sbHome = card.querySelector('[data-score-home]');
+      const sbAway = card.querySelector('[data-score-away]');
+      if (sbHome && sbAway && score) {
+        sbHome.textContent = score.home;
+        sbAway.textContent = score.away;
+      }
+
+      const clockEl = card.querySelector('[data-arena-clock]');
+      if (clockEl && score) {
+        clockEl.textContent = score.clock || '';
+        clockEl.classList.toggle('is-live', score.state === 'in');
+      }
+
+      const countdownEl = card.querySelector('[data-arena-countdown]');
+      if (countdownEl) {
+        countdownEl.textContent = isLiveNow ? timeInfo.label : timeInfo.sub;
+      }
+
+      const progFill = card.querySelector('.ch-edge-progress-fill');
+      if (progFill && isLiveNow) {
+        progFill.style.width = `${timeInfo.progressPct || 50}%`;
+      }
+    }
+    return;
+  }
+
+  const savedScrollTop = containerEl.scrollTop;
+  const selectedSourceIdx = prevState?.selectedSourceIdx || new Map();
 
   containerEl.innerHTML = `
     <div class="matches-view">
@@ -206,19 +354,19 @@ export function renderMatchesSection(containerEl, {
           </button>
         </div>
 
-        <button type="button" class="pill-glass-btn" data-matches-action="prefs" data-focusable="true">
-          ${TUNE_SVG}<span>Equipas e Ligas</span>
-        </button>
+        <div class="matches-toolbar-right">
+          <button type="button" class="icon-glass-btn ${isLoadingGames ? 'is-syncing' : ''}" data-matches-action="refresh" data-focusable="true" title="Atualizar Jogos e Resultados">
+            ${REFRESH_SVG}
+          </button>
+          <button type="button" class="pill-glass-btn" data-matches-action="prefs" data-focusable="true">
+            ${TUNE_SVG}<span>Equipas e Ligas</span>
+          </button>
+        </div>
       </div>
 
       <div id="matches-cards-grid" class="matches-grid"></div>
     </div>
   `;
-
-  containerEl.querySelectorAll('[data-mfilter]').forEach((btn) => {
-    btn.addEventListener('click', () => onFilterChange(btn.dataset.mfilter));
-  });
-  containerEl.querySelector('[data-matches-action="prefs"]')?.addEventListener('click', onOpenPrefs);
 
   const gridEl = containerEl.querySelector('#matches-cards-grid');
 
@@ -226,213 +374,230 @@ export function renderMatchesSection(containerEl, {
     gridEl.innerHTML = `
       <div class="matches-empty-glass">
         <h3>Escolhe as tuas equipas e ligas</h3>
-        <p class="muted-sm">A VORTA cruza o guia EPG com os teus canais, emblemas e resultados em direto.</p>
-        <button type="button" class="pill-primary-btn" data-empty-prefs="true" data-focusable="true">
+        <p class="muted-sm">A VORTA obtém o calendário oficial de jogos, emblemas e resultados, e liga-os aos canais da tua lista IPTV.</p>
+        <button type="button" class="pill-primary-btn" data-matches-action="prefs" data-focusable="true">
           ${TUNE_SVG}<span>Configurar O Meu Futebol</span>
         </button>
       </div>
     `;
-    gridEl.querySelector('[data-empty-prefs]')?.addEventListener('click', onOpenPrefs);
-    return;
-  }
-
-  if (!hasEpg) {
+  } else if (isLoadingGames && filtered.length === 0) {
     gridEl.innerHTML = `
       <div class="matches-empty-glass">
-        <h3>${isSyncing ? 'A sincronizar programação EPG...' : 'Guia EPG ainda não carregado'}</h3>
-        <p class="muted-sm">Os cards de jogos são gerados automaticamente a partir do guia XMLTV da tua conta.</p>
-        ${
-          !isSyncing
-            ? `<button type="button" class="pill-primary-btn" data-empty-epg="true" data-focusable="true">Atualizar Guia EPG</button>`
-            : ''
-        }
+        <div class="spinner"></div>
+        <h3>A carregar calendário oficial de jogos...</h3>
+        <p class="muted-sm">A obter jogos, emblemas e resultados em direto.</p>
       </div>
     `;
-    gridEl.querySelector('[data-empty-epg]')?.addEventListener('click', onSyncEpg);
-    return;
-  }
-
-  if (filtered.length === 0) {
+  } else if (filtered.length === 0) {
     gridEl.innerHTML = `
       <div class="matches-empty-glass">
-        <h3>Sem jogos encontrados nas próximas 48h</h3>
-        <p class="muted-sm">Não há transmissões previstas no EPG para os filtros atuais. Podes adicionar mais ligas ou equipas.</p>
+        <h3>Sem jogos previstos nos próximos 4 dias</h3>
+        <p class="muted-sm">Não há jogos oficiais agendados para os filtros selecionados. Podes adicionar mais ligas ou atualizar.</p>
         <div class="matches-empty-btns">
-          <button type="button" class="pill-glass-btn" data-empty-epg="true" data-focusable="true">Atualizar EPG</button>
-          <button type="button" class="pill-primary-btn" data-empty-prefs="true" data-focusable="true">Editar Equipas e Ligas</button>
+          <button type="button" class="pill-glass-btn" data-matches-action="refresh" data-focusable="true">Atualizar</button>
+          <button type="button" class="pill-primary-btn" data-matches-action="prefs" data-focusable="true">Editar Equipas e Ligas</button>
         </div>
       </div>
     `;
-    gridEl.querySelector('[data-empty-prefs]')?.addEventListener('click', onOpenPrefs);
-    gridEl.querySelector('[data-empty-epg]')?.addEventListener('click', onSyncEpg);
-    return;
+  } else {
+    gridEl.innerHTML = filtered
+      .map((m, idx) => {
+        const timeInfo = formatMatchCountdown(m.startTs, m.endTs, nowTs);
+        const sourcesList = (m.sources || []).slice(0, 5);
+        const pickedIdx = Math.min(selectedSourceIdx.get(m.id) || 0, Math.max(0, sourcesList.length - 1));
+        const primary = sourcesList[pickedIdx] || null;
+        const art = m.artwork || {};
+        const hasMatchup = Boolean(art.homeName && art.awayName);
+        const score = art.liveScore;
+        const isLiveNow = Boolean(m.isNow || score?.state === 'in');
+        const isFinished = Boolean(m.isFinished || score?.state === 'post');
+        const glowStyle = buildGlassGlowStyle(art);
+        const leagueTag = m.leagueName || m.matchedLeagues[0] || m.matchedCustom[0] || '';
+        const hasMultipleSources = sourcesList.length > 1;
+
+        const dStart = new Date(m.startTs);
+        const kickoffTime = `${String(dStart.getHours()).padStart(2, '0')}:${String(dStart.getMinutes()).padStart(2, '0')}`;
+
+        const centerArenaHtml = score
+          ? `<div class="arena-center">
+               <div class="arena-scoreboard">
+                 <span data-score-home>${escapeHtml(score.home)}</span>
+                 <span class="score-sep">:</span>
+                 <span data-score-away>${escapeHtml(score.away)}</span>
+               </div>
+               <span class="arena-clock ${score.state === 'in' ? 'is-live' : ''}" data-arena-clock>${escapeHtml(score.clock || '')}</span>
+             </div>`
+          : `<div class="arena-center">
+               <div class="arena-kickoff">${escapeHtml(kickoffTime)}</div>
+               <span class="arena-countdown" data-arena-countdown>${escapeHtml(isLiveNow ? timeInfo.label : timeInfo.sub)}</span>
+             </div>`;
+
+        const channelOriginTag =
+          m.matchMode === 'epg'
+            ? '<span class="channel-mode-tag is-confirmed">EPG</span>'
+            : m.matchMode === 'rights'
+            ? '<span class="channel-mode-tag">Canais da Liga</span>'
+            : '';
+
+        return `
+          <article class="match-glass-card has-club-glow ${isLiveNow ? 'is-live' : ''}" style="${glowStyle}" data-match-idx="${idx}">
+            ${
+              !hasMatchup && art.epgIcon
+                ? `<img class="match-bg-poster" src="${escapeHtml(art.epgIcon)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" />`
+                : ''
+            }
+
+            <div class="match-card-top">
+              <div class="match-time-wrap">
+                ${
+                  isLiveNow
+                    ? `<span class="match-live-chip"><span class="live-dot"></span>A DAR</span>`
+                    : isFinished
+                    ? `<span class="subtle-tag">TERMINADO</span>`
+                    : `<span class="match-schedule-chip">${escapeHtml(timeInfo.label)}</span>`
+                }
+              </div>
+              ${leagueTag ? `<span class="subtle-tag">${escapeHtml(leagueTag)}</span>` : ''}
+            </div>
+
+            ${
+              hasMatchup
+                ? `<div class="match-arena">
+                     <div class="arena-side">
+                       ${buildBadgeHtml(art.homeBadge, art.homeName, 'team-crest')}
+                       <span class="arena-team-name">${escapeHtml(art.homeName)}</span>
+                     </div>
+                     ${centerArenaHtml}
+                     <div class="arena-side">
+                       ${buildBadgeHtml(art.awayBadge, art.awayName, 'team-crest')}
+                       <span class="arena-team-name">${escapeHtml(art.awayName)}</span>
+                     </div>
+                   </div>`
+                : `<div class="match-card-body">
+                     <h3 class="match-card-title">${escapeHtml(m.title)}</h3>
+                     ${m.desc ? `<p class="match-card-desc">${escapeHtml(m.desc)}</p>` : ''}
+                   </div>`
+            }
+
+            ${
+              primary
+                ? `<div class="match-card-channel">
+                     <div class="match-ch-logo" data-ch-logo="${idx}">
+                       ${
+                         primary.logo
+                           ? `<img src="${escapeHtml(primary.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" />`
+                           : escapeHtml((primary.name || 'TV').slice(0, 2).toUpperCase())
+                       }
+                     </div>
+                     <div class="match-ch-meta">
+                       <div class="match-ch-header">
+                         <div class="match-ch-name" data-ch-label="${idx}">${escapeHtml(primary.name)}</div>
+                         ${channelOriginTag}
+                       </div>
+                       ${
+                         hasMultipleSources
+                           ? `<div class="match-sources-row">
+                               ${sourcesList
+                                 .map((src, sIdx) => {
+                                   const lbl = formatSourcePillLabel(src, sIdx, sourcesList, m.matchMode);
+                                   return `<button type="button" class="source-pill ${sIdx === pickedIdx ? 'active' : ''}" data-pick-source="${idx}:${sIdx}" data-focusable="true">${escapeHtml(lbl)}</button>`;
+                                 })
+                                 .join('')}
+                             </div>`
+                           : ''
+                       }
+                     </div>
+                   </div>
+
+                   <div class="match-card-footer">
+                     <button type="button" class="pill-primary-btn match-watch-btn" data-watch-idx="${idx}" data-focusable="true">
+                       ${PLAY_SVG}<span>${isLiveNow ? 'Ver Jogo' : 'Abrir Canal'}</span>
+                     </button>
+                   </div>`
+                : `<div class="match-no-channel">Canal não encontrado na tua lista IPTV</div>`
+            }
+
+            ${
+              isLiveNow
+                ? `<div class="ch-edge-progress"><div class="ch-edge-progress-fill" style="width:${timeInfo.progressPct || 50}%"></div></div>`
+                : ''
+            }
+          </article>
+        `;
+      })
+      .join('');
   }
 
-  const selectedSourceIdx = new Map();
+  if (savedScrollTop > 0) containerEl.scrollTop = savedScrollTop;
 
-  gridEl.innerHTML = filtered
-    .map((m, idx) => {
-      const timeInfo = formatMatchCountdown(m.startTs, m.endTs, nowTs);
-      const primary = m.sources[0];
-      const art = m.artwork || {};
-      const hasMatchup = Boolean(art.homeName && art.awayName);
-      const score = art.liveScore;
-      const isLiveNow = timeInfo.isLive || score?.state === 'in';
-      const glowStyle = buildGlassGlowStyle(art);
-      const leagueTag = m.matchedLeagues[0] || m.matchedCustom[0] || m.matchedTeams[0] || '';
-      const hasMultipleSources = m.sources.length > 1;
-
-      const dStart = new Date(m.startTs);
-      const kickoffTime = `${String(dStart.getHours()).padStart(2, '0')}:${String(dStart.getMinutes()).padStart(2, '0')}`;
-
-      const centerArenaHtml = score
-        ? `<div class="arena-center">
-             <div class="arena-scoreboard">
-               <span>${escapeHtml(score.home)}</span>
-               <span class="score-sep">:</span>
-               <span>${escapeHtml(score.away)}</span>
-             </div>
-             ${score.clock ? `<span class="arena-clock ${score.state === 'in' ? 'is-live' : ''}">${escapeHtml(score.clock)}</span>` : ''}
-           </div>`
-        : `<div class="arena-center">
-             <div class="arena-kickoff">${escapeHtml(kickoffTime)}</div>
-             <span class="arena-countdown">${escapeHtml(isLiveNow ? timeInfo.label : timeInfo.sub)}</span>
-           </div>`;
-
-      return `
-        <article class="match-glass-card has-club-glow ${isLiveNow ? 'is-live' : ''}" style="${glowStyle}" data-match-idx="${idx}">
-          ${
-            !hasMatchup && art.epgIcon
-              ? `<img class="match-bg-poster" src="${escapeHtml(art.epgIcon)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" />`
-              : ''
-          }
-
-          <div class="match-card-top">
-            <div class="match-time-wrap">
-              ${
-                isLiveNow
-                  ? `<span class="match-live-chip"><span class="live-dot"></span>A DAR</span>`
-                  : `<span class="match-schedule-chip">${escapeHtml(timeInfo.label)}</span>`
-              }
-            </div>
-            ${leagueTag ? `<span class="subtle-tag">${escapeHtml(leagueTag)}</span>` : ''}
-          </div>
-
-          ${
-            hasMatchup
-              ? `<div class="match-arena">
-                   <div class="arena-side">
-                     ${buildBadgeHtml(art.homeBadge, art.homeName, 'team-crest')}
-                     <span class="arena-team-name">${escapeHtml(art.homeName)}</span>
-                   </div>
-                   ${centerArenaHtml}
-                   <div class="arena-side">
-                     ${buildBadgeHtml(art.awayBadge, art.awayName, 'team-crest')}
-                     <span class="arena-team-name">${escapeHtml(art.awayName)}</span>
-                   </div>
-                 </div>`
-              : `<div class="match-card-body">
-                   <h3 class="match-card-title">${escapeHtml(m.title)}</h3>
-                   ${m.desc ? `<p class="match-card-desc">${escapeHtml(m.desc)}</p>` : ''}
-                 </div>`
-          }
-
-          <div class="match-card-channel">
-            <div class="match-ch-logo">
-              ${
-                primary?.logo
-                  ? `<img src="${escapeHtml(primary.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" />`
-                  : escapeHtml((primary?.name || 'TV').slice(0, 2).toUpperCase())
-              }
-            </div>
-            <div class="match-ch-meta">
-              <div class="match-ch-name" data-ch-label="${idx}">${escapeHtml(primary?.name || 'Canal')}</div>
-              ${
-                hasMultipleSources
-                  ? `<div class="match-sources-row">
-                      ${(() => {
-                        const sliced = m.sources.slice(0, 4);
-                        const qCounts = {};
-                        for (const s of sliced) {
-                          const q = extractQualityBadge(s.name);
-                          qCounts[q] = (qCounts[q] || 0) + 1;
-                        }
-                        return sliced
-                          .map((src, sIdx) => {
-                            const q = extractQualityBadge(src.name);
-                            const shortCh = String(src.name || '')
-                              .replace(/^(?:PT|UK|ES|FR|IT|DE|VIP)\s*[:|\-]\s*/i, '')
-                              .replace(/\b(?:4K|UHD|FHD|HD|SD|HEVC|RAW|50FPS)\b/gi, '')
-                              .replace(/\s+/g, ' ')
-                              .trim()
-                              .slice(0, 14);
-                            const lbl =
-                              q === 'STD'
-                                ? shortCh || `Fonte ${sIdx + 1}`
-                                : qCounts[q] > 1 && shortCh
-                                ? `${q} · ${shortCh}`
-                                : q;
-                            return `<button type="button" class="source-pill ${sIdx === 0 ? 'active' : ''}" data-pick-source="${idx}:${sIdx}" data-focusable="true">${escapeHtml(lbl)}</button>`;
-                          })
-                          .join('');
-                      })()}
-                    </div>`
-                  : ''
-              }
-            </div>
-          </div>
-
-          <div class="match-card-footer">
-            <button type="button" class="pill-primary-btn match-watch-btn" data-watch-idx="${idx}" data-focusable="true">
-              ${PLAY_SVG}<span>${isLiveNow ? 'Ver Jogo' : 'Abrir Canal'}</span>
-            </button>
-          </div>
-
-          ${
-            isLiveNow
-              ? `<div class="ch-edge-progress"><div class="ch-edge-progress-fill" style="width:${timeInfo.progressPct || 50}%"></div></div>`
-              : ''
-          }
-        </article>
-      `;
-    })
-    .join('');
-
-  gridEl.querySelectorAll('[data-pick-source]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const [mIdxStr, sIdxStr] = btn.dataset.pickSource.split(':');
-      const mIdx = Number(mIdxStr);
-      const sIdx = Number(sIdxStr);
-      const match = filtered[mIdx];
-      if (!match || !match.sources[sIdx]) return;
-
-      selectedSourceIdx.set(mIdx, sIdx);
-      const card = gridEl.querySelector(`[data-match-idx="${mIdx}"]`);
-      card?.querySelectorAll('[data-pick-source]').forEach((b) => {
-        b.classList.toggle('active', b === btn);
-      });
-      const labelEl = card?.querySelector(`[data-ch-label="${mIdx}"]`);
-      if (labelEl) labelEl.textContent = match.sources[sIdx].name;
-    });
+  sectionStateMap.set(containerEl, {
+    sig,
+    filtered,
+    selectedSourceIdx,
+    callbacks: { onFilterChange, onWatchChannel, onOpenPrefs, onRefreshGames }
   });
 
-  gridEl.querySelectorAll('[data-watch-idx]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const mIdx = Number(btn.dataset.watchIdx);
-      const match = filtered[mIdx];
-      if (!match) return;
-      const sIdx = selectedSourceIdx.get(mIdx) || 0;
-      const chosen = match.sources[sIdx] || match.sources[0];
-      if (chosen) {
-        onWatchChannel(chosen, match.sources);
+  if (!containerEl._vortaMatchesDelegated) {
+    containerEl._vortaMatchesDelegated = true;
+    containerEl.addEventListener('click', (event) => {
+      const st = sectionStateMap.get(containerEl);
+      if (!st) return;
+
+      const filterBtn = event.target.closest('[data-mfilter]');
+      if (filterBtn) {
+        st.callbacks.onFilterChange?.(filterBtn.dataset.mfilter);
+        return;
+      }
+
+      const actionBtn = event.target.closest('[data-matches-action]');
+      if (actionBtn) {
+        const act = actionBtn.dataset.matchesAction;
+        if (act === 'prefs') st.callbacks.onOpenPrefs?.();
+        else if (act === 'refresh') st.callbacks.onRefreshGames?.();
+        return;
+      }
+
+      const pickBtn = event.target.closest('[data-pick-source]');
+      if (pickBtn) {
+        const [mIdxStr, sIdxStr] = pickBtn.dataset.pickSource.split(':');
+        const mIdx = Number(mIdxStr);
+        const sIdx = Number(sIdxStr);
+        const match = st.filtered[mIdx];
+        if (!match || !match.sources?.[sIdx]) return;
+
+        st.selectedSourceIdx.set(match.id, sIdx);
+        const chosen = match.sources[sIdx];
+        const card = containerEl.querySelector(`[data-match-idx="${mIdx}"]`);
+        card?.querySelectorAll('[data-pick-source]').forEach((b) => {
+          b.classList.toggle('active', b === pickBtn);
+        });
+        const labelEl = card?.querySelector(`[data-ch-label="${mIdx}"]`);
+        if (labelEl) labelEl.textContent = chosen.name;
+
+        const logoEl = card?.querySelector(`[data-ch-logo="${mIdx}"]`);
+        if (logoEl) {
+          logoEl.innerHTML = chosen.logo
+            ? `<img src="${escapeHtml(chosen.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" />`
+            : escapeHtml((chosen.name || 'TV').slice(0, 2).toUpperCase());
+        }
+        return;
+      }
+
+      const watchBtn = event.target.closest('[data-watch-idx]');
+      if (watchBtn) {
+        const mIdx = Number(watchBtn.dataset.watchIdx);
+        const match = st.filtered[mIdx];
+        if (!match) return;
+        const sIdx = st.selectedSourceIdx.get(match.id) || 0;
+        const chosen = match.sources?.[sIdx] || match.sources?.[0];
+        if (chosen) {
+          st.callbacks.onWatchChannel?.(chosen, match.sources);
+        }
       }
     });
-  });
+  }
 }
 
-/**
- * Controlador do modal "O Meu Futebol" (escolha de ligas, equipas e termos livres)
- */
 export function createSportsPrefsModal(modalEl) {
   const btnClose = modalEl.querySelector('#btn-sports-close');
   const searchInput = modalEl.querySelector('#sports-filter-input');
@@ -445,9 +610,11 @@ export function createSportsPrefsModal(modalEl) {
 
   let draft = { leagues: new Set(), teams: new Set(), customTerms: [] };
   let onSaveCb = null;
+  let filterDebounceTimer = null;
 
   function close() {
     if (modalEl.classList.contains('hidden')) return false;
+    clearTimeout(filterDebounceTimer);
     modalEl.classList.add('hidden');
     onSaveCb = null;
     return true;
@@ -466,15 +633,6 @@ export function createSportsPrefsModal(modalEl) {
       )
       .join('');
 
-    leaguesWrap.querySelectorAll('[data-league-id]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const id = btn.dataset.leagueId;
-        if (draft.leagues.has(id)) draft.leagues.delete(id);
-        else draft.leagues.add(id);
-        btn.classList.toggle('active', draft.leagues.has(id));
-      });
-    });
-
     const visibleTeams = TEAM_CATALOG.filter(
       (t) => !q || normalizeText(t.name).includes(q) || t.aliases.some((a) => normalizeText(a).includes(q))
     );
@@ -485,29 +643,38 @@ export function createSportsPrefsModal(modalEl) {
       )
       .join('');
 
-    teamsWrap.querySelectorAll('[data-team-id]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const id = btn.dataset.teamId;
-        if (draft.teams.has(id)) draft.teams.delete(id);
-        else draft.teams.add(id);
-        btn.classList.toggle('active', draft.teams.has(id));
-      });
-    });
-
     customList.innerHTML = draft.customTerms
       .map(
         (term, idx) =>
           `<button type="button" class="select-chip active" data-remove-custom="${idx}" data-focusable="true">${escapeHtml(term)} &times;</button>`
       )
       .join('');
-
-    customList.querySelectorAll('[data-remove-custom]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        draft.customTerms.splice(Number(btn.dataset.removeCustom), 1);
-        paintChips();
-      });
-    });
   }
+
+  leaguesWrap.addEventListener('click', (event) => {
+    const btn = event.target.closest('[data-league-id]');
+    if (!btn) return;
+    const id = btn.dataset.leagueId;
+    if (draft.leagues.has(id)) draft.leagues.delete(id);
+    else draft.leagues.add(id);
+    btn.classList.toggle('active', draft.leagues.has(id));
+  });
+
+  teamsWrap.addEventListener('click', (event) => {
+    const btn = event.target.closest('[data-team-id]');
+    if (!btn) return;
+    const id = btn.dataset.teamId;
+    if (draft.teams.has(id)) draft.teams.delete(id);
+    else draft.teams.add(id);
+    btn.classList.toggle('active', draft.teams.has(id));
+  });
+
+  customList.addEventListener('click', (event) => {
+    const btn = event.target.closest('[data-remove-custom]');
+    if (!btn) return;
+    draft.customTerms.splice(Number(btn.dataset.removeCustom), 1);
+    paintChips();
+  });
 
   function addCustomTerm() {
     const val = customInput.value.trim();
@@ -519,7 +686,11 @@ export function createSportsPrefsModal(modalEl) {
     paintChips();
   }
 
-  searchInput.addEventListener('input', paintChips);
+  searchInput.addEventListener('input', () => {
+    clearTimeout(filterDebounceTimer);
+    filterDebounceTimer = setTimeout(paintChips, 150);
+  });
+
   btnAddCustom.addEventListener('click', addCustomTerm);
   customInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {

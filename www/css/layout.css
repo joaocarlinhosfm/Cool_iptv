@@ -218,9 +218,8 @@
 }
 
 .profile-glass-tile {
-  background: var(--glass-surface);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
+  background: var(--glass-card-surface);
+  contain: layout style paint;
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-specular), var(--glass-shadow);
   border-radius: var(--radius-lg);
@@ -233,7 +232,7 @@
 }
 
 .profile-glass-tile:hover {
-  background: var(--glass-surface-hover);
+  background: var(--glass-card-surface-hover);
   border-color: var(--glass-border-hover);
 }
 
@@ -444,9 +443,8 @@
   height: 66px;
   padding: 0 12px;
   border-radius: var(--radius-lg);
-  background: var(--glass-surface);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background: var(--glass-card-surface);
+  contain: layout style paint;
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-specular);
   display: flex;
@@ -457,7 +455,7 @@
 }
 
 .ch-list-row:hover {
-  background: var(--glass-surface-hover);
+  background: var(--glass-card-surface-hover);
   border-color: var(--glass-border-hover);
 }
 
@@ -579,9 +577,8 @@
   height: 100%;
   padding: 14px;
   border-radius: var(--radius-xl);
-  background: var(--glass-surface);
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
+  background: var(--glass-card-surface);
+  contain: layout style paint;
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-specular), 0 10px 28px rgba(0, 0, 0, 0.34);
   display: flex;
@@ -592,7 +589,7 @@
 }
 
 .ch-card:hover {
-  background: var(--glass-surface-hover);
+  background: var(--glass-card-surface-hover);
   border-color: var(--glass-border-hover);
   transform: translateY(-2px);
 }
@@ -993,9 +990,8 @@
   scroll-snap-align: start;
   padding: 11px 13px 13px;
   border-radius: var(--radius-lg);
-  background: var(--glass-surface);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  background: var(--glass-card-surface);
+  contain: layout style paint;
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-specular), 0 8px 22px rgba(0, 0, 0, 0.32);
   display: flex;
@@ -1167,9 +1163,8 @@
   position: relative;
   padding: 16px;
   border-radius: var(--radius-xl);
-  background: var(--glass-surface);
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
+  background: var(--glass-card-surface);
+  contain: layout style paint;
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-specular), 0 12px 30px rgba(0, 0, 0, 0.36);
   display: flex;
@@ -1412,14 +1407,14 @@
   background:
     radial-gradient(circle at 14% 48%, var(--home-glow, rgba(37, 99, 235, 0.16)) 0%, transparent 56%),
     radial-gradient(circle at 86% 48%, var(--away-glow, rgba(56, 189, 248, 0.16)) 0%, transparent 56%),
-    var(--glass-surface) !important;
+    var(--glass-card-surface) !important;
 }
 
 .has-club-glow:hover {
   background:
     radial-gradient(circle at 14% 48%, var(--home-glow, rgba(37, 99, 235, 0.22)) 0%, transparent 58%),
     radial-gradient(circle at 86% 48%, var(--away-glow, rgba(56, 189, 248, 0.22)) 0%, transparent 58%),
-    var(--glass-surface-hover) !important;
+    var(--glass-card-surface-hover) !important;
 }
 
 .match-bg-poster {
@@ -1428,8 +1423,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: 0.12;
-  filter: blur(14px) saturate(130%);
+  opacity: 0.09;
   pointer-events: none;
   z-index: 0;
 }
@@ -1677,4 +1671,48 @@
     font-size: 0.85rem;
     max-width: 96px;
   }
+}
+
+
+/* Etiquetas discretas da fonte do canal (EPG vs Canais da Liga) */
+.matches-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.match-ch-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.channel-mode-tag {
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--text-dim);
+  flex-shrink: 0;
+}
+
+.channel-mode-tag.is-confirmed {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(16, 185, 129, 0.42);
+  color: #6ee7b7;
+}
+
+.match-no-channel {
+  font-size: 0.78rem;
+  color: var(--text-dim);
+  text-align: center;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: rgba(4, 6, 10, 0.36);
+  border: 1px dashed rgba(255, 255, 255, 0.09);
 }

@@ -179,7 +179,19 @@ export class PlayerOverlay {
       const shiftHours = this.profile.preferences?.epgShiftHours || 0;
       const nowTs = Date.now();
 
-      const nativePlaylist = this.playlist.map((ch) => {
+      // Janela centrada de até 400 canais para serialização rápida na ponte JS -> Android
+      const MAX_NATIVE_WINDOW = 400;
+      const total = this.playlist.length;
+      const winStart =
+        total > MAX_NATIVE_WINDOW
+          ? Math.max(0, Math.min(startIndex - 150, total - MAX_NATIVE_WINDOW))
+          : 0;
+      const winEnd = Math.min(total, winStart + MAX_NATIVE_WINDOW);
+      const localStartIndex = Math.max(0, startIndex - winStart);
+
+      const nativePlaylist = new Array(winEnd - winStart);
+      for (let i = winStart; i < winEnd; i++) {
+        const ch = this.playlist[i];
         const epg = getEpgNowNext(this.epgMap, ch.tvgKey, shiftHours, nowTs);
         const entry = {
           id: ch.id,
@@ -195,8 +207,8 @@ export class PlayerOverlay {
           entry.hlsUrl = buildXtreamLiveUrl(this.profile, ch.streamId, 'm3u8');
           entry.tsUrl = buildXtreamLiveUrl(this.profile, ch.streamId, 'ts');
         }
-        return entry;
-      });
+        nativePlaylist[i - winStart] = entry;
+      }
 
       const initialCh = this.playlist[startIndex];
       if (initialCh) {
@@ -206,7 +218,7 @@ export class PlayerOverlay {
 
       const result = await nativePlugin.play({
         playlist: nativePlaylist,
-        startIndex,
+        startIndex: localStartIndex,
         isXtream,
         liveFormat
       });
@@ -230,11 +242,12 @@ export class PlayerOverlay {
           }
         }
 
-        const lastIdx = typeof result.lastIndex === 'number' ? result.lastIndex : startIndex;
-        const lastCh = this.playlist[lastIdx];
+        const localLastIdx = typeof result.lastIndex === 'number' ? result.lastIndex : localStartIndex;
+        const globalLastIdx = Math.max(0, Math.min(total - 1, winStart + localLastIdx));
+        const lastCh = this.playlist[globalLastIdx];
         if (lastCh) {
           await recordWatchHistory(this.profile.id, lastCh);
-          this.onStateChange({ type: 'playing', channel: lastCh, index: lastIdx });
+          this.onStateChange({ type: 'playing', channel: lastCh, index: globalLastIdx });
         }
       }
 

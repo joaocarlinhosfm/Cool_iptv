@@ -1,5 +1,6 @@
 /**
- * Motor de navegação espacial por comando D-Pad e teclado (VORTA)
+ * Motor de navegação espacial por comando D-Pad e teclado (VORTA v1.6)
+ * Otimizado: 1 única medição getBoundingClientRect() por elemento visível + culling de elementos fora do ecrã.
  */
 
 class FocusManager {
@@ -68,14 +69,27 @@ class FocusManager {
   }
 
   getVisibleFocusables(root = document) {
-    const nodes = Array.from(
-      root.querySelectorAll('[data-focusable="true"], button:not([disabled]), input:not([disabled]), select:not([disabled])')
+    const nodes = root.querySelectorAll(
+      '[data-focusable="true"], button:not([disabled]), input:not([disabled]), select:not([disabled])'
     );
-    return nodes.filter((el) => {
-      if (el.closest('.hidden')) return false;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const result = [];
+
+    for (let i = 0; i < nodes.length; i++) {
+      const el = nodes[i];
+      if (el.closest('.hidden')) continue;
+      if (el.closest('.sidebar-collapsed .tv-sidebar')) continue;
+
       const rect = el.getBoundingClientRect();
-      return rect.width > 0 && rect.height > 0;
-    });
+      if (rect.width <= 0 || rect.height <= 0) continue;
+      if (rect.bottom < -40 || rect.top > vh + 40 || rect.right < -40 || rect.left > vw + 40) {
+        continue;
+      }
+      result.push({ el, rect });
+    }
+
+    return result;
   }
 
   moveSpatially(event, direction) {
@@ -86,25 +100,35 @@ class FocusManager {
       document.querySelector('#settings-modal:not(.hidden)') ||
       document.querySelector('#player-overlay:not(.hidden)') ||
       document;
+
     const candidates = this.getVisibleFocusables(modalRoot);
     if (candidates.length === 0) return;
 
-    if (!active || !candidates.includes(active)) {
+    let activeEntry = null;
+    for (let i = 0; i < candidates.length; i++) {
+      if (candidates[i].el === active) {
+        activeEntry = candidates[i];
+        break;
+      }
+    }
+
+    if (!activeEntry) {
       event.preventDefault();
-      candidates[0].focus();
+      candidates[0].el.focus();
       return;
     }
 
-    const from = active.getBoundingClientRect();
+    const from = activeEntry.rect;
     const fromCx = from.left + from.width / 2;
     const fromCy = from.top + from.height / 2;
 
     let bestEl = null;
     let bestScore = Infinity;
 
-    for (const el of candidates) {
+    for (let i = 0; i < candidates.length; i++) {
+      const { el, rect } = candidates[i];
       if (el === active) continue;
-      const rect = el.getBoundingClientRect();
+
       const cx = rect.left + rect.width / 2;
       const cy = rect.top + rect.height / 2;
 

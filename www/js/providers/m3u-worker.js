@@ -1,10 +1,35 @@
 /**
- * Web Worker M3U — 100% TV em Direto
+ * Web Worker M3U — 100% TV em Direto com escrita direta no IndexedDB (backpressure natural).
  * Processa listas remotas e ficheiros locais em blocos de 2 MB e filtra VOD/Séries.
  */
 
+const DB_NAME = 'vorta_db';
+const DB_VERSION = 2;
+
 const NON_LIVE_URL_REGEX = /(?:\/movie\/|\/series\/|\.(?:mp4|mkv|avi|mov|m4v|webm)(?:\?.*)?$)/i;
 const SERIES_EP_REGEX = /(?:\bS\d{1,2}\s*E\d{1,2}\b|\bT\d{1,2}\s*E\d{1,2}\b)/i;
+
+function openWorkerDb() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error || new Error('Worker M3U não conseguiu abrir IndexedDB.'));
+  });
+}
+
+function workerBulkPut(db, storeName, records) {
+  if (!records || records.length === 0) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    const store = tx.objectStore(storeName);
+    for (let i = 0; i < records.length; i++) {
+      store.put(records[i]);
+    }
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error || new Error('Erro ao gravar lote M3U no Worker.'));
+    tx.onabort = () => reject(tx.error || new Error('Transação M3U abortada no Worker.'));
+  });
+}
 
 function parseExtInf(line) {
   const attrs = {};
@@ -44,7 +69,7 @@ function slugKey(str) {
     .replace(/^_|_$/g, '') || 'geral';
 }
 
-function createParserState(profileId, batchSize) {
+function createParserState(db, profileId, batchSize) {
   const categoriesMap = new Map();
   let batch = [];
   let pendingMeta = null;
@@ -67,7 +92,18 @@ function createParserState(profileId, batchSize) {
     return catId;
   }
 
-  function processLine(rawLine, progressPct) {
+  async function flushBatch(progressPct) {
+    if (batch.length === 0) return;
+    await workerBulkPut(db, 'channels', batch);
+    batch = [];
+    self.postMessage({
+      type: 'progress',
+      totalChannels,
+      progress: progressPct
+    });
+  }
+
+  async function processLine(rawLine, progressPct) {
     const line = rawLine.trim();
     if (!line) return;
 
@@ -88,7 +124,6 @@ function createParserState(profileId, batchSize) {
       const meta = pendingMeta || { title: `Canal ${totalChannels + 1}`, tvgId: '', logo: '', group: 'Generalistas' };
       pendingMeta = null;
 
-      // Foco 100% TV em Direto: ignorar filmes e séries em listas mistas
       if (NON_LIVE_URL_REGEX.test(line) || SERIES_EP_REGEX.test(meta.title)) {
         skippedVod += 1;
         return;
@@ -111,31 +146,19 @@ function createParserState(profileId, batchSize) {
       });
 
       if (batch.length >= batchSize) {
-        self.postMessage({
-          type: 'batch',
-          channels: batch,
-          totalChannels,
-          progress: progressPct
-        });
-        batch = [];
+        await flushBatch(progressPct);
       }
     }
   }
 
-  function finish() {
-    if (batch.length > 0) {
-      self.postMessage({
-        type: 'batch',
-        channels: batch,
-        totalChannels,
-        progress: 98
-      });
-      batch = [];
+  async function finish() {
+    await flushBatch(97);
+    const categories = Array.from(categoriesMap.values());
+    if (categories.length > 0) {
+      await workerBulkPut(db, 'categories', categories);
     }
-
     self.postMessage({
       type: 'done',
-      categories: Array.from(categoriesMap.values()),
       totalChannels,
       skippedVod,
       detectedEpgUrl
@@ -145,11 +168,13 @@ function createParserState(profileId, batchSize) {
   return { processLine, finish };
 }
 
-self.onmessage = (event) => {
-  const { type, profileId, batchSize = 1000 } = event.data;
+self.onmessage = async (event) => {
+  const { type, profileId, batchSize = 1500 } = event.data;
+  let db = null;
 
   try {
-    const parser = createParserState(profileId, batchSize);
+    db = await openWorkerDb();
+    const parser = createParserState(db, profileId, batchSize);
 
     if (type === 'parse_text') {
       const text = event.data.text || '';
@@ -161,11 +186,12 @@ self.onmessage = (event) => {
         if (end === -1) end = text.length;
         const line = text.slice(start, end);
         const pct = Math.min(95, Math.round((end / totalLen) * 95));
-        parser.processLine(line, pct);
+        await parser.processLine(line, pct);
         start = end + 1;
       }
 
-      parser.finish();
+      await parser.finish();
+      db.close();
       return;
     }
 
@@ -184,19 +210,23 @@ self.onmessage = (event) => {
 
         const pct = Math.min(95, Math.round((offset / (file.size || 1)) * 95));
         for (let i = 0; i < lines.length; i++) {
-          parser.processLine(lines[i], pct);
+          await parser.processLine(lines[i], pct);
         }
 
         offset += chunkSize;
       }
 
       if (leftover) {
-        parser.processLine(leftover, 96);
+        await parser.processLine(leftover, 96);
       }
 
-      parser.finish();
+      await parser.finish();
+      db.close();
     }
   } catch (err) {
+    if (db) {
+      try { db.close(); } catch {}
+    }
     self.postMessage({
       type: 'error',
       message: err?.message || 'Erro ao processar lista M3U.'

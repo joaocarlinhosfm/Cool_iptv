@@ -44,6 +44,13 @@ if (!manifest.includes('android:usesCleartextTraffic')) {
   );
 }
 
+if (!manifest.includes('android:largeHeap')) {
+  manifest = manifest.replace(
+    '<application',
+    '<application\n        android:largeHeap="true"'
+  );
+}
+
 if (manifest.includes('android:banner=')) {
   manifest = manifest.replace(/android:banner="[^"]*"/, 'android:banner="@drawable/tv_banner"');
 } else {

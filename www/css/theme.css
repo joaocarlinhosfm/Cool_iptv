@@ -32,7 +32,19 @@
     rgba(7, 10, 18, 0.94) 100%
   );
 
-  --glass-blur: blur(26px) saturate(140%);
+  --glass-blur: blur(20px) saturate(135%);
+  --glass-card-surface: linear-gradient(
+    158deg,
+    rgba(255, 255, 255, 0.068) 0%,
+    rgba(15, 22, 35, 0.80) 42%,
+    rgba(8, 12, 20, 0.90) 100%
+  );
+  --glass-card-surface-hover: linear-gradient(
+    158deg,
+    rgba(255, 255, 255, 0.11) 0%,
+    rgba(22, 34, 54, 0.86) 46%,
+    rgba(11, 17, 28, 0.94) 100%
+  );
   --glass-border: rgba(255, 255, 255, 0.09);
   --glass-border-hover: rgba(56, 189, 248, 0.42);
   --glass-specular: inset 0 1px 0 rgba(255, 255, 255, 0.14),
@@ -117,49 +129,13 @@ body {
   position: fixed;
   inset: 0;
   z-index: 0;
-  overflow: hidden;
   pointer-events: none;
-  background: radial-gradient(ellipse at 50% 0%, #0b1222 0%, #04060a 72%);
-}
-
-.ambient-orb {
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(95px);
-  opacity: 0.65;
-  will-change: transform;
-}
-
-.orb-cobalt {
-  width: 52vmax;
-  height: 52vmax;
-  top: -22vmax;
-  left: -12vmax;
-  background: radial-gradient(circle, rgba(37, 99, 235, 0.30) 0%, transparent 70%);
-  animation: driftSlow 26s ease-in-out infinite alternate;
-}
-
-.orb-cyan {
-  width: 42vmax;
-  height: 42vmax;
-  top: 12vmax;
-  right: -14vmax;
-  background: radial-gradient(circle, rgba(56, 189, 248, 0.18) 0%, transparent 72%);
-  animation: driftSlow 32s ease-in-out infinite alternate-reverse;
-}
-
-.orb-petrol {
-  width: 46vmax;
-  height: 46vmax;
-  bottom: -24vmax;
-  left: 22vmax;
-  background: radial-gradient(circle, rgba(16, 185, 129, 0.11) 0%, transparent 72%);
-  animation: driftSlow 38s ease-in-out infinite alternate;
-}
-
-@keyframes driftSlow {
-  0% { transform: translate3d(0, 0, 0) scale(1); }
-  100% { transform: translate3d(3vmax, 2vmax, 0) scale(1.08); }
+  background-color: var(--bg-deep);
+  background-image:
+    radial-gradient(ellipse 62% 52% at 12% 4%, rgba(37, 99, 235, 0.24) 0%, transparent 70%),
+    radial-gradient(ellipse 48% 44% at 88% 18%, rgba(56, 189, 248, 0.14) 0%, transparent 72%),
+    radial-gradient(ellipse 54% 46% at 48% 96%, rgba(16, 185, 129, 0.09) 0%, transparent 72%),
+    radial-gradient(ellipse at 50% 0%, #0b1222 0%, #04060a 72%);
 }
 
 /* ============================================================================
@@ -514,4 +490,10 @@ button:active {
   text-align: center;
   color: var(--text-dim);
   font-size: 0.88rem;
+}
+
+
+/* Blur mais leve em modo Android TV (D-Pad) para manter 60 FPS em boxes de gama entrada */
+body.tv-mode {
+  --glass-blur: blur(10px) saturate(120%);
 }
