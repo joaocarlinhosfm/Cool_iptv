@@ -1,6 +1,6 @@
 {
   "name": "iptv-player",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Leitor de IPTV híbrido com suporte M3U e Xtream Codes",
   "scripts": {
