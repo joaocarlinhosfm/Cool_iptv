@@ -1,6 +1,5 @@
 /**
  * Web Worker para parsing assíncrono e por blocos de listas M3U / M3U8.
- * Suporta texto (URL descarregado) e leitura em fatias (2 MB) de ficheiros locais grandes.
  */
 
 const SERIES_REGEX = /(?:S\d{1,2}\s*E\d{1,2}|T\d{1,2}\s*E\d{1,2}|Temporada\s*\d+|Season\s*\d+|\/series\/)/i;
@@ -14,7 +13,6 @@ function parseExtInf(line) {
     attrs[match[1].toLowerCase()] = match[2].trim();
   }
 
-  // Encontra a vírgula fora de aspas que precede o título do canal
   let inQuotes = false;
   let commaIdx = -1;
   for (let i = 0; i < line.length; i++) {
@@ -174,7 +172,7 @@ self.onmessage = (event) => {
 
     if (type === 'parse_file') {
       const file = event.data.file;
-      const chunkSize = 2 * 1024 * 1024; // 2 MB por bloco
+      const chunkSize = 2 * 1024 * 1024;
       const reader = new FileReaderSync();
       let offset = 0;
       let leftover = '';

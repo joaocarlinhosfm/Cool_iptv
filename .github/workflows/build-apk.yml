@@ -27,7 +27,7 @@ jobs:
       - name: Instalar dependências
         run: npm install
 
-      - name: Gerar e configurar projeto Android (HTTP + TV)
+      - name: Gerar e configurar projeto Android (HTTP + TV + NativePlayer)
         run: |
           if [ ! -d "android" ]; then
             npx cap add android

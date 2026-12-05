@@ -1,6 +1,6 @@
 /**
  * Camada de acesso ao IndexedDB (iptv_db)
- * Modelo unificado para contas Xtream Codes e listas M3U.
+ * Modelo unificado para perfis, categorias, itens, favoritos e histórico recente.
  */
 
 const DB_NAME = 'iptv_db';
@@ -157,7 +157,7 @@ export async function getCategories(profileId, section) {
   return list.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
 }
 
-export async function getItemsByCategory(profileId, section, categoryId, limit = 500) {
+export async function getItemsByCategory(profileId, section, categoryId, limit = 10000) {
   const db = await openDatabase();
   const tx = db.transaction('items', 'readonly');
   const index = tx.objectStore('items').index('by_profile_section_cat');
@@ -180,7 +180,30 @@ export async function getItemsByCategory(profileId, section, categoryId, limit =
   return results;
 }
 
-export async function searchItems(profileId, section, queryText, limit = 150) {
+export async function getItemsBySection(profileId, section, limit = 5000) {
+  const db = await openDatabase();
+  const tx = db.transaction('items', 'readonly');
+  const index = tx.objectStore('items').index('by_profile_section');
+  const results = [];
+
+  await new Promise((resolve, reject) => {
+    const req = index.openCursor(IDBKeyRange.only([profileId, section]));
+    req.onsuccess = (event) => {
+      const cursor = event.target.result;
+      if (cursor && results.length < limit) {
+        results.push(cursor.value);
+        cursor.continue();
+      } else {
+        resolve();
+      }
+    };
+    req.onerror = () => reject(req.error);
+  });
+
+  return results;
+}
+
+export async function searchItems(profileId, section, queryText, limit = 300) {
   const needle = String(queryText || '').trim().toLowerCase();
   if (!needle) return [];
 
@@ -228,4 +251,88 @@ export async function countProfileStats(profileId) {
     categories: { live: catLive, movie: catMovie, series: catSeries },
     items: { live: itemLive, movie: itemMovie, series: itemSeries }
   };
+}
+
+/* Estado do utilizador: favoritos, histórico recente e retoma */
+
+function userStateKey(profileId, itemId) {
+  return `${profileId}::${itemId}`;
+}
+
+export async function getUserStates(profileId) {
+  const db = await openDatabase();
+  const tx = db.transaction('user_state', 'readonly');
+  const index = tx.objectStore('user_state').index('by_profile');
+  return reqToPromise(index.getAll(IDBKeyRange.only(profileId)));
+}
+
+export async function getFavoritesSet(profileId) {
+  const states = await getUserStates(profileId);
+  const favs = new Set();
+  for (const st of states) {
+    if (st.isFavorite) favs.add(st.itemId);
+  }
+  return favs;
+}
+
+export async function toggleFavorite(profileId, item) {
+  const db = await openDatabase();
+  const key = userStateKey(profileId, item.id);
+  const tx = db.transaction('user_state', 'readwrite');
+  const store = tx.objectStore('user_state');
+  const existing = await reqToPromise(store.get(key));
+
+  const nextFav = !(existing && existing.isFavorite);
+  store.put({
+    id: key,
+    profileId,
+    itemId: item.id,
+    section: item.section,
+    isFavorite: nextFav,
+    lastWatchedTs: existing?.lastWatchedTs || 0,
+    resumeSec: existing?.resumeSec || 0,
+    durationSec: existing?.durationSec || 0,
+    itemSnapshot: item
+  });
+
+  await txDone(tx);
+  return nextFav;
+}
+
+export async function recordWatchHistory(profileId, item, resumeSec = 0, durationSec = 0) {
+  const db = await openDatabase();
+  const key = userStateKey(profileId, item.id);
+  const tx = db.transaction('user_state', 'readwrite');
+  const store = tx.objectStore('user_state');
+  const existing = await reqToPromise(store.get(key));
+
+  store.put({
+    id: key,
+    profileId,
+    itemId: item.id,
+    section: item.section,
+    isFavorite: Boolean(existing?.isFavorite),
+    lastWatchedTs: Date.now(),
+    resumeSec: Math.max(0, Math.floor(resumeSec || 0)),
+    durationSec: Math.max(0, Math.floor(durationSec || 0)),
+    itemSnapshot: item
+  });
+
+  await txDone(tx);
+}
+
+export async function getFavoriteItems(profileId, section) {
+  const states = await getUserStates(profileId);
+  return states
+    .filter((s) => s.isFavorite && s.section === section && s.itemSnapshot)
+    .map((s) => s.itemSnapshot);
+}
+
+export async function getRecentItems(profileId, section, limit = 40) {
+  const states = await getUserStates(profileId);
+  return states
+    .filter((s) => s.lastWatchedTs > 0 && s.section === section && s.itemSnapshot)
+    .sort((a, b) => b.lastWatchedTs - a.lastWatchedTs)
+    .slice(0, limit)
+    .map((s) => s.itemSnapshot);
 }

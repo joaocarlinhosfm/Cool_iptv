@@ -1,6 +1,7 @@
 /**
  * Adaptador da API Xtream Codes (player_api.php)
- * Suporta autenticação, sincronização de categorias e carregamento sob demanda (lazy loading).
+ * Suporta autenticação, sincronização de categorias, carregamento sob demanda
+ * e resolução dinâmica de URLs HLS (.m3u8) / MPEG-TS (.ts).
  */
 
 import { httpGetJson, normalizeServerUrl } from '../core/http.js';
@@ -104,13 +105,9 @@ function mapCategories(profileId, section, rawList) {
   }));
 }
 
-/**
- * Carregamento sob demanda de uma categoria Xtream.
- * Se já estiver em cache no IndexedDB e forceRefresh=false, devolve instantaneamente.
- */
 export async function loadXtreamCategoryItems(profile, section, category, { forceRefresh = false } = {}) {
   if (!forceRefresh) {
-    const cached = await getItemsByCategory(profile.id, section, category.id, 2000);
+    const cached = await getItemsByCategory(profile.id, section, category.id, 10000);
     if (cached.length > 0) {
       return { items: cached, fromCache: true };
     }
@@ -139,7 +136,9 @@ export async function loadXtreamCategoryItems(profile, section, category, { forc
     return { items: [], fromCache: false };
   }
 
-  const normalized = rawItems.map((entry, idx) => normalizeXtreamItem(profile, section, category.id, entry, idx));
+  const normalized = rawItems.map((entry, idx) =>
+    normalizeXtreamItem(profile, section, category.id, entry, idx)
+  );
 
   await clearCategoryItems(profile.id, section, category.id);
   await bulkPut('items', normalized);
@@ -185,6 +184,13 @@ export function buildXtreamStreamUrl(profile, section, streamId, containerExt = 
     const ext = containerExt || 'mp4';
     return `${base}/movie/${user}/${pass}/${streamId}.${ext}`;
   }
-  // Para séries, o URL final depende do episódio (carregado via get_series_info na Etapa 4)
   return `${base}/player_api.php?username=${user}&password=${pass}&action=get_series_info&series_id=${streamId}`;
+}
+
+export function resolvePlayableUrl(profile, item, liveFormatOverride = null) {
+  if (profile.type === 'xtream') {
+    const liveFormat = liveFormatOverride || profile.preferences?.liveFormat || 'm3u8';
+    return buildXtreamStreamUrl(profile, item.section, item.streamId, item.containerExt, liveFormat);
+  }
+  return item.streamUrl;
 }

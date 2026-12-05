@@ -40,11 +40,10 @@ export async function renderProfilesView(container, ctx) {
         </div>
 
         <div class="tabs" role="tablist">
-          <button type="button" class="tab-btn active" data-tab="xtream">Xtream Codes</button>
-          <button type="button" class="tab-btn" data-tab="m3u">Lista M3U</button>
+          <button type="button" class="tab-btn active" data-tab="xtream" data-focusable="true">Xtream Codes</button>
+          <button type="button" class="tab-btn" data-tab="m3u" data-focusable="true">Lista M3U</button>
         </div>
 
-        <!-- Formulário Xtream -->
         <form id="form-xtream" class="form-grid">
           <div class="field">
             <label for="xt-name">Nome do perfil</label>
@@ -62,10 +61,9 @@ export async function renderProfilesView(container, ctx) {
             <label for="xt-pass">Palavra-passe</label>
             <input id="xt-pass" type="password" autocomplete="current-password" required />
           </div>
-          <button type="submit">Autenticar e Sincronizar</button>
+          <button type="submit" data-focusable="true">Autenticar e Sincronizar</button>
         </form>
 
-        <!-- Formulário M3U -->
         <form id="form-m3u" class="form-grid hidden">
           <div class="field">
             <label for="m3u-name">Nome da lista</label>
@@ -99,13 +97,12 @@ export async function renderProfilesView(container, ctx) {
             <input id="m3u-epg" type="url" placeholder="http://exemplo.com/epg.xml" />
           </div>
 
-          <button type="submit">Importar Lista M3U</button>
+          <button type="submit" data-focusable="true">Importar Lista M3U</button>
         </form>
       </section>
     </div>
   `;
 
-  // Alternar separadores Xtream / M3U
   const tabBtns = container.querySelectorAll('.tab-btn');
   const formXtream = container.querySelector('#form-xtream');
   const formM3u = container.querySelector('#form-m3u');
@@ -120,7 +117,6 @@ export async function renderProfilesView(container, ctx) {
     });
   });
 
-  // Alternar origem M3U (URL vs Ficheiro)
   const modeRadios = container.querySelectorAll('input[name="m3u-mode"]');
   const urlWrap = container.querySelector('#m3u-url-wrap');
   const fileWrap = container.querySelector('#m3u-file-wrap');
@@ -133,7 +129,6 @@ export async function renderProfilesView(container, ctx) {
     });
   });
 
-  // Submissão Xtream Codes
   formXtream.addEventListener('submit', async (event) => {
     event.preventDefault();
     const name = container.querySelector('#xt-name').value.trim();
@@ -161,6 +156,7 @@ export async function renderProfilesView(container, ctx) {
         expiresAt: authInfo.expiresAt,
         maxConnections: authInfo.maxConnections,
         allowedFormats: authInfo.allowedFormats,
+        preferences: { liveFormat: 'm3u8' },
         createdAt: Date.now(),
         lastSync: null,
         stats: null
@@ -179,7 +175,6 @@ export async function renderProfilesView(container, ctx) {
     }
   });
 
-  // Submissão M3U
   formM3u.addEventListener('submit', async (event) => {
     event.preventDefault();
     const name = container.querySelector('#m3u-name').value.trim();
@@ -206,6 +201,7 @@ export async function renderProfilesView(container, ctx) {
         status: 'Local',
         expiresAt: null,
         maxConnections: null,
+        preferences: {},
         createdAt: Date.now(),
         lastSync: null,
         stats: null
@@ -280,13 +276,13 @@ export async function renderProfilesView(container, ctx) {
             </div>
 
             <div class="profile-actions">
-              <button type="button" data-action="open">Abrir Catálogo</button>
+              <button type="button" data-action="open" data-focusable="true">Abrir</button>
               ${
                 p.type !== 'm3u_file'
-                  ? '<button type="button" class="btn-secondary" data-action="sync">Sincronizar</button>'
+                  ? '<button type="button" class="btn-secondary" data-action="sync" data-focusable="true">Sincronizar</button>'
                   : ''
               }
-              <button type="button" class="btn-danger" data-action="delete">Eliminar</button>
+              <button type="button" class="btn-danger" data-action="delete" data-focusable="true">Eliminar</button>
             </div>
           </article>
         `;
@@ -329,6 +325,9 @@ export async function renderProfilesView(container, ctx) {
         await paintList();
       });
     });
+
+    const firstOpen = listEl.querySelector('[data-action="open"]');
+    if (firstOpen) firstOpen.focus();
   }
 
   await paintList();

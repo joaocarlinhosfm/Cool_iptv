@@ -1,0 +1,25 @@
+/* Estados de foco de alto contraste para comando D-Pad e teclado */
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: none;
+  border-color: var(--focus-ring) !important;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.78);
+}
+
+body.tv-mode [data-focusable="true"]:focus,
+body.tv-mode button:focus,
+body.tv-mode input:focus,
+body.tv-mode select:focus {
+  outline: none;
+  border-color: var(--focus-ring) !important;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.9), 0 0 0 5px rgba(255, 255, 255, 0.9);
+  transform: scale(1.015);
+  z-index: 5;
+}
+
+/* Evitar cortes de escala em linhas virtualizadas */
+body.tv-mode .channel-row:focus {
+  transform: scale(1.006);
+}

@@ -1,6 +1,5 @@
 /**
- * Orquestrador de importação M3U:
- * Liga o cliente HTTP, o Web Worker (m3u-worker.js) e a gravação em lotes no IndexedDB.
+ * Orquestrador de importação M3U (URL remoto ou ficheiro local)
  */
 
 import { httpGetText } from '../core/http.js';

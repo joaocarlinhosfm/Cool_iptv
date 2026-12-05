@@ -5,12 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>IPTV Player</title>
   <link rel="stylesheet" href="css/theme.css" />
+  <link rel="stylesheet" href="css/layout.css" />
+  <link rel="stylesheet" href="css/tv-focus.css" />
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/mpegts.js@1.7.3/dist/mpegts.js" defer></script>
 </head>
 <body>
   <div class="app-shell">
-    <header class="topbar">
+    <header class="topbar" data-focus-zone="topbar">
       <div class="topbar-left">
-        <button id="btn-nav-back" class="btn-icon hidden" type="button" aria-label="Voltar aos perfis">
+        <button id="btn-nav-back" class="btn-icon hidden" type="button" data-focusable="true" aria-label="Voltar aos perfis">
           &larr; Perfis
         </button>
         <h1 class="brand">IPTV Player</h1>
@@ -22,6 +26,75 @@
     </header>
 
     <main id="app-view" class="main-content"></main>
+  </div>
+
+  <!-- Overlay do Leitor de Vídeo (Ecrã Inteiro) -->
+  <div id="player-overlay" class="player-overlay hidden" role="dialog" aria-modal="true">
+    <video id="video-element" class="video-surface fit-contain" playsinline webkit-playsinline autoplay></video>
+
+    <!-- Estado central (Buffering / Reconexão / Erro) -->
+    <div id="player-status" class="player-status hidden">
+      <div id="player-spinner" class="spinner"></div>
+      <p id="player-status-text">A carregar stream...</p>
+      <div id="player-error-actions" class="player-error-actions hidden">
+        <button id="btn-err-retry" type="button" data-focusable="true">Tentar novamente</button>
+        <button id="btn-err-format" type="button" class="btn-secondary hidden" data-focusable="true">Alternar HLS / TS</button>
+        <button id="btn-err-external" type="button" class="btn-secondary" data-focusable="true">Abrir no VLC / Externo</button>
+      </div>
+    </div>
+
+    <!-- Gaveta rápida de canais (Zapping sem sair do vídeo) -->
+    <aside id="player-drawer" class="player-drawer hidden" data-focus-zone="player-drawer">
+      <div class="drawer-head">
+        <h3>Canais</h3>
+        <button id="btn-drawer-close" type="button" class="btn-icon" data-focusable="true">&times;</button>
+      </div>
+      <div id="player-drawer-list" class="drawer-list"></div>
+    </aside>
+
+    <!-- OSD (Controlos sobrepostos com ocultação automática) -->
+    <div id="player-osd" class="player-osd" data-focus-zone="player">
+      <div class="osd-top">
+        <div class="osd-channel-meta">
+          <button id="btn-player-close" type="button" class="btn-icon" data-focusable="true">&larr; Fechar</button>
+          <div class="osd-titles">
+            <div id="osd-title" class="osd-title">Canal</div>
+            <div id="osd-subtitle" class="osd-subtitle">A preparar...</div>
+          </div>
+        </div>
+        <div class="osd-badges">
+          <span id="osd-engine-badge" class="badge">Auto</span>
+          <button id="btn-player-fav" type="button" class="btn-icon" data-focusable="true" title="Favorito">&#9734;</button>
+        </div>
+      </div>
+
+      <div class="osd-bottom">
+        <div id="osd-seek-row" class="osd-seek-row hidden">
+          <span id="osd-time-cur" class="mono">00:00</span>
+          <input id="osd-seek" type="range" min="0" max="100" value="0" step="1" />
+          <span id="osd-time-dur" class="mono">00:00</span>
+        </div>
+
+        <div class="osd-controls">
+          <div class="osd-group">
+            <button id="btn-ch-prev" type="button" class="btn-secondary" data-focusable="true">&lsaquo; Anterior</button>
+            <button id="btn-play-pause" type="button" data-focusable="true">Pausa</button>
+            <button id="btn-ch-next" type="button" class="btn-secondary" data-focusable="true">Seguinte &rsaquo;</button>
+            <button id="btn-drawer-open" type="button" class="btn-secondary" data-focusable="true">Lista</button>
+          </div>
+
+          <div class="osd-group">
+            <button id="btn-mute" type="button" class="btn-secondary" data-focusable="true">Som</button>
+            <button id="btn-aspect" type="button" class="btn-secondary" data-focusable="true">Ajuste: Original</button>
+            <select id="sel-audio" class="osd-select hidden" aria-label="Faixa de áudio"></select>
+            <select id="sel-subs" class="osd-select hidden" aria-label="Legendas"></select>
+            <button id="btn-format-toggle" type="button" class="btn-secondary hidden" data-focusable="true">HLS</button>
+            <button id="btn-rotate" type="button" class="btn-secondary" data-focusable="true">Rodar</button>
+            <button id="btn-external" type="button" class="btn-secondary" data-focusable="true">Externo</button>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- Overlay de progresso para importação M3U / Xtream -->

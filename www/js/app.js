@@ -1,11 +1,13 @@
 /**
- * Ponto de entrada da aplicação IPTV Player (Etapa 2)
+ * Ponto de entrada da aplicação IPTV Player (Etapa 3)
  */
 
 import { openDatabase } from './core/db.js';
 import { getPlatformName, isNativePlatform } from './core/http.js';
+import { focusManager } from './core/focus.js';
+import { PlayerOverlay } from './ui/player-overlay.js';
 import { renderProfilesView } from './ui/views/profiles.js';
-import { renderCatalogPreviewView } from './ui/views/catalog-preview.js';
+import { renderWorkspaceView } from './ui/views/workspace.js';
 
 const viewEl = document.getElementById('app-view');
 const backBtn = document.getElementById('btn-nav-back');
@@ -20,9 +22,10 @@ const loadingPctEl = document.getElementById('loading-percent');
 const toastEl = document.getElementById('toast');
 
 let currentView = 'profiles';
+let cleanupView = null;
 let toastTimer = null;
 
-function toast(message, durationMs = 3200) {
+function toast(message, durationMs = 3000) {
   toastEl.textContent = message;
   toastEl.classList.remove('hidden');
   clearTimeout(toastTimer);
@@ -45,14 +48,26 @@ function setLoading(visible, { title = 'A processar...', detail = '', percent = 
 const appContext = {
   toast,
   setLoading,
+  player: null,
   openProfile: async (profile) => {
-    currentView = 'catalog';
+    if (cleanupView) {
+      cleanupView();
+      cleanupView = null;
+    }
+    currentView = 'workspace';
     backBtn.classList.remove('hidden');
     activePill.textContent = profile.name;
     activePill.classList.remove('hidden');
-    await renderCatalogPreviewView(viewEl, profile, appContext);
+    cleanupView = await renderWorkspaceView(viewEl, profile, appContext);
   },
   openProfiles: async () => {
+    if (appContext.player?.isOpen) {
+      appContext.player.close();
+    }
+    if (cleanupView) {
+      cleanupView();
+      cleanupView = null;
+    }
     currentView = 'profiles';
     backBtn.classList.add('hidden');
     activePill.classList.add('hidden');
@@ -68,10 +83,16 @@ async function bootstrap() {
   const native = isNativePlatform();
   envBadge.textContent = native ? `APK (${getPlatformName()})` : 'Browser';
 
+  focusManager.init();
+  appContext.player = new PlayerOverlay(appContext);
+
   // Botão Voltar físico do Android / comando TV
   const capApp = window.Capacitor?.Plugins?.App;
   if (capApp && typeof capApp.addListener === 'function') {
     capApp.addListener('backButton', () => {
+      if (appContext.player.handleBackAction()) {
+        return;
+      }
       if (currentView !== 'profiles') {
         appContext.openProfiles();
       } else {
