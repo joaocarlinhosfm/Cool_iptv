@@ -1,8 +1,9 @@
 /**
  * Hub de Jogos & Seletor "O Meu Futebol" (VORTA — Liquid Obsidian Glass)
- * - Cards com estado "A DAR", contagem decrescente, progresso, seletor de qualidade e botão direto "Ver Jogo"
- * - Faixa horizontal compacta para o topo da vista de canais em dias de jogo
- * - Modal em vidro fumado para escolher ligas, equipas e termos personalizados
+ * - Confronto visual com emblemas oficiais das equipas (Casa vs Fora)
+ * - Brilho subtil das cores dos clubes por trás do vidro fumado
+ * - Resultado e minuto em direto (ESPN Scoreboard) + contagem decrescente
+ * - Botão direto "Ver Jogo" e seletor de qualidade (4K / FHD / HD)
  */
 
 import {
@@ -13,6 +14,7 @@ import {
   getSportsPrefs,
   normalizeText
 } from '../../providers/sports-matcher.js';
+import { hexToRgba } from '../../providers/sports-artwork.js';
 
 function escapeHtml(str) {
   return String(str ?? '')
@@ -22,12 +24,47 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
+function teamInitials(name) {
+  const words = String(name || '')
+    .replace(/[^a-zA-ZÀ-ÿ0-9\s]/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter((w) => !/^(fc|sc|sl|cd|cf|ac|as|de|do|da)$/i.test(w));
+  if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
+  if (words.length === 1) return words[0].slice(0, 3).toUpperCase();
+  return String(name || 'TV').slice(0, 2).toUpperCase();
+}
+
+function buildBadgeHtml(badgeUrl, teamName, sizeClass = 'team-crest') {
+  const initials = escapeHtml(teamInitials(teamName));
+  if (badgeUrl) {
+    return `
+      <div class="${sizeClass}">
+        <img src="${escapeHtml(badgeUrl)}" alt="${escapeHtml(teamName)}" loading="lazy"
+             onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
+        <span class="crest-fallback" style="display:none">${initials}</span>
+      </div>
+    `;
+  }
+  return `
+    <div class="${sizeClass}">
+      <span class="crest-fallback">${initials}</span>
+    </div>
+  `;
+}
+
+function buildGlassGlowStyle(artwork) {
+  if (!artwork) return '';
+  const homeGlow = hexToRgba(artwork.homeColor, 0.22);
+  const awayGlow = hexToRgba(artwork.awayColor, 0.22);
+  return `--home-glow:${homeGlow};--away-glow:${awayGlow};`;
+}
+
 const PLAY_SVG = `<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
 const TUNE_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2" fill="currentColor"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2" fill="currentColor"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="11" cy="18" r="2" fill="currentColor"/></svg>`;
 
 /**
- * Renderiza a faixa compacta "Jogos Hoje" no topo do palco de canais.
- * Oculta-se automaticamente quando não existem jogos a dar ou nas próximas 24h.
+ * Faixa horizontal compacta "Os Teus Jogos" no topo do ecrã de canais.
  */
 export function renderMatchesStrip(stripEl, matches, { onWatchChannel, onOpenAllMatches, onOpenPrefs }) {
   const nowTs = Date.now();
@@ -58,25 +95,53 @@ export function renderMatchesStrip(stripEl, matches, { onWatchChannel, onOpenAll
           const timeInfo = formatMatchCountdown(m.startTs, m.endTs, nowTs);
           const primaryCh = m.sources[0];
           const qBadge = extractQualityBadge(primaryCh?.name);
-          const tag = m.matchedTeams[0] || m.matchedCustom[0] || m.matchedLeagues[0] || 'Futebol';
+          const art = m.artwork || {};
+          const hasMatchup = Boolean(art.homeName && art.awayName);
+          const score = art.liveScore;
+          const isLiveScore = score?.state === 'in' || timeInfo.isLive;
+          const glowStyle = buildGlassGlowStyle(art);
+
+          const centerHtml = score
+            ? `<div class="mini-score-box">
+                 <span class="mini-score">${escapeHtml(score.home)}<span class="score-sep">-</span>${escapeHtml(score.away)}</span>
+                 ${score.clock ? `<span class="mini-clock ${score.state === 'in' ? 'is-live' : ''}">${escapeHtml(score.clock)}</span>` : ''}
+               </div>`
+            : `<div class="mini-vs">${timeInfo.isLive ? 'A DAR' : 'VS'}</div>`;
+
           return `
-            <button type="button" class="match-mini-card ${timeInfo.isLive ? 'is-live' : ''}" data-mini-idx="${idx}" data-focusable="true">
+            <button type="button" class="match-mini-card has-club-glow ${isLiveScore ? 'is-live' : ''}" style="${glowStyle}" data-mini-idx="${idx}" data-focusable="true">
               <div class="mini-card-top">
                 ${
-                  timeInfo.isLive
+                  isLiveScore
                     ? '<span class="match-live-chip"><span class="live-dot"></span>A DAR</span>'
                     : `<span class="mini-time-chip">${escapeHtml(timeInfo.label)}</span>`
                 }
-                <span class="mini-tag">${escapeHtml(tag)}</span>
+                <span class="mini-tag">${escapeHtml(m.matchedLeagues[0] || m.matchedTeams[0] || m.matchedCustom[0] || 'Futebol')}</span>
               </div>
-              <div class="mini-title">${escapeHtml(m.title)}</div>
+
+              ${
+                hasMatchup
+                  ? `<div class="mini-matchup">
+                       <div class="mini-team">
+                         ${buildBadgeHtml(art.homeBadge, art.homeName, 'mini-crest')}
+                         <span class="mini-team-name">${escapeHtml(art.homeName)}</span>
+                       </div>
+                       ${centerHtml}
+                       <div class="mini-team">
+                         ${buildBadgeHtml(art.awayBadge, art.awayName, 'mini-crest')}
+                         <span class="mini-team-name">${escapeHtml(art.awayName)}</span>
+                       </div>
+                     </div>`
+                  : `<div class="mini-title">${escapeHtml(m.title)}</div>`
+              }
+
               <div class="mini-bottom">
                 <span class="mini-channel">${escapeHtml(primaryCh?.name || '')}</span>
                 <span class="mini-play-pill">${PLAY_SVG}<span>${qBadge !== 'STD' ? qBadge : 'Ver'}</span></span>
               </div>
               ${
-                timeInfo.isLive
-                  ? `<div class="ch-edge-progress"><div class="ch-edge-progress-fill" style="width:${timeInfo.progressPct}%"></div></div>`
+                isLiveScore
+                  ? `<div class="ch-edge-progress"><div class="ch-edge-progress-fill" style="width:${timeInfo.progressPct || 50}%"></div></div>`
                   : ''
               }
             </button>
@@ -100,7 +165,7 @@ export function renderMatchesStrip(stripEl, matches, { onWatchChannel, onOpenAll
 }
 
 /**
- * Renderiza a vista completa da secção "Jogos" dentro do palco principal.
+ * Vista completa da secção "Jogos" com emblemas oficiais, cores no vidro e resultado em direto.
  */
 export function renderMatchesSection(containerEl, {
   matches,
@@ -119,12 +184,12 @@ export function renderMatchesSection(containerEl, {
 
   let filtered = matches || [];
   if (filter === 'live') {
-    filtered = filtered.filter((m) => m.isNow);
+    filtered = filtered.filter((m) => m.isNow || m.artwork?.liveScore?.state === 'in');
   } else if (filter === 'teams') {
     filtered = filtered.filter((m) => m.hasTeamMatch);
   }
 
-  const liveCount = (matches || []).filter((m) => m.isNow).length;
+  const liveCount = (matches || []).filter((m) => m.isNow || m.artwork?.liveScore?.state === 'in').length;
 
   containerEl.innerHTML = `
     <div class="matches-view">
@@ -161,7 +226,7 @@ export function renderMatchesSection(containerEl, {
     gridEl.innerHTML = `
       <div class="matches-empty-glass">
         <h3>Escolhe as tuas equipas e ligas</h3>
-        <p class="muted-sm">A VORTA cruza automaticamente o guia EPG com os teus canais para abrir o jogo num clique.</p>
+        <p class="muted-sm">A VORTA cruza o guia EPG com os teus canais, emblemas e resultados em direto.</p>
         <button type="button" class="pill-primary-btn" data-empty-prefs="true" data-focusable="true">
           ${TUNE_SVG}<span>Configurar O Meu Futebol</span>
         </button>
@@ -203,36 +268,74 @@ export function renderMatchesSection(containerEl, {
     return;
   }
 
-  // Guardar fonte selecionada por card (permite alternar entre 4K / FHD / HD diretamente no card)
   const selectedSourceIdx = new Map();
 
   gridEl.innerHTML = filtered
     .map((m, idx) => {
       const timeInfo = formatMatchCountdown(m.startTs, m.endTs, nowTs);
       const primary = m.sources[0];
-      const tags = [...m.matchedTeams, ...m.matchedCustom, ...m.matchedLeagues].slice(0, 2);
+      const art = m.artwork || {};
+      const hasMatchup = Boolean(art.homeName && art.awayName);
+      const score = art.liveScore;
+      const isLiveNow = timeInfo.isLive || score?.state === 'in';
+      const glowStyle = buildGlassGlowStyle(art);
+      const leagueTag = m.matchedLeagues[0] || m.matchedCustom[0] || m.matchedTeams[0] || '';
       const hasMultipleSources = m.sources.length > 1;
 
+      const dStart = new Date(m.startTs);
+      const kickoffTime = `${String(dStart.getHours()).padStart(2, '0')}:${String(dStart.getMinutes()).padStart(2, '0')}`;
+
+      const centerArenaHtml = score
+        ? `<div class="arena-center">
+             <div class="arena-scoreboard">
+               <span>${escapeHtml(score.home)}</span>
+               <span class="score-sep">:</span>
+               <span>${escapeHtml(score.away)}</span>
+             </div>
+             ${score.clock ? `<span class="arena-clock ${score.state === 'in' ? 'is-live' : ''}">${escapeHtml(score.clock)}</span>` : ''}
+           </div>`
+        : `<div class="arena-center">
+             <div class="arena-kickoff">${escapeHtml(kickoffTime)}</div>
+             <span class="arena-countdown">${escapeHtml(isLiveNow ? timeInfo.label : timeInfo.sub)}</span>
+           </div>`;
+
       return `
-        <article class="match-glass-card ${timeInfo.isLive ? 'is-live' : ''}" data-match-idx="${idx}">
+        <article class="match-glass-card has-club-glow ${isLiveNow ? 'is-live' : ''}" style="${glowStyle}" data-match-idx="${idx}">
+          ${
+            !hasMatchup && art.epgIcon
+              ? `<img class="match-bg-poster" src="${escapeHtml(art.epgIcon)}" alt="" loading="lazy" onerror="this.remove()" />`
+              : ''
+          }
+
           <div class="match-card-top">
             <div class="match-time-wrap">
               ${
-                timeInfo.isLive
+                isLiveNow
                   ? `<span class="match-live-chip"><span class="live-dot"></span>A DAR</span>`
                   : `<span class="match-schedule-chip">${escapeHtml(timeInfo.label)}</span>`
               }
-              <span class="match-sub-time">${escapeHtml(timeInfo.isLive ? timeInfo.label : timeInfo.sub)}</span>
             </div>
-            <div class="match-tags">
-              ${tags.map((t) => `<span class="subtle-tag">${escapeHtml(t)}</span>`).join('')}
-            </div>
+            ${leagueTag ? `<span class="subtle-tag">${escapeHtml(leagueTag)}</span>` : ''}
           </div>
 
-          <div class="match-card-body">
-            <h3 class="match-card-title">${escapeHtml(m.title)}</h3>
-            ${m.desc ? `<p class="match-card-desc">${escapeHtml(m.desc)}</p>` : ''}
-          </div>
+          ${
+            hasMatchup
+              ? `<div class="match-arena">
+                   <div class="arena-side">
+                     ${buildBadgeHtml(art.homeBadge, art.homeName, 'team-crest')}
+                     <span class="arena-team-name">${escapeHtml(art.homeName)}</span>
+                   </div>
+                   ${centerArenaHtml}
+                   <div class="arena-side">
+                     ${buildBadgeHtml(art.awayBadge, art.awayName, 'team-crest')}
+                     <span class="arena-team-name">${escapeHtml(art.awayName)}</span>
+                   </div>
+                 </div>`
+              : `<div class="match-card-body">
+                   <h3 class="match-card-title">${escapeHtml(m.title)}</h3>
+                   ${m.desc ? `<p class="match-card-desc">${escapeHtml(m.desc)}</p>` : ''}
+                 </div>`
+          }
 
           <div class="match-card-channel">
             <div class="match-ch-logo">
@@ -262,13 +365,13 @@ export function renderMatchesSection(containerEl, {
 
           <div class="match-card-footer">
             <button type="button" class="pill-primary-btn match-watch-btn" data-watch-idx="${idx}" data-focusable="true">
-              ${PLAY_SVG}<span>${timeInfo.isLive ? 'Ver Jogo' : 'Abrir Canal'}</span>
+              ${PLAY_SVG}<span>${isLiveNow ? 'Ver Jogo' : 'Abrir Canal'}</span>
             </button>
           </div>
 
           ${
-            timeInfo.isLive
-              ? `<div class="ch-edge-progress"><div class="ch-edge-progress-fill" style="width:${timeInfo.progressPct}%"></div></div>`
+            isLiveNow
+              ? `<div class="ch-edge-progress"><div class="ch-edge-progress-fill" style="width:${timeInfo.progressPct || 50}%"></div></div>`
               : ''
           }
         </article>
@@ -276,7 +379,6 @@ export function renderMatchesSection(containerEl, {
     })
     .join('');
 
-  // Troca de fonte/qualidade no card
   gridEl.querySelectorAll('[data-pick-source]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const [mIdxStr, sIdxStr] = btn.dataset.pickSource.split(':');
@@ -295,7 +397,6 @@ export function renderMatchesSection(containerEl, {
     });
   });
 
-  // Botão direto "Ver Jogo"
   gridEl.querySelectorAll('[data-watch-idx]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const mIdx = Number(btn.dataset.watchIdx);

@@ -1402,3 +1402,279 @@
   border: 1px solid var(--glass-border);
   font-size: 0.86rem;
 }
+
+
+/* ============================================================================
+   EMBLEMAS DAS EQUIPAS, BRILHO SUBTIL DAS CORES NO VIDRO E RESULTADO EM DIRETO
+   ============================================================================ */
+
+.has-club-glow {
+  background:
+    radial-gradient(circle at 14% 48%, var(--home-glow, rgba(37, 99, 235, 0.16)) 0%, transparent 56%),
+    radial-gradient(circle at 86% 48%, var(--away-glow, rgba(56, 189, 248, 0.16)) 0%, transparent 56%),
+    var(--glass-surface) !important;
+}
+
+.has-club-glow:hover {
+  background:
+    radial-gradient(circle at 14% 48%, var(--home-glow, rgba(37, 99, 235, 0.22)) 0%, transparent 58%),
+    radial-gradient(circle at 86% 48%, var(--away-glow, rgba(56, 189, 248, 0.22)) 0%, transparent 58%),
+    var(--glass-surface-hover) !important;
+}
+
+.match-bg-poster {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.12;
+  filter: blur(14px) saturate(130%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.match-glass-card > *:not(.match-bg-poster):not(.ch-edge-progress) {
+  position: relative;
+  z-index: 1;
+}
+
+/* Arena de confronto nos cards completos */
+.match-arena {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 6px 2px 4px;
+}
+
+.arena-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.team-crest {
+  width: 48px;
+  height: 48px;
+  border-radius: 15px;
+  background: rgba(4, 6, 10, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15), 0 6px 16px rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 6px;
+}
+
+.team-crest img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.45));
+}
+
+.crest-fallback {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+}
+
+.arena-team-name {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.2;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  max-width: 100%;
+}
+
+.arena-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 4px;
+}
+
+.arena-scoreboard {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 12px;
+  background: rgba(4, 6, 10, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  font-size: 1.28rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.score-sep {
+  opacity: 0.45;
+  font-weight: 600;
+}
+
+.arena-clock {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--text-dim);
+  letter-spacing: 0.03em;
+}
+
+.arena-clock.is-live {
+  color: #6ee7b7;
+}
+
+.arena-kickoff {
+  font-size: 1.1rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.arena-countdown {
+  font-size: 0.69rem;
+  font-weight: 600;
+  color: var(--text-dim);
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* Confronto compacto na faixa "Os Teus Jogos" */
+.match-mini-card {
+  flex: 0 0 264px;
+}
+
+.mini-matchup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+}
+
+.mini-team {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.mini-crest {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: rgba(4, 6, 10, 0.48);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 4px;
+}
+
+.mini-crest img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.mini-crest .crest-fallback {
+  font-size: 0.64rem;
+}
+
+.mini-team-name {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.mini-score-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+
+.mini-score {
+  font-size: 0.96rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: rgba(4, 6, 10, 0.58);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.mini-clock {
+  font-size: 0.64rem;
+  font-weight: 700;
+  color: var(--text-dim);
+}
+
+.mini-clock.is-live {
+  color: #6ee7b7;
+}
+
+.mini-vs {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--text-dim);
+}
+
+
+/* Ajuste fino do cabeçalho em telemóveis estreitos para não cortar o título "Jogos" */
+@media (max-width: 480px) {
+  .glass-header {
+    padding: 0 9px;
+    gap: 6px;
+  }
+  .header-left,
+  .header-right {
+    gap: 5px;
+  }
+  .icon-glass-btn {
+    width: 34px;
+    height: 34px;
+  }
+  .icon-glass-btn svg {
+    width: 16px;
+    height: 16px;
+  }
+  .glass-search {
+    width: 104px;
+  }
+  .glass-search:focus-within {
+    width: 156px;
+  }
+  .header-context {
+    font-size: 0.85rem;
+    max-width: 96px;
+  }
+}

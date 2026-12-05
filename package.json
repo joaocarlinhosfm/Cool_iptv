@@ -1,8 +1,8 @@
 {
   "name": "vorta-tv",
-  "version": "1.2.0",
+  "version": "1.3.1",
   "private": true,
-  "description": "VORTA - TV em Direto com Liquid Obsidian Glass, Hub de Jogos EPG, Media3 + FFmpeg, M3U e Xtream Codes",
+  "description": "VORTA - TV em Direto com Liquid Obsidian Glass, Emblemas, Resultado em Direto, EPG XMLTV e Media3 + FFmpeg",
   "scripts": {
     "android:prepare": "npx cap add android && npx cap sync android && node scripts/patch-android.js",
     "cap:sync": "npx cap sync android && node scripts/patch-android.js"

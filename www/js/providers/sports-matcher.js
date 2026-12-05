@@ -129,6 +129,40 @@ const REPLAY_EXCLUDE_TERMS = [
   'noticias'
 ];
 
+
+const NON_FOOTBALL_SPORTS = [
+  'basquetebol',
+  'basketball',
+  'basket',
+  'andebol',
+  'handball',
+  'hoquei',
+  'hockey',
+  'voleibol',
+  'volleyball',
+  'volei',
+  'futsal',
+  'futebol de praia',
+  'beach soccer',
+  'rugby',
+  'raguebi',
+  'tenis',
+  'tennis',
+  'padel',
+  'polo aquatico',
+  'water polo',
+  'atletismo',
+  'natacao',
+  'ciclismo',
+  'motogp',
+  'formula 1',
+  'boxe',
+  'mma',
+  'ufc',
+  'golfe',
+  'snooker'
+];
+
 const LIVE_HINT_REGEX = /(?:\(direto\)|direto|ao vivo|\(live\)|live|em direto)/i;
 const MATCH_SEPARATOR_REGEX = /(?:\s+vs\.?\s+|\s+x\s+|\s+-\s+)/i;
 
@@ -151,6 +185,110 @@ function hasWholePhrase(haystackNorm, alias) {
   if (!needle) return false;
   const rx = new RegExp(`(?:^|[^a-z0-9])${escapeRegex(needle)}(?:$|[^a-z0-9])`, 'i');
   return rx.test(haystackNorm);
+}
+
+
+const MATCHUP_PREFIX_REGEX = /^(?:futebol|football|soccer|direto|live|ao vivo|transmissao(?:\s+em\s+direto)?|liga\s+portugal(?:\s+betclic|\s+bwin)?|primeira\s+liga|taca\s+de\s+portugal(?:\s+placard)?|taca\s+da\s+liga|allianz\s+cup|uefa\s+champions\s+league|champions\s+league|liga\s+dos\s+campeoes|uefa\s+europa\s+league|liga\s+europa|europa\s+league|uefa\s+conference\s+league|conference\s+league|liga\s+conferencia|premier\s+league|la\s+liga|laliga|serie\s+a|bundesliga|ligue\s+1|liga\s+das\s+nacoes|nations\s+league|mundial|euro|j\d{1,2}|jornada\s*\d{1,2}|ronda\s*\d{1,2}|play[- ]?off(?:s)?|meias[- ]?finais|quartos[- ]?de[- ]?final|oitavos[- ]?de[- ]?final|final|em\s+direto)\b\s*[:\-–—|,]?\s*/i;
+
+const TRAILING_NOISE_REGEX = /\s+\b(?:transmissao\s+em\s+direto|em\s+direto|direto|ao\s+vivo|live|primeira\s+liga|liga\s+portugal(?:\s+betclic)?|taca\s+de\s+portugal|taca\s+da\s+liga|champions\s+league|liga\s+europa|premier\s+league|la\s+liga|serie\s+a|bundesliga|ligue\s+1|jornada\s*\d+|j\d{1,2}|fhd|hd|4k|uhd|1ª\s*mao|2ª\s*mao)\b.*$/i;
+
+function cleanTeamSide(raw) {
+  let s = String(raw || '').trim();
+  // Se vier de uma descrição tipo "Assiste ao jogo ... entre Braga x SL Benfica."
+  const entreMatch = s.match(/\bentre\s+(.+)$/i);
+  if (entreMatch && entreMatch[1]) {
+    s = entreMatch[1].trim();
+  }
+  const colonIdx = s.lastIndexOf(':');
+  if (colonIdx > 0 && colonIdx < s.length - 2) {
+    s = s.slice(colonIdx + 1).trim();
+  }
+  for (let i = 0; i < 4; i++) {
+    const prev = s;
+    s = s.replace(MATCHUP_PREFIX_REGEX, '').trim();
+    if (s === prev) break;
+  }
+  s = s.replace(/\s*\([^)]*\)\s*/g, ' ');
+  s = s.replace(/\s*\[[^\]]*\]\s*/g, ' ');
+  s = s.replace(/\s*\|.*$/, '');
+  s = s.replace(TRAILING_NOISE_REGEX, '');
+  s = s.replace(/\s*,\s*(?:jornada|ronda|grupo|1[ªa]|2[ªa]).*$/i, '');
+  s = s.replace(/^[:\-–—|.,]+|[:\-–—|.,]+$/g, '').replace(/\s+/g, ' ').trim();
+  return s;
+}
+
+function isValidTeamPair(left, right) {
+  if (!left || !right) return false;
+  if (left.length < 2 || right.length < 2 || left.length > 34 || right.length > 34) return false;
+  const leftNorm = normalizeText(left);
+  const rightNorm = normalizeText(right);
+  if (!leftNorm || !rightNorm || leftNorm === rightNorm) return false;
+  if (leftNorm.split(' ').length > 5 || rightNorm.split(' ').length > 5) return false;
+  const genericRx = /^(futebol|football|desporto|sport|liga|primeira liga|liga portugal|taca|campeonato|uefa|direto|live|ao vivo|transmissao|resumo|antevisao|compacto|jornada\s*\d+|ronda\s*\d+)$/i;
+  if (genericRx.test(leftNorm) || genericRx.test(rightNorm)) return false;
+  return true;
+}
+
+/**
+ * Extrai { home, away } de títulos ou descrições EPG reais de IPTV.
+ * Passo 1: Segmenta por " - ", " – ", " — ", " | ", ":" e procura primeiro " x " / " vs " dentro de cada bloco.
+ * Passo 2: Se não houver " x " / " vs ", tenta separação por " - " / " – ".
+ */
+export function extractMatchup(title, desc = '') {
+  const candidates = [String(title || ''), String(desc || '')];
+  const primarySep = /\s+(?:vs\.?|x)\s+/i;
+  const dashSep = /\s+(?:–|—|-)\s+/;
+
+  for (const raw of candidates) {
+    if (!raw) continue;
+    const text = raw.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+
+    // 1. Dividir em segmentos por separadores de metadados (-, –, —, |, :) e procurar "x" ou "vs"
+    const chunks = text
+      .split(/\s+(?:–|—|-|\|)\s+|\s*:\s*/)
+      .map((c) => c.trim())
+      .filter(Boolean);
+
+    for (const chunk of chunks) {
+      const m = chunk.match(primarySep);
+      if (!m) continue;
+      const left = cleanTeamSide(chunk.slice(0, m.index));
+      const right = cleanTeamSide(chunk.slice(m.index + m[0].length));
+      if (isValidTeamPair(left, right)) {
+        return { home: left, away: right };
+      }
+    }
+
+    // 2. Se "x" ou "vs" aparecer no texto completo (ex.: antes de um hífen)
+    const fullMatch = text.match(primarySep);
+    if (fullMatch) {
+      const left = cleanTeamSide(text.slice(0, fullMatch.index));
+      // Cortar o lado direito no primeiro hífen/pipe de metadados
+      const rawRight = text.slice(fullMatch.index + fullMatch[0].length).split(/\s+(?:–|—|-|\|)\s+/)[0];
+      const right = cleanTeamSide(rawRight);
+      if (isValidTeamPair(left, right)) {
+        return { home: left, away: right };
+      }
+    }
+
+    // 3. Fallback: confronto separado por hífen (ex.: "Liga Portugal: Sporting - Benfica")
+    const colonParts = text.split(':');
+    const dashTargets = colonParts.length > 1
+      ? [colonParts.slice(1).join(':').trim(), text]
+      : [text];
+
+    for (const seg of dashTargets) {
+      const dm = seg.match(dashSep);
+      if (!dm) continue;
+      const left = cleanTeamSide(seg.slice(0, dm.index));
+      const right = cleanTeamSide(seg.slice(dm.index + dm[0].length).split(/\s+(?:–|—|-|\|)\s+/)[0]);
+      if (isValidTeamPair(left, right)) {
+        return { home: left, away: right };
+      }
+    }
+  }
+
+  return null;
 }
 
 export function getDefaultSportsPrefs() {
@@ -395,6 +533,12 @@ export function matchGamesFromEpg({
         continue;
       }
 
+      // Excluir outras modalidades (ex.: Liga Betclic Basquetebol, Hóquei, Futsal, Andebol) se o utilizador não as pediu em customTerms
+      if (matchedCustom.length === 0) {
+        const isOtherSport = NON_FOOTBALL_SPORTS.some((sp) => hasWholePhrase(combinedNorm, sp));
+        if (isOtherSport) continue;
+      }
+
       // Em matches só de liga (sem equipa específica), exigir duração típica de jogo (>= 50 min) ou separador "x / vs / -" ou "(Direto)"
       const durationMin = (endTs - startTs) / 60000;
       if (matchedTeams.length === 0 && matchedCustom.length === 0) {
@@ -419,14 +563,21 @@ export function matchGamesFromEpg({
         }
         existing.sources.sort((a, b) => scoreChannelQuality(b, favoritesSet) - scoreChannelQuality(a, favoritesSet));
         if (isLiveMarked) existing.isLiveMarked = true;
+        if (!existing.epgIcon && prog.icon) existing.epgIcon = prog.icon;
         continue;
       }
 
       const isNow = nowTs >= startTs && nowTs < endTs;
+      const cleanTitle = rawTitle.replace(/\s*\((?:direto|live|ao vivo)\)\s*/gi, ' ').replace(/\s+/g, ' ').trim();
+      const matchup = extractMatchup(cleanTitle, rawDesc);
+
       dedupMap.set(dedupKey, {
         id: `${tvgKey}:${startTs}`,
-        title: rawTitle.replace(/\s*\((?:direto|live|ao vivo)\)\s*/gi, ' ').replace(/\s+/g, ' ').trim(),
+        title: cleanTitle,
         desc: rawDesc,
+        homeTeam: matchup?.home || '',
+        awayTeam: matchup?.away || '',
+        epgIcon: prog.icon || '',
         startTs,
         endTs,
         isNow,

@@ -3,7 +3,7 @@
  */
 
 const DB_NAME = 'vorta_db';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 let dbPromise = null;
 
@@ -40,6 +40,10 @@ export function openDatabase() {
       if (!db.objectStoreNames.contains('user_state')) {
         const store = db.createObjectStore('user_state', { keyPath: 'id' });
         store.createIndex('by_profile', 'profileId', { unique: false });
+      }
+
+      if (!db.objectStoreNames.contains('artwork_cache')) {
+        db.createObjectStore('artwork_cache', { keyPath: 'key' });
       }
     };
 
@@ -317,4 +321,23 @@ export async function getRecentChannels(profileId, limit = 50) {
     .sort((a, b) => b.lastWatchedTs - a.lastWatchedTs)
     .slice(0, limit)
     .map((s) => s.channelSnapshot);
+}
+
+
+/* Cache local de emblemas e cores das equipas (7 dias TTL) */
+
+export async function getAllArtworkCache() {
+  const db = await openDatabase();
+  const tx = db.transaction('artwork_cache', 'readonly');
+  const list = await reqToPromise(tx.objectStore('artwork_cache').getAll());
+  const map = new Map();
+  for (const row of list) {
+    map.set(row.key, row);
+  }
+  return map;
+}
+
+export async function putArtworkCacheBatch(records) {
+  if (!records || records.length === 0) return;
+  await bulkPut('artwork_cache', records);
 }

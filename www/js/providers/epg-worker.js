@@ -81,6 +81,9 @@ self.onmessage = (event) => {
       const catMatch = inner.match(/<category\b[^>]*>([\s\S]*?)<\/category>/i);
       const category = catMatch ? decodeXmlEntities(catMatch[1]) : '';
 
+      const iconMatch = inner.match(/<icon\b[^>]*src="([^"]+)"/i);
+      const icon = iconMatch ? decodeXmlEntities(iconMatch[1]) : '';
+
       const tvgKey = decodeXmlEntities(chMatch[1]).toLowerCase();
       count += 1;
 
@@ -92,7 +95,8 @@ self.onmessage = (event) => {
         endTs,
         title,
         desc,
-        category
+        category,
+        icon
       });
 
       if (batch.length >= batchSize) {

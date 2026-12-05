@@ -21,6 +21,7 @@ import {
 import { loadXtreamLiveChannels, syncAllXtreamLiveChannels } from '../../providers/xtream-adapter.js';
 import { getEpgNowNext, shouldAutoSyncEpg, syncProfileEpg } from '../../providers/epg-importer.js';
 import { getSportsPrefs, matchGamesFromEpg } from '../../providers/sports-matcher.js';
+import { attachCachedArtworkSync, enrichMatchesWithArtwork } from '../../providers/sports-artwork.js';
 import { renderMatchesSection, renderMatchesStrip } from './matches.js';
 import { VirtualChannelView } from '../virtual-channels.js';
 import { focusManager } from '../../core/focus.js';
@@ -146,22 +147,13 @@ export async function renderWorkspaceView(container, profile, ctx) {
     });
   }
 
-  async function recomputeMatches() {
+  let artworkPassToken = 0;
+
+  function paintMatchesSurfaces() {
     if (destroyed) return;
-    allProfileChannels = await getAllChannels(activeProfile.id);
-
-    matchedGames = matchGamesFromEpg({
-      epgMap,
-      channels: allProfileChannels,
-      favoritesSet,
-      sportsPrefs: getSportsPrefs(activeProfile),
-      shiftHours: activeProfile.preferences?.epgShiftHours || 0
-    });
-
-    // Atualizar contador subtil na barra lateral
     const gamesCountBadge = catListEl.querySelector('#sidebar-games-badge');
     if (gamesCountBadge) {
-      const liveNow = matchedGames.filter((g) => g.isNow).length;
+      const liveNow = matchedGames.filter((g) => g.isNow || g.artwork?.liveScore?.state === 'in').length;
       if (liveNow > 0) {
         gamesCountBadge.textContent = String(liveNow);
         gamesCountBadge.classList.remove('hidden');
@@ -183,6 +175,35 @@ export async function renderWorkspaceView(container, profile, ctx) {
         onOpenAllMatches: () => openSpecialCategory('__games__'),
         onOpenPrefs: openSportsPrefsModal
       });
+    }
+  }
+
+  async function recomputeMatches({ forceScoreboard = false } = {}) {
+    if (destroyed) return;
+    const passToken = ++artworkPassToken;
+    allProfileChannels = await getAllChannels(activeProfile.id);
+
+    const rawMatches = matchGamesFromEpg({
+      epgMap,
+      channels: allProfileChannels,
+      favoritesSet,
+      sportsPrefs: getSportsPrefs(activeProfile),
+      shiftHours: activeProfile.preferences?.epgShiftHours || 0
+    });
+
+    // 1. Pintar de imediato com emblemas e cores já em cache (zero atraso)
+    matchedGames = attachCachedArtworkSync(rawMatches);
+    paintMatchesSurfaces();
+
+    // 2. Enriquecer em background com ESPN (emblemas + resultados em direto) e TheSportsDB
+    if (rawMatches.length > 0) {
+      try {
+        const enriched = await enrichMatchesWithArtwork(rawMatches, { forceScoreboard });
+        if (!destroyed && passToken === artworkPassToken) {
+          matchedGames = enriched;
+          paintMatchesSurfaces();
+        }
+      } catch {}
     }
   }
 
@@ -318,15 +339,14 @@ export async function renderWorkspaceView(container, profile, ctx) {
     }
   });
 
-  // Atualizar barras EPG e contagens de jogos a cada 60 segundos
+  // Atualizar barras EPG e resultados em direto a cada 60 segundos
   const epgTickInterval = setInterval(() => {
     if (epgMap && epgMap.size > 0) {
-      if (activeCategoryKey === '__games__') {
-        recomputeMatches();
-      } else {
+      const hasLiveGames = matchedGames.some((g) => g.isNow || g.artwork?.liveScore?.state === 'in');
+      if (activeCategoryKey !== '__games__') {
         vview.refreshVisible();
-        recomputeMatches();
       }
+      recomputeMatches({ forceScoreboard: hasLiveGames });
     }
   }, 60000);
 
