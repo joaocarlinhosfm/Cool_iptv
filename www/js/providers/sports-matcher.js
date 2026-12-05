@@ -81,7 +81,17 @@ export const TEAM_CATALOG = [
   { id: 'gil_vicente', name: 'Gil Vicente', group: 'Portugal', aliases: ['gil vicente fc', 'gil vicente'] },
   { id: 'estoril', name: 'Estoril Praia', group: 'Portugal', aliases: ['estoril praia', 'estoril'] },
   { id: 'moreirense', name: 'Moreirense', group: 'Portugal', aliases: ['moreirense fc', 'moreirense'] },
-  { id: 'santa_clara', name: 'Santa Clara', group: 'Portugal', aliases: ['cd santa clara', 'santa clara'] },
+  { id: 'santa_clara', name: 'Santa Clara', group: 'Portugal', aliases: ['cd santa clara', 'santa clara acores', 'santa clara'] },
+  { id: 'arouca', name: 'FC Arouca', group: 'Portugal', aliases: ['fc arouca', 'arouca'] },
+  { id: 'casa_pia', name: 'Casa Pia AC', group: 'Portugal', aliases: ['casa pia ac', 'casa pia'] },
+  { id: 'nacional', name: 'CD Nacional', group: 'Portugal', aliases: ['cd nacional', 'nacional da madeira', 'nacional madeira', 'nacional'] },
+  { id: 'estrela', name: 'Estrela Amadora', group: 'Portugal', aliases: ['estrela da amadora', 'estrela amadora', 'cf estrela'] },
+  { id: 'avs', name: 'AVS', group: 'Portugal', aliases: ['avs futebol', 'avs sad', 'aves'] },
+  { id: 'farense', name: 'SC Farense', group: 'Portugal', aliases: ['sc farense', 'farense'] },
+  { id: 'alverca', name: 'FC Alverca', group: 'Portugal', aliases: ['fc alverca', 'alverca'] },
+  { id: 'tondela', name: 'CD Tondela', group: 'Portugal', aliases: ['cd tondela', 'tondela'] },
+  { id: 'vizela', name: 'FC Vizela', group: 'Portugal', aliases: ['fc vizela', 'vizela'] },
+  { id: 'chaves', name: 'GD Chaves', group: 'Portugal', aliases: ['gd chaves', 'chaves'] },
   { id: 'portugal', name: 'Seleção Portugal', group: 'Portugal', aliases: ['selecao de portugal', 'portugal x', 'x portugal', 'portugal vs', 'vs portugal', 'portugal -', '- portugal'] },
 
   // Europa
@@ -174,6 +184,30 @@ export function normalizeText(str) {
     .replace(/[^a-z0-9\s-]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+
+export function canonicalTeamKey(name) {
+  const norm = normalizeText(name)
+    .replace(/\b(fc|cf|sc|cd|ud|sd|ac|as|sl|ss|ssc|rc|rcd|gd|ad|clube|club|de|do|da|dos|das|acores|madeira|lisboa|lisbon|sad)\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!norm) return '';
+
+  for (const team of TEAM_CATALOG) {
+    const teamNorm = normalizeText(team.name);
+    if (norm === teamNorm) return team.id;
+    if (
+      team.aliases.some((alias) => {
+        const a = normalizeText(alias);
+        return a === norm || (a.length >= 5 && norm.includes(a));
+      })
+    ) {
+      return team.id;
+    }
+  }
+  return norm;
 }
 
 function escapeRegex(s) {
@@ -546,10 +580,15 @@ export function matchGamesFromEpg({
         if (!looksLikeMatch && durationMin < 55) continue;
       }
 
-      // Deduplicar o mesmo jogo que aparece em vários feeds (ex.: Sport TV 1 HD + Sport TV 1 4K)
-      const cleanTitleKey = titleNorm.replace(/\b(direto|live|ao vivo|fhd|hd|4k|uhd)\b/g, '').replace(/\s+/g, ' ').trim();
-      const bucketStart = Math.round(startTs / (15 * 60000));
-      const dedupKey = `${bucketStart}::${cleanTitleKey.slice(0, 48)}`;
+      // Extrair confronto antes da deduplicação para fundir feeds do mesmo jogo (ex.: Sport TV 1 + Porto Canal)
+      const cleanTitle = rawTitle.replace(/\s*\((?:direto|live|ao vivo)\)\s*/gi, ' ').replace(/\s+/g, ' ').trim();
+      const matchup = extractMatchup(cleanTitle, rawDesc);
+      const bucketStart = Math.round(startTs / (30 * 60000));
+      const cleanTitleKey = titleNorm.replace(/\b(direto|live|ao vivo|transmissao|fhd|hd|4k|uhd)\b/g, '').replace(/\s+/g, ' ').trim();
+      const dedupKey =
+        matchup && matchup.home && matchup.away
+          ? `${bucketStart}::${canonicalTeamKey(matchup.home)}__${canonicalTeamKey(matchup.away)}`
+          : `${bucketStart}::${cleanTitleKey.slice(0, 48)}`;
 
       const existing = dedupMap.get(dedupKey);
       if (existing) {
@@ -564,12 +603,16 @@ export function matchGamesFromEpg({
         existing.sources.sort((a, b) => scoreChannelQuality(b, favoritesSet) - scoreChannelQuality(a, favoritesSet));
         if (isLiveMarked) existing.isLiveMarked = true;
         if (!existing.epgIcon && prog.icon) existing.epgIcon = prog.icon;
+        if (matchup?.home && existing.homeTeam && matchup.home.length < existing.homeTeam.length) {
+          existing.homeTeam = matchup.home;
+        }
+        if (matchup?.away && existing.awayTeam && matchup.away.length < existing.awayTeam.length) {
+          existing.awayTeam = matchup.away;
+        }
         continue;
       }
 
       const isNow = nowTs >= startTs && nowTs < endTs;
-      const cleanTitle = rawTitle.replace(/\s*\((?:direto|live|ao vivo)\)\s*/gi, ' ').replace(/\s+/g, ' ').trim();
-      const matchup = extractMatchup(cleanTitle, rawDesc);
 
       dedupMap.set(dedupKey, {
         id: `${tvgKey}:${startTs}`,

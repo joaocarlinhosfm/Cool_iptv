@@ -685,7 +685,9 @@ export async function renderWorkspaceView(container, profile, ctx) {
   }
 
   await loadCategories();
-  await recomputeMatches();
+  if (activeCategoryKey !== '__games__') {
+    recomputeMatches();
+  }
   // Disparar indexação e EPG silenciosos em segundo plano sem bloquear a abertura
   runBackgroundBootstrap();
 

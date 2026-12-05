@@ -1,17 +1,28 @@
 /**
- * Motor de Emblemas, Cores dos Clubes e Resultados em Direto (VORTA)
- * Fontes gratuitas sem chave privada (via CapacitorHttp sem CORS no APK):
- *  1. ESPN Public Scoreboard API (emblemas oficiais PNG, cores primárias e resultado/minuto em direto)
- *  2. TheSportsDB v1 API (recurso para clubes ou modalidades fora das ligas principais da ESPN)
- *  3. Tag <icon> do EPG XMLTV + Palete local de cores dos clubes
- * Tudo fica em cache no IndexedDB (7 dias para emblemas/cores; 60 s em memória para resultados ao vivo).
+ * Motor de Emblemas Oficiais, Cores dos Clubes e Resultados em Direto (VORTA)
+ * Fontes gratuitas sem chave privada:
+ *  1. ESPN /teams (todos os clubes das principais ligas europeias + Liga Portugal -> cache 14 dias)
+ *  2. ESPN /scoreboard (resultados e minuto em direto + emblemas do dia -> cache 60 s)
+ *  3. TheSportsDB v1 (recurso para clubes fora das ligas ESPN)
+ *  4. Tag <icon> do EPG XMLTV + palete local de cores
  */
 
-import { httpGetJson } from '../core/http.js';
+import { httpGetPublicJson } from '../core/http.js';
 import { getAllArtworkCache, putArtworkCacheBatch } from '../core/db.js';
-import { TEAM_CATALOG, normalizeText } from './sports-matcher.js';
+import { canonicalTeamKey, normalizeText } from './sports-matcher.js';
 
-const ESPN_LEAGUES = [
+const ESPN_ROSTER_LEAGUES = [
+  'por.1',
+  'eng.1',
+  'esp.1',
+  'ita.1',
+  'ger.1',
+  'fra.1',
+  'uefa.champions',
+  'uefa.europa'
+];
+
+const ESPN_SCOREBOARD_LEAGUES = [
   'por.1',
   'uefa.champions',
   'uefa.europa',
@@ -25,11 +36,11 @@ const ESPN_LEAGUES = [
   'fifa.worldq.uefa'
 ];
 
-const ARTWORK_TTL_MS = 7 * 24 * 3600 * 1000;
-const NEGATIVE_TTL_MS = 12 * 3600 * 1000;
+const ROSTER_META_KEY = '__espn_rosters_v2__';
+const ROSTER_TTL_MS = 14 * 24 * 3600 * 1000;
+const ARTWORK_TTL_MS = 14 * 24 * 3600 * 1000;
 const SCOREBOARD_TTL_MS = 60 * 1000;
 
-// Cores primárias instantâneas para clubes principais (usadas no brilho subtil do vidro fumado)
 const BUILTIN_TEAM_COLORS = {
   sporting: '#00965E',
   benfica: '#DC1C2E',
@@ -43,6 +54,16 @@ const BUILTIN_TEAM_COLORS = {
   estoril: '#EAB308',
   moreirense: '#15803D',
   santa_clara: '#DC2626',
+  arouca: '#EAB308',
+  casa_pia: '#CBD5E1',
+  nacional: '#E2E8F0',
+  estrela: '#DC2626',
+  avs: '#DC2626',
+  farense: '#E2E8F0',
+  alverca: '#2563EB',
+  tondela: '#16A34A',
+  vizela: '#2563EB',
+  chaves: '#DC2626',
   portugal: '#B91C1C',
   real_madrid: '#E2E8F0',
   barcelona: '#A50044',
@@ -66,6 +87,8 @@ let memoryArtworkCache = null;
 let cachedScoreboardEvents = [];
 let scoreboardFetchedAt = 0;
 let scoreboardInFlight = null;
+let rostersInFlight = null;
+const sessionFailedLookups = new Set();
 
 function formatEspnDate(dateObj) {
   const y = dateObj.getFullYear();
@@ -78,7 +101,6 @@ function sanitizeHexColor(raw) {
   if (!raw) return '';
   const cleaned = String(raw).trim().replace(/^#/, '');
   if (!/^[0-9a-fA-F]{6}$/.test(cleaned)) return '';
-  // Evitar cores demasiado pretas no vidro escuro: iluminar ligeiramente se luminância < 35
   const r = parseInt(cleaned.slice(0, 2), 16);
   const g = parseInt(cleaned.slice(2, 4), 16);
   const b = parseInt(cleaned.slice(4, 6), 16);
@@ -95,26 +117,6 @@ export function hexToRgba(hex, alpha = 0.22) {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
-/**
- * Resolve uma chave canónica para comparar nomes de equipas vindos de EPG vs ESPN vs TheSportsDB.
- */
-function canonicalTeamKey(name) {
-  const norm = normalizeText(name)
-    .replace(/\b(fc|cf|sc|cd|ud|sd|ac|as|sl|ss|ssc|rc|rcd|gd|ad|clube|club|de|do|da|dos|das)\b/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-
-  for (const team of TEAM_CATALOG) {
-    if (team.aliases.some((alias) => {
-      const a = normalizeText(alias);
-      return a === norm || norm === normalizeText(team.name) || (a.length >= 5 && norm.includes(a));
-    })) {
-      return team.id;
-    }
-  }
-  return norm || normalizeText(name);
-}
-
 function teamsLookEqual(nameA, nameB) {
   if (!nameA || !nameB) return false;
   const keyA = canonicalTeamKey(nameA);
@@ -124,13 +126,32 @@ function teamsLookEqual(nameA, nameB) {
   if (keyA.length >= 4 && keyB.length >= 4 && (keyA.includes(keyB) || keyB.includes(keyA))) {
     return true;
   }
-  // Token overlap (>= 1 significant token of len >= 4 matching)
   const tokA = keyA.split(' ').filter((t) => t.length >= 4);
   const tokB = new Set(keyB.split(' ').filter((t) => t.length >= 4));
   if (tokA.length > 0 && tokA.some((t) => tokB.has(t))) {
     return true;
   }
   return false;
+}
+
+function lookupInMemoryCache(teamName) {
+  if (!memoryArtworkCache || !teamName) return null;
+  const key = canonicalTeamKey(teamName);
+  if (!key) return null;
+
+  const exact = memoryArtworkCache.get(key);
+  if (exact?.badge) return exact;
+
+  // Pesquisa flexível por inclusão/token se a chave canónica não for exata
+  if (key.length >= 4) {
+    for (const [k, rec] of memoryArtworkCache.entries()) {
+      if (!rec?.badge || k.startsWith('__')) continue;
+      if (k === key || (k.length >= 4 && (k.includes(key) || key.includes(k)))) {
+        return rec;
+      }
+    }
+  }
+  return null;
 }
 
 async function ensureMemoryCache() {
@@ -146,16 +167,93 @@ async function ensureMemoryCache() {
 async function saveArtworkEntries(entries) {
   if (!entries || entries.length === 0) return;
   const cache = await ensureMemoryCache();
+  const dedup = new Map();
   for (const entry of entries) {
+    if (!entry?.key) continue;
     cache.set(entry.key, entry);
+    dedup.set(entry.key, entry);
   }
   try {
-    await putArtworkCacheBatch(entries);
+    await putArtworkCacheBatch(Array.from(dedup.values()));
   } catch {}
 }
 
+function buildTeamCacheRecords(teamNames, badgeUrl, colorHex, ts) {
+  if (!badgeUrl) return [];
+  const records = [];
+  const addedKeys = new Set();
+  for (const name of teamNames) {
+    if (!name) continue;
+    const k = canonicalTeamKey(name);
+    if (k && !addedKeys.has(k)) {
+      addedKeys.add(k);
+      records.push({
+        key: k,
+        name,
+        badge: badgeUrl,
+        color: colorHex || BUILTIN_TEAM_COLORS[k] || '',
+        updatedAt: ts
+      });
+    }
+  }
+  return records;
+}
+
 /**
- * Obtém os jogos + resultados + emblemas oficiais das ligas principais via ESPN (janela ontem..amanhã).
+ * Descarrega os emblemas oficiais de TODOS os clubes das principais ligas via ESPN /teams.
+ * Corre apenas uma vez a cada 14 dias e guarda no IndexedDB.
+ */
+async function ensureEspnLeagueRosters() {
+  const cache = await ensureMemoryCache();
+  const meta = cache.get(ROSTER_META_KEY);
+  const now = Date.now();
+  if (meta && now - (meta.updatedAt || 0) < ROSTER_TTL_MS && cache.size > 40) {
+    return;
+  }
+  if (rostersInFlight) return rostersInFlight;
+
+  rostersInFlight = (async () => {
+    const requests = ESPN_ROSTER_LEAGUES.map(async (slug) => {
+      try {
+        const url = `https://site.api.espn.com/apis/site/v2/sports/soccer/${slug}/teams`;
+        const data = await httpGetPublicJson(url, { params: { limit: 100 }, timeoutMs: 12000 });
+        return data?.sports?.[0]?.leagues?.[0]?.teams || [];
+      } catch {
+        return [];
+      }
+    });
+
+    const settled = await Promise.all(requests);
+    const records = [];
+    const ts = Date.now();
+    let totalFound = 0;
+
+    for (const leagueTeams of settled) {
+      for (const wrapper of leagueTeams) {
+        const t = wrapper?.team || wrapper;
+        if (!t) continue;
+        const logo = t.logos?.[0]?.href || t.logo || '';
+        if (!logo) continue;
+        totalFound += 1;
+        const color = sanitizeHexColor(t.color) || sanitizeHexColor(t.alternateColor) || '';
+        const names = [t.displayName, t.shortDisplayName, t.name, t.location];
+        records.push(...buildTeamCacheRecords(names, logo, color, ts));
+      }
+    }
+
+    if (totalFound > 0) {
+      records.push({ key: ROSTER_META_KEY, updatedAt: ts, count: totalFound });
+      await saveArtworkEntries(records);
+    }
+
+    rostersInFlight = null;
+  })();
+
+  return rostersInFlight;
+}
+
+/**
+ * Obtém jogos, resultados em direto e emblemas do dia via ESPN /scoreboard.
  */
 async function fetchEspnScoreboards({ force = false } = {}) {
   const now = Date.now();
@@ -169,10 +267,10 @@ async function fetchEspnScoreboards({ force = false } = {}) {
     const dEnd = new Date(now + 48 * 3600 * 1000);
     const dateRange = `${formatEspnDate(dStart)}-${formatEspnDate(dEnd)}`;
 
-    const requests = ESPN_LEAGUES.map(async (slug) => {
+    const requests = ESPN_SCOREBOARD_LEAGUES.map(async (slug) => {
       try {
         const url = `https://site.api.espn.com/apis/site/v2/sports/soccer/${slug}/scoreboard`;
-        const data = await httpGetJson(url, {
+        const data = await httpGetPublicJson(url, {
           params: { dates: dateRange },
           timeoutMs: 12000
         });
@@ -196,17 +294,22 @@ async function fetchEspnScoreboards({ force = false } = {}) {
         const homeObj = competitors.find((c) => c.homeAway === 'home') || competitors[0];
         const awayObj = competitors.find((c) => c.homeAway === 'away') || competitors[1];
 
-        const homeName = homeObj?.team?.shortDisplayName || homeObj?.team?.displayName || '';
-        const awayName = awayObj?.team?.shortDisplayName || awayObj?.team?.displayName || '';
-        const homeFull = homeObj?.team?.displayName || homeName;
-        const awayFull = awayObj?.team?.displayName || awayName;
-        const homeLogo = homeObj?.team?.logo || '';
-        const awayLogo = awayObj?.team?.logo || '';
-        const homeColor = sanitizeHexColor(homeObj?.team?.color) || BUILTIN_TEAM_COLORS[canonicalTeamKey(homeFull)] || '';
-        const awayColor = sanitizeHexColor(awayObj?.team?.color) || BUILTIN_TEAM_COLORS[canonicalTeamKey(awayFull)] || '';
+        const homeTeamObj = homeObj?.team || {};
+        const awayTeamObj = awayObj?.team || {};
+
+        const homeName = homeTeamObj.shortDisplayName || homeTeamObj.displayName || '';
+        const awayName = awayTeamObj.shortDisplayName || awayTeamObj.displayName || '';
+        const homeFull = homeTeamObj.displayName || homeName;
+        const awayFull = awayTeamObj.displayName || awayName;
+        const homeLogo = homeTeamObj.logo || homeTeamObj.logos?.[0]?.href || '';
+        const awayLogo = awayTeamObj.logo || awayTeamObj.logos?.[0]?.href || '';
+        const homeColor =
+          sanitizeHexColor(homeTeamObj.color) || BUILTIN_TEAM_COLORS[canonicalTeamKey(homeFull)] || '';
+        const awayColor =
+          sanitizeHexColor(awayTeamObj.color) || BUILTIN_TEAM_COLORS[canonicalTeamKey(awayFull)] || '';
 
         const statusType = comp?.status?.type || ev?.status?.type || {};
-        const state = statusType.state || 'pre'; // 'pre' | 'in' | 'post'
+        const state = statusType.state || 'pre';
         const clock = comp?.status?.displayClock || ev?.status?.displayClock || '';
         const shortDetail = statusType.shortDetail || statusType.detail || '';
         const completed = Boolean(statusType.completed);
@@ -231,31 +334,10 @@ async function fetchEspnScoreboards({ force = false } = {}) {
           completed
         });
 
-        // Guardar emblemas descobertos em cache persistente
-        if (homeLogo) {
-          const hk = canonicalTeamKey(homeFull);
-          if (hk) {
-            newCacheRecords.push({
-              key: hk,
-              name: homeName,
-              badge: homeLogo,
-              color: homeColor,
-              updatedAt: ts
-            });
-          }
-        }
-        if (awayLogo) {
-          const ak = canonicalTeamKey(awayFull);
-          if (ak) {
-            newCacheRecords.push({
-              key: ak,
-              name: awayName,
-              badge: awayLogo,
-              color: awayColor,
-              updatedAt: ts
-            });
-          }
-        }
+        newCacheRecords.push(
+          ...buildTeamCacheRecords([homeFull, homeName, homeTeamObj.name], homeLogo, homeColor, ts),
+          ...buildTeamCacheRecords([awayFull, awayName, awayTeamObj.name], awayLogo, awayColor, ts)
+        );
       }
     }
 
@@ -263,20 +345,23 @@ async function fetchEspnScoreboards({ force = false } = {}) {
       await saveArtworkEntries(newCacheRecords);
     }
 
-    cachedScoreboardEvents = parsedEvents;
-    scoreboardFetchedAt = Date.now();
+    if (parsedEvents.length > 0) {
+      cachedScoreboardEvents = parsedEvents;
+      scoreboardFetchedAt = Date.now();
+    }
     scoreboardInFlight = null;
-    return parsedEvents;
+    return cachedScoreboardEvents;
   })();
 
   return scoreboardInFlight;
 }
 
 /**
- * Fallback no TheSportsDB v1 público para equipas fora das ligas da ESPN.
+ * Fallback no TheSportsDB v1 público para clubes fora das ligas da ESPN.
+ * Nunca grava falhas vazias no IndexedDB (apenas em memória na sessão atual).
  */
 async function querySportsDbSingle(queryName) {
-  const data = await httpGetJson('https://www.thesportsdb.com/api/v1/json/3/searchteams.php', {
+  const data = await httpGetPublicJson('https://www.thesportsdb.com/api/v1/json/3/searchteams.php', {
     params: { t: queryName },
     timeoutMs: 9000
   });
@@ -290,23 +375,19 @@ async function querySportsDbSingle(queryName) {
 
 async function lookupTeamOnSportsDb(teamName) {
   const key = canonicalTeamKey(teamName);
-  if (!key || key.length < 3) return null;
+  if (!key || key.length < 3 || sessionFailedLookups.has(key)) return null;
 
-  const cache = await ensureMemoryCache();
-  const cached = cache.get(key);
-  const now = Date.now();
-  if (cached) {
-    const ttl = cached.badge ? ARTWORK_TTL_MS : NEGATIVE_TTL_MS;
-    if (now - (cached.updatedAt || 0) < ttl) {
-      return cached;
-    }
+  await ensureMemoryCache();
+  const cached = lookupInMemoryCache(teamName);
+  if (cached?.badge && Date.now() - (cached.updatedAt || 0) < ARTWORK_TTL_MS) {
+    return cached;
   }
 
   try {
     let pick = await querySportsDbSingle(teamName);
     if (!pick) {
       const stripped = String(teamName || '')
-        .replace(/\b(?:fc|cf|sc|cd|ud|sd|ac|as|sl|ss|ssc|gd|ad|clube|club)\b/gi, ' ')
+        .replace(/\b(?:fc|cf|sc|cd|ud|sd|ac|as|sl|ss|ssc|gd|ad|clube|club|acores|madeira)\b/gi, ' ')
         .replace(/\s+/g, ' ')
         .trim();
       if (stripped.length >= 3 && stripped.toLowerCase() !== String(teamName).toLowerCase()) {
@@ -314,18 +395,23 @@ async function lookupTeamOnSportsDb(teamName) {
       }
     }
 
+    if (!pick?.strBadge) {
+      sessionFailedLookups.add(key);
+      return null;
+    }
+
     const record = {
       key,
-      name: pick?.strTeam || teamName,
-      badge: pick?.strBadge || '',
-      color: sanitizeHexColor(pick?.strColour1) || BUILTIN_TEAM_COLORS[key] || '',
-      updatedAt: now
+      name: pick.strTeam || teamName,
+      badge: pick.strBadge,
+      color: sanitizeHexColor(pick.strColour1) || BUILTIN_TEAM_COLORS[key] || '',
+      updatedAt: Date.now()
     };
 
     await saveArtworkEntries([record]);
     return record;
   } catch {
-    return cached || null;
+    return null;
   }
 }
 
@@ -337,8 +423,7 @@ function findMatchingEspnEvent(match, espnEvents) {
   const matchStart = match.startTs || 0;
 
   for (const ev of espnEvents) {
-    // Janela de tolerância de 18h entre o EPG e a ESPN (para absorver desvios de fuso horário)
-    if (ev.startTs && matchStart && Math.abs(ev.startTs - matchStart) > 18 * 3600 * 1000) {
+    if (ev.startTs && matchStart && Math.abs(ev.startTs - matchStart) > 20 * 3600 * 1000) {
       continue;
     }
 
@@ -353,7 +438,6 @@ function findMatchingEspnEvent(match, espnEvents) {
         (teamsLookEqual(away, ev.homeFull) || teamsLookEqual(away, ev.homeName));
       if (swapped) return { ev, swapped: true };
     } else if (match.title) {
-      // Fallback: ambas as equipas do evento ESPN aparecem no título/descrição do EPG
       const blob = normalizeText(`${match.title} ${match.desc || ''}`);
       const hKey = canonicalTeamKey(ev.homeFull);
       const aKey = canonicalTeamKey(ev.awayFull);
@@ -379,13 +463,13 @@ function formatScoreDetail(ev) {
   return {
     home: ev.homeScore !== '' ? ev.homeScore : '0',
     away: ev.awayScore !== '' ? ev.awayScore : '0',
-    state: ev.state, // 'in' | 'post'
+    state: ev.state,
     clock: badge
   };
 }
 
 /**
- * Enriquecimento síncrono instantâneo a partir da cache em memória + cores locais (zero latência na UI).
+ * Enriquecimento síncrono instantâneo a partir da cache em memória + cores locais.
  */
 export function attachCachedArtworkSync(matches) {
   if (!Array.isArray(matches) || matches.length === 0) return matches || [];
@@ -397,8 +481,8 @@ export function attachCachedArtworkSync(matches) {
 
     const hKey = canonicalTeamKey(homeName);
     const aKey = canonicalTeamKey(awayName);
-    const hCached = memoryArtworkCache?.get(hKey);
-    const aCached = memoryArtworkCache?.get(aKey);
+    const hCached = lookupInMemoryCache(homeName);
+    const aCached = lookupInMemoryCache(awayName);
 
     let homeBadge = hCached?.badge || '';
     let awayBadge = aCached?.badge || '';
@@ -443,30 +527,32 @@ export function attachCachedArtworkSync(matches) {
 }
 
 /**
- * Enriquecimento completo assíncrono:
+ * Enriquecimento assíncrono completo:
  * 1) Carrega cache IndexedDB
- * 2) Atualiza placares e emblemas oficiais na ESPN (60s TTL)
- * 3) Preenche emblemas em falta via TheSportsDB (máx. 8 equipas por passagem)
+ * 2) Carrega plantéis/emblemas ESPN (/teams) e placares em direto (/scoreboard) em paralelo
+ * 3) Completa equipas ainda sem emblema via TheSportsDB
  */
 export async function enrichMatchesWithArtwork(matches, { forceScoreboard = false } = {}) {
   if (!Array.isArray(matches) || matches.length === 0) return [];
 
   await ensureMemoryCache();
-  await fetchEspnScoreboards({ force: forceScoreboard });
+  await Promise.all([
+    ensureEspnLeagueRosters(),
+    fetchEspnScoreboards({ force: forceScoreboard })
+  ]);
 
   let enriched = attachCachedArtworkSync(matches);
 
-  // Recolher equipas que ainda não têm emblema (limitar a 8 pedidos simultâneos leves)
   const missingTeams = new Map();
   for (const m of enriched) {
     const art = m.artwork;
     if (art.homeName && !art.homeBadge) {
       const k = canonicalTeamKey(art.homeName);
-      if (k && !missingTeams.has(k)) missingTeams.set(k, art.homeName);
+      if (k && !missingTeams.has(k) && !sessionFailedLookups.has(k)) missingTeams.set(k, art.homeName);
     }
     if (art.awayName && !art.awayBadge) {
       const k = canonicalTeamKey(art.awayName);
-      if (k && !missingTeams.has(k)) missingTeams.set(k, art.awayName);
+      if (k && !missingTeams.has(k) && !sessionFailedLookups.has(k)) missingTeams.set(k, art.awayName);
     }
     if (missingTeams.size >= 16) break;
   }

@@ -40,7 +40,7 @@ function buildBadgeHtml(badgeUrl, teamName, sizeClass = 'team-crest') {
   if (badgeUrl) {
     return `
       <div class="${sizeClass}">
-        <img src="${escapeHtml(badgeUrl)}" alt="${escapeHtml(teamName)}" loading="lazy"
+        <img src="${escapeHtml(badgeUrl)}" alt="${escapeHtml(teamName)}" loading="lazy" referrerpolicy="no-referrer"
              onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
         <span class="crest-fallback" style="display:none">${initials}</span>
       </div>
@@ -303,7 +303,7 @@ export function renderMatchesSection(containerEl, {
         <article class="match-glass-card has-club-glow ${isLiveNow ? 'is-live' : ''}" style="${glowStyle}" data-match-idx="${idx}">
           ${
             !hasMatchup && art.epgIcon
-              ? `<img class="match-bg-poster" src="${escapeHtml(art.epgIcon)}" alt="" loading="lazy" onerror="this.remove()" />`
+              ? `<img class="match-bg-poster" src="${escapeHtml(art.epgIcon)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" />`
               : ''
           }
 
@@ -341,7 +341,7 @@ export function renderMatchesSection(containerEl, {
             <div class="match-ch-logo">
               ${
                 primary?.logo
-                  ? `<img src="${escapeHtml(primary.logo)}" alt="" loading="lazy" onerror="this.remove()" />`
+                  ? `<img src="${escapeHtml(primary.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" />`
                   : escapeHtml((primary?.name || 'TV').slice(0, 2).toUpperCase())
               }
             </div>
@@ -350,13 +350,32 @@ export function renderMatchesSection(containerEl, {
               ${
                 hasMultipleSources
                   ? `<div class="match-sources-row">
-                      ${m.sources
-                        .slice(0, 4)
-                        .map((src, sIdx) => {
-                          const q = extractQualityBadge(src.name);
-                          return `<button type="button" class="source-pill ${sIdx === 0 ? 'active' : ''}" data-pick-source="${idx}:${sIdx}" data-focusable="true">${escapeHtml(q === 'STD' ? `Fonte ${sIdx + 1}` : q)}</button>`;
-                        })
-                        .join('')}
+                      ${(() => {
+                        const sliced = m.sources.slice(0, 4);
+                        const qCounts = {};
+                        for (const s of sliced) {
+                          const q = extractQualityBadge(s.name);
+                          qCounts[q] = (qCounts[q] || 0) + 1;
+                        }
+                        return sliced
+                          .map((src, sIdx) => {
+                            const q = extractQualityBadge(src.name);
+                            const shortCh = String(src.name || '')
+                              .replace(/^(?:PT|UK|ES|FR|IT|DE|VIP)\s*[:|\-]\s*/i, '')
+                              .replace(/\b(?:4K|UHD|FHD|HD|SD|HEVC|RAW|50FPS)\b/gi, '')
+                              .replace(/\s+/g, ' ')
+                              .trim()
+                              .slice(0, 14);
+                            const lbl =
+                              q === 'STD'
+                                ? shortCh || `Fonte ${sIdx + 1}`
+                                : qCounts[q] > 1 && shortCh
+                                ? `${q} · ${shortCh}`
+                                : q;
+                            return `<button type="button" class="source-pill ${sIdx === 0 ? 'active' : ''}" data-pick-source="${idx}:${sIdx}" data-focusable="true">${escapeHtml(lbl)}</button>`;
+                          })
+                          .join('');
+                      })()}
                     </div>`
                   : ''
               }
