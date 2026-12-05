@@ -14,7 +14,7 @@
         app:surface_type="surface_view"
         app:use_controller="false" />
 
-    <!-- HUD de Diagnóstico de Stream (opcional, ativado em Opções) -->
+    <!-- HUD de Diagnóstico de Stream -->
     <LinearLayout
         android:id="@+id/exo_diag_box"
         android:layout_width="wrap_content"
@@ -189,16 +189,14 @@
             android:paddingRight="18dp"
             android:paddingBottom="28dp">
 
-            <Button
+            <ImageButton
                 android:id="@+id/btn_exo_close"
-                android:layout_width="38dp"
-                android:layout_height="38dp"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
                 android:background="@drawable/vorta_btn_bg"
-                android:minWidth="38dp"
-                android:minHeight="38dp"
-                android:text="←"
-                android:textColor="#FFFFFFFF"
-                android:textSize="15sp" />
+                android:contentDescription="Voltar"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_vorta_back" />
 
             <LinearLayout
                 android:layout_width="0dp"
@@ -249,13 +247,13 @@
             <Button
                 android:id="@+id/btn_exo_live_games"
                 android:layout_width="wrap_content"
-                android:layout_height="36dp"
+                android:layout_height="38dp"
                 android:layout_marginRight="8dp"
                 android:background="@drawable/vorta_live_chip_bg"
                 android:minWidth="0dp"
-                android:minHeight="36dp"
-                android:paddingLeft="12dp"
-                android:paddingRight="12dp"
+                android:minHeight="38dp"
+                android:paddingLeft="13dp"
+                android:paddingRight="13dp"
                 android:text="● Jogos"
                 android:textAllCaps="false"
                 android:textColor="#FF6EE7B7"
@@ -263,33 +261,29 @@
                 android:textStyle="bold"
                 android:visibility="gone" />
 
-            <!-- Botão Picture-in-Picture (telemóvel Android 8+) -->
-            <Button
+            <!-- Botão Picture-in-Picture -->
+            <ImageButton
                 android:id="@+id/btn_exo_pip"
-                android:layout_width="38dp"
-                android:layout_height="38dp"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
                 android:layout_marginRight="8dp"
                 android:background="@drawable/vorta_btn_bg"
-                android:minWidth="38dp"
-                android:minHeight="38dp"
-                android:text="⧉"
-                android:textColor="#FFFFFFFF"
-                android:textSize="15sp"
+                android:contentDescription="Janela Flutuante"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_vorta_pip"
                 android:visibility="gone" />
 
-            <Button
+            <ImageButton
                 android:id="@+id/btn_exo_fav"
-                android:layout_width="38dp"
-                android:layout_height="38dp"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
                 android:background="@drawable/vorta_btn_bg"
-                android:minWidth="38dp"
-                android:minHeight="38dp"
-                android:text="☆"
-                android:textColor="#FFFACC15"
-                android:textSize="16sp" />
+                android:contentDescription="Favorito"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_vorta_star" />
         </LinearLayout>
 
-        <!-- Área central livre (suporta toque OSD + gestos Brilho/Volume no telemóvel) -->
+        <!-- Área central livre (toque OSD + gestos Brilho/Volume) -->
         <View
             android:id="@+id/exo_tap_zone"
             android:layout_width="match_parent"
@@ -368,64 +362,52 @@
                         android:progressTint="#FF38BDF8" />
                 </LinearLayout>
 
-                <!-- Controlos flutuantes minimalistas + Troca Rápida ⇄ -->
+                <!-- Controlos vetoriais minimalistas -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
-                    <Button
+                    <ImageButton
                         android:id="@+id/btn_exo_prev"
-                        android:layout_width="38dp"
-                        android:layout_height="38dp"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
                         android:layout_marginRight="8dp"
                         android:background="@drawable/vorta_btn_bg"
-                        android:minWidth="38dp"
-                        android:minHeight="38dp"
-                        android:text="‹"
-                        android:textColor="#FFFFFFFF"
-                        android:textSize="18sp" />
+                        android:contentDescription="Canal anterior"
+                        android:scaleType="centerInside"
+                        android:src="@drawable/ic_vorta_prev" />
 
-                    <Button
+                    <ImageButton
                         android:id="@+id/btn_exo_playpause"
-                        android:layout_width="wrap_content"
-                        android:layout_height="38dp"
+                        android:layout_width="44dp"
+                        android:layout_height="40dp"
                         android:layout_marginRight="8dp"
                         android:background="@drawable/vorta_btn_bg"
-                        android:minWidth="0dp"
-                        android:minHeight="38dp"
-                        android:paddingLeft="16dp"
-                        android:paddingRight="16dp"
-                        android:text="Pausa"
-                        android:textAllCaps="false"
-                        android:textColor="#FFFFFFFF"
-                        android:textSize="12.5sp" />
+                        android:contentDescription="Pausa ou Retomar"
+                        android:scaleType="centerInside"
+                        android:src="@drawable/ic_vorta_pause" />
 
-                    <Button
+                    <ImageButton
                         android:id="@+id/btn_exo_next"
-                        android:layout_width="38dp"
-                        android:layout_height="38dp"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
                         android:layout_marginRight="8dp"
                         android:background="@drawable/vorta_btn_bg"
-                        android:minWidth="38dp"
-                        android:minHeight="38dp"
-                        android:text="›"
-                        android:textColor="#FFFFFFFF"
-                        android:textSize="18sp" />
+                        android:contentDescription="Canal seguinte"
+                        android:scaleType="centerInside"
+                        android:src="@drawable/ic_vorta_next" />
 
-                    <!-- Troca rápida entre os últimos 2 canais (Último Canal) -->
-                    <Button
+                    <ImageButton
                         android:id="@+id/btn_exo_last"
-                        android:layout_width="38dp"
-                        android:layout_height="38dp"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
                         android:layout_marginRight="8dp"
                         android:background="@drawable/vorta_btn_bg"
-                        android:minWidth="38dp"
-                        android:minHeight="38dp"
-                        android:text="⇄"
-                        android:textColor="#FF38BDF8"
-                        android:textSize="16sp"
+                        android:contentDescription="Último canal"
+                        android:scaleType="centerInside"
+                        android:src="@drawable/ic_vorta_swap"
                         android:visibility="gone" />
 
                     <View
@@ -433,31 +415,24 @@
                         android:layout_height="1dp"
                         android:layout_weight="1" />
 
-                    <Button
+                    <ImageButton
                         android:id="@+id/btn_exo_list"
-                        android:layout_width="wrap_content"
-                        android:layout_height="38dp"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
                         android:layout_marginRight="8dp"
                         android:background="@drawable/vorta_btn_bg"
-                        android:minWidth="0dp"
-                        android:minHeight="38dp"
-                        android:paddingLeft="14dp"
-                        android:paddingRight="14dp"
-                        android:text="Canais"
-                        android:textAllCaps="false"
-                        android:textColor="#FFFFFFFF"
-                        android:textSize="12.5sp" />
+                        android:contentDescription="Lista de canais"
+                        android:scaleType="centerInside"
+                        android:src="@drawable/ic_vorta_list" />
 
-                    <Button
+                    <ImageButton
                         android:id="@+id/btn_exo_options"
-                        android:layout_width="38dp"
-                        android:layout_height="38dp"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
                         android:background="@drawable/vorta_btn_bg"
-                        android:minWidth="38dp"
-                        android:minHeight="38dp"
-                        android:text="⋯"
-                        android:textColor="#FFFFFFFF"
-                        android:textSize="18sp" />
+                        android:contentDescription="Opções"
+                        android:scaleType="centerInside"
+                        android:src="@drawable/ic_vorta_more" />
                 </LinearLayout>
             </LinearLayout>
         </FrameLayout>
@@ -466,10 +441,10 @@
     <!-- Gaveta lateral fumada de canais -->
     <LinearLayout
         android:id="@+id/exo_drawer"
-        android:layout_width="310dp"
+        android:layout_width="320dp"
         android:layout_height="match_parent"
         android:layout_gravity="start"
-        android:background="#E8070B13"
+        android:background="#EE070B13"
         android:orientation="vertical"
         android:visibility="gone">
 
@@ -487,21 +462,19 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Canais"
+                android:text="Canais em Direto"
                 android:textColor="#FFF8FAFC"
                 android:textSize="15sp"
                 android:textStyle="bold" />
 
-            <Button
+            <ImageButton
                 android:id="@+id/btn_exo_drawer_close"
-                android:layout_width="34dp"
-                android:layout_height="34dp"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
                 android:background="@drawable/vorta_btn_bg"
-                android:minWidth="34dp"
-                android:minHeight="34dp"
-                android:text="✕"
-                android:textColor="#FFFFFFFF"
-                android:textSize="12sp" />
+                android:contentDescription="Fechar lista"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_vorta_close" />
         </LinearLayout>
 
         <ListView
@@ -510,9 +483,85 @@
             android:layout_height="0dp"
             android:layout_weight="1"
             android:choiceMode="singleChoice"
-            android:divider="#1AFFFFFF"
+            android:divider="#14FFFFFF"
             android:dividerHeight="1dp"
-            android:paddingLeft="10dp"
-            android:paddingRight="10dp" />
+            android:paddingLeft="8dp"
+            android:paddingRight="8dp" />
     </LinearLayout>
+
+    <!-- Painel Glass Sheet nativo (substitui TODOS os AlertDialogs cinzentos do Android) -->
+    <FrameLayout
+        android:id="@+id/exo_sheet_scrim"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#99030509"
+        android:clickable="true"
+        android:focusable="true"
+        android:padding="20dp"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/exo_sheet_card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|center_horizontal"
+            android:background="@drawable/vorta_glass_dock"
+            android:clickable="true"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingBottom="12dp">
+
+                <TextView
+                    android:id="@+id/txt_exo_sheet_title"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Opções VORTA"
+                    android:textColor="#FFF8FAFC"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <ImageButton
+                    android:id="@+id/btn_exo_sheet_close"
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:background="@drawable/vorta_btn_bg"
+                    android:contentDescription="Fechar"
+                    android:scaleType="centerInside"
+                    android:src="@drawable/ic_vorta_close" />
+            </LinearLayout>
+
+            <ListView
+                android:id="@+id/exo_sheet_list"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:divider="#00000000"
+                android:dividerHeight="8dp"
+                android:listSelector="@android:color/transparent" />
+        </LinearLayout>
+    </FrameLayout>
+
+    <!-- Toast próprio em vidro fumado (substitui Toast do sistema Android) -->
+    <TextView
+        android:id="@+id/exo_toast_pill"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|center_horizontal"
+        android:layout_marginTop="24dp"
+        android:background="@drawable/vorta_glass_dock"
+        android:paddingLeft="18dp"
+        android:paddingTop="9dp"
+        android:paddingRight="18dp"
+        android:paddingBottom="9dp"
+        android:text=""
+        android:textColor="#FFF8FAFC"
+        android:textSize="12.5sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
 </FrameLayout>

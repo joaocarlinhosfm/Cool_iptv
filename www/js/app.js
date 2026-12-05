@@ -22,7 +22,9 @@ const mobileBottomDock = document.getElementById('mobile-bottom-dock');
 const dockGamesDot = document.getElementById('dock-games-dot');
 const searchWrap = document.getElementById('header-search-wrap');
 const searchInput = document.getElementById('ws-search');
-const btnEpgSync = document.getElementById('btn-epg-sync');
+const glassHeader = document.querySelector('.glass-header');
+const btnSearchToggle = document.getElementById('btn-search-toggle');
+const btnSearchClose = document.getElementById('btn-search-close');
 const btnSettings = document.getElementById('btn-ws-settings');
 const btnNavProfiles = document.getElementById('btn-nav-profiles');
 const btnBackTv = document.getElementById('btn-back-tv');
@@ -39,9 +41,16 @@ const settingsModal = document.getElementById('settings-modal');
 const sportsModal = createSportsPrefsModal(document.getElementById('sports-modal'));
 const btnSettingsClose = document.getElementById('btn-settings-close');
 const setEpgUrl = document.getElementById('set-epg-url');
-const setEpgShift = document.getElementById('set-epg-shift');
+const btnShiftDec = document.getElementById('btn-shift-dec');
+const btnShiftInc = document.getElementById('btn-shift-inc');
+const setEpgShiftLabel = document.getElementById('set-epg-shift-label');
 const setFormatWrap = document.getElementById('set-format-wrap');
-const setLiveFormat = document.getElementById('set-live-format');
+const setFormatSegment = document.getElementById('set-format-segment');
+const confirmModal = document.getElementById('confirm-modal');
+const confirmTitleEl = document.getElementById('confirm-title');
+const confirmMsgEl = document.getElementById('confirm-message');
+const btnConfirmCancel = document.getElementById('btn-confirm-cancel');
+const btnConfirmOk = document.getElementById('btn-confirm-ok');
 const btnSettingsSyncEpg = document.getElementById('btn-settings-sync-epg');
 const btnSettingsSave = document.getElementById('btn-settings-save');
 
@@ -55,6 +64,9 @@ let settingsProfileRef = null;
 let searchDebounce = null;
 let toastTimer = null;
 let lastBackPressTs = 0;
+let draftEpgShift = 0;
+let draftLiveFormat = 'm3u8';
+let confirmResolver = null;
 
 function toast(message, durationMs = 2800) {
   toastEl.textContent = message;
@@ -99,14 +111,80 @@ function closeSettingsModal() {
   return true;
 }
 
+
+function paintSettingsControls() {
+  setEpgShiftLabel.textContent =
+    draftEpgShift === 0
+      ? 'Automático (0h)'
+      : draftEpgShift > 0
+      ? `+${draftEpgShift} hora${draftEpgShift > 1 ? 's' : ''}`
+      : `${draftEpgShift} hora${draftEpgShift < -1 ? 's' : ''}`;
+  setFormatSegment.querySelectorAll('[data-fmt]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.fmt === draftLiveFormat);
+  });
+}
+
+btnShiftDec.addEventListener('click', () => {
+  draftEpgShift = Math.max(-6, draftEpgShift - 1);
+  paintSettingsControls();
+});
+
+btnShiftInc.addEventListener('click', () => {
+  draftEpgShift = Math.min(6, draftEpgShift + 1);
+  paintSettingsControls();
+});
+
+setFormatSegment.addEventListener('click', (event) => {
+  const btn = event.target.closest('[data-fmt]');
+  if (!btn) return;
+  draftLiveFormat = btn.dataset.fmt === 'ts' ? 'ts' : 'm3u8';
+  paintSettingsControls();
+});
+
+function closeConfirmModal(answer = false) {
+  if (confirmModal.classList.contains('hidden')) return false;
+  confirmModal.classList.add('hidden');
+  const res = confirmResolver;
+  confirmResolver = null;
+  if (res) res(answer);
+  return true;
+}
+
+btnConfirmCancel.addEventListener('click', () => closeConfirmModal(false));
+btnConfirmOk.addEventListener('click', () => closeConfirmModal(true));
+
+function confirmAction({ title = 'Confirmar', message = '', okLabel = 'Eliminar' } = {}) {
+  return new Promise((resolve) => {
+    confirmResolver = resolve;
+    confirmTitleEl.textContent = title;
+    confirmMsgEl.textContent = message;
+    btnConfirmOk.textContent = okLabel;
+    confirmModal.classList.remove('hidden');
+    btnConfirmCancel.focus();
+  });
+}
+
+function setMobileSearchOpen(open) {
+  glassHeader.classList.toggle('search-expanded', open);
+  if (open) {
+    setTimeout(() => searchInput.focus(), 40);
+  } else if (searchInput.value) {
+    searchInput.value = '';
+    workspaceHandlers?.onSearch?.('');
+  }
+}
+
+btnSearchToggle.addEventListener('click', () => setMobileSearchOpen(true));
+btnSearchClose.addEventListener('click', () => setMobileSearchOpen(false));
+
 function buildUpdatedProfileFromModal() {
   if (!settingsProfileRef) return null;
   const prefs = {
     ...(settingsProfileRef.preferences || {}),
-    epgShiftHours: Number(setEpgShift.value) || 0
+    epgShiftHours: draftEpgShift
   };
   if (settingsProfileRef.type === 'xtream') {
-    prefs.liveFormat = setLiveFormat.value === 'ts' ? 'ts' : 'm3u8';
+    prefs.liveFormat = draftLiveFormat;
   }
   return {
     ...settingsProfileRef,
@@ -138,7 +216,6 @@ btnSettingsSyncEpg.addEventListener('click', async () => {
 });
 
 sidebarToggleBtn.addEventListener('click', () => workspaceHandlers?.onToggleSidebar?.());
-btnEpgSync.addEventListener('click', () => workspaceHandlers?.onSyncEpg?.());
 btnSettings.addEventListener('click', () => workspaceHandlers?.onOpenSettings?.());
 
 // Navegação unificada Início / Jogos / Canais (topo + dock móvel)
@@ -169,7 +246,9 @@ const appContext = {
   toast,
   setLoading,
   player: null,
+  confirmAction,
   isModalOpen: () =>
+    !confirmModal.classList.contains('hidden') ||
     !settingsModal.classList.contains('hidden') ||
     sportsModal.isOpen() ||
     Boolean(document.querySelector('#add-source-modal:not(.hidden)')),
@@ -196,12 +275,9 @@ const appContext = {
     dockGamesDot.classList.toggle('hidden', !hasLive);
   },
 
-  setEpgActive: (active) => {
-    btnEpgSync.classList.toggle('is-active', Boolean(active));
-  },
-
+  setEpgActive: () => {},
   setEpgSyncing: (syncing) => {
-    btnEpgSync.classList.toggle('is-syncing', Boolean(syncing));
+    btnSettings.classList.toggle('is-syncing', Boolean(syncing));
   },
 
   openSportsPrefs: (currentPrefs, onSave) => {
@@ -219,8 +295,8 @@ const appContext = {
     headerNavPills.classList.remove('hidden');
     mobileBottomDock.classList.remove('hidden');
     document.body.classList.add('has-bottom-dock');
+    btnSearchToggle.classList.remove('hidden');
     searchWrap.classList.remove('hidden');
-    btnEpgSync.classList.remove('hidden');
     btnSettings.classList.remove('hidden');
     btnNavProfiles.classList.remove('hidden');
     btnBackTv.classList.add('hidden');
@@ -236,8 +312,9 @@ const appContext = {
     mobileBottomDock.classList.add('hidden');
     document.body.classList.remove('has-bottom-dock');
     dockGamesDot.classList.add('hidden');
+    glassHeader.classList.remove('search-expanded');
+    btnSearchToggle.classList.add('hidden');
     searchWrap.classList.add('hidden');
-    btnEpgSync.classList.add('hidden');
     btnSettings.classList.add('hidden');
     btnNavProfiles.classList.add('hidden');
   },
@@ -256,12 +333,11 @@ const appContext = {
     settingsProfileRef = profile;
     settingsCallbacks = callbacks;
     setEpgUrl.value = profile.epgUrl || '';
-    setEpgShift.value = String(profile.preferences?.epgShiftHours ?? 0);
+    draftEpgShift = Number(profile.preferences?.epgShiftHours ?? 0) || 0;
     const isXtream = profile.type === 'xtream';
     setFormatWrap.classList.toggle('hidden', !isXtream);
-    if (isXtream) {
-      setLiveFormat.value = profile.preferences?.liveFormat || 'm3u8';
-    }
+    draftLiveFormat = profile.preferences?.liveFormat === 'ts' ? 'ts' : 'm3u8';
+    paintSettingsControls();
     settingsModal.classList.remove('hidden');
     btnSettingsSave.focus();
   },
@@ -298,6 +374,8 @@ async function bootstrap() {
   const capApp = window.Capacitor?.Plugins?.App;
   if (capApp && typeof capApp.addListener === 'function') {
     capApp.addListener('backButton', () => {
+      if (closeConfirmModal(false)) return;
+      if (glassHeader.classList.contains('search-expanded')) { setMobileSearchOpen(false); return; }
       if (sportsModal.close()) return;
       if (closeSettingsModal()) return;
       if (viewController?.closeModal && viewController.closeModal()) return;

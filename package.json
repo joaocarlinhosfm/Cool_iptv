@@ -1,8 +1,8 @@
 {
   "name": "vorta-tv",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "private": true,
-  "description": "VORTA - TV em Direto com PiP, Gestos Brilho/Volume, Ultimo Canal, Zapping entre Jogos a Dar e Media3 + FFmpeg",
+  "description": "VORTA - TV em Direto (Modernizacao UI v1.9: Glass Sheets nativos, VectorDrawables, Edge-to-Edge, Skeletons e Agrupamento por Dia)",
   "scripts": {
     "android:prepare": "npx cap add android && npx cap sync android && node scripts/patch-android.js",
     "cap:sync": "npx cap sync android && node scripts/patch-android.js"

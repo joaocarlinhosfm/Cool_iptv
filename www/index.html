@@ -40,19 +40,20 @@
       </nav>
 
       <div id="header-actions" class="header-right">
-        <!-- Pesquisa em vidro líquido -->
+        <!-- Pesquisa expansível no telemóvel, sempre acessível na TV -->
+        <button id="btn-search-toggle" class="icon-glass-btn mobile-search-trigger hidden" type="button" data-focusable="true" aria-label="Pesquisar" title="Pesquisar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <circle cx="11" cy="11" r="6.5"/><line x1="16" y1="16" x2="20.5" y2="20.5"/>
+          </svg>
+        </button>
+
         <div id="header-search-wrap" class="glass-search hidden">
           <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
             <circle cx="11" cy="11" r="6.5"/><line x1="16" y1="16" x2="20.5" y2="20.5"/>
           </svg>
-          <input id="ws-search" type="search" placeholder="Pesquisar..." autocomplete="off" />
+          <input id="ws-search" type="search" placeholder="Pesquisar canais..." autocomplete="off" />
+          <button id="btn-search-close" class="search-clear-btn" type="button" aria-label="Fechar pesquisa">&times;</button>
         </div>
-
-        <button id="btn-epg-sync" class="icon-glass-btn hidden" type="button" data-focusable="true" aria-label="Atualizar EPG" title="Atualizar Guia EPG">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="5" width="18" height="14" rx="3"/><line x1="7" y1="10" x2="17" y2="10"/><line x1="7" y1="14" x2="13" y2="14"/>
-          </svg>
-        </button>
 
         <button id="btn-ws-settings" class="icon-glass-btn hidden" type="button" data-focusable="true" aria-label="Definições" title="Definições">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -217,23 +218,19 @@
           <input id="set-epg-url" type="url" placeholder="http://servidor/xmltv.php" />
         </div>
         <div class="glass-field">
-          <label for="set-epg-shift">Ajuste de hora EPG</label>
-          <select id="set-epg-shift">
-            <option value="-3">-3 horas</option>
-            <option value="-2">-2 horas</option>
-            <option value="-1">-1 hora</option>
-            <option value="0" selected>Automático (0h)</option>
-            <option value="1">+1 hora</option>
-            <option value="2">+2 horas</option>
-            <option value="3">+3 horas</option>
-          </select>
+          <label>Ajuste de hora EPG</label>
+          <div class="glass-stepper">
+            <button id="btn-shift-dec" type="button" class="stepper-btn" data-focusable="true" aria-label="Diminuir hora">&minus;</button>
+            <span id="set-epg-shift-label" class="stepper-value">Automático (0h)</span>
+            <button id="btn-shift-inc" type="button" class="stepper-btn" data-focusable="true" aria-label="Aumentar hora">+</button>
+          </div>
         </div>
         <div id="set-format-wrap" class="glass-field hidden">
-          <label for="set-live-format">Protocolo em direto</label>
-          <select id="set-live-format">
-            <option value="m3u8">HLS (.m3u8)</option>
-            <option value="ts">MPEG-TS (.ts)</option>
-          </select>
+          <label>Protocolo em direto</label>
+          <div id="set-format-segment" class="glass-tabs">
+            <button type="button" class="glass-tab active" data-fmt="m3u8" data-focusable="true">HLS (.m3u8)</button>
+            <button type="button" class="glass-tab" data-fmt="ts" data-focusable="true">MPEG-TS (.ts)</button>
+          </div>
         </div>
         <div class="modal-footer">
           <button id="btn-settings-sync-epg" type="button" class="pill-glass-btn" data-focusable="true">Atualizar EPG</button>
@@ -274,6 +271,21 @@
 
       <div class="modal-footer">
         <button id="btn-sports-save" type="button" class="pill-primary-btn" data-focusable="true">Guardar Preferências</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- Modal de Confirmação em Vidro Fumado (substitui window.confirm) -->
+  <div id="confirm-modal" class="modal-scrim hidden" role="dialog" aria-modal="true">
+    <div class="glass-modal confirm-modal-card">
+      <div class="modal-header">
+        <h3 id="confirm-title">Confirmar</h3>
+      </div>
+      <p id="confirm-message" class="muted-sm"></p>
+      <div class="modal-footer">
+        <button id="btn-confirm-cancel" type="button" class="pill-glass-btn" data-focusable="true">Cancelar</button>
+        <button id="btn-confirm-ok" type="button" class="pill-danger-btn" data-focusable="true">Eliminar</button>
       </div>
     </div>
   </div>

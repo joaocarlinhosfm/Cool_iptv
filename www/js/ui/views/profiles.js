@@ -61,13 +61,9 @@ function buildSourceFormsHtml() {
         <input id="m3u-name" type="text" placeholder="Ex.: Canais PT" required />
       </div>
 
-      <div class="radio-row">
-        <label class="radio-label">
-          <input type="radio" name="m3u-mode" value="url" checked /> Link (URL)
-        </label>
-        <label class="radio-label">
-          <input type="radio" name="m3u-mode" value="file" /> Ficheiro .m3u
-        </label>
+      <div class="glass-tabs m3u-mode-tabs" role="tablist">
+        <button type="button" class="glass-tab active" data-m3u-mode="url" data-focusable="true">Link (URL)</button>
+        <button type="button" class="glass-tab" data-m3u-mode="file" data-focusable="true">Ficheiro local</button>
       </div>
 
       <div id="m3u-url-wrap" class="glass-field">
@@ -76,8 +72,15 @@ function buildSourceFormsHtml() {
       </div>
 
       <div id="m3u-file-wrap" class="glass-field hidden">
-        <label for="m3u-file">Ficheiro local</label>
-        <input id="m3u-file" type="file" accept=".m3u,.m3u8,text/plain,audio/x-mpegurl" />
+        <label>Ficheiro .m3u ou .m3u8</label>
+        <label for="m3u-file" class="file-dropzone" data-focusable="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+          <span id="m3u-file-label" class="dropzone-title">Tocar para escolher ficheiro</span>
+          <span id="m3u-file-sub" class="dropzone-sub">Suporta .m3u e .m3u8</span>
+          <input id="m3u-file" class="sr-only-input" type="file" accept=".m3u,.m3u8,text/plain,audio/x-mpegurl" />
+        </label>
       </div>
 
       <div class="glass-field">
@@ -107,16 +110,33 @@ function wireSourceForms(scopeEl, ctx, onDone) {
     });
   });
 
-  const modeRadios = scopeEl.querySelectorAll('input[name="m3u-mode"]');
+  const modeBtns = scopeEl.querySelectorAll('[data-m3u-mode]');
   const urlWrap = scopeEl.querySelector('#m3u-url-wrap');
   const fileWrap = scopeEl.querySelector('#m3u-file-wrap');
+  const fileInputEl = scopeEl.querySelector('#m3u-file');
+  const fileLabelEl = scopeEl.querySelector('#m3u-file-label');
+  const fileSubEl = scopeEl.querySelector('#m3u-file-sub');
+  let selectedM3uMode = 'url';
 
-  modeRadios.forEach((radio) => {
-    radio.addEventListener('change', () => {
-      const isFile = radio.value === 'file' && radio.checked;
-      urlWrap.classList.toggle('hidden', isFile);
-      fileWrap.classList.toggle('hidden', !isFile);
+  modeBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      selectedM3uMode = btn.dataset.m3uMode === 'file' ? 'file' : 'url';
+      modeBtns.forEach((b) => b.classList.toggle('active', b === btn));
+      urlWrap.classList.toggle('hidden', selectedM3uMode === 'file');
+      fileWrap.classList.toggle('hidden', selectedM3uMode !== 'file');
     });
+  });
+
+  fileInputEl.addEventListener('change', () => {
+    const f = fileInputEl.files?.[0];
+    if (f) {
+      fileLabelEl.textContent = f.name;
+      const mb = (f.size / (1024 * 1024)).toFixed(2);
+      fileSubEl.textContent = `${mb} MB · Pronto a importar`;
+    } else {
+      fileLabelEl.textContent = 'Tocar para escolher ficheiro';
+      fileSubEl.textContent = 'Suporta .m3u e .m3u8';
+    }
   });
 
   formXtream.addEventListener('submit', async (event) => {
@@ -167,7 +187,7 @@ function wireSourceForms(scopeEl, ctx, onDone) {
   formM3u.addEventListener('submit', async (event) => {
     event.preventDefault();
     const name = scopeEl.querySelector('#m3u-name').value.trim();
-    const mode = scopeEl.querySelector('input[name="m3u-mode"]:checked').value;
+    const mode = selectedM3uMode;
     const m3uUrl = scopeEl.querySelector('#m3u-url').value.trim();
     const fileInput = scopeEl.querySelector('#m3u-file');
     const epgUrl = scopeEl.querySelector('#m3u-epg').value.trim();
@@ -351,7 +371,12 @@ export async function renderProfilesView(container, ctx) {
       }
 
       card.querySelector('[data-action="delete"]').addEventListener('click', async () => {
-        if (!window.confirm(`Eliminar "${profile.name}"?`)) return;
+        const ok = await ctx.confirmAction({
+          title: 'Eliminar lista',
+          message: `Queres eliminar "${profile.name}" e todos os canais guardados localmente?`,
+          okLabel: 'Eliminar'
+        });
+        if (!ok) return;
         await deleteProfile(profile.id);
         ctx.onProfileDeleted?.(profile.id);
         ctx.toast('Lista eliminada.');

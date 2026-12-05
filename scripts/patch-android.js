@@ -141,15 +141,47 @@ for (const drawableXml of [
   'vorta_live_pill.xml',
   'vorta_live_chip_bg.xml',
   'vorta_osd_top.xml',
-  'vorta_osd_bottom.xml'
+  'vorta_osd_bottom.xml',
+  'ic_vorta_back.xml',
+  'ic_vorta_close.xml',
+  'ic_vorta_list.xml',
+  'ic_vorta_more.xml',
+  'ic_vorta_next.xml',
+  'ic_vorta_pause.xml',
+  'ic_vorta_pip.xml',
+  'ic_vorta_play.xml',
+  'ic_vorta_prev.xml',
+  'ic_vorta_star.xml',
+  'ic_vorta_star_filled.xml',
+  'ic_vorta_swap.xml',
+  'vorta_sheet_row_bg.xml'
 ]) {
   fs.copyFileSync(path.join(tplDir, drawableXml), path.join(resDrawableDir, drawableXml));
 }
 
-fs.copyFileSync(
-  path.join(tplDir, 'activity_exo_player.xml'),
-  path.join(resLayoutDir, 'activity_exo_player.xml')
-);
+for (const layoutXml of [
+  'activity_exo_player.xml',
+  'item_drawer_channel.xml',
+  'item_sheet_row.xml'
+]) {
+  fs.copyFileSync(path.join(tplDir, layoutXml), path.join(resLayoutDir, layoutXml));
+}
+
+// 4b. Patch styles.xml para fundo Obsidian #04060A no arranque (sem flash branco)
+const stylesPath = path.join(resValuesDir, 'styles.xml');
+if (fs.existsSync(stylesPath)) {
+  let stylesXml = fs.readFileSync(stylesPath, 'utf8');
+  if (!stylesXml.includes('#04060A')) {
+    stylesXml = stylesXml.replace(
+      /<style name="AppTheme\.NoActionBar"[^>]*>/,
+      `$&
+        <item name="android:windowBackground">#04060A</item>
+        <item name="android:statusBarColor">#04060A</item>
+        <item name="android:navigationBarColor">#04060A</item>`
+    );
+    fs.writeFileSync(stylesPath, stylesXml, 'utf8');
+  }
+}
 fs.copyFileSync(
   path.join(tplDir, 'ic_launcher_background.xml'),
   path.join(resValuesDir, 'ic_launcher_background.xml')

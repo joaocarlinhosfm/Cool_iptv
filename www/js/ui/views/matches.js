@@ -89,6 +89,32 @@ function computeMatchStructureSig(list, extraKey = '') {
   return parts.join('~');
 }
 
+
+function getMatchDayBucket(m, nowTs) {
+  if (m.isNow || m.artwork?.liveScore?.state === 'in') return 'A Dar Agora';
+  if (m.isFinished || m.artwork?.liveScore?.state === 'post') return 'Terminados';
+
+  const dStart = new Date(m.startTs);
+  const dNow = new Date(nowTs);
+  if (
+    dStart.getDate() === dNow.getDate() &&
+    dStart.getMonth() === dNow.getMonth() &&
+    dStart.getFullYear() === dNow.getFullYear()
+  ) {
+    return 'Hoje';
+  }
+  const tomorrow = new Date(dNow);
+  tomorrow.setDate(dNow.getDate() + 1);
+  if (
+    dStart.getDate() === tomorrow.getDate() &&
+    dStart.getMonth() === tomorrow.getMonth() &&
+    dStart.getFullYear() === tomorrow.getFullYear()
+  ) {
+    return 'Amanhã';
+  }
+  return 'Próximos Dias';
+}
+
 const PLAY_SVG = `<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
 const TUNE_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2" fill="currentColor"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2" fill="currentColor"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="11" cy="18" r="2" fill="currentColor"/></svg>`;
 const REFRESH_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>`;
@@ -382,13 +408,25 @@ export function renderMatchesSection(containerEl, {
       </div>
     `;
   } else if (isLoadingGames && filtered.length === 0) {
-    gridEl.innerHTML = `
-      <div class="matches-empty-glass">
-        <div class="spinner"></div>
-        <h3>A carregar calendário oficial de jogos...</h3>
-        <p class="muted-sm">A obter jogos, emblemas e resultados em direto.</p>
-      </div>
-    `;
+    gridEl.innerHTML = Array.from({ length: 6 })
+      .map(
+        () => `
+          <div class="match-skeleton-card" aria-hidden="true">
+            <div class="skel-row">
+              <span class="skel-bar skel-w-28"></span>
+              <span class="skel-bar skel-w-24"></span>
+            </div>
+            <div class="skel-arena">
+              <span class="skel-circle"></span>
+              <span class="skel-bar skel-w-20"></span>
+              <span class="skel-circle"></span>
+            </div>
+            <div class="skel-bar skel-h-36"></div>
+            <div class="skel-bar skel-h-40"></div>
+          </div>
+        `
+      )
+      .join('');
   } else if (filtered.length === 0) {
     const emptyTitle = fetchFailed
       ? 'Não foi possível carregar o calendário de jogos'
@@ -411,8 +449,15 @@ export function renderMatchesSection(containerEl, {
       </div>
     `;
   } else {
+    let lastBucket = '';
     gridEl.innerHTML = filtered
       .map((m, idx) => {
+        const bucket = getMatchDayBucket(m, nowTs);
+        const bucketHeaderHtml =
+          bucket !== lastBucket
+            ? `<div class="matches-day-header"><span>${escapeHtml(bucket)}</span></div>`
+            : '';
+        lastBucket = bucket;
         const timeInfo = formatMatchCountdown(m.startTs, m.endTs, nowTs);
         const sourcesList = (m.sources || []).slice(0, 5);
         const pickedIdx = Math.min(selectedSourceIdx.get(m.id) || 0, Math.max(0, sourcesList.length - 1));
@@ -450,7 +495,7 @@ export function renderMatchesSection(containerEl, {
             ? '<span class="channel-mode-tag">Canais da Liga</span>'
             : '';
 
-        return `
+        return `${bucketHeaderHtml}
           <article class="match-glass-card has-club-glow ${isLiveNow ? 'is-live' : ''}" style="${glowStyle}" data-match-idx="${idx}">
             ${
               !hasMatchup && art.epgIcon
