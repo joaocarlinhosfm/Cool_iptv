@@ -73,13 +73,14 @@ if (!fs.existsSync(appGradlePath)) {
 
 let gradle = fs.readFileSync(appGradlePath, 'utf8');
 if (!gradle.includes('androidx.media3:media3-exoplayer')) {
-  const media3Deps = `dependencies {
+    const media3Deps = `dependencies {
     // Media3 (ExoPlayer) + Extensão FFmpeg Áudio (AC3, EAC3, DTS, MP2)
-    implementation "androidx.media3:media3-exoplayer:1.4.1"
-    implementation "androidx.media3:media3-exoplayer-hls:1.4.1"
-    implementation "androidx.media3:media3-exoplayer-dash:1.4.1"
-    implementation "androidx.media3:media3-ui:1.4.1"
-    implementation "org.jellyfin.media3:media3-ffmpeg-decoder:1.4.1+1"`;
+    implementation "androidx.media3:media3-exoplayer:1.3.1"
+    implementation "androidx.media3:media3-exoplayer-hls:1.3.1"
+    implementation "androidx.media3:media3-exoplayer-dash:1.3.1"
+    implementation "androidx.media3:media3-ui:1.3.1"
+    implementation "org.jellyfin.media3:media3-ffmpeg-decoder:1.3.1+2"`;
+  
 
   gradle = gradle.replace('dependencies {', media3Deps);
   fs.writeFileSync(appGradlePath, gradle, 'utf8');
