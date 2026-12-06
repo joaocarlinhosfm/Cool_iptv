@@ -102,6 +102,35 @@ if (!fs.existsSync(appGradlePath)) {
 
 let gradle = fs.readFileSync(appGradlePath, 'utf8');
 
+// 3a. Atualizar versionCode (automático por build) e versionName (de package.json)
+const pkgJson = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
+const appVersionName = pkgJson.version || '2.3.2';
+const runNum = parseInt(process.env.GITHUB_RUN_NUMBER || '1', 10);
+const appVersionCode = 100 + (Number.isFinite(runNum) && runNum > 0 ? runNum : 1);
+
+gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${appVersionCode}`);
+gradle = gradle.replace(/versionName\s+"[^"]*"/, `versionName "${appVersionName}"`);
+console.log(`Versão Android definida: ${appVersionName} (versionCode ${appVersionCode})`);
+
+// 3b. Assinatura fixa persistente (permite atualizar o APK por cima sem desinstalar)
+const keystorePath = path.join(androidAppRoot, 'vorta.keystore');
+if (fs.existsSync(keystorePath) && !gradle.includes('vortaFixed')) {
+  const signingBlock = `signingConfigs {
+        vortaFixed {
+            storeFile file("vorta.keystore")
+            storePassword System.getenv("VORTA_KEYSTORE_PASSWORD") ?: "vorta2026"
+            keyAlias System.getenv("VORTA_KEY_ALIAS") ?: "vorta"
+            keyPassword System.getenv("VORTA_KEY_PASSWORD") ?: "vorta2026"
+        }
+    }
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.vortaFixed
+        }`;
+  gradle = gradle.replace(/buildTypes\s*\{/, signingBlock);
+  console.log('Assinatura fixa VORTA ativada em android/app/build.gradle.');
+}
+
 if (!gradle.includes('coreLibraryDesugaringEnabled')) {
   gradle = gradle.replace(
     /^android\s*\{/m,

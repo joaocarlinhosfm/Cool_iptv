@@ -38,15 +38,28 @@ jobs:
         run: npm install
 
       - name: Gerar e configurar projeto Android (VORTA + Media3 FFmpeg)
+        env:
+          VORTA_KEYSTORE_BASE64: ${{ secrets.VORTA_KEYSTORE_BASE64 }}
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
         run: |
           if [ ! -d "android" ]; then
             npx cap add android
           fi
           npx cap sync android
+          if [ -n "$VORTA_KEYSTORE_BASE64" ]; then
+            echo "$VORTA_KEYSTORE_BASE64" | tr -d '\n\r ' | base64 -d > android/app/vorta.keystore
+            echo "Chave de assinatura fixa VORTA restaurada com sucesso."
+          else
+            echo "Aviso: Secret VORTA_KEYSTORE_BASE64 não configurado (a usar assinatura debug temporária)."
+          fi
           node scripts/patch-android.js
 
-      - name: Compilar APK Debug
+      - name: Compilar APK
         working-directory: android
+        env:
+          VORTA_KEYSTORE_PASSWORD: ${{ secrets.VORTA_KEYSTORE_PASSWORD }}
+          VORTA_KEY_ALIAS: ${{ secrets.VORTA_KEY_ALIAS }}
+          VORTA_KEY_PASSWORD: ${{ secrets.VORTA_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon

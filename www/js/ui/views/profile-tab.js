@@ -132,7 +132,7 @@ export function renderProfileTab(containerEl, {
         </button>
       </div>
 
-      <p class="profile-version-foot">VORTA v2.3.1 · Media3 + FFmpeg</p>
+      <p class="profile-version-foot">VORTA v2.3.2 · Media3 + FFmpeg</p>
     </div>
   `;
 
