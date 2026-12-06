@@ -490,7 +490,7 @@ export function renderMatchesSection(containerEl, {
             : '';
 
         return `${bucketHeaderHtml}
-          <article class="match-glass-card has-club-glow ${isLiveNow ? 'is-live' : ''}" style="${glowStyle}" data-match-idx="${idx}">
+          <article class="match-glass-card has-club-glow ${isLiveNow ? 'is-live' : ''}${isFinished ? ' is-finished' : ''}" style="${glowStyle}" data-match-idx="${idx}">
             ${
               !hasMatchup && art.epgIcon
                 ? `<img class="match-bg-poster" src="${escapeHtml(art.epgIcon)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" />`

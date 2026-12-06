@@ -34,6 +34,9 @@ import { logWarn } from '../../core/logger.js';
 const STAR_SVG = `<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><polygon points="12 2.8 14.9 8.7 21.4 9.6 16.7 14.2 17.8 20.6 12 17.5 6.2 20.6 7.3 14.2 2.6 9.6 9.1 8.7 12 2.8"/></svg>`;
 const STAR_OUTLINE_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><polygon points="12 2.8 14.9 8.7 21.4 9.6 16.7 14.2 17.8 20.6 12 17.5 6.2 20.6 7.3 14.2 2.6 9.6 9.1 8.7 12 2.8"/></svg>`;
 const CLOCK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>`;
+const PLAY_SVG = `<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
+const FILTER_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 5 21 5 14 13 14 19 10 21 10 13 3 5"/></svg>`;
+const SEARCH_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><line x1="16" y1="16" x2="20.5" y2="20.5"/></svg>`;
 
 
 function getLastCatKey(profileId) {
@@ -62,6 +65,9 @@ export async function renderWorkspaceView(container, profile, ctx) {
   let channelsLoadedOnce = false;
 
   let currentChannels = [];
+  let baseCategoryChannels = [];
+  let mobileChannelQuery = '';
+  let selectedMobileChannelId = null;
   let allProfileChannels = [];
   let channelsCacheDirty = true;
 
@@ -96,6 +102,18 @@ export async function renderWorkspaceView(container, profile, ctx) {
       <section class="tv-stage" data-focus-zone="channels">
         <div id="ws-home-panel" class="home-panel"></div>
         <div id="ws-matches-panel" class="matches-panel hidden"></div>
+        <div id="mobile-ch-hero" class="mobile-ch-hero hidden"></div>
+        <div id="mobile-ch-toolbar" class="mobile-ch-toolbar hidden">
+          <div class="mobile-ch-search-box">
+            ${SEARCH_SVG}
+            <input id="mobile-ch-search-input" type="search" placeholder="Canal ou programa" autocomplete="off" />
+            <button id="mobile-ch-search-clear" type="button" class="mobile-ch-clear-btn hidden" aria-label="Limpar">&times;</button>
+          </div>
+          <button id="mobile-ch-filter-btn" type="button" class="mobile-ch-filter-pill">
+            ${FILTER_SVG}
+            <span id="mobile-ch-filter-label">Todos</span>
+          </button>
+        </div>
         <div id="ws-vview-viewport" class="vview-viewport hidden"></div>
         <aside id="tv-channel-detail" class="tv-channel-detail hidden" aria-label="Detalhes do canal"></aside>
         <div id="ws-search-panel" class="tv-search-panel hidden"></div>
@@ -110,6 +128,12 @@ export async function renderWorkspaceView(container, profile, ctx) {
   const catListEl = container.querySelector('#ws-cat-list');
   const homePanelEl = container.querySelector('#ws-home-panel');
   const matchesPanelEl = container.querySelector('#ws-matches-panel');
+  const mobileHeroEl = container.querySelector('#mobile-ch-hero');
+  const mobileToolbarEl = container.querySelector('#mobile-ch-toolbar');
+  const mobileSearchInput = container.querySelector('#mobile-ch-search-input');
+  const mobileSearchClear = container.querySelector('#mobile-ch-search-clear');
+  const mobileFilterBtn = container.querySelector('#mobile-ch-filter-btn');
+  const mobileFilterLabel = container.querySelector('#mobile-ch-filter-label');
   const viewportEl = container.querySelector('#ws-vview-viewport');
   const tvDetailEl = container.querySelector('#tv-channel-detail');
   const searchPanelEl = container.querySelector('#ws-search-panel');
@@ -162,12 +186,161 @@ export async function renderWorkspaceView(container, profile, ctx) {
     return getEpgNowNext(epgMap, channel.tvgKey, shift);
   }
 
+  function isMobileChannelsMode() {
+    return !document.body.classList.contains('tv-layout') && window.innerWidth < 860;
+  }
+
+  function cleanChTitle(name) {
+    return String(name || '')
+      .replace(/^(?:PT|POR|PORTUGAL)\s*[:|\-]\s*/i, '')
+      .replace(/\s+/g, ' ')
+      .trim() || String(name || 'Canal');
+  }
+
+  function paintMobileChannelHero(ch = null) {
+    if (!mobileHeroEl) return;
+    const target =
+      ch ||
+      currentChannels.find((c) => c.id === selectedMobileChannelId) ||
+      currentChannels.find((c) => c.id === playingChannelId) ||
+      currentChannels[0] ||
+      null;
+
+    if (!target) {
+      selectedMobileChannelId = null;
+      mobileHeroEl.innerHTML = `
+        <div class="mch-stage-empty">
+          <img src="assets/vorta-logo.png" alt="VORTA" class="mch-empty-logo" />
+          <span>Seleciona um canal abaixo</span>
+        </div>
+      `;
+      return;
+    }
+
+    selectedMobileChannelId = target.id;
+    const epg = buildEpg(target);
+    const isFav = favoritesSet.has(target.id);
+    const cleanName = cleanChTitle(target.name);
+    const initials = escapeHtml(cleanName.slice(0, 3).toUpperCase());
+    const progNow = epg?.current?.title || 'Emissão em direto';
+    const timeRange = epg?.current?.timeRange || '';
+    const remainingLabel = epg?.current?.remainingLabel || '';
+    const progNext = epg?.next ? `A seguir ${epg.next.time} · ${epg.next.title}` : '';
+
+    mobileHeroEl.innerHTML = `
+      <div class="mch-stage-card" data-mch-play="true">
+        <div class="mch-stage-bg" aria-hidden="true"></div>
+
+        <div class="mch-stage-top">
+          <span class="mch-live-badge"><span class="live-dot"></span>EM DIRETO</span>
+          <button type="button" class="mch-hero-fav${isFav ? ' active' : ''}" data-mch-fav="true" aria-label="Favorito">
+            ${isFav ? STAR_SVG : STAR_OUTLINE_SVG}
+          </button>
+        </div>
+
+        <div class="mch-stage-center">
+          <div class="mch-hero-logo-box">
+            ${
+              target.logo
+                ? `<img src="${escapeHtml(target.logo)}" alt="${escapeHtml(cleanName)}" referrerpolicy="no-referrer"
+                        onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
+                   <span class="mch-logo-fallback" style="display:none">${initials}</span>`
+                : `<span class="mch-logo-fallback">${initials}</span>`
+            }
+          </div>
+          <button type="button" class="mch-play-pill" data-mch-play="true">
+            ${PLAY_SVG}<span>Ver em Direto</span>
+          </button>
+        </div>
+
+        <div class="mch-stage-bottom">
+          <div class="mch-stage-titles">
+            <div class="mch-stage-ch-name">${escapeHtml(cleanName)}${timeRange ? ` <span class="mch-stage-time">· ${escapeHtml(timeRange)}${remainingLabel ? ` · ${escapeHtml(remainingLabel)}` : ''}</span>` : ''}</div>
+            <div class="mch-stage-prog">${escapeHtml(progNow)}</div>
+            ${progNext ? `<div class="mch-stage-next">${escapeHtml(progNext)}</div>` : ''}
+          </div>
+          <div class="mch-stage-progress${epg?.current ? '' : ' hidden'}">
+            <div class="mch-stage-progress-fill" style="width:${epg?.current ? epg.current.progressPct : 0}%"></div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function applyMobileInlineFilter() {
+    const q = mobileChannelQuery.trim().toLowerCase();
+    mobileSearchClear.classList.toggle('hidden', !q);
+    if (!q) {
+      currentChannels = baseCategoryChannels;
+    } else {
+      const filtered = [];
+      for (let i = 0; i < baseCategoryChannels.length; i++) {
+        const ch = baseCategoryChannels[i];
+        if (ch.nameLower && ch.nameLower.includes(q)) {
+          filtered.push(ch);
+          continue;
+        }
+        const epg = buildEpg(ch);
+        if (epg?.current?.title && epg.current.title.toLowerCase().includes(q)) {
+          filtered.push(ch);
+        }
+      }
+      currentChannels = filtered;
+    }
+    setMobileHeroCompact(false);
+    vview.setItems(currentChannels, { resetScroll: true });
+    paintMobileChannelHero();
+  }
+
+  let mobileSearchTimer = null;
+  mobileSearchInput.addEventListener('input', () => {
+    clearTimeout(mobileSearchTimer);
+    mobileSearchTimer = setTimeout(() => {
+      mobileChannelQuery = mobileSearchInput.value || '';
+      applyMobileInlineFilter();
+    }, 140);
+  });
+
+  mobileSearchClear.addEventListener('click', () => {
+    mobileSearchInput.value = '';
+    mobileChannelQuery = '';
+    applyMobileInlineFilter();
+    mobileSearchInput.focus();
+  });
+
+  mobileFilterBtn.addEventListener('click', () => {
+    setSidebarCollapsed(!sidebarCollapsed);
+  });
+
+  mobileHeroEl.addEventListener('click', async (event) => {
+    const target = currentChannels.find((c) => c.id === selectedMobileChannelId) || currentChannels[0];
+    if (!target) return;
+
+    if (event.target.closest('[data-mch-fav="true"]')) {
+      event.stopPropagation();
+      const nextFav = await toggleFavorite(activeProfile.id, target);
+      if (nextFav) favoritesSet.add(target.id);
+      else favoritesSet.delete(target.id);
+      favoriteChannels = await getFavoriteChannels(activeProfile.id);
+      paintMobileChannelHero(target);
+      vview.updateVisible(patchChannelElement);
+      ctx.toast(nextFav ? 'Adicionado aos favoritos' : 'Removido dos favoritos');
+      return;
+    }
+
+    openChannelDirect(target, currentChannels);
+  });
+
+
+
   function patchChannelElement(btn, ch) {
     const isFav = favoritesSet.has(ch.id);
     const isPlaying = ch.id === playingChannelId;
+    const isSelected = isMobileChannelsMode() && ch.id === selectedMobileChannelId;
     const epg = buildEpg(ch);
 
     btn.classList.toggle('is-playing', isPlaying);
+    btn.classList.toggle('is-selected', isSelected);
 
     const liveDot = btn.querySelector('.live-dot');
     if (liveDot) liveDot.classList.toggle('hidden', !isPlaying);
@@ -181,6 +354,22 @@ export async function renderWorkspaceView(container, profile, ctx) {
       }
     }
 
+    const cleanName = cleanChTitle(ch.name);
+    const progEl = btn.querySelector('.ch-prog-title');
+    if (progEl) {
+      progEl.textContent = epg?.current?.title || epg?.next?.title || cleanName;
+    }
+
+    const subEl = btn.querySelector('.ch-sub-meta');
+    if (subEl) {
+      const subText = epg?.current
+        ? `${cleanName} · ${epg.current.timeRange}`
+        : epg?.next
+        ? `${cleanName} · ${epg.next.time}`
+        : 'Emissão em direto';
+      subEl.textContent = subText;
+    }
+
     const epgLine = epg?.current
       ? `${epg.current.timeRange} · ${epg.current.title}`
       : epg?.next
@@ -191,6 +380,17 @@ export async function renderWorkspaceView(container, profile, ctx) {
     if (epgEl) {
       epgEl.textContent = epgLine;
       epgEl.classList.toggle('hidden', !epgLine);
+    }
+
+    const inlineTrack = btn.querySelector('.ch-inline-epg-track');
+    const inlineFill = btn.querySelector('.ch-inline-epg-fill');
+    if (inlineTrack && inlineFill) {
+      if (epg?.current) {
+        inlineTrack.classList.remove('hidden');
+        inlineFill.style.width = `${epg.current.progressPct}%`;
+      } else {
+        inlineTrack.classList.add('hidden');
+      }
     }
 
     const progressWrap = btn.querySelector('.ch-edge-progress');
@@ -244,7 +444,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
           <div class="tv-detail-epg-now">${escapeHtml(epg?.current?.title || 'Emissão em direto')}</div>
           ${
             epg?.current
-              ? `<div class="tv-detail-epg-time">${escapeHtml(epg.current.timeRange)}</div>
+              ? `<div class="tv-detail-epg-time">${escapeHtml(epg.current.timeRange)}${epg.current.remainingLabel ? ` · <span class="tv-detail-epg-rem">${escapeHtml(epg.current.remainingLabel)}</span>` : ''}</div>
                  <div class="epg-track" style="margin-top:10px;"><div class="epg-fill" style="width:${epg.current.progressPct}%"></div></div>`
               : ''
           }
@@ -266,6 +466,24 @@ export async function renderWorkspaceView(container, profile, ctx) {
       </div>
     `;
   }
+
+  let mobileHeroCompact = false;
+  function setMobileHeroCompact(compact) {
+    if (mobileHeroCompact === compact) return;
+    mobileHeroCompact = compact;
+    mobileHeroEl?.classList.toggle('is-compact', compact);
+    workspaceEl?.classList.toggle('hero-is-compact', compact);
+  }
+
+  viewportEl.addEventListener('scroll', () => {
+    if (activeTab !== 'channels' || !isMobileChannelsMode()) return;
+    const st = viewportEl.scrollTop;
+    if (!mobileHeroCompact && st > 44) {
+      setMobileHeroCompact(true);
+    } else if (mobileHeroCompact && st < 12) {
+      setMobileHeroCompact(false);
+    }
+  }, { passive: true });
 
   viewportEl.addEventListener('focusin', (event) => {
     const row = event.target.closest('[data-ch-index]');
@@ -497,9 +715,20 @@ export async function renderWorkspaceView(container, profile, ctx) {
       else favoritesSet.delete(channel.id);
       favoriteChannels = await getFavoriteChannels(activeProfile.id);
       vview.updateVisible(patchChannelElement);
+      if (isMobileChannelsMode() && channel.id === selectedMobileChannelId) {
+        paintMobileChannelHero(channel);
+      }
       ctx.toast(nextFav ? 'Adicionado aos favoritos' : 'Removido dos favoritos');
       return;
     }
+
+    if (isMobileChannelsMode() && selectedMobileChannelId !== channel.id) {
+      selectedMobileChannelId = channel.id;
+      paintMobileChannelHero(channel);
+      vview.updateVisible(patchChannelElement);
+      return;
+    }
+
     openChannelDirect(channel, currentChannels);
   });
 
@@ -507,40 +736,48 @@ export async function renderWorkspaceView(container, profile, ctx) {
     renderListItem: (ch, idx) => {
       const isFav = favoritesSet.has(ch.id);
       const isPlaying = ch.id === playingChannelId;
+      const isSelected = isMobileChannelsMode() && ch.id === selectedMobileChannelId;
       const epg = buildEpg(ch);
-      const initials = (ch.name || '?').slice(0, 2).toUpperCase();
+      const cleanName = cleanChTitle(ch.name);
+      const initials = cleanName.slice(0, 3).toUpperCase();
 
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `ch-list-row${isPlaying ? ' is-playing' : ''}`;
+      btn.className = `ch-list-row${isPlaying ? ' is-playing' : ''}${isSelected ? ' is-selected' : ''}`;
       btn.dataset.focusable = 'true';
       btn.dataset.chIndex = String(idx);
 
-      const epgLine = epg?.current
-        ? `${epg.current.timeRange} · ${epg.current.title}`
+      const primaryTitle = epg?.current?.title || epg?.next?.title || cleanName;
+      const subText = epg?.current
+        ? `${cleanName} · ${epg.current.timeRange}`
         : epg?.next
-        ? `${epg.next.time} · ${epg.next.title}`
-        : '';
+        ? `${cleanName} · ${epg.next.time}`
+        : 'Emissão em direto';
 
       btn.innerHTML = `
-        <div class="ch-logo-disc">
+        <div class="ch-logo-tile">
+          <span class="ch-row-num">${idx + 1}</span>
           ${
             ch.logo
-              ? `<img src="${escapeHtml(ch.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" />`
-              : escapeHtml(initials)
+              ? `<img src="${escapeHtml(ch.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer"
+                      onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
+                 <span class="ch-tile-fallback" style="display:none">${escapeHtml(initials)}</span>`
+              : `<span class="ch-tile-fallback">${escapeHtml(initials)}</span>`
           }
         </div>
         <div class="ch-list-body">
           <div class="ch-title-line">
             <span class="live-dot${isPlaying ? '' : ' hidden'}"></span>
-            <span class="ch-name">${escapeHtml(ch.name)}</span>
+            <span class="ch-prog-title">${escapeHtml(primaryTitle)}</span>
           </div>
-          <div class="ch-epg-text${epgLine ? '' : ' hidden'}">${escapeHtml(epgLine)}</div>
+          <div class="ch-sub-meta">${escapeHtml(subText)}</div>
+          <div class="ch-inline-epg-track${epg?.current ? '' : ' hidden'}">
+            <div class="ch-inline-epg-fill" style="width:${epg?.current ? epg.current.progressPct : 0}%"></div>
+          </div>
         </div>
         <span class="ch-fav-btn ${isFav ? 'active' : ''}" data-fav-btn="true" title="Favorito">
           ${isFav ? STAR_SVG : STAR_OUTLINE_SVG}
         </span>
-        <div class="ch-edge-progress${epg?.current ? '' : ' hidden'}"><div class="ch-edge-progress-fill" style="width:${epg?.current ? epg.current.progressPct : 0}%"></div></div>
       `;
 
       return btn;
@@ -597,7 +834,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
   const epgTickInterval = setInterval(() => {
     const hasLiveGames = matchedGames.some((g) => g.isNow || g.artwork?.liveScore?.state === 'in');
     if (epgMap && epgMap.size > 0) {
-      if (activeTab === 'channels') vview.updateVisible(patchChannelElement);
+      if (activeTab === 'channels') { vview.updateVisible(patchChannelElement); if (isMobileChannelsMode()) paintMobileChannelHero(); }
       else if (activeTab === 'home') paintHome();
     }
     if (hasLiveGames || activeTab === 'games' || activeTab === 'home') {
@@ -709,7 +946,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
       activeProfile = res.profile;
       epgMap = await loadProfileEpgMap(activeProfile.id);
       ctx.setEpgActive(epgMap.size > 0);
-      if (activeTab === 'channels') vview.updateVisible(patchChannelElement);
+      if (activeTab === 'channels') { vview.updateVisible(patchChannelElement); if (isMobileChannelsMode()) paintMobileChannelHero(); }
       await recomputeMatches();
       if (!silent) {
         ctx.toast(`Guia EPG atualizado (${res.count.toLocaleString('pt-PT')} programas)`);
@@ -753,7 +990,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
     ctx.openProfileSettings(activeProfile, {
       onSave: async (updated) => {
         activeProfile = await patchProfile(activeProfile.id, { epgUrl: updated.epgUrl, preferences: updated.preferences }, activeProfile);
-        if (activeTab === 'channels') vview.updateVisible(patchChannelElement);
+        if (activeTab === 'channels') { vview.updateVisible(patchChannelElement); if (isMobileChannelsMode()) paintMobileChannelHero(); }
         else if (activeTab === 'home') paintHome();
         await recomputeMatches();
         ctx.toast('Definições guardadas');
@@ -766,11 +1003,25 @@ export async function renderWorkspaceView(container, profile, ctx) {
   }
 
   function setChannels(channels, heading) {
-    currentChannels = channels || [];
+    baseCategoryChannels = channels || [];
+    currentChannels = baseCategoryChannels;
+    mobileChannelQuery = '';
+    if (mobileSearchInput) mobileSearchInput.value = '';
+    if (mobileSearchClear) mobileSearchClear.classList.add('hidden');
+    if (mobileFilterLabel) {
+      mobileFilterLabel.textContent = heading || 'Todos';
+    }
     if (activeTab === 'channels') {
       ctx.setHeaderContext(heading);
     }
+    if (currentChannels.length > 0 && !currentChannels.some((c) => c.id === selectedMobileChannelId)) {
+      selectedMobileChannelId = currentChannels[0].id;
+    }
     vview.setItems(currentChannels, { resetScroll: true });
+    if (activeTab === 'channels') {
+      paintTvChannelDetail(currentChannels[0] || null);
+      if (isMobileChannelsMode()) paintMobileChannelHero();
+    }
   }
 
   function highlightCat(key) {
@@ -870,6 +1121,8 @@ export async function renderWorkspaceView(container, profile, ctx) {
 
     homePanelEl.classList.toggle('hidden', tab !== 'home');
     matchesPanelEl.classList.toggle('hidden', tab !== 'games');
+    mobileHeroEl.classList.toggle('hidden', !(isChannels && !isTvLayout));
+    mobileToolbarEl.classList.toggle('hidden', !(isChannels && !isTvLayout));
     viewportEl.classList.toggle('hidden', !isChannels);
     tvDetailEl.classList.toggle('hidden', !(isChannels && isTvLayout));
     searchPanelEl.classList.toggle('hidden', tab !== 'search');
@@ -901,6 +1154,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
       ctx.setHeaderContext(activeCategoryObj?.name || (activeCategoryKey === '__favs__' ? 'Favoritos' : activeCategoryKey === '__recent__' ? 'Recentes' : 'Canais'));
       await ensureChannelsTabInitialized();
       if (isTvLayout) paintTvChannelDetail(focusedChannelForDetail || currentChannels[0] || null);
+      else paintMobileChannelHero();
     }
   }
 
@@ -1037,7 +1291,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
       epgMap = loadedEpg;
       epgLoadedFromDb = true;
       ctx.setEpgActive(epgMap.size > 0);
-      if (activeTab === 'channels') vview.updateVisible(patchChannelElement);
+      if (activeTab === 'channels') { vview.updateVisible(patchChannelElement); if (isMobileChannelsMode()) paintMobileChannelHero(); }
       else if (activeTab === 'home') paintHome();
       if (latestEspnEvents.length > 0) {
         rebuildMatchesSync();

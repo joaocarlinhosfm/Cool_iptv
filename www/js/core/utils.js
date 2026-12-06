@@ -2,7 +2,7 @@
  * Utilitários partilhados VORTA (v2.7.1)
  */
 
-export const APP_VERSION = '2.7.1';
+export const APP_VERSION = '2.9.0';
 
 export function escapeHtml(str) {
   return String(str ?? '')

@@ -179,6 +179,7 @@
 
         <!-- Topo limpo e arejado -->
         <LinearLayout
+            android:id="@+id/exo_osd_top"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="@drawable/vorta_osd_top"
@@ -311,6 +312,46 @@
                 android:paddingRight="16dp"
                 android:paddingBottom="12dp">
 
+                <!-- Cabeçalho compacto exclusivo do modo Zapping Minimalista (3s) -->
+                <LinearLayout
+                    android:id="@+id/exo_zap_header"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="6dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:visibility="gone">
+
+                    <View
+                        android:layout_width="7dp"
+                        android:layout_height="7dp"
+                        android:layout_marginRight="8dp"
+                        android:background="@drawable/vorta_live_pill" />
+
+                    <TextView
+                        android:id="@+id/txt_exo_zap_num"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginRight="8dp"
+                        android:fontFamily="monospace"
+                        android:text="1"
+                        android:textColor="#FF38BDF8"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/txt_exo_zap_title"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="Canal"
+                        android:textColor="#FFF8FAFC"
+                        android:textSize="15.5sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
                 <!-- EPG discreto com barra luminosa -->
                 <LinearLayout
                     android:id="@+id/exo_epg_box"
@@ -364,6 +405,7 @@
 
                 <!-- Controlos vetoriais minimalistas -->
                 <LinearLayout
+                    android:id="@+id/exo_osd_controls_row"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:gravity="center_vertical"

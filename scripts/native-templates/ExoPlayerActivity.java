@@ -102,6 +102,12 @@ public class ExoPlayerActivity extends AppCompatActivity {
     private Button btnErrVlc;
 
     private LinearLayout osd;
+    private LinearLayout osdTop;
+    private LinearLayout osdControlsRow;
+    private LinearLayout zapHeader;
+    private TextView txtZapNum;
+    private TextView txtZapTitle;
+    private boolean isMinimalZapBanner = false;
     private ImageButton btnClose;
     private TextView txtTitle;
     private View txtLivePill;
@@ -287,6 +293,11 @@ public class ExoPlayerActivity extends AppCompatActivity {
         btnErrVlc = findViewById(R.id.btn_exo_err_vlc);
 
         osd = findViewById(R.id.exo_osd);
+        osdTop = findViewById(R.id.exo_osd_top);
+        osdControlsRow = findViewById(R.id.exo_osd_controls_row);
+        zapHeader = findViewById(R.id.exo_zap_header);
+        txtZapNum = findViewById(R.id.txt_exo_zap_num);
+        txtZapTitle = findViewById(R.id.txt_exo_zap_title);
         btnClose = findViewById(R.id.btn_exo_close);
         txtTitle = findViewById(R.id.txt_exo_title);
         txtLivePill = findViewById(R.id.txt_exo_live_pill);
@@ -431,7 +442,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
             closeDrawer();
             return;
         }
-        if (osd.getVisibility() == View.VISIBLE) {
+        if (osd.getVisibility() == View.VISIBLE && !isMinimalZapBanner) {
             hideOsdAnimated();
             handler.removeCallbacks(osdHideRunnable);
         } else {
@@ -894,6 +905,10 @@ public class ExoPlayerActivity extends AppCompatActivity {
     }
 
     private void playAtIndex(int index) {
+        playAtIndex(index, false);
+    }
+
+    private void playAtIndex(int index, boolean minimalZap) {
         if (playlist.length() == 0 || player == null) return;
 
         int bounded = ((index % playlist.length()) + playlist.length()) % playlist.length();
@@ -930,8 +945,12 @@ public class ExoPlayerActivity extends AppCompatActivity {
         player.clearMediaItems();
 
         if (!isInPipModeSafe()) {
-            showLoading("A sintonizar canal...");
-            showOsd(true);
+            if (minimalZap) {
+                showZapBanner();
+            } else {
+                showLoading("A sintonizar canal...");
+                showOsd(true);
+            }
         }
 
         pendingZapRunnable = () -> {
@@ -997,7 +1016,8 @@ public class ExoPlayerActivity extends AppCompatActivity {
 
     private void zap(int delta) {
         if (playlist.length() <= 1) return;
-        playAtIndex(currentIndex + delta);
+        boolean minimal = osd.getVisibility() != View.VISIBLE || isMinimalZapBanner;
+        playAtIndex(currentIndex + delta, minimal);
     }
 
     private void handlePlaybackError(PlaybackException error) {
@@ -1468,8 +1488,32 @@ public class ExoPlayerActivity extends AppCompatActivity {
         statusBox.setVisibility(View.GONE);
     }
 
+    private void showZapBanner() {
+        if (isInPipModeSafe()) return;
+        isMinimalZapBanner = true;
+        JSONObject item = getCurrentItem();
+        if (txtZapNum != null) txtZapNum.setText(String.valueOf(currentIndex + 1));
+        if (txtZapTitle != null) txtZapTitle.setText(item != null ? item.optString("name", "Canal") : "Canal");
+        if (osdTop != null) osdTop.setVisibility(View.GONE);
+        if (osdControlsRow != null) osdControlsRow.setVisibility(View.GONE);
+        if (zapHeader != null) zapHeader.setVisibility(View.VISIBLE);
+        updateEpgUi(item);
+        osd.animate().cancel();
+        if (osd.getVisibility() != View.VISIBLE) {
+            osd.setAlpha(0f);
+            osd.setVisibility(View.VISIBLE);
+        }
+        osd.animate().alpha(1f).setDuration(150L).start();
+        handler.removeCallbacks(osdHideRunnable);
+        handler.postDelayed(osdHideRunnable, 3000L);
+    }
+
     private void showOsd(boolean autoHide) {
         if (isInPipModeSafe()) return;
+        isMinimalZapBanner = false;
+        if (osdTop != null) osdTop.setVisibility(View.VISIBLE);
+        if (osdControlsRow != null) osdControlsRow.setVisibility(View.VISIBLE);
+        if (zapHeader != null) zapHeader.setVisibility(View.GONE);
         updateEpgUi(getCurrentItem());
         osd.animate().cancel();
         if (osd.getVisibility() != View.VISIBLE) {
@@ -1489,6 +1533,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
         osd.animate().alpha(0f).setDuration(170L).withEndAction(() -> {
             osd.setVisibility(View.GONE);
             osd.setAlpha(1f);
+            isMinimalZapBanner = false;
         }).start();
     }
 
@@ -1523,7 +1568,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
                     }
                 }
 
-                boolean osdHidden = osd.getVisibility() != View.VISIBLE;
+                boolean osdHidden = osd.getVisibility() != View.VISIBLE || isMinimalZapBanner;
 
                 if (code == KeyEvent.KEYCODE_CHANNEL_UP || code == KeyEvent.KEYCODE_PAGE_UP
                     || (osdHidden && code == KeyEvent.KEYCODE_DPAD_UP)) {

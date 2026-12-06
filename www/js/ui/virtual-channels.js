@@ -46,7 +46,7 @@ export class VirtualChannelView {
     const isTv3Col = document.body.classList.contains('tv-layout');
     const nextMode = isTv3Col ? 'list' : vw >= 860 ? 'grid' : 'list';
     let nextCols = 1;
-    let nextRowHeight = 74;
+    let nextRowHeight = (!isTv3Col && nextMode === 'list') ? 86 : 74;
 
     if (nextMode === 'grid') {
       if (cw >= 1260) nextCols = 5;
