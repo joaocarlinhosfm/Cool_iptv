@@ -3982,3 +3982,593 @@ body.tv-layout .profile-account-card,
 body.tv-layout .profile-save-bar {
   grid-column: 1 / -1;
 }
+
+
+/* ============================================================================
+   VORTA v2.6 — OPÇÃO A1 (EDITORIAL CINEMATOGRÁFICO + FLOATING LIQUID DOCK)
+   ============================================================================ */
+
+/* Hero A1: fusão total em #04060A sem bordas nem cortes */
+.a1-hero-slide {
+  min-height: 52vh !important;
+  max-height: 490px !important;
+  padding: 78px 18px 26px !important;
+  justify-content: flex-end !important;
+}
+
+.a1-hero-vignette {
+  background:
+    linear-gradient(
+      to top,
+      #04060a 0%,
+      rgba(4, 6, 10, 0.86) 24%,
+      rgba(4, 6, 10, 0.32) 56%,
+      rgba(4, 6, 10, 0.58) 100%
+    ) !important;
+}
+
+.a1-hero-inner {
+  align-items: flex-start !important;
+  text-align: left !important;
+  gap: 8px !important;
+  max-width: 1200px;
+}
+
+.a1-hero-top-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.a1-crests-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.a1-mini-crest {
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.a1-mini-crest img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.65));
+}
+
+.a1-hero-title {
+  font-size: 1.65rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.12;
+  color: #ffffff;
+  text-shadow: 0 3px 16px rgba(0, 0, 0, 0.7);
+  margin: 2px 0 0;
+}
+
+.a1-hero-sub {
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: rgba(203, 213, 225, 0.85);
+}
+
+.a1-hero-sources {
+  margin-top: 2px;
+}
+
+.a1-hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.a1-white-cta {
+  height: 44px;
+  padding: 0 22px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #04060a;
+  font-size: 0.92rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+  transition: transform 0.14s ease, opacity 0.14s ease;
+}
+
+.a1-white-cta:active {
+  transform: scale(0.96);
+}
+
+.a1-white-cta svg {
+  width: 15px;
+  height: 15px;
+}
+
+.a1-fav-circle {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.11);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #e2e8f0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transition: transform 0.14s ease, background 0.14s ease;
+}
+
+.a1-fav-circle.active {
+  color: #facc15;
+  border-color: rgba(250, 204, 21, 0.45);
+  background: rgba(250, 204, 21, 0.14);
+}
+
+.a1-fav-circle:active {
+  transform: scale(0.94);
+}
+
+.a1-fav-circle svg {
+  width: 19px;
+  height: 19px;
+}
+
+/* Pontos indicadores discretos sem margem negativa forçada */
+.a1-hero-dots {
+  margin-top: 0 !important;
+  margin-bottom: 10px !important;
+  justify-content: center !important;
+}
+
+/* Área das faixas em preto puro #04060A (zero borda/folha rígida) */
+.a1-rails-body {
+  margin-top: 0 !important;
+  padding: 6px 16px 104px !important;
+  border-radius: 0 !important;
+  border-top: none !important;
+  background: #04060a !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
+  gap: 22px !important;
+}
+
+/* Cartões 16:9 A1 ("Continuar a Ver") */
+.a1-ch-card {
+  position: relative;
+  flex: 0 0 218px !important;
+  width: 218px !important;
+  padding: 14px 14px 16px !important;
+  border-radius: 18px !important;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.08) 0%, rgba(14, 20, 32, 0.82) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px !important;
+  overflow: hidden;
+  transition: transform 0.14s ease;
+}
+
+.a1-ch-card:active {
+  transform: scale(0.97);
+}
+
+.a1-ch-visual {
+  height: 62px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+}
+
+.a1-ch-visual img {
+  max-width: 82%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.a1-ch-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+}
+
+.a1-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #f8fafc;
+}
+
+.a1-live-pill .live-dot {
+  width: 5px;
+  height: 5px;
+}
+
+.a1-ch-program {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+/* Faixa compacta "Jogos Hoje" em pílulas */
+.a1-today-track {
+  gap: 10px !important;
+}
+
+.a1-today-pill {
+  flex: 0 0 auto;
+  height: 50px;
+  padding: 0 14px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  transition: transform 0.14s ease, background 0.14s ease;
+}
+
+.a1-today-pill:active {
+  transform: scale(0.96);
+}
+
+.a1-today-pill.is-live {
+  border-color: rgba(16, 185, 129, 0.45);
+  background: rgba(16, 185, 129, 0.1);
+}
+
+.a1-pill-crest {
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.a1-pill-crest img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.a1-pill-time {
+  font-size: 0.86rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #e2e8f0;
+}
+
+.a1-pill-time.is-live {
+  color: #6ee7b7;
+}
+
+/* Edge fade suave nas faixas horizontais */
+.a1-edge-fade {
+  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 90%, transparent 100%);
+  mask-image: linear-gradient(to right, #000 0%, #000 90%, transparent 100%);
+}
+
+/* Barra inferior flutuante em cápsula Liquid Glass (Telemóvel < 860px) */
+@media (max-width: 859px) {
+  .mobile-bottom-dock {
+    left: 14px !important;
+    right: 14px !important;
+    bottom: calc(10px + env(safe-area-inset-bottom)) !important;
+    min-height: 62px !important;
+    padding: 6px 10px !important;
+    border-radius: 999px !important;
+    border: 1px solid rgba(255, 255, 255, 0.16) !important;
+    background: rgba(14, 20, 32, 0.78) !important;
+    backdrop-filter: blur(26px) saturate(160%) !important;
+    -webkit-backdrop-filter: blur(26px) saturate(160%) !important;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.2),
+      0 14px 36px rgba(0, 0, 0, 0.65) !important;
+  }
+}
+
+
+/* ============================================================================
+   VORTA v2.6.1 — ANDROID TV POLIMENTO FINAL (ALINHAMENTO TOTAL COM MOCKUP)
+   ============================================================================ */
+
+/* 1. Barra Lateral: largura fixa 96px, ícone em cima + rótulo sempre visível em baixo */
+body.tv-layout .tv-nav-rail:not(.hidden) {
+  width: 96px !important;
+  padding: 26px 10px 24px !important;
+  align-items: center;
+}
+
+body.tv-layout .tv-nav-rail:focus-within,
+body.tv-layout .tv-nav-rail:hover {
+  width: 96px !important;
+}
+
+body.tv-layout:not(.in-profiles-view) .app-shell {
+  padding: 0 0 0 96px !important;
+}
+
+body.tv-layout .rail-brand {
+  justify-content: center;
+  padding: 4px 0 26px !important;
+}
+
+body.tv-layout .rail-logo {
+  width: 40px !important;
+  height: 40px !important;
+}
+
+body.tv-layout .rail-nav-group {
+  width: 100%;
+  gap: 10px !important;
+}
+
+body.tv-layout .rail-footer {
+  width: 100%;
+}
+
+body.tv-layout .rail-item {
+  flex-direction: column !important;
+  justify-content: center !important;
+  height: 66px !important;
+  padding: 8px 4px !important;
+  gap: 6px !important;
+  border-radius: 16px !important;
+}
+
+body.tv-layout .rail-label {
+  opacity: 1 !important;
+  font-size: 0.74rem !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.01em;
+}
+
+body.tv-layout .rail-icon-filled {
+  display: none;
+}
+
+body.tv-layout .rail-item.active .rail-icon-outline {
+  display: none;
+}
+
+body.tv-layout .rail-item.active .rail-icon-filled {
+  display: block;
+  color: var(--accent-cyan);
+  filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.75));
+}
+
+body.tv-layout .rail-item.active {
+  background: radial-gradient(circle at center, rgba(56, 189, 248, 0.16) 0%, transparent 78%) !important;
+}
+
+body.tv-layout .rail-item.active::before {
+  top: 12px !important;
+  bottom: 12px !important;
+  width: 4px !important;
+}
+
+/* 2. Hero TV 16:9: respiro superior (overscan), emblemas livres, marca VORTA e estádio nítido */
+body.tv-layout .tv-hero-slide {
+  min-height: 55vh !important;
+  max-height: 530px !important;
+  padding: 52px 54px 36px !important;
+  justify-content: center !important;
+}
+
+body.tv-layout .tv-hero-stadium {
+  opacity: 0.72 !important;
+  object-position: right center !important;
+  filter: saturate(1.08) contrast(1.06) !important;
+}
+
+body.tv-layout .tv-hero-vignette {
+  background:
+    linear-gradient(90deg, #04060a 0%, rgba(4, 6, 10, 0.86) 34%, rgba(4, 6, 10, 0.22) 66%, rgba(4, 6, 10, 0.10) 100%),
+    linear-gradient(to top, #04060a 0%, rgba(4, 6, 10, 0.42) 24%, transparent 56%) !important;
+}
+
+body.tv-layout .tv-hero-watermark {
+  position: absolute;
+  right: 54px;
+  bottom: 36px;
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: 0.24em;
+  color: rgba(248, 250, 252, 0.72);
+  text-shadow: 0 4px 20px rgba(0, 0, 0, 0.7);
+  pointer-events: none;
+}
+
+body.tv-layout .tv-hero-inner {
+  margin: 0 !important;
+  max-width: 560px !important;
+  align-items: flex-start !important;
+  gap: 16px !important;
+}
+
+body.tv-layout .tv-hero-top-pills {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+body.tv-layout .tv-hero-league-pill {
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.10);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #e2e8f0;
+}
+
+body.tv-layout .tv-hero-matchup {
+  display: inline-flex;
+  align-items: center;
+  gap: 28px;
+  padding: 6px 0;
+}
+
+body.tv-layout .tv-hero-team {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+body.tv-layout .tv-hero-crest-free {
+  width: 86px;
+  height: 86px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+body.tv-layout .tv-hero-crest-free img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.65));
+}
+
+body.tv-layout .tv-hero-team-name {
+  font-size: 0.96rem;
+  font-weight: 600;
+  color: rgba(241, 245, 249, 0.92);
+}
+
+body.tv-layout .tv-hero-score-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+body.tv-layout .tv-hero-score-val {
+  font-size: 2.85rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 4px 20px rgba(0, 0, 0, 0.7);
+}
+
+body.tv-layout .tv-hero-score-sub {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: rgba(203, 213, 225, 0.85);
+}
+
+body.tv-layout .tv-hero-channel-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 14px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: #f1f5f9;
+}
+
+body.tv-layout .tv-hero-cta {
+  height: 48px !important;
+  padding: 0 28px !important;
+  font-size: 1rem !important;
+  border-radius: 999px !important;
+  box-shadow: 0 10px 28px rgba(37, 99, 235, 0.48) !important;
+}
+
+body.tv-layout .a1-hero-dots {
+  justify-content: flex-start !important;
+  padding: 0 54px !important;
+  margin-top: -12px !important;
+  margin-bottom: 12px !important;
+}
+
+/* 3. Canais em Destaque na TV: exatamente 4 cartões 16:9 lado a lado + halo de contraste + foco sem recorte */
+body.tv-layout .a1-rails-body {
+  padding: 6px 54px 48px !important;
+  gap: 24px !important;
+}
+
+body.tv-layout .a1-edge-fade {
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
+}
+
+body.tv-layout .home-rail-track {
+  padding: 18px 14px 24px !important;
+  margin: -10px -14px 0 !important;
+  gap: 18px !important;
+}
+
+body.tv-layout .a1-ch-card {
+  flex: 0 0 calc((100% - 54px) / 4) !important;
+  width: calc((100% - 54px) / 4) !important;
+  min-width: 210px;
+  height: 156px !important;
+  padding: 16px 16px 18px !important;
+  border-radius: 18px !important;
+  background: linear-gradient(150deg, rgba(22, 32, 52, 0.86) 0%, rgba(10, 15, 26, 0.94) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.11) !important;
+}
+
+body.tv-layout .a1-ch-visual {
+  height: 68px !important;
+  border-radius: 12px;
+  background: radial-gradient(circle at center, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0.03) 56%, transparent 78%);
+}
+
+body.tv-layout .a1-ch-visual img {
+  max-width: 78%;
+  max-height: 82%;
+  filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.16));
+}
+
+body.tv-layout .a1-ch-program {
+  font-size: 0.92rem !important;
+}
+
+/* 4. Jogos Hoje na TV: pílulas 10-foot maiores para leitura confortável */
+body.tv-layout .a1-today-pill {
+  height: 62px !important;
+  padding: 0 20px !important;
+  border-radius: 18px !important;
+  gap: 14px !important;
+  background: rgba(16, 24, 40, 0.78) !important;
+}
+
+body.tv-layout .a1-pill-crest {
+  width: 30px !important;
+  height: 30px !important;
+}
+
+body.tv-layout .a1-pill-time {
+  font-size: 1rem !important;
+}

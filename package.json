@@ -1,6 +1,6 @@
 {
   "name": "vorta-tv",
-  "version": "2.5.0",
+  "version": "2.6.1",
   "private": true,
   "description": "VORTA - TV em Direto (v2.5: Interface Android TV 10-Foot UI com Rail Lateral, Hero 16:9, Canais 3 Colunas, Pesquisa TV e OTA)",
   "scripts": {

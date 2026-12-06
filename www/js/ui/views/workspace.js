@@ -311,11 +311,18 @@ export async function renderWorkspaceView(container, profile, ctx) {
       allChannels: allProfileChannels,
       recentChannels,
       favoriteChannels,
-      categories: allCategories,
+      favoritesSet,
       epgMap,
       profile: activeProfile,
       playingChannelId,
       onWatchChannel: (ch, list) => openChannelDirect(ch, list),
+      onToggleFavorite: async (ch) => {
+        if (!ch) return;
+        const isFav = await toggleFavorite(activeProfile.id, ch);
+        await refreshUserLists();
+        paintHome();
+        ctx.toast(isFav ? `${ch.name} adicionado aos favoritos` : `${ch.name} removido dos favoritos`);
+      },
       onOpenTab: (tab) => selectTab(tab),
       onOpenCategory: async (cat) => {
         await selectTab('channels');
