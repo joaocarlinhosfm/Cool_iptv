@@ -49,7 +49,7 @@ export function renderProfileTab(containerEl, {
       <section class="profile-hub-card profile-account-card">
         <div class="profile-account-head">
           <div class="profile-avatar-badge">
-            <img src="assets/vorta-logo.svg" alt="VORTA" />
+            <img src="assets/vorta-logo.png" alt="VORTA" />
           </div>
           <div class="profile-account-meta">
             <h2 class="profile-account-name">${escapeHtml(profile?.name || 'Perfil')}</h2>
@@ -132,7 +132,7 @@ export function renderProfileTab(containerEl, {
         </button>
       </div>
 
-      <p class="profile-version-foot">VORTA v2.0 · Media3 + FFmpeg</p>
+      <p class="profile-version-foot">VORTA v2.3.1 · Media3 + FFmpeg</p>
     </div>
   `;
 

@@ -1,10 +1,11 @@
 /**
- * Cliente HTTP unificado VORTA:
- * - httpGetJson / httpGetText: usa CapacitorHttp no APK (ignora CORS e permite http:// sem SSL para IPTV).
- * - httpGetPublicJson: usa fetch() nativo da WebView primeiro (evita bloqueios Cloudflare/CDN de User-Agent
- *   e problemas de gzip em APIs HTTPS públicas como ESPN e TheSportsDB), com fallback para CapacitorHttp.
+ * Cliente HTTP unificado VORTA (v2.3.1):
+ * - httpGetJson / httpGetText: usa CapacitorHttp no APK com User-Agent VLC padrão
+ *   e fallback automático para Chrome Android em caso de HTTP 401/403 (evita bloqueios de servidores IPTV).
+ * - httpGetPublicJson: usa fetch() nativo da WebView primeiro para APIs HTTPS públicas (ESPN / TheSportsDB).
  */
 
+const VLC_UA = 'VLC/3.0.20 LibVLC/3.0.20';
 const BROWSER_UA =
   'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36';
 
@@ -77,7 +78,9 @@ async function capHttpGetJsonDirect(capHttp, fullUrl, timeoutMs, userAgent) {
   });
 
   if (res.status < 200 || res.status >= 300) {
-    throw new Error(`Servidor respondeu com HTTP ${res.status}`);
+    const err = new Error(`Servidor respondeu com HTTP ${res.status}`);
+    err.httpStatus = res.status;
+    throw err;
   }
 
   if (typeof res.data === 'string') {
@@ -90,12 +93,40 @@ async function capHttpGetJsonDirect(capHttp, fullUrl, timeoutMs, userAgent) {
   return res.data;
 }
 
+async function capHttpGetTextDirect(capHttp, url, timeoutMs, userAgent) {
+  const res = await capHttp.get({
+    url,
+    responseType: 'text',
+    connectTimeout: 20000,
+    readTimeout: timeoutMs,
+    headers: {
+      Accept: 'text/plain, application/xml, text/xml, application/x-mpegURL, */*',
+      'User-Agent': userAgent
+    }
+  });
+
+  if (res.status < 200 || res.status >= 300) {
+    const err = new Error(`Falha ao descarregar dados (HTTP ${res.status})`);
+    err.httpStatus = res.status;
+    throw err;
+  }
+
+  return typeof res.data === 'string' ? res.data : JSON.stringify(res.data);
+}
+
 export async function httpGetJson(url, { params = null, timeoutMs = 25000 } = {}) {
   const capHttp = getCapacitorHttp();
   const fullUrl = appendParams(url, params);
 
   if (capHttp) {
-    return capHttpGetJsonDirect(capHttp, fullUrl, timeoutMs, 'VORTA/1.0');
+    try {
+      return await capHttpGetJsonDirect(capHttp, fullUrl, timeoutMs, VLC_UA);
+    } catch (err) {
+      if (err?.httpStatus === 401 || err?.httpStatus === 403) {
+        return capHttpGetJsonDirect(capHttp, fullUrl, timeoutMs, BROWSER_UA);
+      }
+      throw err;
+    }
   }
   return fetchJsonDirect(fullUrl, timeoutMs);
 }
@@ -115,22 +146,14 @@ export async function httpGetText(url, { timeoutMs = 65000 } = {}) {
   const capHttp = getCapacitorHttp();
 
   if (capHttp) {
-    const res = await capHttp.get({
-      url,
-      responseType: 'text',
-      connectTimeout: 20000,
-      readTimeout: timeoutMs,
-      headers: {
-        Accept: 'text/plain, application/xml, text/xml, application/x-mpegURL, */*',
-        'User-Agent': 'VORTA/1.0'
+    try {
+      return await capHttpGetTextDirect(capHttp, url, timeoutMs, VLC_UA);
+    } catch (err) {
+      if (err?.httpStatus === 401 || err?.httpStatus === 403) {
+        return capHttpGetTextDirect(capHttp, url, timeoutMs, BROWSER_UA);
       }
-    });
-
-    if (res.status < 200 || res.status >= 300) {
-      throw new Error(`Falha ao descarregar dados (HTTP ${res.status})`);
+      throw err;
     }
-
-    return typeof res.data === 'string' ? res.data : JSON.stringify(res.data);
   }
 
   const controller = new AbortController();

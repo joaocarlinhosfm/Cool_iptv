@@ -251,7 +251,7 @@ export async function renderProfilesView(container, ctx) {
         <section class="onboarding-wrap">
           <div class="onboarding-card">
             <div class="onboarding-brand">
-              <img src="assets/vorta-logo.svg" alt="VORTA" />
+              <img src="assets/vorta-logo.png" alt="VORTA" />
               <h1>VORTA</h1>
               <p>Adiciona a tua conta Xtream Codes ou lista M3U para começar.</p>
             </div>

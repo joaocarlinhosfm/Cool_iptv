@@ -460,7 +460,7 @@ export function renderHomeView(containerEl, {
           <div class="fb-hero-backdrop" aria-hidden="true"></div>
           <div class="fb-hero-inner">
             <div class="hero-welcome-body">
-              <img src="assets/vorta-logo.svg" alt="VORTA" class="hero-welcome-emblem" />
+              <img src="assets/vorta-logo.png" alt="VORTA" class="hero-welcome-emblem" />
               <div>
                 <h2 class="hero-ch-title">VORTA · TV em Direto</h2>
                 <p class="hero-ch-epg">Os teus canais de televisão e jogos de futebol num só lugar.</p>

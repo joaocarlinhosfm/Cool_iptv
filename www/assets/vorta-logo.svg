@@ -1,19 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
   <defs>
-    <linearGradient id="vLeft" x1="12" y1="18" x2="58" y2="108" gradientUnits="userSpaceOnUse">
+    <linearGradient id="vLeftBlade" x1="16" y1="22" x2="62" y2="104" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#2563EB"/>
+      <stop offset="55%" stop-color="#0EA5E9"/>
       <stop offset="100%" stop-color="#38BDF8"/>
     </linearGradient>
-    <linearGradient id="vRight" x1="104" y1="18" x2="56" y2="108" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#F8FAFC"/>
-      <stop offset="100%" stop-color="#93C5FD"/>
+    <linearGradient id="vRightBlade" x1="104" y1="22" x2="54" y2="104" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="65%" stop-color="#CBD5E1"/>
+      <stop offset="100%" stop-color="#64748B" stop-opacity="0.72"/>
+    </linearGradient>
+    <linearGradient id="vInnerCut" x1="46" y1="30" x2="78" y2="62" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#94A3B8" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#F8FAFC" stop-opacity="0.9"/>
     </linearGradient>
   </defs>
-  <path d="M40 31A26 26 0 0 1 74 31" stroke="#38BDF8" stroke-width="4" stroke-linecap="round" opacity="0.85"/>
-  <path d="M33 22A36 36 0 0 1 81 22" stroke="#2563EB" stroke-width="4" stroke-linecap="round" opacity="0.75"/>
-  <path d="M87 43A26 26 0 0 1 87 79" stroke="#38BDF8" stroke-width="4" stroke-linecap="round" opacity="0.85"/>
-  <path d="M96 36A36 36 0 0 1 96 86" stroke="#2563EB" stroke-width="4" stroke-linecap="round" opacity="0.7"/>
-  <polygon points="10,18 29,18 57,84 57,108" fill="url(#vLeft)"/>
-  <polygon points="104,18 85,18 57,84 57,108" fill="url(#vRight)"/>
-  <polygon points="31,30 40,30 57,70 74,30 83,30 57,86" fill="#0EA5E9" opacity="0.9"/>
+  <path d="M52 34 L76 48 C81 51 82 58 78 63 L66 74 L63 60 C62 56 59 53 55 51 L52 49 Z" fill="url(#vInnerCut)"/>
+  <path d="M102 24 H86 C79 24 74 28 71 34 L46 88 C43 95 47 103 55 103 C60 103 65 100 67 95 L102 24 Z" fill="url(#vRightBlade)"/>
+  <path d="M18 24 H34 C41 24 46 28 49 34 L69 82 C73 91 67 103 57 103 C51 103 46 99 44 93 L18 24 Z" fill="url(#vLeftBlade)"/>
 </svg>
