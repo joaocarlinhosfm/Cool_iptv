@@ -5,6 +5,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
@@ -37,6 +40,27 @@ jobs:
       - name: Instalar dependências
         run: npm install
 
+      - name: Configurar metadados OTA (repositório e versão)
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            const versionCode = 100 + parseInt(process.env.GITHUB_RUN_NUMBER || "1", 10);
+            const cfg = {
+              repo: process.env.GITHUB_REPOSITORY || "",
+              versionName: pkg.version || "2.4.0",
+              versionCode
+            };
+            fs.writeFileSync(
+              "www/js/core/ota-config.js",
+              "// Gerado automaticamente no build\nexport const OTA_CONFIG = " + JSON.stringify(cfg, null, 2) + ";\n"
+            );
+            console.log("OTA_CONFIG:", cfg);
+          '
+
       - name: Gerar e configurar projeto Android (VORTA + Media3 FFmpeg)
         env:
           VORTA_KEYSTORE_BASE64: ${{ secrets.VORTA_KEYSTORE_BASE64 }}
@@ -63,6 +87,35 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
+
+      - name: Publicar Release OTA (latest)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk vorta-latest.apk
+          COMMIT_MSG=$(git log -1 --pretty=%s)
+          node -e '
+            const fs = require("fs");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            const versionCode = 100 + parseInt(process.env.GITHUB_RUN_NUMBER || "1", 10);
+            const repo = process.env.GITHUB_REPOSITORY;
+            const meta = {
+              versionCode,
+              versionName: pkg.version || "2.4.0",
+              apkUrl: `https://github.com/${repo}/releases/download/latest/vorta-latest.apk`,
+              notes: process.argv[1] || "Nova versão disponível."
+            };
+            fs.writeFileSync("version.json", JSON.stringify(meta, null, 2));
+          ' "$COMMIT_MSG"
+
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest vorta-latest.apk version.json --clobber
+            gh release edit latest --title "VORTA (Build #${GITHUB_RUN_NUMBER})" --notes "$COMMIT_MSG"
+          else
+            gh release create latest vorta-latest.apk version.json --title "VORTA (Build #${GITHUB_RUN_NUMBER})" --notes "$COMMIT_MSG"
+          fi
 
       - name: Publicar APK nos Artifacts
         uses: actions/upload-artifact@v4

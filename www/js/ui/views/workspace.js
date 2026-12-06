@@ -224,7 +224,8 @@ export async function renderWorkspaceView(container, profile, ctx) {
         await saveProfile(activeProfile);
         await runEpgSync({ silent: false });
         paintProfileTab();
-      }
+      },
+      onCheckUpdates: () => ctx.checkForUpdates?.()
     });
   }
 

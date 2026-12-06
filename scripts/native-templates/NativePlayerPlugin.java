@@ -1,13 +1,17 @@
 package com.vorta.tv;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
+import android.content.pm.PackageInfo;
 import android.net.Uri;
+import android.os.Build;
 import android.view.View;
 import android.view.WindowManager;
 
 import androidx.activity.result.ActivityResult;
+import androidx.core.content.FileProvider;
 
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -19,8 +23,146 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 
 import org.json.JSONArray;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.Locale;
+
 @CapacitorPlugin(name = "NativePlayer")
 public class NativePlayerPlugin extends Plugin {
+
+    @PluginMethod
+    public void getAppVersion(PluginCall call) {
+        try {
+            Context ctx = getContext();
+            PackageInfo pInfo = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0);
+            long vCode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+                ? pInfo.getLongVersionCode()
+                : pInfo.versionCode;
+            JSObject ret = new JSObject();
+            ret.put("versionCode", vCode);
+            ret.put("versionName", pInfo.versionName != null ? pInfo.versionName : "1.0.0");
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("Erro ao ler versão instalada: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void downloadAndInstallUpdate(PluginCall call) {
+        final String apkUrl = call.getString("url", "");
+        if (apkUrl == null || apkUrl.trim().isEmpty()) {
+            call.reject("URL do APK em falta.");
+            return;
+        }
+
+        final Context ctx = getContext();
+        final Activity activity = getActivity();
+        if (ctx == null || activity == null) {
+            call.reject("Contexto Android indisponível.");
+            return;
+        }
+
+        new Thread(() -> {
+            HttpURLConnection conn = null;
+            InputStream in = null;
+            FileOutputStream out = null;
+            try {
+                String currentUrl = apkUrl.trim();
+                int redirects = 0;
+                while (redirects < 6) {
+                    URL url = new URL(currentUrl);
+                    conn = (HttpURLConnection) url.openConnection();
+                    conn.setInstanceFollowRedirects(false);
+                    conn.setConnectTimeout(15000);
+                    conn.setReadTimeout(30000);
+                    conn.setRequestProperty("User-Agent", "VORTA-OTA/2.4");
+                    int code = conn.getResponseCode();
+                    if (code == HttpURLConnection.HTTP_MOVED_TEMP
+                        || code == HttpURLConnection.HTTP_MOVED_PERM
+                        || code == HttpURLConnection.HTTP_SEE_OTHER
+                        || code == 307
+                        || code == 308) {
+                        String loc = conn.getHeaderField("Location");
+                        conn.disconnect();
+                        if (loc == null || loc.isEmpty()) break;
+                        currentUrl = loc;
+                        redirects++;
+                        continue;
+                    }
+                    break;
+                }
+
+                if (conn == null || conn.getResponseCode() < 200 || conn.getResponseCode() >= 300) {
+                    int st = conn != null ? conn.getResponseCode() : -1;
+                    call.reject("Falha ao transferir APK (HTTP " + st + ")");
+                    return;
+                }
+
+                long totalBytes = conn.getContentLengthLong();
+                File apkFile = new File(ctx.getCacheDir(), "vorta-update.apk");
+                if (apkFile.exists()) {
+                    apkFile.delete();
+                }
+
+                in = conn.getInputStream();
+                out = new FileOutputStream(apkFile);
+
+                byte[] buffer = new byte[16384];
+                long downloaded = 0L;
+                int read;
+                int lastPct = -1;
+
+                while ((read = in.read(buffer)) != -1) {
+                    out.write(buffer, 0, read);
+                    downloaded += read;
+                    int pct = totalBytes > 0
+                        ? (int) Math.min(99, (downloaded * 100L) / totalBytes)
+                        : 50;
+                    if (pct != lastPct && (pct % 3 == 0 || pct >= 99)) {
+                        lastPct = pct;
+                        JSObject prog = new JSObject();
+                        prog.put("percent", pct);
+                        prog.put("downloadedMb", String.format(Locale.US, "%.1f", downloaded / (1024.0 * 1024.0)));
+                        if (totalBytes > 0) {
+                            prog.put("totalMb", String.format(Locale.US, "%.1f", totalBytes / (1024.0 * 1024.0)));
+                        }
+                        notifyListeners("otaProgress", prog);
+                    }
+                }
+                out.flush();
+                out.close();
+                out = null;
+
+                Uri apkUri = FileProvider.getUriForFile(
+                    ctx,
+                    ctx.getPackageName() + ".fileprovider",
+                    apkFile
+                );
+
+                Intent installIntent = new Intent(Intent.ACTION_VIEW);
+                installIntent.setDataAndType(apkUri, "application/vnd.android.package-archive");
+                installIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+
+                activity.runOnUiThread(() -> {
+                    try {
+                        activity.startActivity(installIntent);
+                        call.resolve();
+                    } catch (Exception ex) {
+                        call.reject("Não foi possível abrir o instalador: " + ex.getMessage());
+                    }
+                });
+            } catch (Exception e) {
+                call.reject("Erro ao descarregar atualização: " + e.getMessage());
+            } finally {
+                try { if (out != null) out.close(); } catch (Exception ignored) {}
+                try { if (in != null) in.close(); } catch (Exception ignored) {}
+                if (conn != null) conn.disconnect();
+            }
+        }).start();
+    }
 
     @PluginMethod
     public void play(PluginCall call) {

@@ -5,6 +5,7 @@
  */
 
 import { getProfiles, openDatabase } from './core/db.js';
+import { checkForOtaUpdate, downloadAndInstallOta } from './core/ota-updater.js';
 import { focusManager } from './core/focus.js';
 import { PlayerOverlay } from './ui/player-overlay.js';
 import { renderProfilesView } from './ui/views/profiles.js';
@@ -148,10 +149,36 @@ btnBackTv.addEventListener('click', () => {
 });
 btnOpenAddSource.addEventListener('click', () => addSourceHandler?.());
 
+
+async function runOtaCheck({ silent = true } = {}) {
+  try {
+    const res = await checkForOtaUpdate();
+    if (!res.supported) {
+      if (!silent) toast('Atualizações OTA disponíveis apenas em builds do GitHub.');
+      return;
+    }
+    if (!res.hasUpdate) {
+      if (!silent) toast(`Já tens a versão mais recente (v${res.installed.versionName}).`);
+      return;
+    }
+    const ok = await confirmAction({
+      title: `Atualização v${res.remote.versionName || 'nova'}`,
+      message: `${res.remote.notes} (Build #${res.remote.versionCode})`,
+      okLabel: 'Atualizar agora'
+    });
+    if (ok) {
+      await downloadAndInstallOta(res.remote, { setLoading, toast });
+    }
+  } catch (err) {
+    if (!silent) toast(`Não foi possível verificar atualizações: ${err?.message || err}`);
+  }
+}
+
 const appContext = {
   toast,
   setLoading,
   confirmAction,
+  checkForUpdates: () => runOtaCheck({ silent: false }),
   player: null,
   isModalOpen: () =>
     !confirmModal.classList.contains('hidden') ||
@@ -308,6 +335,7 @@ async function bootstrap() {
     } else {
       await appContext.openProfiles();
     }
+    setTimeout(() => runOtaCheck({ silent: true }), 3500);
   } catch (err) {
     viewEl.innerHTML = `<div class="empty-state">Erro ao iniciar base de dados: ${err.message}</div>`;
   }

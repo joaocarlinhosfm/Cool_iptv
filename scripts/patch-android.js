@@ -60,6 +60,13 @@ if (manifest.includes('android:banner=')) {
   );
 }
 
+if (!manifest.includes('REQUEST_INSTALL_PACKAGES')) {
+  manifest = manifest.replace(
+    '<application',
+    '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n\n    <application'
+  );
+}
+
 const tvFeatures = [
   '    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />',
   '    <uses-feature android:name="android.software.leanback" android:required="false" />'
@@ -211,6 +218,25 @@ if (fs.existsSync(stylesPath)) {
     fs.writeFileSync(stylesPath, stylesXml, 'utf8');
   }
 }
+
+// 4c. Garantir acesso ao diretório de cache no FileProvider para atualizações OTA
+const resXmlDir = path.join(resDir, 'xml');
+const filePathsXml = path.join(resXmlDir, 'file_paths.xml');
+fs.mkdirSync(resXmlDir, { recursive: true });
+if (fs.existsSync(filePathsXml)) {
+  let fp = fs.readFileSync(filePathsXml, 'utf8');
+  if (!fp.includes('vorta_updates')) {
+    fp = fp.replace('</paths>', '    <cache-path name="vorta_updates" path="." />\n</paths>');
+    fs.writeFileSync(filePathsXml, fp, 'utf8');
+  }
+} else {
+  fs.writeFileSync(
+    filePathsXml,
+    '<?xml version="1.0" encoding="utf-8"?>\n<paths>\n    <cache-path name="vorta_updates" path="." />\n</paths>\n',
+    'utf8'
+  );
+}
+
 fs.copyFileSync(
   path.join(tplDir, 'ic_launcher_background.xml'),
   path.join(resValuesDir, 'ic_launcher_background.xml')

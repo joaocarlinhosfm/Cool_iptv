@@ -24,7 +24,8 @@ export function renderProfileTab(containerEl, {
   onManageLists,
   onOpenSportsPrefs,
   onSaveSettings,
-  onSyncEpg
+  onSyncEpg,
+  onCheckUpdates
 }) {
   const isXtream = profile?.type === 'xtream';
   const sports = getSportsPrefs(profile);
@@ -132,7 +133,18 @@ export function renderProfileTab(containerEl, {
         </button>
       </div>
 
-      <p class="profile-version-foot">VORTA v2.3.2 · Media3 + FFmpeg</p>
+      <!-- Atualizações Over-the-Air -->
+      <section class="profile-hub-card">
+        <div class="profile-row-between">
+          <div>
+            <h3>Atualizações da App (OTA)</h3>
+            <p class="muted-sm">VORTA v2.4.0 · Media3 + FFmpeg</p>
+          </div>
+          <button id="pt-check-ota" type="button" class="pill-glass-btn" data-focusable="true">
+            Procurar
+          </button>
+        </div>
+      </section>
     </div>
   `;
 
@@ -180,4 +192,5 @@ export function renderProfileTab(containerEl, {
   containerEl.querySelector('#pt-open-sports').addEventListener('click', () => onOpenSportsPrefs?.());
   containerEl.querySelector('#pt-save-settings').addEventListener('click', () => onSaveSettings?.(buildUpdatedProfile()));
   containerEl.querySelector('#pt-sync-epg').addEventListener('click', () => onSyncEpg?.(buildUpdatedProfile()));
+  containerEl.querySelector('#pt-check-ota').addEventListener('click', () => onCheckUpdates?.());
 }
