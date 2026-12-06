@@ -1,3 +1,4 @@
+import { logWarn } from '../core/logger.js';
 /**
  * Motor Oficial de Calendário, Emblemas e Resultados em Direto via ESPN (VORTA v1.6.2)
  * - Corrige HTTP 400 da ESPN ao usar pedidos diários individuais (?dates=YYYYMMDD) em vez de intervalo
@@ -256,7 +257,7 @@ export async function getCachedEspnSchedule() {
       cachedEvents = saved.events;
       return cachedEvents;
     }
-  } catch {}
+  } catch (err) { logWarn('sportsArtwork', err); }
   return [];
 }
 
@@ -312,7 +313,7 @@ export async function fetchEspnSchedule(slugs, { force = false, onPartialUpdate 
     if (parsed.length > 0 && typeof onPartialUpdate === 'function') {
       try {
         onPartialUpdate([...parsed]);
-      } catch {}
+      } catch (err) { logWarn('sportsArtwork', err); }
     }
 
     // Fase 2: Dias +2 e +3
@@ -336,7 +337,7 @@ export async function fetchEspnSchedule(slugs, { force = false, onPartialUpdate 
           didPruneLegacy = true;
           pruneLegacyArtworkCache(SCHEDULE_CACHE_KEY).catch(() => {});
         }
-      } catch {}
+      } catch (err) { logWarn('sportsArtwork', err); }
     }
 
     inFlightPromise = null;
@@ -370,7 +371,7 @@ async function ensureStadiumCacheLoaded() {
           map.set(k, v);
         }
       }
-    } catch {}
+    } catch (err) { logWarn('sportsArtwork', err); }
     stadiumMemoryMap = map;
     stadiumLoadPromise = null;
     return map;
@@ -386,7 +387,7 @@ async function persistStadiumCache() {
   }
   try {
     await putArtworkCacheBatch([{ key: STADIUM_CACHE_KEY, items: obj, updatedAt: Date.now() }]);
-  } catch {}
+  } catch (err) { logWarn('sportsArtwork', err); }
 }
 
 /**

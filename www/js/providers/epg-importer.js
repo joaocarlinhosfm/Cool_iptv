@@ -1,9 +1,9 @@
 /**
- * Orquestrador EPG XMLTV — Escrita direta no Worker + Pesquisa binária O(log N) em getEpgNowNext()
+ * Orquestrador EPG XMLTV (v2.7) — Não-destrutivo, zero-copy Transferable e patchProfile atómico
  */
 
 import { httpGetText } from '../core/http.js';
-import { clearProfileEpg, countProfileStats, openDatabase, saveProfile } from '../core/db.js';
+import { countProfileStats, openDatabase, patchProfile } from '../core/db.js';
 
 const EPG_AUTO_TTL_MS = 6 * 3600 * 1000;
 
@@ -27,9 +27,8 @@ export async function syncProfileEpg(profile, onProgress = () => {}, { allowedTv
     throw new Error('O ficheiro EPG não contém dados XMLTV válidos.');
   }
 
-  onProgress({ title: 'Guia EPG XMLTV', detail: 'A preparar base local...', percent: 22 });
+  onProgress({ title: 'Guia EPG XMLTV', detail: 'A processar programação...', percent: 22 });
   await openDatabase();
-  await clearProfileEpg(profile.id);
 
   return new Promise((resolve, reject) => {
     const worker = new Worker('js/providers/epg-worker.js');
@@ -49,12 +48,11 @@ export async function syncProfileEpg(profile, onProgress = () => {}, { allowedTv
       if (msg.type === 'done') {
         try {
           const stats = await countProfileStats(profile.id);
-          const updated = {
-            ...profile,
-            epgLastSync: Date.now(),
-            stats
-          };
-          await saveProfile(updated);
+          const updated = await patchProfile(
+            profile.id,
+            { epgLastSync: Date.now(), stats },
+            profile
+          );
           worker.terminate();
           onProgress({
             title: 'EPG Atualizado',

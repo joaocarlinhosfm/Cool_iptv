@@ -4,6 +4,7 @@
  */
 
 import { isNativePlatform } from '../core/http.js';
+import { logWarn } from '../core/logger.js';
 
 const RECONNECT_DELAYS = [2000, 4000, 6000];
 const HLS_CDN = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js';
@@ -86,7 +87,7 @@ export class PlayerManager {
         this.hls.stopLoad();
         this.hls.detachMedia();
         this.hls.destroy();
-      } catch {}
+      } catch (err) { logWarn('webPlayer', err); }
       this.hls = null;
     }
 
@@ -96,7 +97,7 @@ export class PlayerManager {
         this.mpegts.unload();
         this.mpegts.detachMediaElement();
         this.mpegts.destroy();
-      } catch {}
+      } catch (err) { logWarn('webPlayer', err); }
       this.mpegts = null;
     }
 
@@ -104,7 +105,7 @@ export class PlayerManager {
       this.video.pause();
       this.video.removeAttribute('src');
       this.video.load();
-    } catch {}
+    } catch (err) { logWarn('webPlayer', err); }
   }
 
   async play(url, { forceNative = false } = {}) {

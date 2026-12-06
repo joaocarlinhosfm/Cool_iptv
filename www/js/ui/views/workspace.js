@@ -1,3 +1,4 @@
+import { escapeHtml } from '../../core/utils.js';
 /**
  * Workspace Unificado VORTA (v1.7 — Liquid Obsidian Glass)
  * 3 separadores principais:
@@ -14,7 +15,7 @@ import {
   getFavoritesSet,
   getRecentChannels,
   loadProfileEpgMap,
-  saveProfile,
+  patchProfile,
   searchChannels,
   toggleFavorite
 } from '../../core/db.js';
@@ -28,18 +29,12 @@ import { renderSearchTab } from './search-tab.js';
 import { renderMatchesSection } from './matches.js';
 import { VirtualChannelView } from '../virtual-channels.js';
 import { focusManager } from '../../core/focus.js';
+import { logWarn } from '../../core/logger.js';
 
 const STAR_SVG = `<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><polygon points="12 2.8 14.9 8.7 21.4 9.6 16.7 14.2 17.8 20.6 12 17.5 6.2 20.6 7.3 14.2 2.6 9.6 9.1 8.7 12 2.8"/></svg>`;
 const STAR_OUTLINE_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><polygon points="12 2.8 14.9 8.7 21.4 9.6 16.7 14.2 17.8 20.6 12 17.5 6.2 20.6 7.3 14.2 2.6 9.6 9.1 8.7 12 2.8"/></svg>`;
 const CLOCK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>`;
 
-function escapeHtml(str) {
-  return String(str ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
 
 function getLastCatKey(profileId) {
   try {
@@ -52,7 +47,7 @@ function getLastCatKey(profileId) {
 function setLastCatKey(profileId, key) {
   try {
     if (key) localStorage.setItem(`vorta_last_cat_${profileId}`, key);
-  } catch {}
+  } catch (err) { logWarn('workspace', err); }
 }
 
 export async function renderWorkspaceView(container, profile, ctx) {
@@ -288,19 +283,18 @@ export async function renderWorkspaceView(container, profile, ctx) {
       onManageLists: () => ctx.openProfiles(),
       onOpenSportsPrefs: openSportsPrefsModal,
       onSaveSettings: async (updated) => {
-        activeProfile = updated;
-        await saveProfile(activeProfile);
+        activeProfile = await patchProfile(activeProfile.id, { epgUrl: updated.epgUrl, preferences: updated.preferences }, activeProfile);
         await recomputeMatches();
         paintProfileTab();
         ctx.toast('Definições guardadas');
       },
       onSyncEpg: async (updated) => {
-        activeProfile = updated;
-        await saveProfile(activeProfile);
+        activeProfile = await patchProfile(activeProfile.id, { epgUrl: updated.epgUrl, preferences: updated.preferences }, activeProfile);
         await runEpgSync({ silent: false });
         paintProfileTab();
       },
-      onCheckUpdates: () => ctx.checkForUpdates?.()
+      onCheckUpdates: () => ctx.checkForUpdates?.(),
+      onOpenDiagnostics: () => ctx.openDiagnostics?.()
     });
   }
 
@@ -463,6 +457,9 @@ export async function renderWorkspaceView(container, profile, ctx) {
           vview?.updateVisible(patchChannelElement);
           if (activeTab === 'home') paintHome();
           rebuildMatchesSync();
+        } else if (ev.type === 'profileUpdated' && ev.profile) {
+          activeProfile = ev.profile;
+          if (activeTab === 'profile') paintProfileTab();
         } else if (ev.type === 'closed') {
           await refreshUserLists();
           if (activeTab === 'home') paintHome();
@@ -474,14 +471,11 @@ export async function renderWorkspaceView(container, profile, ctx) {
   function openSportsPrefsModal() {
     const currentPrefs = getSportsPrefs(activeProfile);
     ctx.openSportsPrefs(currentPrefs, async (newSportsPrefs) => {
-      activeProfile = {
-        ...activeProfile,
-        preferences: {
-          ...(activeProfile.preferences || {}),
-          sports: newSportsPrefs
-        }
-      };
-      await saveProfile(activeProfile);
+      activeProfile = await patchProfile(
+        activeProfile.id,
+        { preferences: { sports: newSportsPrefs } },
+        activeProfile
+      );
       await recomputeMatches({ forceScoreboard: true });
       if (activeTab === 'profile') paintProfileTab();
       ctx.toast('Preferências de futebol guardadas');
@@ -752,22 +746,20 @@ export async function renderWorkspaceView(container, profile, ctx) {
       if (!destroyed && epgLoadedFromDb && shouldAutoSyncEpg(activeProfile, epgMap)) {
         await runEpgSync({ silent: true });
       }
-    } catch {}
+    } catch (err) { logWarn('workspace', err); }
   }
 
   function openSettings() {
     ctx.openProfileSettings(activeProfile, {
       onSave: async (updated) => {
-        activeProfile = updated;
-        await saveProfile(activeProfile);
+        activeProfile = await patchProfile(activeProfile.id, { epgUrl: updated.epgUrl, preferences: updated.preferences }, activeProfile);
         if (activeTab === 'channels') vview.updateVisible(patchChannelElement);
         else if (activeTab === 'home') paintHome();
         await recomputeMatches();
         ctx.toast('Definições guardadas');
       },
       onSyncEpg: async (updated) => {
-        activeProfile = updated;
-        await saveProfile(activeProfile);
+        activeProfile = await patchProfile(activeProfile.id, { epgUrl: updated.epgUrl, preferences: updated.preferences }, activeProfile);
         await runEpgSync({ silent: false });
       }
     });
@@ -1050,7 +1042,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
       if (latestEspnEvents.length > 0) {
         rebuildMatchesSync();
       }
-    } catch {}
+    } catch (err) { logWarn('workspace', err); }
     if (!destroyed) {
       runBackgroundBootstrap();
     }

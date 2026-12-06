@@ -5,6 +5,7 @@
  */
 
 import { getProfiles, openDatabase } from './core/db.js';
+import { clearLogs, formatLogsText, logWarn } from './core/logger.js';
 import { checkForOtaUpdate, downloadAndInstallOta } from './core/ota-updater.js';
 import { focusManager } from './core/focus.js';
 import { PlayerOverlay } from './ui/player-overlay.js';
@@ -81,7 +82,7 @@ function saveLastProfileId(id) {
   try {
     if (id) localStorage.setItem(LAST_PROFILE_KEY, id);
     else localStorage.removeItem(LAST_PROFILE_KEY);
-  } catch {}
+  } catch (err) { logWarn('app', err); }
 }
 
 function getLastProfileId() {
@@ -183,6 +184,18 @@ const appContext = {
   setLoading,
   confirmAction,
   checkForUpdates: () => runOtaCheck({ silent: false }),
+  openDiagnostics: async () => {
+    const text = formatLogsText();
+    const shouldClear = await confirmAction({
+      title: 'Diagnóstico VORTA',
+      message: text.slice(0, 1400),
+      okLabel: 'Limpar Logs'
+    });
+    if (shouldClear) {
+      clearLogs();
+      toast('Registos de diagnóstico limpos.');
+    }
+  },
   player: null,
   isModalOpen: () =>
     !confirmModal.classList.contains('hidden') ||
@@ -317,7 +330,7 @@ async function detectTvEnvironment() {
         isTv = true;
       }
     }
-  } catch {}
+  } catch (err) { logWarn('app', err); }
 
   document.body.classList.toggle('tv-layout', isTv);
   if (isTv) {

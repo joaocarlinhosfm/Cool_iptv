@@ -7,7 +7,8 @@
 import { PlayerManager } from '../player/player-manager.js';
 import { buildXtreamLiveUrl, resolveChannelUrl } from '../providers/xtream-adapter.js';
 import { getEpgNowNext } from '../providers/epg-importer.js';
-import { recordWatchHistory, saveProfile, toggleFavorite } from '../core/db.js';
+import { patchProfile, recordWatchHistory, toggleFavorite } from '../core/db.js';
+import { logWarn } from '../core/logger.js';
 import { focusManager } from '../core/focus.js';
 
 const ASPECT_MODES = [
@@ -122,8 +123,12 @@ export class PlayerOverlay {
       if (!this.profile || this.profile.type !== 'xtream' || !this.currentChannel) return;
       const cur = this.profile.preferences?.liveFormat || 'm3u8';
       const next = cur === 'm3u8' ? 'ts' : 'm3u8';
-      this.profile.preferences = { ...(this.profile.preferences || {}), liveFormat: next };
-      await saveProfile(this.profile);
+      this.profile = await patchProfile(
+        this.profile.id,
+        { preferences: { liveFormat: next } },
+        this.profile
+      );
+      this.onStateChange({ type: 'profileUpdated', profile: this.profile });
       this.updateFormatButton();
       this.ctx.toast(`Protocolo alterado para ${next.toUpperCase()}.`);
       this.playIndex(this.currentIndex);
@@ -213,7 +218,7 @@ export class PlayerOverlay {
 
       const initialCh = this.playlist[startIndex];
       if (initialCh) {
-        recordWatchHistory(this.profile.id, initialCh).catch(() => {});
+        recordWatchHistory(this.profile.id, initialCh).catch((err) => logWarn('player.history', err));
         this.onStateChange({ type: 'playing', channel: initialCh, index: startIndex });
       }
 
@@ -252,10 +257,14 @@ export class PlayerOverlay {
         liveFormat
       });
 
-      if (result) {
+      if (result && !result.cancelled) {
         if (isXtream && result.liveFormat && result.liveFormat !== liveFormat) {
-          this.profile.preferences = { ...(this.profile.preferences || {}), liveFormat: result.liveFormat };
-          await saveProfile(this.profile);
+          this.profile = await patchProfile(
+            this.profile.id,
+            { preferences: { liveFormat: result.liveFormat } },
+            this.profile
+          );
+          this.onStateChange({ type: 'profileUpdated', profile: this.profile });
         }
 
         const favChanges = Array.isArray(result.favoriteChanges) ? result.favoriteChanges : [];

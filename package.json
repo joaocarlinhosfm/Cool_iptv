@@ -1,9 +1,10 @@
 {
   "name": "vorta-tv",
-  "version": "2.6.1",
+  "version": "2.7.1",
   "private": true,
-  "description": "VORTA - TV em Direto (v2.5: Interface Android TV 10-Foot UI com Rail Lateral, Hero 16:9, Canais 3 Colunas, Pesquisa TV e OTA)",
+  "description": "VORTA - TV em Direto (v2.7.1: Release assinada, OTA com SHA-256 e canRequestPackageInstalls, migracao M3U, testes e correcoes de estado)",
   "scripts": {
+    "test": "node --test tests/core.test.mjs",
     "android:prepare": "npx cap add android && npx cap sync android && node scripts/patch-android.js",
     "cap:sync": "npx cap sync android && node scripts/patch-android.js"
   },

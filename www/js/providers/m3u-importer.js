@@ -1,9 +1,9 @@
 /**
- * Orquestrador de importação M3U (100% TV em Direto) — escrita direta no Worker
+ * Orquestrador de importação M3U (v2.7.1) — não-destrutivo e patchProfile atómico
  */
 
 import { httpGetText } from '../core/http.js';
-import { clearProfileCatalog, countProfileStats, openDatabase, saveProfile } from '../core/db.js';
+import { countProfileStats, openDatabase, patchProfile } from '../core/db.js';
 
 function runWorkerImport(payload, profile, onProgress) {
   return new Promise((resolve, reject) => {
@@ -24,13 +24,14 @@ function runWorkerImport(payload, profile, onProgress) {
       if (msg.type === 'done') {
         try {
           const stats = await countProfileStats(profile.id);
-          const updated = {
-            ...profile,
-            epgUrl: profile.epgUrl || msg.detectedEpgUrl || '',
+          const patch = {
             lastSync: Date.now(),
             stats
           };
-          await saveProfile(updated);
+          if (!profile.epgUrl && msg.detectedEpgUrl) {
+            patch.epgUrl = msg.detectedEpgUrl;
+          }
+          const updated = await patchProfile(profile.id, patch, profile);
           worker.terminate();
           onProgress({
             title: 'Concluído',
@@ -73,7 +74,6 @@ export async function importM3uFromUrl(profile, onProgress = () => {}) {
   }
 
   await openDatabase();
-  await clearProfileCatalog(profile.id);
 
   return runWorkerImport(
     { type: 'parse_text', text, profileId: profile.id, batchSize: 1500 },
@@ -94,7 +94,6 @@ export async function importM3uFromFile(profile, file, onProgress = () => {}) {
   });
 
   await openDatabase();
-  await clearProfileCatalog(profile.id);
 
   return runWorkerImport(
     { type: 'parse_file', file, profileId: profile.id, batchSize: 1500 },

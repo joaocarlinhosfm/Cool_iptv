@@ -1,6 +1,9 @@
 /**
- * Web Worker M3U — 100% TV em Direto com escrita direta no IndexedDB (backpressure natural).
- * Processa listas remotas e ficheiros locais em blocos de 2 MB e filtra VOD/Séries.
+ * Web Worker M3U (v2.7.1) — 100% TV em Direto com escrita direta no IndexedDB:
+ * - IDs estáveis resistentes a rotação de tokens (tvgId + nome; ou nome + URL sem query string).
+ * - Migração automática de user_state (favoritos/histórico) a partir de channelSnapshot.
+ * - Importação não-destrutiva: grava novos registos e limpa órfãos apenas se o parsing tiver sucesso (> 0 canais).
+ * - Decodificação UTF-8 segura por blocos de 2 MB com TextDecoder({ stream: true }).
  */
 
 const DB_NAME = 'vorta_db';
@@ -17,6 +20,13 @@ function openWorkerDb() {
   });
 }
 
+function reqToPromise(request) {
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
 function workerBulkPut(db, storeName, records) {
   if (!records || records.length === 0) return Promise.resolve();
   return new Promise((resolve, reject) => {
@@ -28,6 +38,119 @@ function workerBulkPut(db, storeName, records) {
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error || new Error('Erro ao gravar lote M3U no Worker.'));
     tx.onabort = () => reject(tx.error || new Error('Transação M3U abortada no Worker.'));
+  });
+}
+
+async function workerPruneStale(db, storeName, profileId, validIdsSet) {
+  if (!validIdsSet || validIdsSet.size === 0) return;
+  const readTx = db.transaction(storeName, 'readonly');
+  const keys = await reqToPromise(
+    readTx.objectStore(storeName).index('by_profile').getAllKeys(IDBKeyRange.only(profileId))
+  );
+  if (!keys || keys.length === 0) return;
+
+  const stale = [];
+  for (let i = 0; i < keys.length; i++) {
+    if (!validIdsSet.has(keys[i])) stale.push(keys[i]);
+  }
+  if (stale.length === 0) return;
+
+  const chunkSize = 2500;
+  for (let i = 0; i < stale.length; i += chunkSize) {
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(storeName, 'readwrite');
+      const store = tx.objectStore(storeName);
+      const end = Math.min(stale.length, i + chunkSize);
+      for (let j = i; j < end; j++) {
+        store.delete(stale[j]);
+      }
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || new Error('Erro ao limpar registos antigos M3U.'));
+      tx.onabort = () => reject(tx.error || new Error('Limpeza M3U abortada.'));
+    });
+  }
+}
+
+function stripUrlQuery(url) {
+  const s = String(url || '').trim();
+  const qIdx = s.indexOf('?');
+  const hIdx = s.indexOf('#');
+  let cut = s.length;
+  if (qIdx !== -1 && qIdx < cut) cut = qIdx;
+  if (hIdx !== -1 && hIdx < cut) cut = hIdx;
+  return s.slice(0, cut);
+}
+
+function stableHash(input) {
+  const s = String(input || '');
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    h1 ^= c;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= c + i;
+    h2 = Math.imul(h2, 0x85ebca6b);
+  }
+  return (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36);
+}
+
+function computeStableChannelHash(tvgLower, nameLower, streamUrl) {
+  if (tvgLower) {
+    return stableHash(`tvg|${tvgLower}|${nameLower}`);
+  }
+  return stableHash(`url|${nameLower}|${stripUrlQuery(streamUrl)}`);
+}
+
+async function workerMigrateLegacyUserStates(db, profileId, writtenChannelIds, lookupByStableKey, lookupByName) {
+  const readTx = db.transaction('user_state', 'readonly');
+  const states = await reqToPromise(
+    readTx.objectStore('user_state').index('by_profile').getAll(IDBKeyRange.only(profileId))
+  );
+  if (!states || states.length === 0) return;
+
+  const toPut = [];
+  const toDelete = [];
+
+  for (let i = 0; i < states.length; i++) {
+    const st = states[i];
+    if (!st || writtenChannelIds.has(st.channelId)) continue;
+    const snap = st.channelSnapshot;
+    if (!snap) continue;
+
+    const snapTvg = String(snap.tvgKey || snap.tvgId || '').toLowerCase().trim();
+    const snapName = String(snap.nameLower || snap.name || '').toLowerCase().trim();
+    const stableKey = computeStableChannelHash(snapTvg, snapName, snap.streamUrl || '');
+
+    const matched = lookupByStableKey.get(stableKey) || (snapName ? lookupByName.get(snapName) : null);
+    if (!matched || matched.id === st.channelId) continue;
+
+    const newKey = `${profileId}::${matched.id}`;
+    toDelete.push(st.id);
+    toPut.push({
+      id: newKey,
+      profileId,
+      channelId: matched.id,
+      isFavorite: Boolean(st.isFavorite),
+      lastWatchedTs: Number(st.lastWatchedTs) || 0,
+      channelSnapshot: matched
+    });
+  }
+
+  if (toPut.length === 0) return;
+
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction('user_state', 'readwrite');
+    const store = tx.objectStore('user_state');
+    for (let i = 0; i < toDelete.length; i++) {
+      store.delete(toDelete[i]);
+    }
+    for (let i = 0; i < toPut.length; i++) {
+      store.put(toPut[i]);
+    }
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error || new Error('Erro ao migrar favoritos M3U.'));
+    tx.onabort = () => reject(tx.error || new Error('Migração de favoritos abortada.'));
   });
 }
 
@@ -71,6 +194,10 @@ function slugKey(str) {
 
 function createParserState(db, profileId, batchSize) {
   const categoriesMap = new Map();
+  const writtenChannelIds = new Set();
+  const seenBaseHashCounts = new Map();
+  const lookupByStableKey = new Map();
+  const lookupByName = new Map();
   let batch = [];
   let pendingMeta = null;
   let totalChannels = 0;
@@ -132,18 +259,32 @@ function createParserState(db, profileId, batchSize) {
       const categoryId = ensureCategory(meta.group);
       totalChannels += 1;
 
-      batch.push({
-        id: `${profileId}:live:m3u_${totalChannels}`,
+      const tvgLower = (meta.tvgId || '').toLowerCase().trim();
+      const nameLower = meta.title.toLowerCase().trim();
+      const baseHash = computeStableChannelHash(tvgLower, nameLower, line);
+      const dupCount = seenBaseHashCounts.get(baseHash) || 0;
+      seenBaseHashCounts.set(baseHash, dupCount + 1);
+      const streamId = dupCount === 0 ? `m3u_${baseHash}` : `m3u_${baseHash}_${dupCount}`;
+      const recordId = `${profileId}:live:${streamId}`;
+      writtenChannelIds.add(recordId);
+
+      const rec = {
+        id: recordId,
         profileId,
         categoryId,
-        streamId: `m3u_${totalChannels}`,
+        streamId,
         name: meta.title,
-        nameLower: meta.title.toLowerCase(),
+        nameLower,
         logo: meta.logo,
         tvgId: meta.tvgId,
-        tvgKey: (meta.tvgId || '').toLowerCase(),
+        tvgKey: tvgLower,
         streamUrl: line
-      });
+      };
+
+      if (!lookupByStableKey.has(baseHash)) lookupByStableKey.set(baseHash, rec);
+      if (nameLower && !lookupByName.has(nameLower)) lookupByName.set(nameLower, rec);
+
+      batch.push(rec);
 
       if (batch.length >= batchSize) {
         await flushBatch(progressPct);
@@ -152,11 +293,24 @@ function createParserState(db, profileId, batchSize) {
   }
 
   async function finish() {
-    await flushBatch(97);
+    if (totalChannels === 0) {
+      throw new Error('Nenhum canal de TV em direto encontrado na lista M3U.');
+    }
+
+    await flushBatch(93);
     const categories = Array.from(categoriesMap.values());
     if (categories.length > 0) {
       await workerBulkPut(db, 'categories', categories);
     }
+
+    // Migração automática de favoritos/histórico antigos (m3u_N -> hash estável)
+    await workerMigrateLegacyUserStates(db, profileId, writtenChannelIds, lookupByStableKey, lookupByName);
+
+    // Limpeza não-destrutiva: remove canais e categorias órfãos apenas após gravação bem-sucedida
+    const validCatIds = new Set(categoriesMap.keys());
+    await workerPruneStale(db, 'channels', profileId, writtenChannelIds);
+    await workerPruneStale(db, 'categories', profileId, validCatIds);
+
     self.postMessage({
       type: 'done',
       totalChannels,
@@ -185,7 +339,7 @@ self.onmessage = async (event) => {
         let end = text.indexOf('\n', start);
         if (end === -1) end = text.length;
         const line = text.slice(start, end);
-        const pct = Math.min(95, Math.round((end / totalLen) * 95));
+        const pct = Math.min(91, Math.round((end / totalLen) * 91));
         await parser.processLine(line, pct);
         start = end + 1;
       }
@@ -199,16 +353,20 @@ self.onmessage = async (event) => {
       const file = event.data.file;
       const chunkSize = 2 * 1024 * 1024;
       const reader = new FileReaderSync();
+      const decoder = new TextDecoder('utf-8');
       let offset = 0;
       let leftover = '';
 
       while (offset < file.size) {
         const slice = file.slice(offset, offset + chunkSize);
-        const chunkText = leftover + reader.readAsText(slice, 'utf-8');
+        const buf = reader.readAsArrayBuffer(slice);
+        const isLast = offset + chunkSize >= file.size;
+        const decoded = decoder.decode(new Uint8Array(buf), { stream: !isLast });
+        const chunkText = leftover + decoded;
         const lines = chunkText.split(/\r?\n/);
         leftover = lines.pop() || '';
 
-        const pct = Math.min(95, Math.round((offset / (file.size || 1)) * 95));
+        const pct = Math.min(91, Math.round((offset / (file.size || 1)) * 91));
         for (let i = 0; i < lines.length; i++) {
           await parser.processLine(lines[i], pct);
         }
@@ -216,8 +374,9 @@ self.onmessage = async (event) => {
         offset += chunkSize;
       }
 
-      if (leftover) {
-        await parser.processLine(leftover, 96);
+      const trailing = decoder.decode();
+      if (leftover || trailing) {
+        await parser.processLine(leftover + trailing, 92);
       }
 
       await parser.finish();
@@ -225,7 +384,7 @@ self.onmessage = async (event) => {
     }
   } catch (err) {
     if (db) {
-      try { db.close(); } catch {}
+      try { db.close(); } catch (closeErr) { console.warn('[M3U Worker] close db:', closeErr); }
     }
     self.postMessage({
       type: 'error',

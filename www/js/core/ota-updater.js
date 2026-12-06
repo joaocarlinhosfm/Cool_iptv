@@ -1,11 +1,13 @@
 /**
- * Sistema de Atualizações OTA (Over-the-Air) VORTA via GitHub Releases
- * - Verifica version.json da release 'latest' do repositório público
- * - Descarrega e instala o APK diretamente no telemóvel ou Android TV via NativePlayer
+ * Sistema de Atualizações OTA (Over-the-Air) VORTA via GitHub Releases (v2.7.1)
+ * - Verifica version.json da release 'latest'
+ * - Valida integridade SHA-256 e permissão canRequestPackageInstalls() no Android nativo
  */
 
 import { httpGetPublicJson } from './http.js';
 import { OTA_CONFIG } from './ota-config.js';
+import { APP_VERSION } from './utils.js';
+import { logWarn } from './logger.js';
 
 function getNativePlayer() {
   return window.Capacitor?.Plugins?.NativePlayer || null;
@@ -18,13 +20,15 @@ export async function getInstalledAppVersion() {
       const info = await np.getAppVersion();
       return {
         versionCode: Number(info?.versionCode) || OTA_CONFIG.versionCode || 1,
-        versionName: String(info?.versionName || OTA_CONFIG.versionName || '2.4.0')
+        versionName: String(info?.versionName || OTA_CONFIG.versionName || APP_VERSION)
       };
-    } catch {}
+    } catch (err) {
+      logWarn('ota.getVersion', err);
+    }
   }
   return {
     versionCode: OTA_CONFIG.versionCode || 1,
-    versionName: OTA_CONFIG.versionName || '2.4.0'
+    versionName: OTA_CONFIG.versionName || APP_VERSION
   };
 }
 
@@ -53,6 +57,7 @@ export async function checkForOtaUpdate() {
       versionCode: remoteCode,
       versionName: String(remote?.versionName || ''),
       notes: String(remote?.notes || 'Nova versão disponível com melhorias e correções.'),
+      sha256: String(remote?.sha256 || '').trim().toLowerCase(),
       apkUrl
     }
   };
@@ -88,9 +93,16 @@ export async function downloadAndInstallOta(remote, { setLoading, toast }) {
       });
     }
 
-    await np.downloadAndInstallUpdate({ url: remote.apkUrl });
+    const res = await np.downloadAndInstallUpdate({
+      url: remote.apkUrl,
+      sha256: remote.sha256 || ''
+    });
     setLoading(false);
-    toast('Instalador aberto — confirma em Atualizar.');
+    if (res?.needsPermission) {
+      toast('Autoriza "Instalar apps desconhecidas" para a VORTA e toca novamente em Procurar.', 5000);
+    } else {
+      toast('Instalador aberto — confirma em Atualizar.');
+    }
   } catch (err) {
     setLoading(false);
     toast(`Erro na atualização: ${err?.message || err}`);
@@ -98,7 +110,9 @@ export async function downloadAndInstallOta(remote, { setLoading, toast }) {
     if (progressListener && typeof progressListener.remove === 'function') {
       try {
         await progressListener.remove();
-      } catch {}
+      } catch (err) {
+        logWarn('ota.removeListener', err);
+      }
     }
   }
 }

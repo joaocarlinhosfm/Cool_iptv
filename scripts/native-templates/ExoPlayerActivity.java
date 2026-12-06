@@ -50,6 +50,7 @@ import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.hls.HlsMediaSource;
+import androidx.media3.exoplayer.source.UnrecognizedInputFormatException;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.source.MediaSource;
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
@@ -145,6 +146,8 @@ public class ExoPlayerActivity extends AppCompatActivity {
     private int aspectIdx = 0;
     private boolean isLandscapeLocked = false;
     private boolean isTvDevice = false;
+    private boolean currentPlayedAsHls = false;
+    private boolean formatFallbackTried = false;
     private boolean supportsPip = false;
     private boolean hasFfmpegDecoder = false;
     private boolean wasPlayingBeforePause = false;
@@ -227,7 +230,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
         currentIndex = Math.max(0, Math.min(PlayerSession.startIndex, Math.max(0, playlist.length() - 1)));
         isXtream = PlayerSession.isXtream;
         liveFormat = PlayerSession.liveFormat != null ? PlayerSession.liveFormat : "m3u8";
-        isTvDevice = getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK);
+        isTvDevice = PlayerSession.isTvDevice(this);
         supportsPip = !isTvDevice
             && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
             && getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE);
@@ -244,8 +247,8 @@ public class ExoPlayerActivity extends AppCompatActivity {
         bindEvents();
 
         if (playlist.length() == 0) {
-            showGlassToast("Lista vazia.");
-            finishWithResult();
+            setResult(RESULT_CANCELED);
+            finish();
             return;
         }
 
@@ -937,16 +940,24 @@ public class ExoPlayerActivity extends AppCompatActivity {
                 showError("URL do canal vazio.");
                 return;
             }
-            prepareAndPlayUrl(currentUrl);
+            formatFallbackTried = false;
+            prepareAndPlayUrl(currentUrl, null);
         };
         handler.postDelayed(pendingZapRunnable, 90L);
     }
 
     private void prepareAndPlayUrl(String url) {
+        prepareAndPlayUrl(url, formatFallbackTried ? currentPlayedAsHls : null);
+    }
+
+    private void prepareAndPlayUrl(String url, Boolean forceHls) {
         if (player == null || url == null || url.trim().isEmpty()) return;
         MediaItem mediaItem = new MediaItem.Builder().setUri(Uri.parse(url)).build();
         String lower = url.toLowerCase(Locale.ROOT);
-        boolean isHls = lower.contains(".m3u8") || lower.contains("output=m3u8");
+        boolean isHls = forceHls != null
+            ? forceHls
+            : (lower.contains(".m3u8") || lower.contains("output=m3u8"));
+        currentPlayedAsHls = isHls;
         if (isHls && hlsMediaSourceFactory != null) {
             MediaSource hlsSource = hlsMediaSourceFactory.createMediaSource(mediaItem);
             player.setMediaSource(hlsSource);
@@ -991,6 +1002,28 @@ public class ExoPlayerActivity extends AppCompatActivity {
 
     private void handlePlaybackError(PlaybackException error) {
         final int token = playToken;
+        boolean isFormatError = error != null && (
+            error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED
+            || error.errorCode == PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED
+            || error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED
+            || error.errorCode == PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED
+            || (error.getCause() instanceof UnrecognizedInputFormatException)
+        );
+
+        if (isFormatError && !formatFallbackTried && currentUrl != null && !currentUrl.trim().isEmpty()) {
+            formatFallbackTried = true;
+            boolean nextHls = !currentPlayedAsHls;
+            if (!isInPipModeSafe()) {
+                showLoading(nextHls ? "A tentar formato HLS..." : "A tentar formato direto...");
+            }
+            if (player != null) {
+                player.stop();
+                player.clearMediaItems();
+            }
+            prepareAndPlayUrl(currentUrl, nextHls);
+            return;
+        }
+
         if (reconnectAttempt < RECONNECT_DELAYS_MS.length) {
             long delay = RECONNECT_DELAYS_MS[reconnectAttempt];
             reconnectAttempt++;
@@ -1634,7 +1667,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
             player.release();
             player = null;
         }
-        PlayerSession.playlist = new JSONArray();
+        PlayerSession.playlist = null;
         PlayerSession.liveMatches = new JSONArray();
         super.onDestroy();
     }

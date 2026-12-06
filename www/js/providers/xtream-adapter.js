@@ -7,10 +7,10 @@ import { httpGetJson, normalizeServerUrl } from '../core/http.js';
 import {
   bulkPut,
   clearCategoryChannels,
-  clearProfileCatalog,
   countProfileStats,
   getChannelsByCategory,
-  saveProfile
+  patchProfile,
+  pruneProfileRecordsNotInSet
 } from '../core/db.js';
 
 function apiEndpoint(serverUrl) {
@@ -58,8 +58,6 @@ export async function syncXtreamLiveCategories(profile, onProgress = () => {}) {
 
   onProgress({ title: 'VORTA · Xtream Codes', detail: 'A guardar categorias localmente...', percent: 80 });
 
-  await clearProfileCatalog(profile.id);
-
   const normalized = liveRaw.map((cat, idx) => ({
     id: `${profile.id}:live:${cat.category_id}`,
     profileId: profile.id,
@@ -68,16 +66,17 @@ export async function syncXtreamLiveCategories(profile, onProgress = () => {}) {
     sortOrder: idx
   }));
 
-  await bulkPut('categories', normalized);
+  if (normalized.length > 0) {
+    await bulkPut('categories', normalized);
+    await pruneProfileRecordsNotInSet('categories', profile.id, new Set(normalized.map((c) => c.id)));
+  }
 
   const stats = await countProfileStats(profile.id);
-  const updated = {
-    ...profile,
-    lastSync: Date.now(),
-    allStreamsIndexedAt: null,
-    stats
-  };
-  await saveProfile(updated);
+  const updated = await patchProfile(
+    profile.id,
+    { lastSync: Date.now(), allStreamsIndexedAt: null, stats },
+    profile
+  );
 
   onProgress({ title: 'Sincronizado', detail: `${normalized.length} categorias de TV guardadas.`, percent: 100 });
   return updated;
@@ -97,7 +96,7 @@ function mapXtreamLiveEntry(profile, categoryId, entry, idx) {
     logo: entry.stream_icon || '',
     tvgId,
     tvgKey: tvgId.toLowerCase(),
-    streamUrl: buildXtreamLiveUrl(profile, streamId, 'm3u8')
+    streamUrl: ''
   };
 }
 
@@ -153,25 +152,30 @@ export async function syncAllXtreamLiveChannels(profile) {
     return { profile, count: 0 };
   }
 
+  const validChannelIds = new Set();
   const batchSize = 1500;
   for (let i = 0; i < rawChannels.length; i += batchSize) {
     const slice = rawChannels.slice(i, i + batchSize);
     const normalized = slice.map((entry, offset) => {
       const catId = `${profile.id}:live:${entry.category_id ?? '0'}`;
-      return mapXtreamLiveEntry(profile, catId, entry, i + offset);
+      const rec = mapXtreamLiveEntry(profile, catId, entry, i + offset);
+      validChannelIds.add(rec.id);
+      return rec;
     });
     await bulkPut('channels', normalized);
     // Ceder um frame ao browser para não travar animações/scroll
     await new Promise((r) => setTimeout(r, 12));
   }
 
+  // Remove canais apagados no servidor Xtream para manter o IndexedDB limpo
+  await pruneProfileRecordsNotInSet('channels', profile.id, validChannelIds);
+
   const stats = await countProfileStats(profile.id);
-  const updated = {
-    ...profile,
-    allStreamsIndexedAt: Date.now(),
-    stats
-  };
-  await saveProfile(updated);
+  const updated = await patchProfile(
+    profile.id,
+    { allStreamsIndexedAt: Date.now(), stats },
+    profile
+  );
 
   return { profile: updated, count: rawChannels.length };
 }

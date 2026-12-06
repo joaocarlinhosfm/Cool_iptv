@@ -1,3 +1,4 @@
+import { escapeHtml } from '../../core/utils.js';
 /**
  * Hub de Jogos & Seletor "O Meu Futebol" (VORTA v1.6 — Liquid Obsidian Glass)
  * - Atualização in-place por assinatura estrutural (zero flicker nos emblemas, preserva scroll e foco D-Pad)
@@ -14,13 +15,6 @@ import {
 } from '../../providers/sports-matcher.js';
 import { hexToRgba } from '../../providers/sports-artwork.js';
 
-function escapeHtml(str) {
-  return String(str ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
 
 function teamInitials(name) {
   const words = String(name || '')

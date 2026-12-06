@@ -1,3 +1,4 @@
+import { escapeHtml } from '../../core/utils.js';
 /**
  * Separador "Pesquisar" dedicado para Android TV (10-foot UI)
  * - Campo grande no topo + chips de sugestões rápidas (Sport TV, DAZN, Benfica, Sporting, Porto...)
@@ -20,13 +21,6 @@ const QUICK_TERMS = [
   'Notícias'
 ];
 
-function escapeHtml(str) {
-  return String(str ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
 
 export function renderSearchTab(containerEl, {
   allChannels,

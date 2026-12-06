@@ -152,7 +152,6 @@ export class VirtualChannelView {
     if (this.rafId !== null) return;
     this.rafId = requestAnimationFrame(() => {
       this.rafId = null;
-    this.resizeRafId = null;
       this.renderNow();
     });
   }

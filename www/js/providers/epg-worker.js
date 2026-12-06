@@ -1,6 +1,7 @@
 /**
- * Web Worker EPG XMLTV — Scanner linear + escrita direta no IndexedDB (backpressure natural).
- * Evita acumular dezenas de MB na fila de mensagens da thread principal em boxes Android TV de 2 GB.
+ * Web Worker EPG XMLTV (v2.7) — Scanner linear não-destrutivo + Transferable ArrayBuffer.
+ * - decodeXmlEntities descodifica &amp; por último (evita dupla descodificação)
+ * - Remove programas antigos/expirados apenas após escrita bem-sucedida (> 0 programas)
  */
 
 const DB_NAME = 'vorta_db';
@@ -11,6 +12,13 @@ function openWorkerDb() {
     const req = indexedDB.open(DB_NAME, DB_VERSION);
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error || new Error('Worker não conseguiu abrir IndexedDB.'));
+  });
+}
+
+function reqToPromise(request) {
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
   });
 }
 
@@ -26,6 +34,36 @@ function workerBulkPut(db, storeName, records) {
     tx.onerror = () => reject(tx.error || new Error('Erro ao gravar lote EPG no Worker.'));
     tx.onabort = () => reject(tx.error || new Error('Transação EPG abortada no Worker.'));
   });
+}
+
+async function workerPruneStaleEpg(db, profileId, validIdsSet) {
+  if (!validIdsSet || validIdsSet.size === 0) return;
+  const readTx = db.transaction('epg', 'readonly');
+  const keys = await reqToPromise(
+    readTx.objectStore('epg').index('by_profile').getAllKeys(IDBKeyRange.only(profileId))
+  );
+  if (!keys || keys.length === 0) return;
+
+  const stale = [];
+  for (let i = 0; i < keys.length; i++) {
+    if (!validIdsSet.has(keys[i])) stale.push(keys[i]);
+  }
+  if (stale.length === 0) return;
+
+  const chunkSize = 2500;
+  for (let i = 0; i < stale.length; i += chunkSize) {
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('epg', 'readwrite');
+      const store = tx.objectStore('epg');
+      const end = Math.min(stale.length, i + chunkSize);
+      for (let j = i; j < end; j++) {
+        store.delete(stale[j]);
+      }
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || new Error('Erro ao limpar EPG antigo.'));
+      tx.onabort = () => reject(tx.error || new Error('Limpeza EPG abortada.'));
+    });
+  }
 }
 
 function parseXmltvTime(raw) {
@@ -59,12 +97,13 @@ function decodeXmlEntities(str) {
   }
   return str
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
-    .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
     .replace(/&apos;/g, "'")
     .replace(/&#(\d+);/g, (_m, n) => String.fromCharCode(Number(n)))
+    .replace(/&#x([0-9a-fA-F]+);/g, (_m, h) => String.fromCharCode(parseInt(h, 16)))
+    .replace(/&amp;/g, '&')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -127,6 +166,7 @@ self.onmessage = async (event) => {
     }
 
     const totalLen = xmlText.length || 1;
+    const writtenIds = new Set();
     let batch = [];
     let count = 0;
     let pos = 0;
@@ -171,9 +211,11 @@ self.onmessage = async (event) => {
       const icon = decodeXmlEntities(extractIconSrc(inner));
 
       count += 1;
+      const recId = `${profileId}:${tvgKey}:${startTs}`;
+      writtenIds.add(recId);
 
       batch.push({
-        id: `${profileId}:${tvgKey}:${startTs}`,
+        id: recId,
         profileId,
         tvgKey,
         startTs,
@@ -187,7 +229,7 @@ self.onmessage = async (event) => {
       if (batch.length >= batchSize) {
         await workerBulkPut(db, 'epg', batch);
         batch = [];
-        const pct = Math.min(95, Math.round((pos / totalLen) * 95));
+        const pct = Math.min(93, Math.round((pos / totalLen) * 93));
         self.postMessage({ type: 'progress', count, progress: pct });
       }
     }
@@ -195,14 +237,18 @@ self.onmessage = async (event) => {
     if (batch.length > 0) {
       await workerBulkPut(db, 'epg', batch);
       batch = [];
-      self.postMessage({ type: 'progress', count, progress: 98 });
+      self.postMessage({ type: 'progress', count, progress: 96 });
+    }
+
+    if (count > 0) {
+      await workerPruneStaleEpg(db, profileId, writtenIds);
     }
 
     db.close();
     self.postMessage({ type: 'done', count });
   } catch (err) {
     if (db) {
-      try { db.close(); } catch {}
+      try { db.close(); } catch (closeErr) { console.warn('[EPG Worker] close db:', closeErr); }
     }
     self.postMessage({
       type: 'error',

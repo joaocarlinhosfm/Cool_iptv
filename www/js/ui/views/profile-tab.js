@@ -1,16 +1,10 @@
+import { APP_VERSION, escapeHtml } from '../../core/utils.js';
 /**
  * Separador "Perfil" VORTA (v2.0) — Centraliza conta ativa, listas, O Meu Futebol, EPG e reprodução.
  */
 
 import { getSportsPrefs } from '../../providers/sports-matcher.js';
 
-function escapeHtml(str) {
-  return String(str ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
 
 function formatShiftLabel(val) {
   if (val === 0) return 'Automático (0h)';
@@ -25,7 +19,8 @@ export function renderProfileTab(containerEl, {
   onOpenSportsPrefs,
   onSaveSettings,
   onSyncEpg,
-  onCheckUpdates
+  onCheckUpdates,
+  onOpenDiagnostics
 }) {
   const isXtream = profile?.type === 'xtream';
   const sports = getSportsPrefs(profile);
@@ -138,11 +133,16 @@ export function renderProfileTab(containerEl, {
         <div class="profile-row-between">
           <div>
             <h3>Atualizações da App (OTA)</h3>
-            <p class="muted-sm">VORTA v2.6.1 · Media3 + FFmpeg</p>
+            <p class="muted-sm">VORTA v${APP_VERSION} · Media3 + FFmpeg</p>
           </div>
-          <button id="pt-check-ota" type="button" class="pill-glass-btn" data-focusable="true">
-            Procurar
-          </button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button id="pt-open-logs" type="button" class="pill-glass-btn" data-focusable="true">
+              Diagnóstico
+            </button>
+            <button id="pt-check-ota" type="button" class="pill-glass-btn" data-focusable="true">
+              Procurar
+            </button>
+          </div>
         </div>
       </section>
     </div>
@@ -154,14 +154,10 @@ export function renderProfileTab(containerEl, {
   const btnInc = containerEl.querySelector('#pt-shift-inc');
   const fmtSeg = containerEl.querySelector('#pt-format-segment');
 
-  function buildUpdatedProfile() {
-    const prefs = {
-      ...(profile.preferences || {}),
-      epgShiftHours: draftShift
-    };
+  function buildSettingsPatch() {
+    const prefs = { epgShiftHours: draftShift };
     if (isXtream) prefs.liveFormat = draftFormat;
     return {
-      ...profile,
       epgUrl: epgUrlInput.value.trim(),
       preferences: prefs
     };
@@ -190,7 +186,8 @@ export function renderProfileTab(containerEl, {
 
   containerEl.querySelector('#pt-manage-lists').addEventListener('click', () => onManageLists?.());
   containerEl.querySelector('#pt-open-sports').addEventListener('click', () => onOpenSportsPrefs?.());
-  containerEl.querySelector('#pt-save-settings').addEventListener('click', () => onSaveSettings?.(buildUpdatedProfile()));
-  containerEl.querySelector('#pt-sync-epg').addEventListener('click', () => onSyncEpg?.(buildUpdatedProfile()));
+  containerEl.querySelector('#pt-save-settings').addEventListener('click', () => onSaveSettings?.(buildSettingsPatch()));
+  containerEl.querySelector('#pt-sync-epg').addEventListener('click', () => onSyncEpg?.(buildSettingsPatch()));
   containerEl.querySelector('#pt-check-ota').addEventListener('click', () => onCheckUpdates?.());
+  containerEl.querySelector('#pt-open-logs').addEventListener('click', () => onOpenDiagnostics?.());
 }

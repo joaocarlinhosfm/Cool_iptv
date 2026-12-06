@@ -10,6 +10,7 @@ import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Build;
+import android.provider.Settings;
 import android.view.View;
 import android.view.WindowManager;
 
@@ -31,6 +32,7 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.security.MessageDigest;
 import java.util.Locale;
 
 @CapacitorPlugin(name = "NativePlayer")
@@ -38,21 +40,9 @@ public class NativePlayerPlugin extends Plugin {
 
     @PluginMethod
     public void getDeviceInfo(PluginCall call) {
-        try {
-            Context ctx = getContext();
-            boolean hasLeanback = ctx.getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK);
-            UiModeManager uiModeManager = (UiModeManager) ctx.getSystemService(Context.UI_MODE_SERVICE);
-            boolean isTvUiMode = uiModeManager != null
-                && uiModeManager.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION;
-            boolean hasTouch = ctx.getPackageManager().hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN);
-            JSObject ret = new JSObject();
-            ret.put("isTv", hasLeanback || isTvUiMode || !hasTouch);
-            call.resolve(ret);
-        } catch (Exception e) {
-            JSObject ret = new JSObject();
-            ret.put("isTv", false);
-            call.resolve(ret);
-        }
+        JSObject ret = new JSObject();
+        ret.put("isTv", PlayerSession.isTvDevice(getContext()));
+        call.resolve(ret);
     }
 
     @PluginMethod
@@ -72,11 +62,37 @@ public class NativePlayerPlugin extends Plugin {
         }
     }
 
+    private boolean isAllowedOtaUrl(String rawUrl) {
+        try {
+            URL u = new URL(rawUrl);
+            if (!"https".equalsIgnoreCase(u.getProtocol())) return false;
+            String host = u.getHost() != null ? u.getHost().toLowerCase(Locale.ROOT) : "";
+            return "github.com".equals(host)
+                || host.endsWith(".github.com")
+                || host.endsWith(".githubusercontent.com");
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static String bytesToHex(byte[] bytes) {
+        StringBuilder sb = new StringBuilder(bytes.length * 2);
+        for (byte b : bytes) {
+            sb.append(String.format(Locale.US, "%02x", b & 0xff));
+        }
+        return sb.toString();
+    }
+
     @PluginMethod
     public void downloadAndInstallUpdate(PluginCall call) {
         final String apkUrl = call.getString("url", "");
+        final String expectedSha256 = call.getString("sha256", "").trim().toLowerCase(Locale.ROOT);
         if (apkUrl == null || apkUrl.trim().isEmpty()) {
             call.reject("URL do APK em falta.");
+            return;
+        }
+        if (!isAllowedOtaUrl(apkUrl.trim())) {
+            call.reject("Origem OTA não autorizada (apenas HTTPS GitHub Releases).");
             return;
         }
 
@@ -87,20 +103,44 @@ public class NativePlayerPlugin extends Plugin {
             return;
         }
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !ctx.getPackageManager().canRequestPackageInstalls()) {
+            activity.runOnUiThread(() -> {
+                try {
+                    Intent permIntent = new Intent(
+                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + ctx.getPackageName())
+                    );
+                    permIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    activity.startActivity(permIntent);
+                    JSObject ret = new JSObject();
+                    ret.put("needsPermission", true);
+                    call.resolve(ret);
+                } catch (Exception ex) {
+                    call.reject("Ativa a permissão de instalar apps desconhecidas nas Definições do Android.");
+                }
+            });
+            return;
+        }
+
         new Thread(() -> {
             HttpURLConnection conn = null;
             InputStream in = null;
             FileOutputStream out = null;
+            File apkFile = new File(ctx.getCacheDir(), "vorta-update.apk");
             try {
                 String currentUrl = apkUrl.trim();
                 int redirects = 0;
                 while (redirects < 6) {
+                    if (!isAllowedOtaUrl(currentUrl)) {
+                        call.reject("Redirecionamento OTA bloqueado para host não autorizado.");
+                        return;
+                    }
                     URL url = new URL(currentUrl);
                     conn = (HttpURLConnection) url.openConnection();
                     conn.setInstanceFollowRedirects(false);
                     conn.setConnectTimeout(15000);
                     conn.setReadTimeout(30000);
-                    conn.setRequestProperty("User-Agent", "VORTA-OTA/2.4");
+                    conn.setRequestProperty("User-Agent", "VORTA-OTA/2.7");
                     int code = conn.getResponseCode();
                     if (code == HttpURLConnection.HTTP_MOVED_TEMP
                         || code == HttpURLConnection.HTTP_MOVED_PERM
@@ -124,11 +164,11 @@ public class NativePlayerPlugin extends Plugin {
                 }
 
                 long totalBytes = conn.getContentLengthLong();
-                File apkFile = new File(ctx.getCacheDir(), "vorta-update.apk");
                 if (apkFile.exists()) {
                     apkFile.delete();
                 }
 
+                MessageDigest digest = MessageDigest.getInstance("SHA-256");
                 in = conn.getInputStream();
                 out = new FileOutputStream(apkFile);
 
@@ -139,6 +179,7 @@ public class NativePlayerPlugin extends Plugin {
 
                 while ((read = in.read(buffer)) != -1) {
                     out.write(buffer, 0, read);
+                    digest.update(buffer, 0, read);
                     downloaded += read;
                     int pct = totalBytes > 0
                         ? (int) Math.min(99, (downloaded * 100L) / totalBytes)
@@ -158,6 +199,15 @@ public class NativePlayerPlugin extends Plugin {
                 out.close();
                 out = null;
 
+                if (!expectedSha256.isEmpty()) {
+                    String actualSha256 = bytesToHex(digest.digest());
+                    if (!expectedSha256.equals(actualSha256)) {
+                        apkFile.delete();
+                        call.reject("Falha na verificação de integridade (SHA-256 inválido).");
+                        return;
+                    }
+                }
+
                 Uri apkUri = FileProvider.getUriForFile(
                     ctx,
                     ctx.getPackageName() + ".fileprovider",
@@ -171,12 +221,15 @@ public class NativePlayerPlugin extends Plugin {
                 activity.runOnUiThread(() -> {
                     try {
                         activity.startActivity(installIntent);
-                        call.resolve();
+                        JSObject ret = new JSObject();
+                        ret.put("needsPermission", false);
+                        call.resolve(ret);
                     } catch (Exception ex) {
                         call.reject("Não foi possível abrir o instalador: " + ex.getMessage());
                     }
                 });
             } catch (Exception e) {
+                if (apkFile.exists()) apkFile.delete();
                 call.reject("Erro ao descarregar atualização: " + e.getMessage());
             } finally {
                 try { if (out != null) out.close(); } catch (Exception ignored) {}
@@ -213,17 +266,21 @@ public class NativePlayerPlugin extends Plugin {
     private void onExoPlayerResult(PluginCall call, ActivityResult result) {
         if (call == null) return;
         JSObject ret = new JSObject();
-        Intent data = result.getData();
-        if (data != null) {
-            ret.put("lastIndex", data.getIntExtra("lastIndex", 0));
-            ret.put("lastChannelId", data.getStringExtra("lastChannelId"));
-            ret.put("liveFormat", data.getStringExtra("liveFormat"));
-            String favJson = data.getStringExtra("favoriteChanges");
-            try {
-                ret.put("favoriteChanges", favJson != null ? new JSONArray(favJson) : new JSONArray());
-            } catch (Exception e) {
-                ret.put("favoriteChanges", new JSONArray());
-            }
+        Intent data = result != null ? result.getData() : null;
+        if (result == null || result.getResultCode() != Activity.RESULT_OK || data == null) {
+            ret.put("cancelled", true);
+            call.resolve(ret);
+            return;
+        }
+        ret.put("cancelled", false);
+        ret.put("lastIndex", data.getIntExtra("lastIndex", 0));
+        ret.put("lastChannelId", data.getStringExtra("lastChannelId"));
+        ret.put("liveFormat", data.getStringExtra("liveFormat"));
+        String favJson = data.getStringExtra("favoriteChanges");
+        try {
+            ret.put("favoriteChanges", favJson != null ? new JSONArray(favJson) : new JSONArray());
+        } catch (Exception e) {
+            ret.put("favoriteChanges", new JSONArray());
         }
         call.resolve(ret);
     }

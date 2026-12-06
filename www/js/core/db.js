@@ -89,6 +89,66 @@ export async function saveProfile(profile) {
   return profile;
 }
 
+/**
+ * Atualização atómica de perfil: lê o registo fresco do IndexedDB antes de gravar,
+ * impedindo que sincronizações longas (ex.: EPG 85 s) sobrescrevam preferências alteradas entretanto.
+ */
+export async function patchProfile(profileId, patch = {}, fallbackProfile = null) {
+  const db = await openDatabase();
+  const tx = db.transaction('profiles', 'readwrite');
+  const store = tx.objectStore('profiles');
+  const fresh = (await reqToPromise(store.get(profileId))) || fallbackProfile || { id: profileId };
+
+  const mergedPrefs =
+    patch.preferences || fresh.preferences
+      ? { ...(fresh.preferences || {}), ...(patch.preferences || {}) }
+      : undefined;
+
+  const updated = {
+    ...fresh,
+    ...patch
+  };
+  if (mergedPrefs !== undefined) {
+    updated.preferences = mergedPrefs;
+  }
+
+  store.put(updated);
+  await txDone(tx);
+  return updated;
+}
+
+/**
+ * Remove registos órfãos de um perfil cujo ID não esteja no Set de IDs válidos.
+ * Permite importações não-destrutivas (escreve primeiro os novos, limpa órfãos só no fim).
+ */
+export async function pruneProfileRecordsNotInSet(storeName, profileId, validIdsSet) {
+  if (!validIdsSet || validIdsSet.size === 0) return 0;
+  const db = await openDatabase();
+  const readTx = db.transaction(storeName, 'readonly');
+  const keys = await reqToPromise(
+    readTx.objectStore(storeName).index('by_profile').getAllKeys(IDBKeyRange.only(profileId))
+  );
+  if (!keys || keys.length === 0) return 0;
+
+  const staleKeys = [];
+  for (let i = 0; i < keys.length; i++) {
+    if (!validIdsSet.has(keys[i])) staleKeys.push(keys[i]);
+  }
+  if (staleKeys.length === 0) return 0;
+
+  const chunkSize = 2500;
+  for (let i = 0; i < staleKeys.length; i += chunkSize) {
+    const tx = db.transaction(storeName, 'readwrite');
+    const store = tx.objectStore(storeName);
+    const end = Math.min(staleKeys.length, i + chunkSize);
+    for (let j = i; j < end; j++) {
+      store.delete(staleKeys[j]);
+    }
+    await txDone(tx);
+  }
+  return staleKeys.length;
+}
+
 export async function getProfiles() {
   const db = await openDatabase();
   const tx = db.transaction('profiles', 'readonly');

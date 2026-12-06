@@ -5,6 +5,10 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+concurrency:
+  group: build-vorta-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
@@ -40,6 +44,21 @@ jobs:
       - name: Instalar dependências
         run: npm install
 
+      - name: Executar testes unitários
+        run: npm test
+
+      - name: Validar Secrets de assinatura
+        env:
+          VORTA_KEYSTORE_BASE64: ${{ secrets.VORTA_KEYSTORE_BASE64 }}
+          VORTA_KEYSTORE_PASSWORD: ${{ secrets.VORTA_KEYSTORE_PASSWORD }}
+          VORTA_KEY_ALIAS: ${{ secrets.VORTA_KEY_ALIAS }}
+          VORTA_KEY_PASSWORD: ${{ secrets.VORTA_KEY_PASSWORD }}
+        run: |
+          if [ -z "$VORTA_KEYSTORE_BASE64" ] || [ -z "$VORTA_KEYSTORE_PASSWORD" ] || [ -z "$VORTA_KEY_ALIAS" ] || [ -z "$VORTA_KEY_PASSWORD" ]; then
+            echo "::error::Secrets de assinatura em falta. Configura VORTA_KEYSTORE_BASE64, VORTA_KEYSTORE_PASSWORD, VORTA_KEY_ALIAS e VORTA_KEY_PASSWORD."
+            exit 1
+          fi
+
       - name: Configurar metadados OTA (repositório e versão)
         env:
           GITHUB_REPOSITORY: ${{ github.repository }}
@@ -51,7 +70,7 @@ jobs:
             const versionCode = 100 + parseInt(process.env.GITHUB_RUN_NUMBER || "1", 10);
             const cfg = {
               repo: process.env.GITHUB_REPOSITORY || "",
-              versionName: pkg.version || "2.4.0",
+              versionName: pkg.version || "2.7.1",
               versionCode
             };
             fs.writeFileSync(
@@ -70,15 +89,11 @@ jobs:
             npx cap add android
           fi
           npx cap sync android
-          if [ -n "$VORTA_KEYSTORE_BASE64" ]; then
-            echo "$VORTA_KEYSTORE_BASE64" | tr -d '\n\r ' | base64 -d > android/app/vorta.keystore
-            echo "Chave de assinatura fixa VORTA restaurada com sucesso."
-          else
-            echo "Aviso: Secret VORTA_KEYSTORE_BASE64 não configurado (a usar assinatura debug temporária)."
-          fi
+          echo "$VORTA_KEYSTORE_BASE64" | tr -d '\n\r ' | base64 -d > android/app/vorta.keystore
+          echo "Chave de assinatura fixa VORTA restaurada com sucesso."
           node scripts/patch-android.js
 
-      - name: Compilar APK
+      - name: Compilar APK Release Assinado
         working-directory: android
         env:
           VORTA_KEYSTORE_PASSWORD: ${{ secrets.VORTA_KEYSTORE_PASSWORD }}
@@ -86,15 +101,16 @@ jobs:
           VORTA_KEY_PASSWORD: ${{ secrets.VORTA_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleRelease --no-daemon
 
-      - name: Publicar Release OTA (latest)
+      - name: Publicar Release OTA (latest com SHA-256)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           GITHUB_RUN_NUMBER: ${{ github.run_number }}
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk vorta-latest.apk
+          cp android/app/build/outputs/apk/release/app-release.apk vorta-latest.apk
+          APK_SHA256=$(sha256sum vorta-latest.apk | awk '{print $1}')
           COMMIT_MSG=$(git log -1 --pretty=%s)
           node -e '
             const fs = require("fs");
@@ -103,12 +119,14 @@ jobs:
             const repo = process.env.GITHUB_REPOSITORY;
             const meta = {
               versionCode,
-              versionName: pkg.version || "2.4.0",
+              versionName: pkg.version || "2.7.1",
               apkUrl: `https://github.com/${repo}/releases/download/latest/vorta-latest.apk`,
+              sha256: process.argv[2],
               notes: process.argv[1] || "Nova versão disponível."
             };
             fs.writeFileSync("version.json", JSON.stringify(meta, null, 2));
-          ' "$COMMIT_MSG"
+            console.log("version.json:", meta);
+          ' "$COMMIT_MSG" "$APK_SHA256"
 
           if gh release view latest >/dev/null 2>&1; then
             gh release upload latest vorta-latest.apk version.json --clobber
@@ -120,6 +138,6 @@ jobs:
       - name: Publicar APK nos Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: vorta-tv-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: vorta-tv-release-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
           retention-days: 14

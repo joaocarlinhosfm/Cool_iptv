@@ -1,3 +1,4 @@
+import { escapeHtml } from '../../core/utils.js';
 /**
  * Ecrã de Perfis VORTA — Liquid Obsidian Glass
  * - Sem perfis: cartão centrado minimalista para ligar Xtream ou M3U
@@ -18,13 +19,6 @@ function formatDate(ts) {
   return `Válida até ${new Date(ts).toLocaleDateString('pt-PT')}`;
 }
 
-function escapeHtml(str) {
-  return String(str ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
 
 function buildSourceFormsHtml() {
   return `

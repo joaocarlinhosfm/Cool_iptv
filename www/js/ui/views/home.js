@@ -1,3 +1,4 @@
+import { escapeHtml } from '../../core/utils.js';
 /**
  * Ecrã Principal "Início" VORTA (v2.6 — Opção A1 Editorial Cinematográfico)
  * - Hero Full-Bleed sem molduras: estádio funde-se em #04060A, emblemas mini, título editorial à esquerda,
@@ -11,13 +12,6 @@ import { getEpgNowNext } from '../../providers/epg-importer.js';
 import { extractQualityBadge, formatMatchCountdown } from '../../providers/sports-matcher.js';
 import { getCachedStadiumPhoto, hexToRgba } from '../../providers/sports-artwork.js';
 
-function escapeHtml(str) {
-  return String(str ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
 
 
 function cleanChannelLabel(rawName) {
