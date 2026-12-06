@@ -121,20 +121,13 @@ export function getEpgNowNext(epgMap, tvgKey, shiftHours = 0, nowTs = Date.now()
     const e = p.endTs + shiftMs;
     if (nowTs >= s && nowTs < e) {
       const progressPct = Math.max(0, Math.min(100, Math.round(((nowTs - s) / Math.max(1, e - s)) * 100)));
-      const remainingMin = Math.max(1, Math.ceil((e - nowTs) / 60000));
-      const remainingLabel =
-        remainingMin >= 60
-          ? `Faltam ${Math.floor(remainingMin / 60)}h ${remainingMin % 60}m`
-          : `Faltam ${remainingMin} min`;
       current = {
         title: p.title,
         desc: p.desc || '',
         startTs: s,
         endTs: e,
         timeRange: `${fmtHour(s)}–${fmtHour(e)}`,
-        progressPct,
-        remainingMin,
-        remainingLabel
+        progressPct
       };
     }
   }

@@ -4962,211 +4962,356 @@ body.tv-layout .a1-pill-time {
 
 
 /* ============================================================================
-   VORTA v2.9.0 — POLIMENTO DUAL-UI (TV DIMMING, COLLAPSIBLE HERO, EPG & GLASS)
+   VORTA v2.8.1 — ANDROID TV CANAIS EM 2 COLUNAS (LIQUID OBSIDIAN GLASS)
+   Otimizado para 960x540 (1080p @ 2x) e 1280x720+: zero sobreposições.
    ============================================================================ */
 
-/* 1. Tipografia tabular-nums para todos os dados em tempo real */
-.ch-sub-meta,
-.ch-epg-text,
-.mch-stage-time,
-.tv-detail-epg-time,
-.mini-time-chip,
-.match-schedule-chip,
-.arena-clock,
-.mini-clock,
-.a1-hero-sub,
-.tv-hero-score-sub,
-.cat-mini-badge {
+.tv-ch-header {
+  display: none;
+}
+
+body.tv-layout .tv-workspace:not(.workspace-full-width) {
+  display: grid !important;
+  grid-template-columns: 224px minmax(0, 1fr) !important;
+  height: 100vh !important;
+  padding: 20px 28px 20px 20px !important;
+  gap: 16px !important;
+  background: #04060a;
+}
+
+/* Coluna 1: Categorias em Vidro Fumado Obsidiana */
+body.tv-layout .tv-workspace:not(.workspace-full-width) .tv-sidebar {
+  position: static !important;
+  width: 100% !important;
+  height: calc(100vh - 40px) !important;
+  transform: none !important;
+  border-radius: 20px !important;
+  padding: 12px !important;
+  background: linear-gradient(180deg, rgba(11, 17, 30, 0.92) 0%, rgba(6, 10, 18, 0.96) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 14px 32px rgba(0, 0, 0, 0.55) !important;
+}
+
+body.tv-layout .cat-btn {
+  min-height: 44px !important;
+  font-size: 0.92rem !important;
+  font-weight: 600 !important;
+  padding: 0 14px !important;
+  border-radius: 12px !important;
+  color: #94a3b8 !important;
+  border: 1px solid transparent !important;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+body.tv-layout .cat-btn.active {
+  background: rgba(37, 99, 235, 0.22) !important;
+  border-color: rgba(56, 189, 248, 0.42) !important;
+  color: #f8fafc !important;
+  box-shadow: inset 3px 0 0 #38bdf8;
+}
+
+body.tv-layout .cat-btn:focus {
+  background: rgba(37, 99, 235, 0.34) !important;
+  border-color: rgba(56, 189, 248, 0.9) !important;
+  color: #ffffff !important;
+}
+
+/* Coluna 2: Cabeçalho + Lista Larga de Canais + Barra Inferior "A Seguir" */
+body.tv-layout .tv-workspace:not(.workspace-full-width) .tv-stage {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 12px !important;
+  height: calc(100vh - 40px) !important;
+  min-width: 0 !important;
+  overflow: hidden;
+}
+
+/* Cabeçalho compacto da categoria ativa */
+body.tv-layout .tv-ch-header:not(.hidden) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 6px 4px;
+  flex-shrink: 0;
+}
+
+body.tv-layout .tv-ch-header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+body.tv-layout .tv-ch-header-title {
+  font-size: 1.22rem;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body.tv-layout .tv-ch-count-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.32);
+  color: #38bdf8;
+  font-size: 0.74rem;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
 }
 
-/* 2. Barras de progresso EPG unificadas (#2563EB -> #38BDF8, pill) */
-.epg-track,
-.ch-inline-epg-track,
-.mch-stage-progress,
-.ch-edge-progress {
+body.tv-layout .tv-ch-header-hints {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 0.78rem;
+  color: #94a3b8;
+  flex-shrink: 0;
+  padding-right: 68px; /* espaço para não colidir com o relógio #tv-clock */
+}
+
+body.tv-layout .tv-ch-header-hints strong {
+  color: #f8fafc;
+  margin-right: 3px;
+}
+
+/* Viewport virtualizado largo e sem esmagamento */
+body.tv-layout .vview-viewport {
+  flex: 1 !important;
+  min-height: 0 !important;
+  height: auto !important;
+  padding: 4px 6px !important;
+}
+
+body.tv-layout .ch-list-row {
+  height: 76px !important;
+  padding: 8px 16px !important;
+  gap: 16px !important;
+  border-radius: 16px !important;
+  background: linear-gradient(145deg, rgba(15, 23, 42, 0.72) 0%, rgba(8, 13, 24, 0.88) 100%) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.07) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+}
+
+body.tv-layout .ch-list-row.is-playing {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.14) 0%, rgba(11, 17, 30, 0.92) 100%) !important;
+  border-color: rgba(16, 185, 129, 0.45) !important;
+}
+
+body.tv-layout .ch-list-row:focus {
+  transform: none !important;
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.28) 0%, rgba(14, 24, 44, 0.94) 100%) !important;
+  border-color: rgba(56, 189, 248, 0.92) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22),
+              0 0 0 2px rgba(56, 189, 248, 0.78),
+              0 10px 26px rgba(37, 99, 235, 0.42) !important;
+}
+
+body.tv-layout .ch-logo-tile {
+  width: 92px;
+  height: 56px;
+  background: radial-gradient(circle at center, rgba(255, 255, 255, 0.14) 0%, rgba(12, 18, 30, 0.9) 74%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+body.tv-layout .ch-prog-title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+body.tv-layout .ch-sub-meta {
+  font-size: 0.82rem;
+  color: #94a3b8;
+}
+
+body.tv-layout .ch-inline-epg-track {
+  max-width: 280px;
+  height: 4px;
+  margin-top: 5px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+body.tv-layout .ch-inline-epg-fill {
+  background: linear-gradient(90deg, #2563eb 0%, #38bdf8 100%);
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.6);
+}
+
+/* Barra inferior compacta "A Seguir" (substitui a 3.ª coluna lateral) */
+body.tv-layout .tv-channel-detail:not(.hidden) {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 16px !important;
+  height: 54px !important;
+  flex-shrink: 0 !important;
+  padding: 0 18px !important;
+  border-radius: 16px !important;
+  background: linear-gradient(135deg, rgba(11, 17, 30, 0.94) 0%, rgba(7, 11, 20, 0.96) 100%) !important;
+  border: 1px solid rgba(56, 189, 248, 0.22) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 10px 24px rgba(0, 0, 0, 0.5) !important;
+}
+
+.tv-epg-bar-left,
+.tv-epg-bar-next,
+.tv-epg-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.tv-epg-bar-left {
+  flex-shrink: 0;
+  max-width: 36%;
+}
+
+.tv-epg-bar-next {
+  flex: 1;
+  min-width: 0;
+  padding-left: 14px;
+  border-left: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.tv-epg-bar-right {
+  flex-shrink: 0;
+}
+
+.tv-epg-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
   border-radius: 999px;
+  background: rgba(16, 185, 129, 0.18);
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  color: #6ee7b7;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  flex-shrink: 0;
 }
 
-.epg-fill,
-.ch-inline-epg-fill,
-.mch-stage-progress-fill,
-.ch-edge-progress-fill {
-  border-radius: 999px;
-  background: linear-gradient(90deg, #2563eb 0%, #38bdf8 100%) !important;
+.tv-epg-ch-name {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.tv-detail-epg-rem {
-  color: var(--accent-cyan);
+.tv-epg-time-range {
+  font-size: 0.78rem;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #94a3b8;
+  flex-shrink: 0;
 }
 
-/* 3. Estados inequívocos no Hub de Jogos (Terminado atenuado) */
-.match-glass-card.is-finished {
-  opacity: 0.62;
-  filter: saturate(0.72);
-  transition: opacity 0.18s ease, filter 0.18s ease;
+.tv-epg-next-label {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #38bdf8;
+  flex-shrink: 0;
 }
 
-.match-glass-card.is-finished:hover,
-body.tv-mode .match-glass-card.is-finished:focus {
-  opacity: 0.94;
-  filter: saturate(0.95);
+.tv-epg-next-title {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: #e2e8f0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-/* 4. Android TV — Navigation Rail com degradê suave e indicador luminoso */
-body.tv-layout .tv-nav-rail:not(.hidden) {
-  border-right: none !important;
-  background: linear-gradient(
-    90deg,
-    rgba(6, 10, 18, 0.97) 0%,
-    rgba(6, 10, 18, 0.92) 82%,
-    rgba(4, 6, 10, 0.72) 100%
-  ) !important;
-  box-shadow: 16px 0 42px rgba(0, 0, 0, 0.72) !important;
+.tv-epg-fav-badge {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(250, 204, 21, 0.14);
+  border: 1px solid rgba(250, 204, 21, 0.4);
+  color: #facc15;
+  font-size: 0.74rem;
+  font-weight: 700;
 }
 
-body.tv-layout .rail-item.active::before {
-  top: 21px !important;
-  bottom: 21px !important;
-  width: 3.5px !important;
-  background: linear-gradient(180deg, #38bdf8 0%, #2563eb 100%) !important;
-  box-shadow: 0 0 14px rgba(56, 189, 248, 0.95) !important;
+.tv-epg-ok-pill {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(37, 99, 235, 0.28);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #f8fafc;
+  font-size: 0.75rem;
+  font-weight: 700;
 }
 
-/* 5. Android TV — Canais em 3 colunas: Hierarquia por opacidade/dimming */
-body.tv-layout .tv-workspace:not(.workspace-full-width) .tv-sidebar,
-body.tv-layout .tv-workspace:not(.workspace-full-width) .vview-viewport {
-  transition: opacity 180ms ease, border-color 180ms ease;
+.tv-epg-bar-empty {
+  font-size: 0.85rem;
+  color: #94a3b8;
 }
 
-body.tv-layout .tv-workspace:not(.workspace-full-width):has(.vview-viewport:focus-within) .tv-sidebar {
-  opacity: 0.66;
+
+/* ============================================================================
+   VORTA v2.8.2 — NITIDEZ 1080P (ZERO BLUR DE SUBPIXEL EM TEXTOS E LOGÓTIPOS)
+   ============================================================================ */
+
+body.tv-layout {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
-body.tv-layout .tv-workspace:not(.workspace-full-width):has(.tv-sidebar:focus-within) .vview-viewport {
-  opacity: 0.66;
+.ch-logo-tile img,
+.a1-ch-visual img,
+.rail-logo,
+.tv-hero-crest-free img,
+.a1-mini-crest img {
+  image-rendering: -webkit-optimize-contrast;
 }
 
-body.tv-layout .tv-workspace:not(.workspace-full-width) .tv-sidebar:focus-within {
-  opacity: 1;
-  border-color: rgba(56, 189, 248, 0.24) !important;
+
+/* ============================================================================
+   VORTA v2.9.0 — PÁGINA INICIAL ESTILO NETFLIX (HERO JOGOS + FAIXAS CATEGORIAS)
+   ============================================================================ */
+
+body:not(.tv-layout) .a1-rails-body {
+  padding-bottom: 112px !important;
+  gap: 22px !important;
 }
 
-body.tv-layout .tv-workspace:not(.workspace-full-width) .vview-viewport:focus-within {
-  opacity: 1;
+.home-rail-arrow {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: rgba(226, 232, 240, 0.85);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
-/* 6. Mobile (< 860px) — Easing gradient no Hero A1 + Cápsula Liquid Glass + Collapsible Hero */
-.a1-hero-vignette {
-  background: linear-gradient(
-    to top,
-    #04060a 0%,
-    rgba(4, 6, 10, 0.94) 12%,
-    rgba(4, 6, 10, 0.76) 28%,
-    rgba(4, 6, 10, 0.42) 48%,
-    rgba(4, 6, 10, 0.16) 72%,
-    rgba(4, 6, 10, 0.54) 100%
-  ) !important;
+.home-rail-arrow:hover,
+.home-rail-arrow:focus {
+  background: rgba(56, 189, 248, 0.18);
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #ffffff;
 }
 
-@media (max-width: 859px) {
-  .mobile-bottom-dock {
-    border-top: 1px solid rgba(255, 255, 255, 0.2) !important;
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.24),
-      inset 0 -1px 0 rgba(255, 255, 255, 0.04),
-      0 16px 40px rgba(0, 0, 0, 0.7) !important;
-  }
+.home-rail-arrow svg {
+  width: 15px;
+  height: 15px;
+}
 
-  .dock-tab-btn {
-    transition: background 180ms ease, color 180ms ease, transform 140ms ease;
-  }
-
-  .dock-tab-btn.active {
-    background: rgba(56, 189, 248, 0.14) !important;
-    border-radius: 999px !important;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
-  }
-
-  /* Collapsible Hero na vista de Canais */
-  body:not(.tv-layout) .mch-stage-card {
-    transition: max-height 220ms cubic-bezier(0.22, 1, 0.36, 1),
-                padding 220ms cubic-bezier(0.22, 1, 0.36, 1),
-                border-color 180ms ease;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 14px 34px rgba(0, 0, 0, 0.6);
-  }
-
-  body:not(.tv-layout) .mobile-ch-hero.is-compact {
-    margin-bottom: 8px;
-  }
-
-  body:not(.tv-layout) .mobile-ch-hero.is-compact .mch-stage-card {
-    aspect-ratio: auto;
-    max-height: 68px;
-    min-height: 64px;
-    padding: 8px 12px;
-    border-radius: 16px;
-    flex-direction: row;
-    align-items: center;
-    gap: 10px;
-    border-color: rgba(56, 189, 248, 0.28);
-  }
-
-  body:not(.tv-layout) .mobile-ch-hero.is-compact .mch-stage-top,
-  body:not(.tv-layout) .mobile-ch-hero.is-compact .mch-stage-next,
-  body:not(.tv-layout) .mobile-ch-hero.is-compact .mch-stage-progress {
-    display: none !important;
-  }
-
-  body:not(.tv-layout) .mobile-ch-hero.is-compact .mch-stage-center {
-    padding: 0;
-    gap: 0;
-    flex-shrink: 0;
-  }
-
-  body:not(.tv-layout) .mobile-ch-hero.is-compact .mch-hero-logo-box {
-    height: 36px;
-    max-width: 58px;
-  }
-
-  body:not(.tv-layout) .mobile-ch-hero.is-compact .mch-play-pill {
-    position: absolute;
-    right: 10px;
-    top: 50%;
-    transform: translateY(-50%);
-    height: 34px;
-    padding: 0 12px;
-    font-size: 0.76rem;
-  }
-
-  body:not(.tv-layout) .mobile-ch-hero.is-compact .mch-play-pill span {
-    display: none;
-  }
-
-  body:not(.tv-layout) .mobile-ch-hero.is-compact .mch-stage-bottom {
-    flex: 1;
-    min-width: 0;
-    padding-right: 48px;
-    gap: 2px;
-  }
-
-  body:not(.tv-layout) .mobile-ch-hero.is-compact .mch-stage-ch-name {
-    font-size: 0.72rem;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  body:not(.tv-layout) .mobile-ch-hero.is-compact .mch-stage-prog {
-    font-size: 0.84rem;
-  }
-
-  body:not(.tv-layout) .tv-workspace.hero-is-compact .vview-viewport {
-    height: calc(100vh - 216px);
-  }
-
-  body:not(.tv-layout) .ch-list-row {
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  }
+/* Contraste radial subtil atrás dos logótipos nos cartões 16:9 (também no mobile) */
+body:not(.tv-layout) .a1-ch-visual {
+  background: radial-gradient(circle at center, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.02) 62%, transparent 82%);
+  border-radius: 10px;
 }

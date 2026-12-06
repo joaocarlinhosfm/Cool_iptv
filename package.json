@@ -2,7 +2,7 @@
   "name": "vorta-tv",
   "version": "2.9.0",
   "private": true,
-  "description": "VORTA - TV em Direto (v2.9.0: Polimento UI Dual-UI — Foco TV + Dimming 3 colunas, Collapsible Hero Mobile, EPG com tempo restante, Design System Obsidian Glass e Zapping Minimalista Media3)",
+  "description": "VORTA - TV em Direto (v2.9.0: Pagina inicial estilo Netflix no Mobile e Android TV (Hero de jogos no topo + faixas horizontais curadas de categorias))",
   "scripts": {
     "test": "node --test tests/core.test.mjs",
     "android:prepare": "npx cap add android && npx cap sync android && node scripts/patch-android.js",

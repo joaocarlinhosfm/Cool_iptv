@@ -108,7 +108,7 @@ export function renderSearchTab(containerEl, {
             <div class="home-ch-visual">
               ${
                 ch.logo
-                  ? `<img src="${escapeHtml(ch.logo)}" alt="${escapeHtml(ch.name)}" loading="lazy" referrerpolicy="no-referrer"
+                  ? `<img decoding="async" src="${escapeHtml(ch.logo)}" alt="${escapeHtml(ch.name)}" loading="lazy" referrerpolicy="no-referrer"
                           onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
                      <span class="home-ch-fallback" style="display:none">${initials}</span>`
                   : `<span class="home-ch-fallback">${initials}</span>`

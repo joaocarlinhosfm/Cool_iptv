@@ -45,7 +45,7 @@ export function renderProfileTab(containerEl, {
       <section class="profile-hub-card profile-account-card">
         <div class="profile-account-head">
           <div class="profile-avatar-badge">
-            <img src="assets/vorta-logo.png" alt="VORTA" />
+            <img decoding="async" src="assets/vorta-logo.webp" alt="VORTA" />
           </div>
           <div class="profile-account-meta">
             <h2 class="profile-account-name">${escapeHtml(profile?.name || 'Perfil')}</h2>

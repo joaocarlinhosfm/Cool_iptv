@@ -32,7 +32,7 @@ function buildBadgeHtml(badgeUrl, teamName, sizeClass = 'team-crest') {
   if (badgeUrl) {
     return `
       <div class="${sizeClass}">
-        <img src="${escapeHtml(badgeUrl)}" alt="${escapeHtml(teamName)}" loading="lazy" referrerpolicy="no-referrer"
+        <img decoding="async" src="${escapeHtml(badgeUrl)}" alt="${escapeHtml(teamName)}" loading="lazy" referrerpolicy="no-referrer"
              onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
         <span class="crest-fallback" style="display:none">${initials}</span>
       </div>
@@ -490,10 +490,10 @@ export function renderMatchesSection(containerEl, {
             : '';
 
         return `${bucketHeaderHtml}
-          <article class="match-glass-card has-club-glow ${isLiveNow ? 'is-live' : ''}${isFinished ? ' is-finished' : ''}" style="${glowStyle}" data-match-idx="${idx}">
+          <article class="match-glass-card has-club-glow ${isLiveNow ? 'is-live' : ''}" style="${glowStyle}" data-match-idx="${idx}">
             ${
               !hasMatchup && art.epgIcon
-                ? `<img class="match-bg-poster" src="${escapeHtml(art.epgIcon)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" />`
+                ? `<img decoding="async" class="match-bg-poster" src="${escapeHtml(art.epgIcon)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" />`
                 : ''
             }
 
@@ -535,7 +535,7 @@ export function renderMatchesSection(containerEl, {
                      <div class="match-ch-logo" data-ch-logo="${idx}">
                        ${
                          primary.logo
-                           ? `<img src="${escapeHtml(primary.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" />`
+                           ? `<img decoding="async" src="${escapeHtml(primary.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" />`
                            : escapeHtml((primary.name || 'TV').slice(0, 2).toUpperCase())
                        }
                      </div>
@@ -627,7 +627,7 @@ export function renderMatchesSection(containerEl, {
         const logoEl = card?.querySelector(`[data-ch-logo="${mIdx}"]`);
         if (logoEl) {
           logoEl.innerHTML = chosen.logo
-            ? `<img src="${escapeHtml(chosen.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" />`
+            ? `<img decoding="async" src="${escapeHtml(chosen.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" />`
             : escapeHtml((chosen.name || 'TV').slice(0, 2).toUpperCase());
         }
         return;

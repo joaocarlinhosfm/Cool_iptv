@@ -46,23 +46,3 @@ test('computeStableChannelHash resiste a rotação de tokens no URL', () => {
   const u3 = computeStableChannelHash('', 'outro canal', 'http://srv.com/live/42.ts?token=aaa');
   assert.notEqual(u1, u3);
 });
-
-test('getEpgNowNext calcula progresso e tempo restante (remainingLabel)', async () => {
-  const { getEpgNowNext } = await import('../www/js/providers/epg-importer.js');
-  const now = Date.UTC(2026, 11, 6, 20, 42, 0);
-  const epgMap = new Map([
-    [
-      'sporttv1.pt',
-      [
-        { startTs: Date.UTC(2026, 11, 6, 20, 0, 0), endTs: Date.UTC(2026, 11, 6, 21, 0, 0), title: 'Jogo em Direto' },
-        { startTs: Date.UTC(2026, 11, 6, 21, 0, 0), endTs: Date.UTC(2026, 11, 6, 22, 0, 0), title: 'Pós-Jogo' }
-      ]
-    ]
-  ]);
-  const res = getEpgNowNext(epgMap, 'sporttv1.pt', 0, now);
-  assert.equal(res.current.title, 'Jogo em Direto');
-  assert.equal(res.current.remainingMin, 18);
-  assert.equal(res.current.remainingLabel, 'Faltam 18 min');
-  assert.equal(res.current.progressPct, 70);
-  assert.equal(res.next.title, 'Pós-Jogo');
-});

@@ -1,18 +1,17 @@
 import { escapeHtml } from '../../core/utils.js';
 /**
- * Ecrã Principal "Início" VORTA (v2.6 — Opção A1 Editorial Cinematográfico)
- * - Hero Full-Bleed sem molduras: estádio funde-se em #04060A, emblemas mini, título editorial à esquerda,
- *   botão branco sólido "Ver Agora" + estrela de favorito circular
- * - Faixa "Continuar a Ver" (ou "Canais em Direto" se sem histórico) em cartões 16:9 com badge ● LIVE e barra EPG
- * - Faixa "Jogos Hoje" em pílulas compactas com emblemas e hora/resultado
- * - Sem "Explorar Canais" (mantém o Início ultra-limpo)
+ * Ecrã Principal "Início" VORTA (v2.9.0 — Layout Netflix: Hero de Jogos + Faixas Curadas de Categorias)
+ * - Hero Full-Bleed no topo com os jogos do dia (estádio fundido em #04060A, emblemas, placar/hora, CTA direto)
+ * - Faixa "Jogos Hoje" em pílulas compactas
+ * - Faixa "Continuar a Ver" (quando existe histórico) ou "Canais em Destaque"
+ * - Faixas horizontais curadas por categoria (Desporto, Generalistas, Cinema & Séries, Notícias, etc.)
+ *   com 12 canais por faixa, badge ● LIVE, programa EPG atual e barra de progresso ciano,
+ *   plus ação no cabeçalho para abrir a categoria completa no separador Canais.
  */
 
 import { getEpgNowNext } from '../../providers/epg-importer.js';
 import { extractQualityBadge, formatMatchCountdown } from '../../providers/sports-matcher.js';
 import { getCachedStadiumPhoto, hexToRgba } from '../../providers/sports-artwork.js';
-
-
 
 function cleanChannelLabel(rawName) {
   return String(rawName || '')
@@ -38,7 +37,7 @@ function buildMiniCrestHtml(badgeUrl, teamName, cls = 'a1-mini-crest') {
   if (badgeUrl) {
     return `
       <span class="${cls}">
-        <img src="${escapeHtml(badgeUrl)}" alt="${escapeHtml(teamName)}" loading="lazy" referrerpolicy="no-referrer"
+        <img decoding="async" src="${escapeHtml(badgeUrl)}" alt="${escapeHtml(teamName)}" loading="lazy" referrerpolicy="no-referrer"
              onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
         <span class="crest-fallback" style="display:none">${initials}</span>
       </span>
@@ -66,6 +65,85 @@ const FEATURED_CHANNEL_PATTERNS = [
   /\bsporting\s*tv\b/i,
   /\bporto\s*canal\b/i
 ];
+
+// Curadoria de categorias prioritárias estilo Netflix (Portugal / Desporto / Entretenimento)
+const CATEGORY_CURATION_RULES = [
+  { rx: /\b(?:desporto|sports?|futebol|football|sport\s*tv|dazn|eleven)\b/i, bonus: 140 },
+  { rx: /\b(?:generalistas?|nacionais|portugal|pt\s*[:|\-]|abertos|tdt)\b/i, bonus: 125 },
+  { rx: /\b(?:cinema|filmes|movies?|séries|series|entretenimento|entertainment)\b/i, bonus: 105 },
+  { rx: /\b(?:notícias|noticias|news|informação|informacao)\b/i, bonus: 90 },
+  { rx: /\b(?:infantil|kids|crianças|desenhos)\b/i, bonus: 75 },
+  { rx: /\b(?:documentários|documentarios|discovery|nat\s*geo|história|historia)\b/i, bonus: 70 }
+];
+
+function scoreCategoryForHome(cat) {
+  const name = String(cat?.name || '').trim();
+  if (!name) return -999;
+  const u = name.toUpperCase();
+  if (/\b(XXX|ADULT|18\+|EROTIC)\b/.test(u)) return -999;
+  let score = 0;
+  if (/^(?:PT|POR|PORTUGAL)\b/i.test(name)) score += 95;
+  else if (/^(?:UK|US|FR|DE|ES|IT|BR|AR|TR|PL|NL|RO|GR|AL|RU)\s*[:|\-\s]/i.test(name)) score -= 85;
+
+  for (let i = 0; i < CATEGORY_CURATION_RULES.length; i++) {
+    if (CATEGORY_CURATION_RULES[i].rx.test(name)) {
+      score += CATEGORY_CURATION_RULES[i].bonus;
+      break;
+    }
+  }
+  return score;
+}
+
+function buildCuratedCategoryRails(categories, allChannels, maxRails = 4, perRailLimit = 12) {
+  if (!Array.isArray(categories) || categories.length === 0 || !Array.isArray(allChannels) || allChannels.length === 0) {
+    return [];
+  }
+
+  // Agrupa canais por categoryId numa única passagem O(N)
+  const channelsByCat = new Map();
+  for (let i = 0; i < allChannels.length; i++) {
+    const ch = allChannels[i];
+    if (!ch || !ch.categoryId) continue;
+    let arr = channelsByCat.get(ch.categoryId);
+    if (!arr) {
+      arr = [];
+      channelsByCat.set(ch.categoryId, arr);
+    }
+    if (arr.length < perRailLimit) {
+      arr.push(ch);
+    }
+  }
+
+  const candidates = [];
+  for (let i = 0; i < categories.length; i++) {
+    const cat = categories[i];
+    const items = channelsByCat.get(cat.id);
+    if (!items || items.length < 2) continue;
+    const score = scoreCategoryForHome(cat);
+    if (score < -500) continue;
+    candidates.push({ cat, items, score, idx: i });
+  }
+
+  candidates.sort((a, b) => b.score - a.score || a.idx - b.idx);
+
+  const rails = [];
+  const usedTitles = new Set();
+  for (let i = 0; i < candidates.length && rails.length < maxRails; i++) {
+    const { cat, items } = candidates[i];
+    const cleanTitle = cleanChannelLabel(cat.name) || cat.name;
+    const normKey = cleanTitle.toLowerCase();
+    if (usedTitles.has(normKey)) continue;
+    usedTitles.add(normKey);
+    rails.push({
+      key: `cat:${cat.id}`,
+      category: cat,
+      title: cleanTitle,
+      channels: items
+    });
+  }
+
+  return rails;
+}
 
 function scoreFeaturedCandidate(ch) {
   const name = String(ch?.name || '');
@@ -135,17 +213,17 @@ function pickTodayMatches(matches, nowTs) {
 }
 
 function buildA1ChannelCardHtml(ch, idx, railKey, epg, isPlaying) {
-  const initials = escapeHtml((ch.name || 'TV').slice(0, 3).toUpperCase());
   const cleanName = cleanChannelLabel(ch.name) || ch.name;
+  const initials = escapeHtml(cleanName.slice(0, 3).toUpperCase());
   const epgTitle = epg?.current?.title || epg?.next?.title || cleanName;
   const progressPct = epg?.current ? epg.current.progressPct : 0;
 
   return `
-    <button type="button" class="home-ch-card a1-ch-card${isPlaying ? ' is-playing' : ''}" data-home-rail="${railKey}" data-home-idx="${idx}" data-focusable="true">
+    <button type="button" class="home-ch-card a1-ch-card${isPlaying ? ' is-playing' : ''}" data-home-rail="${escapeHtml(railKey)}" data-home-idx="${idx}" data-focusable="true">
       <div class="a1-ch-visual">
         ${
           ch.logo
-            ? `<img src="${escapeHtml(ch.logo)}" alt="${escapeHtml(ch.name)}" loading="lazy" referrerpolicy="no-referrer"
+            ? `<img decoding="async" src="${escapeHtml(ch.logo)}" alt="${escapeHtml(cleanName)}" loading="lazy" referrerpolicy="no-referrer"
                     onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
                <span class="home-ch-fallback" style="display:none">${initials}</span>`
             : `<span class="home-ch-fallback">${initials}</span>`
@@ -162,7 +240,7 @@ function buildA1ChannelCardHtml(ch, idx, railKey, epg, isPlaying) {
   `;
 }
 
-function buildTodayMatchPillHtml(m, idx, nowTs) {
+function buildTodayMatchPillHtml(m, idx) {
   const art = m.artwork || {};
   const score = art.liveScore;
   const isLive = Boolean(m.isNow || score?.state === 'in');
@@ -179,20 +257,33 @@ function buildTodayMatchPillHtml(m, idx, nowTs) {
   `;
 }
 
-function computeHomeSignature({ isTvLayout, heroMatches, heroChannelId, primaryRailKey, primaryRail, todayMatches, favorites, playingChannelId, favSig }) {
+function computeHomeSignature({
+  isTvLayout,
+  heroMatches,
+  heroChannelId,
+  primaryRailKey,
+  primaryRail,
+  todayMatches,
+  favorites,
+  categoryRails,
+  playingChannelId,
+  favSig
+}) {
   const hmKey = heroMatches
     .map((m) => `${m.id}:${m.sources?.[0]?.id || ''}:${m.artwork?.liveScore ? 1 : 0}:${getCachedStadiumPhoto(m.artwork?.homeName || m.homeTeam) ? 1 : 0}`)
     .join(',');
   const prKey = primaryRail.map((c) => c.id).join(',');
   const tmKey = todayMatches.map((m) => m.id).join(',');
   const favKey = favorites.map((c) => c.id).join(',');
-  return `${isTvLayout ? 'TV' : 'MOB'}|${hmKey}|${heroChannelId || ''}|${playingChannelId || ''}|${primaryRailKey}:${prKey}|${tmKey}|${favKey}|${favSig}`;
+  const catKey = categoryRails.map((r) => `${r.key}:${r.channels[0]?.id || ''}:${r.channels.length}`).join(';');
+  return `${isTvLayout ? 'TV' : 'MOB'}|${hmKey}|${heroChannelId || ''}|${playingChannelId || ''}|${primaryRailKey}:${prKey}|${tmKey}|${favKey}|${catKey}|${favSig}`;
 }
 
 const homeStateMap = new WeakMap();
 
 export function renderHomeView(containerEl, {
   matches,
+  categories,
   allChannels,
   recentChannels,
   favoriteChannels,
@@ -203,6 +294,7 @@ export function renderHomeView(containerEl, {
   onWatchChannel,
   onToggleFavorite,
   onOpenTab,
+  onOpenCategory,
   onOpenSpecial,
   onOpenSportsPrefs
 }) {
@@ -218,9 +310,17 @@ export function renderHomeView(containerEl, {
   const heroChannel = heroMatches.length === 0 && (recents[0] || featured[0]) ? (recents[0] || featured[0]) : null;
 
   const hasRecents = recents.length > 0;
-  const primaryRailKey = isTvLayout ? 'featured' : (hasRecents ? 'recents' : 'featured');
-  const primaryRailTitle = isTvLayout ? 'Canais em Destaque' : (hasRecents ? 'Continuar a Ver' : 'Canais em Direto');
-  const primaryRail = primaryRailKey === 'recents' ? recents : featured;
+  const primaryRailKey = hasRecents ? 'recents' : 'featured';
+  const primaryRailTitle = hasRecents ? 'Continuar a Ver' : 'Canais em Destaque';
+  const primaryRail = hasRecents ? recents : featured;
+
+  const categoryRails = buildCuratedCategoryRails(categories, allChannels, isTvLayout ? 3 : 4, 12);
+  const railsByKey = new Map();
+  railsByKey.set(primaryRailKey, primaryRail);
+  if (favorites.length > 0) railsByKey.set('favorites', favorites);
+  for (let i = 0; i < categoryRails.length; i++) {
+    railsByKey.set(categoryRails[i].key, categoryRails[i].channels);
+  }
 
   const favSig = favoritesSet ? Array.from(favoritesSet).slice(0, 20).join(',') : '';
 
@@ -233,6 +333,7 @@ export function renderHomeView(containerEl, {
     primaryRail,
     todayMatches,
     favorites,
+    categoryRails,
     playingChannelId,
     favSig
   });
@@ -240,19 +341,19 @@ export function renderHomeView(containerEl, {
   if (prevState && prevState.sig === sig && containerEl.querySelector('.home-stage')) {
     prevState.heroMatches = heroMatches;
     prevState.heroChannel = heroChannel;
-    prevState.primaryRail = primaryRail;
+    prevState.railsByKey = railsByKey;
+    prevState.categoryRails = categoryRails;
     prevState.todayMatches = todayMatches;
-    prevState.favorites = favorites;
-    prevState.callbacks = { onWatchChannel, onToggleFavorite, onOpenTab, onOpenSpecial, onOpenSportsPrefs };
+    prevState.callbacks = { onWatchChannel, onToggleFavorite, onOpenTab, onOpenCategory, onOpenSpecial, onOpenSportsPrefs };
 
-    const updateChannelRailInPlace = (list, railKey) => {
+    for (const [railKey, list] of railsByKey.entries()) {
       for (let i = 0; i < list.length; i++) {
         const ch = list[i];
-        const card = containerEl.querySelector(`[data-home-rail="${railKey}"][data-home-idx="${i}"]`);
+        const card = containerEl.querySelector(`[data-home-rail="${CSS.escape(railKey)}"][data-home-idx="${i}"]`);
         if (!card) continue;
         const epg = getEpgNowNext(epgMap, ch.tvgKey, shiftHours, nowTs);
         const epgEl = card.querySelector('[data-home-epg]');
-        if (epgEl) epgEl.textContent = epg?.current?.title || epg?.next?.title || ch.name;
+        if (epgEl) epgEl.textContent = epg?.current?.title || epg?.next?.title || cleanChannelLabel(ch.name) || ch.name;
         const wrap = card.querySelector('[data-home-prog-wrap]');
         const fill = card.querySelector('[data-home-prog-fill]');
         if (wrap && fill) {
@@ -264,9 +365,7 @@ export function renderHomeView(containerEl, {
           }
         }
       }
-    };
-    updateChannelRailInPlace(primaryRail, primaryRailKey);
-    updateChannelRailInPlace(favorites, 'favorites');
+    }
     return;
   }
 
@@ -278,7 +377,7 @@ export function renderHomeView(containerEl, {
 
   const heroSourceByMatchId = prevState?.heroSourceByMatchId || new Map();
 
-  // 1. Hero Cinematográfico Full-Bleed (Opção A1)
+  // 1. Hero Cinematográfico Full-Bleed (Jogos no topo)
   let heroSectionHtml = '';
 
   if (heroMatches.length > 0) {
@@ -297,7 +396,7 @@ export function renderHomeView(containerEl, {
         const primaryCh = sourcesList[pickedSrcIdx] || null;
         const isPrimaryFav = primaryCh && favoritesSet ? favoritesSet.has(primaryCh.id) : false;
 
-        const stadiumUrl = getCachedStadiumPhoto(art.homeName || m.homeTeam) || 'assets/tv-stadium-bg.jpg';
+        const stadiumUrl = getCachedStadiumPhoto(art.homeName || m.homeTeam) || 'assets/tv-stadium-bg.webp';
         const leagueTheme = m.leagueId || 'football';
         const cleanChName = primaryCh ? cleanChannelLabel(primaryCh.name) || primaryCh.name : '';
 
@@ -308,7 +407,7 @@ export function renderHomeView(containerEl, {
           return `
             <article class="fb-hero-slide tv-hero-slide${isLiveNow ? ' is-live' : ''}" data-hero-slide="${idx}" data-league-theme="${escapeHtml(leagueTheme)}" style="--home-glow:${homeGlow};--away-glow:${awayGlow};">
               <div class="fb-hero-backdrop" aria-hidden="true">
-                <img class="fb-hero-stadium tv-hero-stadium" src="${escapeHtml(stadiumUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.src='assets/tv-stadium-bg.jpg';this.onerror=null;" />
+                <img decoding="async" class="fb-hero-stadium tv-hero-stadium" src="${escapeHtml(stadiumUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.src='assets/tv-stadium-bg.webp';this.onerror=null;" />
                 <div class="fb-hero-beams"></div>
                 <div class="fb-hero-vignette tv-hero-vignette"></div>
                 <div class="tv-hero-watermark">VORTA</div>
@@ -378,7 +477,7 @@ export function renderHomeView(containerEl, {
         return `
           <article class="fb-hero-slide a1-hero-slide${isLiveNow ? ' is-live' : ''}" data-hero-slide="${idx}" data-league-theme="${escapeHtml(leagueTheme)}" style="--home-glow:${homeGlow};--away-glow:${awayGlow};">
             <div class="fb-hero-backdrop" aria-hidden="true">
-              <img class="fb-hero-stadium" src="${escapeHtml(stadiumUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.src='assets/tv-stadium-bg.jpg';this.onerror=null;" />
+              <img decoding="async" class="fb-hero-stadium" src="${escapeHtml(stadiumUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.src='assets/tv-stadium-bg.webp';this.onerror=null;" />
               <div class="fb-hero-beams"></div>
               <div class="fb-hero-pattern"></div>
               <div class="fb-hero-vignette a1-hero-vignette"></div>
@@ -467,7 +566,7 @@ export function renderHomeView(containerEl, {
           </div>
           <div class="fb-hero-inner a1-hero-inner">
             <span class="match-live-chip" style="align-self:flex-start;"><span class="live-dot"></span>EM DIRETO</span>
-            <h2 class="a1-hero-title">${escapeHtml(heroChannel.name)}</h2>
+            <h2 class="a1-hero-title">${escapeHtml(cleanChannelLabel(heroChannel.name) || heroChannel.name)}</h2>
             <p class="a1-hero-sub">${escapeHtml(
               epg?.current ? `${epg.current.timeRange} · ${epg.current.title}` : 'Emissão em direto'
             )}</p>
@@ -505,7 +604,25 @@ export function renderHomeView(containerEl, {
     `;
   }
 
-  // 2. Faixa Principal: Continuar a Ver (ou Canais em Direto)
+  // 2. Faixa Jogos Hoje (pílulas compactas imediatamente abaixo do Hero, estilo Netflix)
+  const todayMatchesHtml =
+    todayMatches.length > 0
+      ? `
+        <section class="home-rail-section">
+          <div class="home-rail-head">
+            <h3 class="home-rail-title">Jogos Hoje</h3>
+            <button type="button" class="home-rail-arrow" data-home-action="open-games" data-focusable="true" aria-label="Ver todos os jogos">
+              ${ARROW_RIGHT_SVG}
+            </button>
+          </div>
+          <div class="home-rail-track a1-today-track a1-edge-fade" data-scroll-id="today-matches">
+            ${todayMatches.map((m, idx) => buildTodayMatchPillHtml(m, idx)).join('')}
+          </div>
+        </section>
+      `
+      : '';
+
+  // 3. Faixa Continuar a Ver (quando há histórico) ou Canais em Destaque
   const primaryRailHtml =
     primaryRail.length > 0
       ? `
@@ -533,25 +650,7 @@ export function renderHomeView(containerEl, {
       `
       : '';
 
-  // 3. Faixa Jogos Hoje (pílulas compactas com emblemas e hora/placar)
-  const todayMatchesHtml =
-    todayMatches.length > 0
-      ? `
-        <section class="home-rail-section">
-          <div class="home-rail-head">
-            <h3 class="home-rail-title">Jogos Hoje</h3>
-            <button type="button" class="home-rail-arrow" data-home-action="open-games" data-focusable="true" aria-label="Ver todos os jogos">
-              ${ARROW_RIGHT_SVG}
-            </button>
-          </div>
-          <div class="home-rail-track a1-today-track a1-edge-fade" data-scroll-id="today-matches">
-            ${todayMatches.map((m, idx) => buildTodayMatchPillHtml(m, idx, nowTs)).join('')}
-          </div>
-        </section>
-      `
-      : '';
-
-  // 4. Favoritos (se o utilizador tiver canais marcados com estrela)
+  // 4. Favoritos (se existirem)
   const favoritesHtml =
     favorites.length > 0
       ? `
@@ -579,13 +678,43 @@ export function renderHomeView(containerEl, {
       `
       : '';
 
+  // 5. Faixas Horizontais Curadas por Categoria (Estilo Netflix: Desporto, Generalistas, Cinema, Notícias...)
+  const categoryRailsHtml = categoryRails
+    .map(
+      (rail, rIdx) => `
+        <section class="home-rail-section">
+          <div class="home-rail-head">
+            <h3 class="home-rail-title">${escapeHtml(rail.title)}</h3>
+            <button type="button" class="home-rail-arrow" data-open-cat-idx="${rIdx}" data-focusable="true" aria-label="Abrir categoria ${escapeHtml(rail.title)}">
+              ${ARROW_RIGHT_SVG}
+            </button>
+          </div>
+          <div class="home-rail-track a1-edge-fade" data-scroll-id="${escapeHtml(rail.key)}">
+            ${rail.channels
+              .map((ch, idx) =>
+                buildA1ChannelCardHtml(
+                  ch,
+                  idx,
+                  rail.key,
+                  getEpgNowNext(epgMap, ch.tvgKey, shiftHours, nowTs),
+                  ch.id === playingChannelId
+                )
+              )
+              .join('')}
+          </div>
+        </section>
+      `
+    )
+    .join('');
+
   containerEl.innerHTML = `
     <div class="home-stage home-stage-fullbleed a1-home-stage">
       ${heroSectionHtml}
       <div class="home-rails-body a1-rails-body">
-        ${primaryRailHtml}
         ${todayMatchesHtml}
+        ${primaryRailHtml}
         ${favoritesHtml}
+        ${categoryRailsHtml}
       </div>
     </div>
   `;
@@ -623,11 +752,10 @@ export function renderHomeView(containerEl, {
     heroMatches,
     heroChannel,
     heroSourceByMatchId,
-    primaryRailKey,
-    primaryRail,
+    railsByKey,
+    categoryRails,
     todayMatches,
-    favorites,
-    callbacks: { onWatchChannel, onToggleFavorite, onOpenTab, onOpenSpecial, onOpenSportsPrefs }
+    callbacks: { onWatchChannel, onToggleFavorite, onOpenTab, onOpenCategory, onOpenSpecial, onOpenSportsPrefs }
   });
 
   if (!containerEl._vortaHomeDelegated) {
@@ -675,7 +803,7 @@ export function renderHomeView(containerEl, {
         if (lbl) {
           const dStart = new Date(match.startTs);
           const kickoffTime = `${String(dStart.getHours()).padStart(2, '0')}:${String(dStart.getMinutes()).padStart(2, '0')}`;
-          lbl.textContent = `${kickoffTime} · ${chosen.name}`;
+          lbl.textContent = `${kickoffTime} · ${cleanChannelLabel(chosen.name) || chosen.name}`;
         }
         return;
       }
@@ -713,11 +841,23 @@ export function renderHomeView(containerEl, {
         return;
       }
 
+      const openCatBtn = event.target.closest('[data-open-cat-idx]');
+      if (openCatBtn) {
+        const railObj = st.categoryRails?.[Number(openCatBtn.dataset.openCatIdx)];
+        if (railObj?.category) {
+          st.callbacks.onOpenCategory?.(railObj.category);
+        } else {
+          st.callbacks.onOpenTab?.('channels');
+        }
+        return;
+      }
+
       const actionBtn = event.target.closest('[data-home-action]');
       if (actionBtn) {
         const act = actionBtn.dataset.homeAction;
         if (act === 'watch-hero-ch' && st.heroChannel) {
-          st.callbacks.onWatchChannel?.(st.heroChannel, st.primaryRail);
+          const fallbackList = st.railsByKey.values().next().value || [st.heroChannel];
+          st.callbacks.onWatchChannel?.(st.heroChannel, fallbackList);
         } else if (act === 'open-games') {
           st.callbacks.onOpenTab?.('games');
         } else if (act === 'open-channels') {
@@ -734,9 +874,9 @@ export function renderHomeView(containerEl, {
 
       const chCard = event.target.closest('[data-home-rail]');
       if (chCard) {
-        const rail = chCard.dataset.homeRail;
+        const railKey = chCard.dataset.homeRail;
         const idx = Number(chCard.dataset.homeIdx);
-        const list = rail === 'favorites' ? st.favorites : st.primaryRail;
+        const list = st.railsByKey.get(railKey);
         const ch = list?.[idx];
         if (ch) st.callbacks.onWatchChannel?.(ch, list);
       }

@@ -102,6 +102,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
       <section class="tv-stage" data-focus-zone="channels">
         <div id="ws-home-panel" class="home-panel"></div>
         <div id="ws-matches-panel" class="matches-panel hidden"></div>
+        <div id="tv-ch-header" class="tv-ch-header hidden"></div>
         <div id="mobile-ch-hero" class="mobile-ch-hero hidden"></div>
         <div id="mobile-ch-toolbar" class="mobile-ch-toolbar hidden">
           <div class="mobile-ch-search-box">
@@ -128,6 +129,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
   const catListEl = container.querySelector('#ws-cat-list');
   const homePanelEl = container.querySelector('#ws-home-panel');
   const matchesPanelEl = container.querySelector('#ws-matches-panel');
+  const tvChHeaderEl = container.querySelector('#tv-ch-header');
   const mobileHeroEl = container.querySelector('#mobile-ch-hero');
   const mobileToolbarEl = container.querySelector('#mobile-ch-toolbar');
   const mobileSearchInput = container.querySelector('#mobile-ch-search-input');
@@ -210,7 +212,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
       selectedMobileChannelId = null;
       mobileHeroEl.innerHTML = `
         <div class="mch-stage-empty">
-          <img src="assets/vorta-logo.png" alt="VORTA" class="mch-empty-logo" />
+          <img decoding="async" src="assets/vorta-logo.webp" alt="VORTA" class="mch-empty-logo" />
           <span>Seleciona um canal abaixo</span>
         </div>
       `;
@@ -224,7 +226,6 @@ export async function renderWorkspaceView(container, profile, ctx) {
     const initials = escapeHtml(cleanName.slice(0, 3).toUpperCase());
     const progNow = epg?.current?.title || 'Emissão em direto';
     const timeRange = epg?.current?.timeRange || '';
-    const remainingLabel = epg?.current?.remainingLabel || '';
     const progNext = epg?.next ? `A seguir ${epg.next.time} · ${epg.next.title}` : '';
 
     mobileHeroEl.innerHTML = `
@@ -242,7 +243,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
           <div class="mch-hero-logo-box">
             ${
               target.logo
-                ? `<img src="${escapeHtml(target.logo)}" alt="${escapeHtml(cleanName)}" referrerpolicy="no-referrer"
+                ? `<img decoding="async" src="${escapeHtml(target.logo)}" alt="${escapeHtml(cleanName)}" referrerpolicy="no-referrer"
                         onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
                    <span class="mch-logo-fallback" style="display:none">${initials}</span>`
                 : `<span class="mch-logo-fallback">${initials}</span>`
@@ -255,7 +256,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
 
         <div class="mch-stage-bottom">
           <div class="mch-stage-titles">
-            <div class="mch-stage-ch-name">${escapeHtml(cleanName)}${timeRange ? ` <span class="mch-stage-time">· ${escapeHtml(timeRange)}${remainingLabel ? ` · ${escapeHtml(remainingLabel)}` : ''}</span>` : ''}</div>
+            <div class="mch-stage-ch-name">${escapeHtml(cleanName)}${timeRange ? ` <span class="mch-stage-time">· ${escapeHtml(timeRange)}</span>` : ''}</div>
             <div class="mch-stage-prog">${escapeHtml(progNow)}</div>
             ${progNext ? `<div class="mch-stage-next">${escapeHtml(progNext)}</div>` : ''}
           </div>
@@ -287,7 +288,6 @@ export async function renderWorkspaceView(container, profile, ctx) {
       }
       currentChannels = filtered;
     }
-    setMobileHeroCompact(false);
     vview.setItems(currentChannels, { resetScroll: true });
     paintMobileChannelHero();
   }
@@ -406,11 +406,27 @@ export async function renderWorkspaceView(container, profile, ctx) {
   }
 
 
+  function paintTvChannelHeader(heading, count) {
+    if (!document.body.classList.contains('tv-layout') || !tvChHeaderEl) return;
+    const title = heading || 'Canais';
+    const countLabel = `${count} ${count === 1 ? 'canal' : 'canais'}`;
+    tvChHeaderEl.innerHTML = `
+      <div class="tv-ch-header-left">
+        <h2 class="tv-ch-header-title">${escapeHtml(title)}</h2>
+        <span class="tv-ch-count-pill">${escapeHtml(countLabel)}</span>
+      </div>
+      <div class="tv-ch-header-hints">
+        <span><strong>◀</strong> Categorias</span>
+        <span><strong>OK</strong> Abrir canal</span>
+      </div>
+    `;
+  }
+
   function paintTvChannelDetail(ch) {
     if (!document.body.classList.contains('tv-layout') || !tvDetailEl) return;
     focusedChannelForDetail = ch || currentChannels[0] || null;
     if (!focusedChannelForDetail) {
-      tvDetailEl.innerHTML = '<div class="tv-detail-empty">Seleciona um canal para ver o guia EPG.</div>';
+      tvDetailEl.innerHTML = '<div class="tv-epg-bar-empty">Seleciona um canal para ver o guia EPG.</div>';
       return;
     }
 
@@ -418,72 +434,29 @@ export async function renderWorkspaceView(container, profile, ctx) {
     const shiftHours = activeProfile.preferences?.epgShiftHours || 0;
     const epg = getEpgNowNext(epgMap, item.tvgKey, shiftHours, Date.now());
     const isFav = favoritesSet.has(item.id);
-    const initials = escapeHtml((item.name || 'TV').slice(0, 3).toUpperCase());
+    const cleanName = cleanChTitle(item.name);
+    const nowTitle = epg?.current?.title || 'Emissão em direto';
+    const nowTime = epg?.current?.timeRange || '';
+    const nextText = epg?.next ? `${epg.next.time} · ${epg.next.title}` : 'Sem informação seguinte';
 
     tvDetailEl.innerHTML = `
-      <div class="tv-detail-card">
-        <div class="tv-detail-logo-wrap">
-          ${
-            item.logo
-              ? `<img src="${escapeHtml(item.logo)}" alt="${escapeHtml(item.name)}" referrerpolicy="no-referrer"
-                      onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
-                 <span class="tv-detail-fallback" style="display:none">${initials}</span>`
-              : `<span class="tv-detail-fallback">${initials}</span>`
-          }
-        </div>
+      <div class="tv-epg-bar-left">
+        <span class="tv-epg-live-pill"><span class="live-dot"></span>A DAR</span>
+        <span class="tv-epg-ch-name">${escapeHtml(cleanName)}</span>
+        ${nowTime ? `<span class="tv-epg-time-range">${escapeHtml(nowTime)}</span>` : ''}
+      </div>
 
-        <div class="tv-detail-head">
-          <span class="match-live-chip"><span class="live-dot"></span>EM DIRETO</span>
-          ${isFav ? '<span class="subtle-tag">★ Favorito</span>' : ''}
-        </div>
+      <div class="tv-epg-bar-next">
+        <span class="tv-epg-next-label">A SEGUIR</span>
+        <span class="tv-epg-next-title">${escapeHtml(nextText)}</span>
+      </div>
 
-        <h2 class="tv-detail-title">${escapeHtml(item.name)}</h2>
-
-        <div class="tv-detail-epg-block">
-          <div class="tv-detail-epg-label">A DAR AGORA</div>
-          <div class="tv-detail-epg-now">${escapeHtml(epg?.current?.title || 'Emissão em direto')}</div>
-          ${
-            epg?.current
-              ? `<div class="tv-detail-epg-time">${escapeHtml(epg.current.timeRange)}${epg.current.remainingLabel ? ` · <span class="tv-detail-epg-rem">${escapeHtml(epg.current.remainingLabel)}</span>` : ''}</div>
-                 <div class="epg-track" style="margin-top:10px;"><div class="epg-fill" style="width:${epg.current.progressPct}%"></div></div>`
-              : ''
-          }
-        </div>
-
-        ${
-          epg?.next
-            ? `<div class="tv-detail-epg-next-block">
-                 <div class="tv-detail-epg-label">A SEGUIR · ${escapeHtml(epg.next.time)}</div>
-                 <div class="tv-detail-epg-next">${escapeHtml(epg.next.title)}</div>
-               </div>`
-            : ''
-        }
-
-        <div class="tv-detail-hints">
-          <span><strong>OK</strong> Abrir canal</span>
-          <span><strong>◀</strong> Categorias</span>
-        </div>
+      <div class="tv-epg-bar-right">
+        ${isFav ? '<span class="tv-epg-fav-badge">★ Favorito</span>' : ''}
+        <span class="tv-epg-ok-pill">OK · Ver</span>
       </div>
     `;
   }
-
-  let mobileHeroCompact = false;
-  function setMobileHeroCompact(compact) {
-    if (mobileHeroCompact === compact) return;
-    mobileHeroCompact = compact;
-    mobileHeroEl?.classList.toggle('is-compact', compact);
-    workspaceEl?.classList.toggle('hero-is-compact', compact);
-  }
-
-  viewportEl.addEventListener('scroll', () => {
-    if (activeTab !== 'channels' || !isMobileChannelsMode()) return;
-    const st = viewportEl.scrollTop;
-    if (!mobileHeroCompact && st > 44) {
-      setMobileHeroCompact(true);
-    } else if (mobileHeroCompact && st < 12) {
-      setMobileHeroCompact(false);
-    }
-  }, { passive: true });
 
   viewportEl.addEventListener('focusin', (event) => {
     const row = event.target.closest('[data-ch-index]');
@@ -520,6 +493,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
     if (destroyed || activeTab !== 'home') return;
     renderHomeView(homePanelEl, {
       matches: matchedGames,
+      categories: allCategories,
       allChannels: allProfileChannels,
       recentChannels,
       favoriteChannels,
@@ -717,6 +691,8 @@ export async function renderWorkspaceView(container, profile, ctx) {
       vview.updateVisible(patchChannelElement);
       if (isMobileChannelsMode() && channel.id === selectedMobileChannelId) {
         paintMobileChannelHero(channel);
+      } else if (document.body.classList.contains('tv-layout') && focusedChannelForDetail?.id === channel.id) {
+        paintTvChannelDetail(channel);
       }
       ctx.toast(nextFav ? 'Adicionado aos favoritos' : 'Removido dos favoritos');
       return;
@@ -759,7 +735,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
           <span class="ch-row-num">${idx + 1}</span>
           ${
             ch.logo
-              ? `<img src="${escapeHtml(ch.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer"
+              ? `<img decoding="async" src="${escapeHtml(ch.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer"
                       onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
                  <span class="ch-tile-fallback" style="display:none">${escapeHtml(initials)}</span>`
               : `<span class="ch-tile-fallback">${escapeHtml(initials)}</span>`
@@ -806,7 +782,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
           <div class="ch-card-logo">
             ${
               ch.logo
-                ? `<img src="${escapeHtml(ch.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" />`
+                ? `<img decoding="async" src="${escapeHtml(ch.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" />`
                 : escapeHtml(initials)
             }
           </div>
@@ -1019,6 +995,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
     }
     vview.setItems(currentChannels, { resetScroll: true });
     if (activeTab === 'channels') {
+      paintTvChannelHeader(heading, currentChannels.length);
       paintTvChannelDetail(currentChannels[0] || null);
       if (isMobileChannelsMode()) paintMobileChannelHero();
     }
@@ -1124,6 +1101,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
     mobileHeroEl.classList.toggle('hidden', !(isChannels && !isTvLayout));
     mobileToolbarEl.classList.toggle('hidden', !(isChannels && !isTvLayout));
     viewportEl.classList.toggle('hidden', !isChannels);
+    tvChHeaderEl.classList.toggle('hidden', !(isChannels && isTvLayout));
     tvDetailEl.classList.toggle('hidden', !(isChannels && isTvLayout));
     searchPanelEl.classList.toggle('hidden', tab !== 'search');
     profilePanelEl.classList.toggle('hidden', tab !== 'profile');
@@ -1153,7 +1131,11 @@ export async function renderWorkspaceView(container, profile, ctx) {
     } else {
       ctx.setHeaderContext(activeCategoryObj?.name || (activeCategoryKey === '__favs__' ? 'Favoritos' : activeCategoryKey === '__recent__' ? 'Recentes' : 'Canais'));
       await ensureChannelsTabInitialized();
-      if (isTvLayout) paintTvChannelDetail(focusedChannelForDetail || currentChannels[0] || null);
+      if (isTvLayout) {
+        const heading = activeCategoryObj?.name || (activeCategoryKey === '__favs__' ? 'Favoritos' : activeCategoryKey === '__recent__' ? 'Recentes' : 'Canais');
+        paintTvChannelHeader(heading, currentChannels.length);
+        paintTvChannelDetail(focusedChannelForDetail || currentChannels[0] || null);
+      }
       else paintMobileChannelHero();
     }
   }
