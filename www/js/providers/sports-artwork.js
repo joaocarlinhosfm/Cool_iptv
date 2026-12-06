@@ -346,3 +346,137 @@ export async function fetchEspnSchedule(slugs, { force = false, onPartialUpdate 
 
   return inFlightPromise;
 }
+
+
+/* ============================================================================
+   FOTOGRAFIAS REAIS DE ESTÁDIOS (TheSportsDB + Cache 14 dias no IndexedDB)
+   ============================================================================ */
+
+const STADIUM_CACHE_KEY = '__vorta_stadiums_v1__';
+const STADIUM_TTL_MS = 14 * 24 * 3600 * 1000;
+let stadiumMemoryMap = null;
+let stadiumLoadPromise = null;
+const stadiumInFlightKeys = new Set();
+
+async function ensureStadiumCacheLoaded() {
+  if (stadiumMemoryMap) return stadiumMemoryMap;
+  if (stadiumLoadPromise) return stadiumLoadPromise;
+  stadiumLoadPromise = (async () => {
+    const map = new Map();
+    try {
+      const saved = await getArtworkCacheByKey(STADIUM_CACHE_KEY);
+      if (saved && saved.items && typeof saved.items === 'object') {
+        for (const [k, v] of Object.entries(saved.items)) {
+          map.set(k, v);
+        }
+      }
+    } catch {}
+    stadiumMemoryMap = map;
+    stadiumLoadPromise = null;
+    return map;
+  })();
+  return stadiumLoadPromise;
+}
+
+async function persistStadiumCache() {
+  if (!stadiumMemoryMap) return;
+  const obj = {};
+  for (const [k, v] of stadiumMemoryMap.entries()) {
+    obj[k] = v;
+  }
+  try {
+    await putArtworkCacheBatch([{ key: STADIUM_CACHE_KEY, items: obj, updatedAt: Date.now() }]);
+  } catch {}
+}
+
+/**
+ * Leitura síncrona instantânea do URL do estádio da equipa da casa (se já em cache).
+ */
+export function getCachedStadiumPhoto(teamName) {
+  if (!stadiumMemoryMap || !teamName) return '';
+  const k = canonicalTeamKey(teamName);
+  if (!k) return '';
+  const rec = stadiumMemoryMap.get(k);
+  return rec && rec.url ? rec.url : '';
+}
+
+async function fetchSingleStadiumFromSportsDb(teamName) {
+  const tryQuery = async (q) => {
+    const data = await httpGetPublicJson('https://www.thesportsdb.com/api/v1/json/3/searchteams.php', {
+      params: { t: q },
+      timeoutMs: 9000
+    });
+    const teams = Array.isArray(data?.teams) ? data.teams : [];
+    const pick =
+      teams.find((t) => String(t.strSport || '').toLowerCase() === 'soccer' && (t.strStadiumThumb || t.strTeamFanart1)) ||
+      teams.find((t) => t.strStadiumThumb || t.strTeamFanart1) ||
+      null;
+    return pick ? pick.strStadiumThumb || pick.strTeamFanart1 || '' : '';
+  };
+
+  let url = await tryQuery(teamName);
+  if (!url) {
+    const stripped = String(teamName || '')
+      .replace(/\b(?:fc|cf|sc|cd|ud|sd|ac|as|sl|ss|ssc|gd|ad|clube|club|acores|madeira)\b/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (stripped.length >= 3 && stripped.toLowerCase() !== String(teamName).toLowerCase()) {
+      url = await tryQuery(stripped);
+    }
+  }
+  return url;
+}
+
+/**
+ * Obtém em segundo plano as fotos reais dos estádios das equipas da casa dos jogos em destaque.
+ */
+export async function fetchStadiumPhotosForMatches(matches, onUpdated = null) {
+  if (!Array.isArray(matches) || matches.length === 0) return;
+  const cache = await ensureStadiumCacheLoaded();
+  const now = Date.now();
+  let foundAnyInCache = false;
+  const missing = [];
+
+  for (let i = 0; i < Math.min(8, matches.length); i++) {
+    const homeName = matches[i]?.artwork?.homeName || matches[i]?.homeTeam || '';
+    if (!homeName) continue;
+    const k = canonicalTeamKey(homeName);
+    if (!k) continue;
+
+    const existing = cache.get(k);
+    if (existing && now - (existing.updatedAt || 0) < STADIUM_TTL_MS) {
+      if (existing.url) foundAnyInCache = true;
+      continue;
+    }
+    if (!stadiumInFlightKeys.has(k)) {
+      stadiumInFlightKeys.add(k);
+      missing.push({ k, homeName });
+    }
+  }
+
+  if (foundAnyInCache && typeof onUpdated === 'function') {
+    onUpdated();
+  }
+
+  if (missing.length === 0) return;
+
+  let changed = false;
+  await runWithConcurrency(missing, 3, async ({ k, homeName }) => {
+    try {
+      const url = await fetchSingleStadiumFromSportsDb(homeName);
+      cache.set(k, { url: url || '', updatedAt: Date.now() });
+      if (url) changed = true;
+    } catch {
+      // Não gravar erro de rede para tentar novamente depois
+    } finally {
+      stadiumInFlightKeys.delete(k);
+    }
+  });
+
+  if (changed) {
+    await persistStadiumCache();
+    if (typeof onUpdated === 'function') {
+      onUpdated();
+    }
+  }
+}

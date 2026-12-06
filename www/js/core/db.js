@@ -348,7 +348,7 @@ export async function pruneLegacyArtworkCache(keepKey) {
   const tx = db.transaction('artwork_cache', 'readwrite');
   const store = tx.objectStore('artwork_cache');
   for (let i = 0; i < keys.length; i++) {
-    if (keys[i] !== keepKey) store.delete(keys[i]);
+    if (keys[i] !== keepKey && keys[i] !== '__vorta_stadiums_v1__') store.delete(keys[i]);
   }
   await txDone(tx);
 }

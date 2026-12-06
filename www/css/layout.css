@@ -3159,3 +3159,99 @@
   color: var(--text-dim);
   padding: 6px 0 12px;
 }
+
+
+/* ============================================================================
+   VORTA v2.1 — FUNDOS PERSONALIZADOS DE JOGOS (ESTÁDIO + FEIXES + MARCA D'ÁGUA)
+   ============================================================================ */
+
+.fb-hero-backdrop {
+  overflow: hidden;
+  background: linear-gradient(155deg, #0b1324 0%, #04060a 100%) !important;
+}
+
+.fb-hero-stadium {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 42%;
+  opacity: 0.36;
+  filter: saturate(1.15) contrast(1.06);
+  pointer-events: none;
+}
+
+.fb-hero-beams {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(122deg, var(--home-glow, rgba(37, 99, 235, 0.42)) 0%, transparent 48%),
+    linear-gradient(238deg, var(--away-glow, rgba(56, 189, 248, 0.38)) 0%, transparent 48%),
+    radial-gradient(ellipse 65% 80% at 15% 32%, var(--home-glow, rgba(37, 99, 235, 0.32)) 0%, transparent 70%),
+    radial-gradient(ellipse 65% 80% at 85% 32%, var(--away-glow, rgba(56, 189, 248, 0.30)) 0%, transparent 70%);
+}
+
+/* Textura subtil específica por competição */
+.fb-hero-pattern {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.22;
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.03) 0px,
+      rgba(255, 255, 255, 0.03) 1px,
+      transparent 1px,
+      transparent 44px
+    );
+}
+
+.fb-hero-slide[data-league-theme="champions"] .fb-hero-pattern {
+  opacity: 0.34;
+  background-image:
+    radial-gradient(circle at 22% 24%, rgba(125, 211, 252, 0.22) 0px, transparent 2px),
+    radial-gradient(circle at 76% 18%, rgba(125, 211, 252, 0.2) 0px, transparent 2px),
+    radial-gradient(circle at 50% 14%, rgba(255, 255, 255, 0.18) 0px, transparent 2px),
+    radial-gradient(circle at 38% 34%, rgba(56, 189, 248, 0.15) 0px, transparent 2px),
+    radial-gradient(circle at 64% 30%, rgba(56, 189, 248, 0.15) 0px, transparent 2px);
+}
+
+/* Emblemas ampliados em marca d'água nas laterais */
+.fb-hero-wm {
+  position: absolute;
+  top: 50%;
+  width: 170px;
+  height: 170px;
+  object-fit: contain;
+  opacity: 0.10;
+  pointer-events: none;
+  transform: translateY(-56%);
+}
+
+.fb-hero-wm-left {
+  left: -34px;
+}
+
+.fb-hero-wm-right {
+  right: -34px;
+}
+
+@media (min-width: 860px) {
+  .fb-hero-wm {
+    width: 240px;
+    height: 240px;
+  }
+  .fb-hero-wm-left { left: -24px; }
+  .fb-hero-wm-right { right: -24px; }
+}
+
+.fb-hero-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(to top, #04060a 0%, rgba(4, 6, 10, 0.68) 34%, rgba(4, 6, 10, 0.18) 72%, rgba(4, 6, 10, 0.52) 100%);
+}

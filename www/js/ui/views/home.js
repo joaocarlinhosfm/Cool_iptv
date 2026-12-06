@@ -7,7 +7,7 @@
 
 import { getEpgNowNext } from '../../providers/epg-importer.js';
 import { extractQualityBadge, formatMatchCountdown } from '../../providers/sports-matcher.js';
-import { hexToRgba } from '../../providers/sports-artwork.js';
+import { getCachedStadiumPhoto, hexToRgba } from '../../providers/sports-artwork.js';
 
 function escapeHtml(str) {
   return String(str ?? '')
@@ -58,6 +58,73 @@ function pickHeroMatches(matches, nowTs) {
   return activePool.slice(0, 8);
 }
 
+
+const FEATURED_CHANNEL_PATTERNS = [
+  /\bsport\s*\.?\s*tv\s*1\b/i,
+  /\bsport\s*\.?\s*tv\s*2\b/i,
+  /\bdazn\s*1\b|\beleven\s*(?:sports\s*)?1\b/i,
+  /\bdazn\s*2\b|\beleven\s*(?:sports\s*)?2\b/i,
+  /\bbtv\b|\bbenfica\s*tv\b/i,
+  /\brtp\s*1\b/i,
+  /\bsic\b/i,
+  /\btvi\b/i,
+  /\bsport\s*\.?\s*tv\s*3\b/i,
+  /\bcanal\s*11\b/i,
+  /\bsporting\s*tv\b/i,
+  /\bporto\s*canal\b/i
+];
+
+function scoreFeaturedCandidate(ch) {
+  const name = String(ch?.name || '');
+  let s = 0;
+  if (/^(?:PT|POR|PORTUGAL)\b/i.test(name)) s += 120;
+  else if (/^(?:UK|US|FR|DE|ES|IT|BR|AR|TR|PL|NL)\s*[:|\-\s]/i.test(name)) s -= 150;
+  const u = name.toUpperCase();
+  if (/\b(4K|UHD)\b/.test(u)) s += 40;
+  else if (/\b(FHD|1080)\b/.test(u)) s += 30;
+  else if (/\b(HD|720)\b/.test(u)) s += 18;
+  if (/\b(NOTICIAS|MULHER|RADICAL|CARAS|INTERNACIONAL|REALITY|CNN)\b/.test(u)) s -= 90;
+  return s;
+}
+
+function pickFeaturedChannels(allChannels) {
+  if (!Array.isArray(allChannels) || allChannels.length === 0) return [];
+  const picked = [];
+  const seenIds = new Set();
+
+  for (let p = 0; p < FEATURED_CHANNEL_PATTERNS.length; p++) {
+    const rx = FEATURED_CHANNEL_PATTERNS[p];
+    let best = null;
+    let bestScore = -999;
+    for (let i = 0; i < allChannels.length; i++) {
+      const ch = allChannels[i];
+      if (!ch || seenIds.has(ch.id) || !rx.test(ch.name || '')) continue;
+      const sc = scoreFeaturedCandidate(ch);
+      if (sc > bestScore) {
+        bestScore = sc;
+        best = ch;
+      }
+    }
+    if (best) {
+      seenIds.add(best.id);
+      picked.push(best);
+    }
+    if (picked.length >= 12) break;
+  }
+
+  // Completar até 12 canais com os primeiros da lista se a lista for internacional/pequena
+  if (picked.length < 12) {
+    for (let i = 0; i < allChannels.length && picked.length < 12; i++) {
+      const ch = allChannels[i];
+      if (ch && !seenIds.has(ch.id)) {
+        seenIds.add(ch.id);
+        picked.push(ch);
+      }
+    }
+  }
+  return picked;
+}
+
 function pickQuickCategories(categories) {
   if (!Array.isArray(categories) || categories.length === 0) return [];
   const priorityRx = /(desporto|sport|generalista|portugal|pt\b|noticias|news|document|infantil|kids|cinema)/i;
@@ -99,18 +166,22 @@ function buildHomeChannelCardHtml(ch, idx, railKey, epg, isPlaying) {
   `;
 }
 
-function computeHomeSignature({ heroMatches, heroChannelId, recents, favorites, quickCats, playingChannelId }) {
-  const hmKey = heroMatches.map((m) => `${m.id}:${m.sources?.[0]?.id || ''}:${m.artwork?.liveScore ? 1 : 0}`).join(',');
+function computeHomeSignature({ heroMatches, heroChannelId, recents, featured, favorites, quickCats, playingChannelId }) {
+  const hmKey = heroMatches
+    .map((m) => `${m.id}:${m.sources?.[0]?.id || ''}:${m.artwork?.liveScore ? 1 : 0}:${getCachedStadiumPhoto(m.artwork?.homeName || m.homeTeam) ? 1 : 0}`)
+    .join(',');
   const recKey = recents.map((c) => c.id).join(',');
+  const featKey = featured.map((c) => c.id).join(',');
   const favKey = favorites.map((c) => c.id).join(',');
   const catKey = quickCats.map((c) => c.id).join(',');
-  return `${hmKey}|${heroChannelId || ''}|${playingChannelId || ''}|${recKey}|${favKey}|${catKey}`;
+  return `${hmKey}|${heroChannelId || ''}|${playingChannelId || ''}|${recKey}|${featKey}|${favKey}|${catKey}`;
 }
 
 const homeStateMap = new WeakMap();
 
 export function renderHomeView(containerEl, {
   matches,
+  allChannels,
   recentChannels,
   favoriteChannels,
   categories,
@@ -127,6 +198,7 @@ export function renderHomeView(containerEl, {
   const shiftHours = profile?.preferences?.epgShiftHours || 0;
 
   const recents = (recentChannels || []).slice(0, 12);
+  const featured = pickFeaturedChannels(allChannels);
   const favorites = (favoriteChannels || []).slice(0, 12);
   const quickCats = pickQuickCategories(categories);
   const heroMatches = pickHeroMatches(matches, nowTs);
@@ -137,6 +209,7 @@ export function renderHomeView(containerEl, {
     heroMatches,
     heroChannelId: heroChannel?.id || '',
     recents,
+    featured,
     favorites,
     quickCats,
     playingChannelId
@@ -147,6 +220,7 @@ export function renderHomeView(containerEl, {
     prevState.heroMatches = heroMatches;
     prevState.heroChannel = heroChannel;
     prevState.recents = recents;
+    prevState.featured = featured;
     prevState.favorites = favorites;
     prevState.quickCats = quickCats;
     prevState.callbacks = { onWatchChannel, onOpenTab, onOpenCategory, onOpenSpecial, onOpenSportsPrefs };
@@ -190,6 +264,7 @@ export function renderHomeView(containerEl, {
       }
     };
     updateChannelRailInPlace(recents, 'recents');
+    updateChannelRailInPlace(featured, 'featured');
     updateChannelRailInPlace(favorites, 'favorites');
     return;
   }
@@ -234,9 +309,31 @@ export function renderHomeView(containerEl, {
                <div class="fb-hero-clock" data-hero-clock>${escapeHtml(isLiveNow ? tInfo.label : tInfo.sub)}</div>
              </div>`;
 
+        const stadiumUrl = getCachedStadiumPhoto(art.homeName || m.homeTeam);
+        const leagueTheme = m.leagueId || 'football';
+
         return `
-          <article class="fb-hero-slide${isLiveNow ? ' is-live' : ''}" data-hero-slide="${idx}" style="--home-glow:${homeGlow};--away-glow:${awayGlow};">
-            <div class="fb-hero-backdrop" aria-hidden="true"></div>
+          <article class="fb-hero-slide${isLiveNow ? ' is-live' : ''}" data-hero-slide="${idx}" data-league-theme="${escapeHtml(leagueTheme)}" style="--home-glow:${homeGlow};--away-glow:${awayGlow};">
+            <div class="fb-hero-backdrop" aria-hidden="true">
+              ${
+                stadiumUrl
+                  ? `<img class="fb-hero-stadium" src="${escapeHtml(stadiumUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" />`
+                  : ''
+              }
+              <div class="fb-hero-beams"></div>
+              <div class="fb-hero-pattern"></div>
+              ${
+                art.homeBadge
+                  ? `<img class="fb-hero-wm fb-hero-wm-left" src="${escapeHtml(art.homeBadge)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" />`
+                  : ''
+              }
+              ${
+                art.awayBadge
+                  ? `<img class="fb-hero-wm fb-hero-wm-right" src="${escapeHtml(art.awayBadge)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" />`
+                  : ''
+              }
+              <div class="fb-hero-vignette"></div>
+            </div>
             <div class="fb-hero-inner">
               <div class="fb-hero-arena">
                 <div class="fb-hero-team">
@@ -409,6 +506,34 @@ export function renderHomeView(containerEl, {
       `
       : '';
 
+
+  const featuredHtml =
+    featured.length > 0
+      ? `
+        <section class="home-rail-section">
+          <div class="home-rail-head">
+            <h3 class="home-rail-title">Canais em Destaque</h3>
+            <button type="button" class="home-rail-arrow" data-home-action="open-channels" data-focusable="true" aria-label="Ver todos os canais">
+              ${ARROW_RIGHT_SVG}
+            </button>
+          </div>
+          <div class="home-rail-track" data-scroll-id="featured">
+            ${featured
+              .map((ch, idx) =>
+                buildHomeChannelCardHtml(
+                  ch,
+                  idx,
+                  'featured',
+                  getEpgNowNext(epgMap, ch.tvgKey, shiftHours, nowTs),
+                  ch.id === playingChannelId
+                )
+              )
+              .join('')}
+          </div>
+        </section>
+      `
+      : '';
+
   const favoritesHtml =
     favorites.length > 0
       ? `
@@ -463,6 +588,7 @@ export function renderHomeView(containerEl, {
       ${heroSectionHtml}
       <div class="home-rails-body">
         ${recentsHtml}
+        ${featuredHtml}
         ${favoritesHtml}
         ${quickCatsHtml}
       </div>
@@ -504,6 +630,7 @@ export function renderHomeView(containerEl, {
     heroChannel,
     heroSourceByMatchId,
     recents,
+    featured,
     favorites,
     quickCats,
     callbacks: { onWatchChannel, onOpenTab, onOpenCategory, onOpenSpecial, onOpenSportsPrefs }
@@ -577,7 +704,7 @@ export function renderHomeView(containerEl, {
       if (chCard) {
         const rail = chCard.dataset.homeRail;
         const idx = Number(chCard.dataset.homeIdx);
-        const list = rail === 'recents' ? st.recents : st.favorites;
+        const list = rail === 'recents' ? st.recents : rail === 'featured' ? st.featured : st.favorites;
         const ch = list?.[idx];
         if (ch) st.callbacks.onWatchChannel?.(ch, list);
         return;

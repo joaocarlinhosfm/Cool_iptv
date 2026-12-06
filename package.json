@@ -1,8 +1,8 @@
 {
   "name": "vorta-tv",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
-  "description": "VORTA - TV em Direto (v2.0: Carrossel Hero Full-Bleed de Jogos, Barra Inferior 4 Botoes e Separador Perfil com Definicoes)",
+  "description": "VORTA - TV em Direto (v2.1: Canais em Destaque no Inicio + Fundos Personalizados de Jogos com Estadio Real, Marca d'Agua e Feixes de Luz)",
   "scripts": {
     "android:prepare": "npx cap add android && npx cap sync android && node scripts/patch-android.js",
     "cap:sync": "npx cap sync android && node scripts/patch-android.js"

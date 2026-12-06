@@ -21,7 +21,7 @@ import {
 import { loadXtreamLiveChannels, syncAllXtreamLiveChannels } from '../../providers/xtream-adapter.js';
 import { getEpgNowNext, shouldAutoSyncEpg, syncProfileEpg } from '../../providers/epg-importer.js';
 import { buildMatchesFromEspn, getRequiredEspnSlugs, getSportsPrefs } from '../../providers/sports-matcher.js';
-import { didLastScheduleFetchFail, fetchEspnSchedule, getCachedEspnSchedule } from '../../providers/sports-artwork.js';
+import { didLastScheduleFetchFail, fetchEspnSchedule, fetchStadiumPhotosForMatches, getCachedEspnSchedule } from '../../providers/sports-artwork.js';
 import { renderHomeView } from './home.js';
 import { renderProfileTab } from './profile-tab.js';
 import { renderMatchesSection } from './matches.js';
@@ -232,6 +232,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
     if (destroyed || activeTab !== 'home') return;
     renderHomeView(homePanelEl, {
       matches: matchedGames,
+      allChannels: allProfileChannels,
       recentChannels,
       favoriteChannels,
       categories: allCategories,
@@ -280,6 +281,11 @@ export async function renderWorkspaceView(container, profile, ctx) {
 
     if (activeTab === 'home') {
       paintHome();
+      if (matchedGames.length > 0) {
+        fetchStadiumPhotosForMatches(matchedGames, () => {
+          if (!destroyed && activeTab === 'home') paintHome();
+        });
+      }
     } else if (activeTab === 'games') {
       paintMatchesView();
     }
@@ -902,10 +908,11 @@ export async function renderWorkspaceView(container, profile, ctx) {
     }
   });
 
-  // Arranque rápido não-bloqueante: categorias + recentes + favoritos em paralelo (sem esperar pelo EPG)
+  // Arranque rápido não-bloqueante: categorias + recentes/favoritos + canais em paralelo (sem esperar pelo EPG)
   const [loadedCats] = await Promise.all([
     getCategories(activeProfile.id),
-    refreshUserLists()
+    refreshUserLists(),
+    ensureAllChannelsLoaded()
   ]);
   if (destroyed) {
     return {
