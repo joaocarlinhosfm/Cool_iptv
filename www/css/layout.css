@@ -3255,3 +3255,158 @@
   background:
     linear-gradient(to top, #04060a 0%, rgba(4, 6, 10, 0.68) 34%, rgba(4, 6, 10, 0.18) 72%, rgba(4, 6, 10, 0.52) 100%);
 }
+
+
+/* ============================================================================
+   VORTA v2.2 — TRANSIÇÃO FLUIDA EM EFEITO VIDRO (HERO -> CANAIS) + CLEAN UI
+   ============================================================================ */
+
+.home-stage-fullbleed {
+  gap: 0 !important;
+}
+
+/* Mais respiro no fundo do Hero para a folha de vidro subir suavemente por cima */
+.fb-hero-slide {
+  min-height: 52vh !important;
+  padding: 72px 20px 64px !important;
+}
+
+@media (min-width: 860px) {
+  .fb-hero-slide {
+    min-height: 55vh !important;
+    padding: 82px 42px 72px !important;
+  }
+}
+
+/* Vinheta suave sem corte preto brusco no fundo (deixa as cores dos clubes atravessarem o vidro) */
+.fb-hero-vignette {
+  background:
+    linear-gradient(
+      to top,
+      rgba(4, 6, 10, 0.52) 0%,
+      rgba(4, 6, 10, 0.24) 30%,
+      rgba(4, 6, 10, 0.08) 68%,
+      rgba(4, 6, 10, 0.56) 100%
+    ) !important;
+}
+
+.fb-hero-inner {
+  gap: 16px !important;
+}
+
+.fb-hero-badge-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.fb-hero-meta-footer {
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 12px !important;
+}
+
+.fb-hero-sources-center {
+  justify-content: center;
+}
+
+.fb-hero-single-ch {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: rgba(226, 232, 240, 0.78);
+  letter-spacing: 0.02em;
+}
+
+.fb-hero-cta {
+  max-width: 300px;
+  height: 44px;
+  border-radius: 999px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    0 10px 28px rgba(37, 99, 235, 0.45) !important;
+}
+
+/* Pontos indicadores flutuando sobre a transição para o vidro */
+.hero-dots {
+  position: relative;
+  z-index: 3;
+  justify-content: center !important;
+  margin-top: -46px !important;
+  margin-bottom: 14px !important;
+  padding: 0 20px !important;
+}
+
+/* Folha de vidro líquido fluida que sobrepõe a base do Hero */
+.home-rails-body {
+  position: relative;
+  z-index: 2;
+  margin-top: -6px !important;
+  padding: 22px 16px 32px !important;
+  border-radius: 30px 30px 0 0;
+  background: linear-gradient(
+    180deg,
+    rgba(13, 20, 34, 0.66) 0%,
+    rgba(7, 11, 20, 0.88) 140px,
+    rgba(4, 6, 10, 0.98) 320px
+  );
+  backdrop-filter: blur(24px) saturate(145%);
+  -webkit-backdrop-filter: blur(24px) saturate(145%);
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 -18px 42px rgba(0, 0, 0, 0.42);
+  gap: 24px !important;
+}
+
+@media (min-width: 860px) {
+  .home-rails-body {
+    padding: 26px 32px 36px !important;
+    border-radius: 34px 34px 0 0;
+  }
+}
+
+/* Cartões de canais mais limpos (sem caixa dupla / borda interna pesada) */
+.home-ch-card {
+  padding: 12px 12px 13px !important;
+  border-radius: 20px !important;
+  background: linear-gradient(
+    160deg,
+    rgba(255, 255, 255, 0.075) 0%,
+    rgba(15, 23, 38, 0.62) 55%,
+    rgba(8, 12, 22, 0.78) 100%
+  ) !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 8px 22px rgba(0, 0, 0, 0.28) !important;
+  gap: 9px !important;
+}
+
+.home-ch-visual {
+  height: 58px !important;
+  border-radius: 13px !important;
+  border: none !important;
+  background: radial-gradient(
+    circle at center,
+    rgba(255, 255, 255, 0.13) 0%,
+    rgba(15, 23, 42, 0.28) 76%,
+    transparent 100%
+  ) !important;
+}
+
+@media (min-width: 860px) {
+  .home-ch-visual {
+    height: 68px !important;
+  }
+}
+
+.home-ch-name {
+  font-size: 0.84rem !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.01em;
+}
+
+.home-rail-title {
+  font-size: 1.06rem !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.015em;
+}

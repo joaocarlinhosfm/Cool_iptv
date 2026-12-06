@@ -140,7 +140,7 @@ function pickQuickCategories(categories) {
 
 function buildHomeChannelCardHtml(ch, idx, railKey, epg, isPlaying) {
   const initials = escapeHtml((ch.name || 'TV').slice(0, 3).toUpperCase());
-  const epgTitle = epg?.current?.title || epg?.next?.title || 'Emissão em direto';
+  const epgTitle = epg?.current?.title || epg?.next?.title || '';
   const progressPct = epg?.current ? epg.current.progressPct : 0;
 
   return `
@@ -157,7 +157,7 @@ function buildHomeChannelCardHtml(ch, idx, railKey, epg, isPlaying) {
       </div>
       <div class="home-ch-info">
         <div class="home-ch-name">${escapeHtml(ch.name)}</div>
-        <div class="home-ch-epg" data-home-epg>${escapeHtml(epgTitle)}</div>
+        <div class="home-ch-epg${epgTitle ? '' : ' hidden'}" data-home-epg>${escapeHtml(epgTitle)}</div>
       </div>
       <div class="ch-edge-progress${epg?.current ? '' : ' hidden'}" data-home-prog-wrap>
         <div class="ch-edge-progress-fill" data-home-prog-fill style="width:${progressPct}%"></div>
@@ -250,7 +250,11 @@ export function renderHomeView(containerEl, {
         if (!card) continue;
         const epg = getEpgNowNext(epgMap, ch.tvgKey, shiftHours, nowTs);
         const epgEl = card.querySelector('[data-home-epg]');
-        if (epgEl) epgEl.textContent = epg?.current?.title || epg?.next?.title || 'Emissão em direto';
+        if (epgEl) {
+          const t = epg?.current?.title || epg?.next?.title || '';
+          epgEl.textContent = t;
+          epgEl.classList.toggle('hidden', !t);
+        }
         const wrap = card.querySelector('[data-home-prog-wrap]');
         const fill = card.querySelector('[data-home-prog-fill]');
         if (wrap && fill) {
@@ -335,6 +339,15 @@ export function renderHomeView(containerEl, {
               <div class="fb-hero-vignette"></div>
             </div>
             <div class="fb-hero-inner">
+              <div class="fb-hero-badge-row">
+                ${
+                  isLiveNow
+                    ? '<span class="match-live-chip"><span class="live-dot"></span>A DAR</span>'
+                    : `<span class="match-schedule-chip">${escapeHtml(tInfo.label)}</span>`
+                }
+                <span class="fb-hero-league">${escapeHtml(m.leagueName || 'Futebol')}</span>
+              </div>
+
               <div class="fb-hero-arena">
                 <div class="fb-hero-team">
                   ${buildCrestHtml(art.homeBadge, art.homeName, 'fb-hero-crest')}
@@ -348,34 +361,23 @@ export function renderHomeView(containerEl, {
               </div>
 
               <div class="fb-hero-meta-footer">
-                <div class="fb-hero-meta-left">
-                  <div class="fb-hero-title-line">
-                    ${
-                      isLiveNow
-                        ? '<span class="match-live-chip"><span class="live-dot"></span>A DAR</span>'
-                        : `<span class="match-schedule-chip">${escapeHtml(tInfo.label)}</span>`
-                    }
-                    <span class="fb-hero-league">${escapeHtml(m.leagueName || 'Futebol')}</span>
-                  </div>
-                  <div class="fb-hero-channel-row">
-                    <span class="fb-hero-channel-name" data-hero-ch-label="${idx}">${escapeHtml(primaryCh ? primaryCh.name : 'Sem canal associado')}</span>
-                    ${
-                      sourcesList.length > 1
-                        ? `<div class="hero-sources-pills">
-                             ${sourcesList
-                               .map((src, sIdx) => {
-                                 const lbl =
-                                   m.matchMode === 'rights' && src._slotLabel
-                                     ? src._slotLabel
-                                     : extractQualityBadge(src.name);
-                                 return `<button type="button" class="source-pill ${sIdx === pickedSrcIdx ? 'active' : ''}" data-hero-pick="${idx}:${sIdx}" data-focusable="true">${escapeHtml(lbl === 'STD' ? `F${sIdx + 1}` : lbl)}</button>`;
-                               })
-                               .join('')}
-                           </div>`
-                        : ''
-                    }
-                  </div>
-                </div>
+                ${
+                  sourcesList.length > 1
+                    ? `<div class="hero-sources-pills fb-hero-sources-center">
+                         ${sourcesList
+                           .map((src, sIdx) => {
+                             const lbl =
+                               m.matchMode === 'rights' && src._slotLabel
+                                 ? src._slotLabel
+                                 : extractQualityBadge(src.name);
+                             return `<button type="button" class="source-pill ${sIdx === pickedSrcIdx ? 'active' : ''}" data-hero-pick="${idx}:${sIdx}" data-focusable="true">${escapeHtml(lbl === 'STD' ? `F${sIdx + 1}` : lbl)}</button>`;
+                           })
+                           .join('')}
+                       </div>`
+                    : primaryCh
+                    ? `<div class="fb-hero-single-ch" data-hero-ch-label="${idx}">${escapeHtml(primaryCh.name)}</div>`
+                    : ''
+                }
 
                 ${
                   primaryCh

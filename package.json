@@ -1,6 +1,6 @@
 {
   "name": "vorta-tv",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "private": true,
   "description": "VORTA - TV em Direto (v2.1: Canais em Destaque no Inicio + Fundos Personalizados de Jogos com Estadio Real, Marca d'Agua e Feixes de Luz)",
   "scripts": {
