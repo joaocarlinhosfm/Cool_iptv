@@ -1,8 +1,8 @@
 {
   "name": "vorta-tv",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "private": true,
-  "description": "VORTA - TV em Direto (v2.1: Canais em Destaque no Inicio + Fundos Personalizados de Jogos com Estadio Real, Marca d'Agua e Feixes de Luz)",
+  "description": "VORTA - TV em Direto (v2.5: Interface Android TV 10-Foot UI com Rail Lateral, Hero 16:9, Canais 3 Colunas, Pesquisa TV e OTA)",
   "scripts": {
     "android:prepare": "npx cap add android && npx cap sync android && node scripts/patch-android.js",
     "cap:sync": "npx cap sync android && node scripts/patch-android.js"

@@ -398,12 +398,14 @@ export function renderHomeView(containerEl, {
     const dotsHtml =
       heroMatches.length > 1
         ? `<div class="hero-dots" id="hero-carousel-dots">
+             <button type="button" class="tv-hero-nav-btn" data-hero-step="-1" data-focusable="true" aria-label="Jogo anterior">&lsaquo;</button>
              ${heroMatches
                .map(
                  (_m, idx) =>
                    `<button type="button" class="hero-dot${idx === 0 ? ' active' : ''}" data-hero-dot="${idx}" aria-label="Jogo ${idx + 1}"></button>`
                )
                .join('')}
+             <button type="button" class="tv-hero-nav-btn" data-hero-step="1" data-focusable="true" aria-label="Jogo seguinte">&rsaquo;</button>
            </div>`
         : '';
 
@@ -643,6 +645,18 @@ export function renderHomeView(containerEl, {
     containerEl.addEventListener('click', (event) => {
       const st = homeStateMap.get(containerEl);
       if (!st) return;
+
+      const stepBtn = event.target.closest('[data-hero-step]');
+      if (stepBtn) {
+        const track = containerEl.querySelector('#hero-carousel-track');
+        if (track && st.heroMatches.length > 1) {
+          const w = track.clientWidth || 1;
+          const curIdx = Math.round(track.scrollLeft / w);
+          const nextIdx = (curIdx + Number(stepBtn.dataset.heroStep) + st.heroMatches.length) % st.heroMatches.length;
+          track.scrollTo({ left: nextIdx * w, behavior: 'smooth' });
+        }
+        return;
+      }
 
       const dotBtn = event.target.closest('[data-hero-dot]');
       if (dotBtn) {

@@ -4,7 +4,10 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
+import android.app.UiModeManager;
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Build;
 import android.view.View;
@@ -32,6 +35,25 @@ import java.util.Locale;
 
 @CapacitorPlugin(name = "NativePlayer")
 public class NativePlayerPlugin extends Plugin {
+
+    @PluginMethod
+    public void getDeviceInfo(PluginCall call) {
+        try {
+            Context ctx = getContext();
+            boolean hasLeanback = ctx.getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK);
+            UiModeManager uiModeManager = (UiModeManager) ctx.getSystemService(Context.UI_MODE_SERVICE);
+            boolean isTvUiMode = uiModeManager != null
+                && uiModeManager.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION;
+            boolean hasTouch = ctx.getPackageManager().hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN);
+            JSObject ret = new JSObject();
+            ret.put("isTv", hasLeanback || isTvUiMode || !hasTouch);
+            call.resolve(ret);
+        } catch (Exception e) {
+            JSObject ret = new JSObject();
+            ret.put("isTv", false);
+            call.resolve(ret);
+        }
+    }
 
     @PluginMethod
     public void getAppVersion(PluginCall call) {

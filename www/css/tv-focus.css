@@ -1,13 +1,13 @@
-/* Refração luminosa de foco para comando Android TV e teclado */
+/* Refração luminosa de foco 10-Foot UI para comando Android TV e teclado (VORTA v2.5) */
 
 button:focus-visible,
 input:focus-visible,
 select:focus-visible {
   outline: none;
-  border-color: rgba(56, 189, 248, 0.72) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25),
-              0 0 0 2px rgba(37, 99, 235, 0.65),
-              0 0 20px rgba(56, 189, 248, 0.35) !important;
+  border-color: rgba(56, 189, 248, 0.8) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3),
+              0 0 0 2.5px rgba(56, 189, 248, 0.78),
+              0 0 22px rgba(37, 99, 235, 0.45) !important;
 }
 
 body.tv-mode [data-focusable="true"]:focus,
@@ -15,19 +15,29 @@ body.tv-mode button:focus,
 body.tv-mode input:focus,
 body.tv-mode select:focus {
   outline: none;
-  border-color: rgba(56, 189, 248, 0.85) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28),
-              0 0 0 2px rgba(37, 99, 235, 0.8),
-              0 0 24px rgba(56, 189, 248, 0.45) !important;
-  z-index: 6;
+  border-color: rgba(255, 255, 255, 0.92) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36),
+              0 0 0 2.5px rgba(56, 189, 248, 0.95),
+              0 10px 28px rgba(37, 99, 235, 0.55) !important;
+  z-index: 8;
 }
 
+body.tv-mode .home-ch-card:focus,
+body.tv-mode .match-glass-card:focus,
 body.tv-mode .ch-card:focus {
-  transform: scale(1.022);
-  background: var(--glass-surface-active);
+  transform: scale(1.055);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
 }
 
-body.tv-mode .ch-list-row:focus {
-  transform: scale(1.008);
-  background: var(--glass-surface-active);
+body.tv-mode .ch-list-row:focus,
+body.tv-mode .cat-btn:focus {
+  transform: scale(1.015);
+  background: rgba(37, 99, 235, 0.28) !important;
+}
+
+body.tv-mode .rail-item:focus {
+  background: rgba(56, 189, 248, 0.18) !important;
+  color: #ffffff !important;
+  box-shadow: inset 0 0 0 1.5px rgba(56, 189, 248, 0.85),
+              0 0 18px rgba(56, 189, 248, 0.32) !important;
 }

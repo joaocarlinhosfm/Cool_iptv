@@ -20,6 +20,9 @@ const glassHeader = document.querySelector('.glass-header');
 const sidebarToggleBtn = document.getElementById('btn-sidebar-toggle');
 const headerDivider = document.getElementById('header-divider');
 const headerContext = document.getElementById('header-context');
+const tvNavRail = document.getElementById('tv-nav-rail');
+const railGamesDot = document.getElementById('rail-games-dot');
+const tvClockEl = document.getElementById('tv-clock');
 const headerNavPills = document.getElementById('header-nav-pills');
 const mobileBottomDock = document.getElementById('mobile-bottom-dock');
 const dockGamesDot = document.getElementById('dock-games-dot');
@@ -134,6 +137,7 @@ function handleNavClick(event) {
   glassHeader.classList.remove('search-expanded');
   workspaceHandlers?.onSelectTab?.(tab);
 }
+tvNavRail.addEventListener('click', handleNavClick);
 headerNavPills.addEventListener('click', handleNavClick);
 mobileBottomDock.addEventListener('click', handleNavClick);
 
@@ -193,6 +197,9 @@ const appContext = {
   },
 
   setActiveNavTab: (tab) => {
+    tvNavRail.querySelectorAll('[data-nav-tab]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.navTab === tab);
+    });
     headerNavPills.querySelectorAll('[data-nav-tab]').forEach((b) => {
       b.classList.toggle('active', b.dataset.navTab === tab);
     });
@@ -205,6 +212,7 @@ const appContext = {
 
   setLiveGamesIndicator: (hasLive) => {
     dockGamesDot.classList.toggle('hidden', !hasLive);
+    railGamesDot.classList.toggle('hidden', !hasLive);
   },
 
   setEpgActive: () => {},
@@ -222,6 +230,9 @@ const appContext = {
   bindWorkspaceHeader: (handlers) => {
     workspaceHandlers = handlers;
     searchInput.value = '';
+    tvNavRail.classList.remove('hidden');
+    tvClockEl.classList.remove('hidden');
+    document.body.classList.remove('in-profiles-view');
     headerNavPills.classList.remove('hidden');
     mobileBottomDock.classList.remove('hidden');
     document.body.classList.add('has-bottom-dock');
@@ -236,6 +247,9 @@ const appContext = {
     workspaceHandlers = null;
     appShell.classList.remove('is-home-hero');
     glassHeader.classList.remove('search-expanded');
+    tvNavRail.classList.add('hidden');
+    tvClockEl.classList.add('hidden');
+    document.body.classList.add('in-profiles-view');
     sidebarToggleBtn.classList.add('hidden');
     headerNavPills.classList.add('hidden');
     mobileBottomDock.classList.add('hidden');
@@ -279,7 +293,42 @@ const appContext = {
   }
 };
 
+
+function startTvClock() {
+  const tick = () => {
+    const d = new Date();
+    tvClockEl.textContent = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  };
+  tick();
+  setInterval(tick, 15000);
+}
+
+async function detectTvEnvironment() {
+  let isTv = false;
+  try {
+    if (localStorage.getItem('vorta_force_tv') === '1') {
+      isTv = true;
+    } else {
+      const np = window.Capacitor?.Plugins?.NativePlayer;
+      if (np && typeof np.getDeviceInfo === 'function') {
+        const info = await np.getDeviceInfo();
+        isTv = Boolean(info?.isTv);
+      } else if (window.innerWidth >= 1024 && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+        isTv = true;
+      }
+    }
+  } catch {}
+
+  document.body.classList.toggle('tv-layout', isTv);
+  if (isTv) {
+    document.body.classList.add('tv-mode');
+    startTvClock();
+  }
+  return isTv;
+}
+
 async function bootstrap() {
+  await detectTvEnvironment();
   focusManager.init();
   appContext.player = new PlayerOverlay(appContext);
 

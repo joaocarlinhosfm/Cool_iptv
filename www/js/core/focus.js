@@ -1,12 +1,15 @@
 /**
- * Motor de navegação espacial por comando D-Pad e teclado (VORTA v1.6)
- * Otimizado: 1 única medição getBoundingClientRect() por elemento visível + culling de elementos fora do ecrã.
+ * Motor de navegação espacial por comando D-Pad e teclado (VORTA v2.5)
+ * - Preserva modo TV em dispositivos Android TV (body.tv-layout)
+ * - Transição natural para o Navigation Rail ao carregar Esquerda na margem esquerda
+ * - Memória de foco por separador
  */
 
 class FocusManager {
   constructor() {
     this.handlers = new Set();
     this.initialized = false;
+    this.lastFocusedByTab = new Map();
   }
 
   init() {
@@ -17,10 +20,34 @@ class FocusManager {
     window.addEventListener(
       'pointerdown',
       () => {
-        document.body.classList.remove('tv-mode');
+        if (!document.body.classList.contains('tv-layout')) {
+          document.body.classList.remove('tv-mode');
+        }
       },
       { passive: true }
     );
+  }
+
+  saveTabFocus(tabKey, el) {
+    if (tabKey && el && el.isConnected) {
+      this.lastFocusedByTab.set(tabKey, el);
+    }
+  }
+
+  restoreTabFocus(tabKey, fallbackSelector = null) {
+    const saved = this.lastFocusedByTab.get(tabKey);
+    if (saved && saved.isConnected && !saved.closest('.hidden')) {
+      saved.focus({ preventScroll: true });
+      return true;
+    }
+    if (fallbackSelector) {
+      const el = document.querySelector(fallbackSelector);
+      if (el && !el.closest('.hidden')) {
+        el.focus({ preventScroll: true });
+        return true;
+      }
+    }
+    return false;
   }
 
   registerHandler(fn) {
@@ -98,7 +125,6 @@ class FocusManager {
       document.querySelector('#confirm-modal:not(.hidden)') ||
       document.querySelector('#sports-modal:not(.hidden)') ||
       document.querySelector('#add-source-modal:not(.hidden)') ||
-      document.querySelector('#settings-modal:not(.hidden)') ||
       document.querySelector('#player-overlay:not(.hidden)') ||
       document;
 
@@ -119,6 +145,8 @@ class FocusManager {
       return;
     }
 
+    // No modo TV, se o foco estiver no Rail lateral e carregar Direita, ir para o conteúdo principal
+    const inRail = Boolean(active && active.closest('#tv-nav-rail'));
     const from = activeEntry.rect;
     const fromCx = from.left + from.width / 2;
     const fromCy = from.top + from.height / 2;
@@ -129,6 +157,9 @@ class FocusManager {
     for (let i = 0; i < candidates.length; i++) {
       const { el, rect } = candidates[i];
       if (el === active) continue;
+
+      // Ao sair do rail para a direita, ignorar elementos dentro do próprio rail
+      if (inRail && direction === 'ArrowRight' && el.closest('#tv-nav-rail')) continue;
 
       const cx = rect.left + rect.width / 2;
       const cy = rect.top + rect.height / 2;
@@ -164,6 +195,15 @@ class FocusManager {
       if (score < bestScore) {
         bestScore = score;
         bestEl = el;
+      }
+    }
+
+    // Se carregar Esquerda no modo TV e não houver nada mais à esquerda, entrar no item ativo do Rail
+    if (!bestEl && direction === 'ArrowLeft' && modalRoot === document && document.body.classList.contains('tv-layout')) {
+      const railActive = document.querySelector('#tv-nav-rail:not(.hidden) .rail-item.active') ||
+        document.querySelector('#tv-nav-rail:not(.hidden) .rail-item');
+      if (railActive && railActive !== active) {
+        bestEl = railActive;
       }
     }
 

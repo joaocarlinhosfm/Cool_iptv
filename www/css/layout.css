@@ -3410,3 +3410,575 @@
   font-weight: 700 !important;
   letter-spacing: -0.015em;
 }
+
+
+/* ============================================================================
+   VORTA v2.5 — ANDROID TV 10-FOOT UI (SCOPED EM body.tv-layout)
+   O layout móvel permanece 100% intacto quando body.tv-layout não está ativo.
+   ============================================================================ */
+
+.tv-nav-rail,
+.tv-clock,
+.tv-hero-nav-btn {
+  display: none;
+}
+
+/* Ativar Rail Lateral + Relógio em Android TV */
+body.tv-layout .tv-nav-rail:not(.hidden) {
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 78px;
+  z-index: 60;
+  padding: 24px 12px 24px;
+  background: linear-gradient(180deg, rgba(8, 13, 24, 0.94) 0%, rgba(4, 6, 10, 0.96) 100%);
+  border-right: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 10px 0 36px rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  transition: width 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  overflow: hidden;
+}
+
+body.tv-layout .tv-nav-rail:focus-within,
+body.tv-layout .tv-nav-rail:hover {
+  width: 224px;
+}
+
+body.tv-layout .rail-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 8px 26px;
+  white-space: nowrap;
+}
+
+body.tv-layout .rail-logo {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+}
+
+body.tv-layout .rail-wordmark {
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: #f8fafc;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+body.tv-layout .tv-nav-rail:focus-within .rail-wordmark,
+body.tv-layout .tv-nav-rail:hover .rail-wordmark {
+  opacity: 1;
+}
+
+body.tv-layout .rail-nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+}
+
+body.tv-layout .rail-footer {
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+body.tv-layout .rail-item {
+  position: relative;
+  width: 100%;
+  height: 52px;
+  padding: 0 14px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  color: rgba(148, 163, 184, 0.78);
+  font-size: 0.96rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+body.tv-layout .rail-item.active {
+  color: var(--accent-cyan);
+  background: rgba(56, 189, 248, 0.12);
+}
+
+body.tv-layout .rail-item.active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 3.5px;
+  border-radius: 999px;
+  background: var(--accent-cyan);
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.85);
+}
+
+body.tv-layout .rail-icon {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+body.tv-layout .rail-icon svg {
+  width: 23px;
+  height: 23px;
+}
+
+body.tv-layout .rail-live-dot {
+  position: absolute;
+  top: -2px;
+  right: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #10b981;
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.9);
+}
+
+body.tv-layout .rail-label {
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+
+body.tv-layout .tv-nav-rail:focus-within .rail-label,
+body.tv-layout .tv-nav-rail:hover .rail-label {
+  opacity: 1;
+}
+
+/* Relógio discreto no canto superior direito */
+body.tv-layout .tv-clock:not(.hidden) {
+  display: block;
+  position: fixed;
+  top: 24px;
+  right: 40px;
+  z-index: 45;
+  font-size: 1.15rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  color: rgba(248, 250, 252, 0.82);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.75);
+  pointer-events: none;
+}
+
+/* Ocultar cabeçalho superior e dock inferior móvel no workspace TV */
+body.tv-layout:not(.in-profiles-view) .glass-header,
+body.tv-layout .mobile-bottom-dock {
+  display: none !important;
+}
+
+body.tv-layout:not(.in-profiles-view) .app-shell {
+  padding: 0 0 0 78px !important;
+  gap: 0 !important;
+}
+
+body.tv-layout:not(.in-profiles-view) .main-content {
+  max-width: 100% !important;
+  padding: 0 !important;
+}
+
+/* ============================================================================
+   TV INÍCIO: HERO ASSIMÉTRICO 16:9 À ESQUERDA + SWIMLANES 16:9
+   ============================================================================ */
+
+body.tv-layout .home-panel {
+  max-height: 100vh !important;
+  padding-bottom: 42px !important;
+}
+
+body.tv-layout .fb-hero-slide {
+  min-height: 56vh !important;
+  max-height: 540px !important;
+  padding: 42px 54px 48px !important;
+  justify-content: center !important;
+}
+
+body.tv-layout .fb-hero-vignette {
+  background:
+    linear-gradient(90deg, #04060a 0%, rgba(4, 6, 10, 0.82) 38%, rgba(4, 6, 10, 0.25) 72%, rgba(4, 6, 10, 0.14) 100%),
+    linear-gradient(to top, #04060a 0%, rgba(4, 6, 10, 0.35) 32%, transparent 68%) !important;
+}
+
+body.tv-layout .fb-hero-inner {
+  margin: 0 !important;
+  max-width: 620px !important;
+  align-items: flex-start !important;
+  gap: 18px !important;
+}
+
+body.tv-layout .fb-hero-badge-row {
+  justify-content: flex-start !important;
+}
+
+body.tv-layout .fb-hero-arena {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 26px !important;
+  padding: 4px 0 !important;
+}
+
+body.tv-layout .fb-hero-crest {
+  width: 82px !important;
+  height: 82px !important;
+  border-radius: 22px !important;
+}
+
+body.tv-layout .fb-hero-team-name {
+  font-size: 1.05rem !important;
+}
+
+body.tv-layout .fb-hero-meta-footer {
+  align-items: flex-start !important;
+  gap: 14px !important;
+}
+
+body.tv-layout .fb-hero-sources-center {
+  justify-content: flex-start !important;
+}
+
+body.tv-layout .fb-hero-cta {
+  height: 48px !important;
+  padding: 0 30px !important;
+  font-size: 1rem !important;
+}
+
+body.tv-layout .hero-dots {
+  justify-content: flex-start !important;
+  padding: 0 54px !important;
+  margin-top: -34px !important;
+  margin-bottom: 18px !important;
+  max-width: none !important;
+}
+
+body.tv-layout .tv-hero-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #f8fafc;
+  font-size: 1.15rem;
+  margin: 0 6px;
+}
+
+/* Na TV, swimlanes fluem diretamente em obsidiana sem folha móvel sobreposta */
+body.tv-layout .home-rails-body {
+  margin-top: 0 !important;
+  padding: 12px 54px 48px !important;
+  border-radius: 0 !important;
+  border-top: none !important;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
+  gap: 30px !important;
+}
+
+body.tv-layout .home-rail-title {
+  font-size: 1.32rem !important;
+}
+
+body.tv-layout .home-rail-track {
+  padding: 12px 6px 18px !important;
+  gap: 18px !important;
+}
+
+body.tv-layout .home-ch-card {
+  flex: 0 0 264px !important;
+  width: 264px !important;
+  padding: 16px !important;
+  border-radius: 18px !important;
+}
+
+body.tv-layout .home-ch-visual {
+  height: 82px !important;
+}
+
+body.tv-layout .home-ch-name {
+  font-size: 0.98rem !important;
+}
+
+body.tv-layout .home-ch-epg {
+  font-size: 0.84rem !important;
+}
+
+/* ============================================================================
+   TV CANAIS: LAYOUT DE 3 COLUNAS (CATEGORIAS 22% | CANAIS 46% | DETALHES 32%)
+   ============================================================================ */
+
+body.tv-layout .tv-workspace:not(.workspace-full-width) {
+  display: grid !important;
+  grid-template-columns: 23% minmax(0, 1fr) !important;
+  height: 100vh !important;
+  padding: 28px 38px 28px 28px !important;
+  gap: 20px !important;
+}
+
+body.tv-layout .tv-workspace:not(.workspace-full-width) .tv-sidebar {
+  position: static !important;
+  width: 100% !important;
+  height: calc(100vh - 56px) !important;
+  transform: none !important;
+  border-radius: 22px !important;
+  padding: 14px !important;
+}
+
+body.tv-layout .tv-workspace:not(.workspace-full-width) .tv-stage {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1.35fr) minmax(290px, 0.95fr) !important;
+  gap: 20px !important;
+  height: calc(100vh - 56px) !important;
+}
+
+body.tv-layout .vview-viewport {
+  height: calc(100vh - 56px) !important;
+  padding: 6px 10px !important;
+}
+
+body.tv-layout .cat-btn {
+  min-height: 48px !important;
+  font-size: 0.96rem !important;
+  padding: 0 16px !important;
+}
+
+body.tv-layout .ch-list-row {
+  height: 68px !important;
+  padding: 0 16px !important;
+  border-radius: 16px !important;
+}
+
+body.tv-layout .ch-list-name {
+  font-size: 1rem !important;
+}
+
+/* Coluna 3: Painel de Detalhes & EPG do canal focado */
+body.tv-layout .tv-channel-detail:not(.hidden) {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 56px);
+  padding: 26px;
+  border-radius: 24px;
+  background: linear-gradient(160deg, rgba(16, 24, 42, 0.85) 0%, rgba(7, 11, 20, 0.92) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 18px 40px rgba(0, 0, 0, 0.48);
+}
+
+.tv-detail-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  gap: 16px;
+}
+
+.tv-detail-logo-wrap {
+  height: 118px;
+  border-radius: 18px;
+  background: radial-gradient(circle at center, rgba(255, 255, 255, 0.15) 0%, rgba(15, 23, 42, 0.42) 78%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+
+.tv-detail-logo-wrap img {
+  max-width: 82%;
+  max-height: 82%;
+  object-fit: contain;
+}
+
+.tv-detail-fallback {
+  font-size: 1.8rem;
+  font-weight: 800;
+  color: var(--accent-cyan);
+}
+
+.tv-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.tv-detail-title {
+  font-size: 1.45rem;
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1.2;
+}
+
+.tv-detail-epg-block,
+.tv-detail-epg-next-block {
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: rgba(4, 6, 10, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.tv-detail-epg-label {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  color: var(--accent-cyan);
+  margin-bottom: 6px;
+}
+
+.tv-detail-epg-now {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.tv-detail-epg-time {
+  margin-top: 4px;
+  font-size: 0.85rem;
+  color: var(--text-dim);
+}
+
+.tv-detail-epg-next {
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.tv-detail-hints {
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.84rem;
+  color: var(--text-dim);
+}
+
+.tv-detail-hints strong {
+  color: #f8fafc;
+  margin-right: 4px;
+}
+
+/* ============================================================================
+   TV JOGOS (GRELHA 3 COLUNAS), PESQUISAR DEDICADO E PERFIL (2 COLUNAS)
+   ============================================================================ */
+
+body.tv-layout .matches-panel {
+  max-height: 100vh !important;
+  padding: 36px 54px 48px !important;
+}
+
+body.tv-layout .matches-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 20px !important;
+}
+
+/* Separador Pesquisar TV */
+.tv-search-panel {
+  flex: 1;
+  overflow-y: auto;
+  max-height: 100vh;
+  padding: 36px 54px 48px;
+}
+
+.tv-search-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.tv-search-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+}
+
+.tv-search-input-wrap svg {
+  width: 24px;
+  height: 24px;
+  color: var(--accent-cyan);
+  flex-shrink: 0;
+}
+
+.tv-search-input-wrap input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  color: #ffffff;
+  font-size: 1.15rem;
+  font-weight: 600;
+  outline: none;
+}
+
+.tv-search-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.tv-suggest-chip {
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.tv-suggest-chip.active {
+  background: rgba(37, 99, 235, 0.35);
+  border-color: rgba(56, 189, 248, 0.65);
+  color: #ffffff;
+}
+
+.tv-search-status {
+  font-size: 0.95rem;
+  color: var(--text-dim);
+}
+
+.tv-search-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.tv-search-card {
+  width: 100% !important;
+  flex: none !important;
+}
+
+/* Perfil TV em 2 colunas largas */
+body.tv-layout .profile-tab-panel {
+  max-height: 100vh !important;
+  padding: 40px 54px 48px !important;
+}
+
+body.tv-layout .profile-tab-stage {
+  max-width: 1120px !important;
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 20px !important;
+  align-items: start;
+}
+
+body.tv-layout .profile-account-card,
+body.tv-layout .profile-save-bar {
+  grid-column: 1 / -1;
+}

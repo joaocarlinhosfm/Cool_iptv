@@ -138,7 +138,7 @@ export function renderProfileTab(containerEl, {
         <div class="profile-row-between">
           <div>
             <h3>Atualizações da App (OTA)</h3>
-            <p class="muted-sm">VORTA v2.4.0 · Media3 + FFmpeg</p>
+            <p class="muted-sm">VORTA v2.5.0 · Media3 + FFmpeg</p>
           </div>
           <button id="pt-check-ota" type="button" class="pill-glass-btn" data-focusable="true">
             Procurar

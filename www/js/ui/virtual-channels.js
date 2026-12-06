@@ -43,7 +43,8 @@ export class VirtualChannelView {
   recomputeLayout(forceRender = true) {
     const vw = window.innerWidth;
     const cw = this.viewport.clientWidth || vw;
-    const nextMode = vw >= 860 ? 'grid' : 'list';
+    const isTv3Col = document.body.classList.contains('tv-layout');
+    const nextMode = isTv3Col ? 'list' : vw >= 860 ? 'grid' : 'list';
     let nextCols = 1;
     let nextRowHeight = 74;
 

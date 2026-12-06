@@ -24,6 +24,7 @@ import { buildMatchesFromEspn, getRequiredEspnSlugs, getSportsPrefs } from '../.
 import { didLastScheduleFetchFail, fetchEspnSchedule, fetchStadiumPhotosForMatches, getCachedEspnSchedule } from '../../providers/sports-artwork.js';
 import { renderHomeView } from './home.js';
 import { renderProfileTab } from './profile-tab.js';
+import { renderSearchTab } from './search-tab.js';
 import { renderMatchesSection } from './matches.js';
 import { VirtualChannelView } from '../virtual-channels.js';
 import { focusManager } from '../../core/focus.js';
@@ -80,7 +81,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
   let epgLoadedFromDb = false;
   let activeCatBtnEl = null;
 
-  let sidebarCollapsed = window.innerWidth < 860;
+  let sidebarCollapsed = !document.body.classList.contains('tv-layout') && window.innerWidth < 860;
   let isBackgroundSyncing = false;
   let destroyed = false;
   let vview = null;
@@ -101,6 +102,8 @@ export async function renderWorkspaceView(container, profile, ctx) {
         <div id="ws-home-panel" class="home-panel"></div>
         <div id="ws-matches-panel" class="matches-panel hidden"></div>
         <div id="ws-vview-viewport" class="vview-viewport hidden"></div>
+        <aside id="tv-channel-detail" class="tv-channel-detail hidden" aria-label="Detalhes do canal"></aside>
+        <div id="ws-search-panel" class="tv-search-panel hidden"></div>
         <div id="ws-profile-panel" class="profile-tab-panel hidden"></div>
       </section>
     </div>
@@ -113,7 +116,10 @@ export async function renderWorkspaceView(container, profile, ctx) {
   const homePanelEl = container.querySelector('#ws-home-panel');
   const matchesPanelEl = container.querySelector('#ws-matches-panel');
   const viewportEl = container.querySelector('#ws-vview-viewport');
+  const tvDetailEl = container.querySelector('#tv-channel-detail');
+  const searchPanelEl = container.querySelector('#ws-search-panel');
   const profilePanelEl = container.querySelector('#ws-profile-panel');
+  let focusedChannelForDetail = null;
 
   function setSidebarCollapsed(collapsed) {
     sidebarCollapsed = collapsed;
@@ -203,6 +209,75 @@ export async function renderWorkspaceView(container, profile, ctx) {
       }
     }
   }
+
+
+  function paintTvChannelDetail(ch) {
+    if (!document.body.classList.contains('tv-layout') || !tvDetailEl) return;
+    focusedChannelForDetail = ch || currentChannels[0] || null;
+    if (!focusedChannelForDetail) {
+      tvDetailEl.innerHTML = '<div class="tv-detail-empty">Seleciona um canal para ver o guia EPG.</div>';
+      return;
+    }
+
+    const item = focusedChannelForDetail;
+    const shiftHours = activeProfile.preferences?.epgShiftHours || 0;
+    const epg = getEpgNowNext(epgMap, item.tvgKey, shiftHours, Date.now());
+    const isFav = favoritesSet.has(item.id);
+    const initials = escapeHtml((item.name || 'TV').slice(0, 3).toUpperCase());
+
+    tvDetailEl.innerHTML = `
+      <div class="tv-detail-card">
+        <div class="tv-detail-logo-wrap">
+          ${
+            item.logo
+              ? `<img src="${escapeHtml(item.logo)}" alt="${escapeHtml(item.name)}" referrerpolicy="no-referrer"
+                      onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
+                 <span class="tv-detail-fallback" style="display:none">${initials}</span>`
+              : `<span class="tv-detail-fallback">${initials}</span>`
+          }
+        </div>
+
+        <div class="tv-detail-head">
+          <span class="match-live-chip"><span class="live-dot"></span>EM DIRETO</span>
+          ${isFav ? '<span class="subtle-tag">★ Favorito</span>' : ''}
+        </div>
+
+        <h2 class="tv-detail-title">${escapeHtml(item.name)}</h2>
+
+        <div class="tv-detail-epg-block">
+          <div class="tv-detail-epg-label">A DAR AGORA</div>
+          <div class="tv-detail-epg-now">${escapeHtml(epg?.current?.title || 'Emissão em direto')}</div>
+          ${
+            epg?.current
+              ? `<div class="tv-detail-epg-time">${escapeHtml(epg.current.timeRange)}</div>
+                 <div class="epg-track" style="margin-top:10px;"><div class="epg-fill" style="width:${epg.current.progressPct}%"></div></div>`
+              : ''
+          }
+        </div>
+
+        ${
+          epg?.next
+            ? `<div class="tv-detail-epg-next-block">
+                 <div class="tv-detail-epg-label">A SEGUIR · ${escapeHtml(epg.next.time)}</div>
+                 <div class="tv-detail-epg-next">${escapeHtml(epg.next.title)}</div>
+               </div>`
+            : ''
+        }
+
+        <div class="tv-detail-hints">
+          <span><strong>OK</strong> Abrir canal</span>
+          <span><strong>◀</strong> Categorias</span>
+        </div>
+      </div>
+    `;
+  }
+
+  viewportEl.addEventListener('focusin', (event) => {
+    const row = event.target.closest('[data-ch-index]');
+    if (!row) return;
+    const ch = currentChannels[Number(row.dataset.chIndex)];
+    if (ch) paintTvChannelDetail(ch);
+  });
 
   function paintProfileTab() {
     if (destroyed || activeTab !== 'profile') return;
@@ -776,19 +851,29 @@ export async function renderWorkspaceView(container, profile, ctx) {
   }
 
   async function selectTab(tab) {
-    if (!['home', 'games', 'channels', 'profile'].includes(tab)) return;
+    if (!['home', 'games', 'channels', 'search', 'profile'].includes(tab)) return;
+    if (document.activeElement && !document.activeElement.closest('#tv-nav-rail')) {
+      focusManager.saveTabFocus(activeTab, document.activeElement);
+    }
+
     isSearching = false;
     activeTab = tab;
     ctx.setActiveNavTab(tab);
 
     const isChannels = tab === 'channels';
+    const isTvLayout = document.body.classList.contains('tv-layout');
     workspaceEl.classList.toggle('workspace-full-width', !isChannels);
     sidebarEl.classList.toggle('hidden', !isChannels);
-    backdropEl.classList.toggle('hidden', !isChannels || sidebarCollapsed || window.innerWidth >= 860);
+    if (isChannels && isTvLayout && sidebarCollapsed) {
+      setSidebarCollapsed(false);
+    }
+    backdropEl.classList.toggle('hidden', !isChannels || sidebarCollapsed || window.innerWidth >= 860 || isTvLayout);
 
     homePanelEl.classList.toggle('hidden', tab !== 'home');
     matchesPanelEl.classList.toggle('hidden', tab !== 'games');
     viewportEl.classList.toggle('hidden', !isChannels);
+    tvDetailEl.classList.toggle('hidden', !(isChannels && isTvLayout));
+    searchPanelEl.classList.toggle('hidden', tab !== 'search');
     profilePanelEl.classList.toggle('hidden', tab !== 'profile');
 
     if (tab === 'home') {
@@ -800,12 +885,23 @@ export async function renderWorkspaceView(container, profile, ctx) {
       if (matchedGames.length === 0) isLoadingGames = true;
       paintMatchesView();
       await recomputeMatches();
+    } else if (tab === 'search') {
+      ctx.setHeaderContext('');
+      await ensureAllChannelsLoaded();
+      const searchCtrl = renderSearchTab(searchPanelEl, {
+        allChannels: allProfileChannels,
+        epgMap,
+        profile: activeProfile,
+        onWatchChannel: (ch, list) => openChannelDirect(ch, list)
+      });
+      if (isTvLayout) setTimeout(() => searchCtrl.focusInput(), 40);
     } else if (tab === 'profile') {
       ctx.setHeaderContext('');
       paintProfileTab();
     } else {
       ctx.setHeaderContext(activeCategoryObj?.name || (activeCategoryKey === '__favs__' ? 'Favoritos' : activeCategoryKey === '__recent__' ? 'Recentes' : 'Canais'));
       await ensureChannelsTabInitialized();
+      if (isTvLayout) paintTvChannelDetail(focusedChannelForDetail || currentChannels[0] || null);
     }
   }
 
@@ -890,6 +986,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
         homePanelEl.classList.add('hidden');
         matchesPanelEl.classList.add('hidden');
         profilePanelEl.classList.add('hidden');
+        searchPanelEl.classList.add('hidden');
         viewportEl.classList.remove('hidden');
       }
 
