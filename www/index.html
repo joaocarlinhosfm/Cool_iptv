@@ -13,8 +13,8 @@
   <!-- Fundo atmosférico estático (zero custo contínuo de GPU) -->
   <div class="ambient-canvas" aria-hidden="true"></div>
 
-  <div class="app-shell">
-    <!-- Barra única flutuante em vidro líquido -->
+  <div id="app-shell" class="app-shell">
+    <!-- Barra superior minimalista (flutua sobre o Hero no Início) -->
     <header class="glass-header" data-focus-zone="topbar">
       <div class="header-left">
         <button id="btn-sidebar-toggle" class="icon-glass-btn hidden" type="button" data-focusable="true" aria-label="Categorias" title="Categorias">
@@ -32,11 +32,12 @@
         <span id="header-context" class="header-context hidden"></span>
       </div>
 
-      <!-- Navegação principal em vidro (TV / Ecrã largo) -->
+      <!-- Navegação principal em vidro (TV / Ecrã largo >= 860px) -->
       <nav id="header-nav-pills" class="header-nav-pills hidden" aria-label="Navegação principal">
         <button type="button" class="nav-pill-btn active" data-nav-tab="home" data-focusable="true">Início</button>
         <button type="button" class="nav-pill-btn" data-nav-tab="games" data-focusable="true">Jogos</button>
         <button type="button" class="nav-pill-btn" data-nav-tab="channels" data-focusable="true">Canais</button>
+        <button type="button" class="nav-pill-btn" data-nav-tab="profile" data-focusable="true">Perfil</button>
       </nav>
 
       <div id="header-actions" class="header-right">
@@ -54,18 +55,6 @@
           <input id="ws-search" type="search" placeholder="Pesquisar canais..." autocomplete="off" />
           <button id="btn-search-close" class="search-clear-btn" type="button" aria-label="Fechar pesquisa">&times;</button>
         </div>
-
-        <button id="btn-ws-settings" class="icon-glass-btn hidden" type="button" data-focusable="true" aria-label="Definições" title="Definições">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
-          </svg>
-        </button>
-
-        <button id="btn-nav-profiles" class="icon-glass-btn hidden" type="button" data-focusable="true" aria-label="Perfis" title="Gerir listas">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7.5" cy="7" r="1" fill="currentColor"/><circle cx="7.5" cy="17" r="1" fill="currentColor"/>
-          </svg>
-        </button>
 
         <button id="btn-back-tv" class="pill-glass-btn hidden" type="button" data-focusable="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -85,26 +74,47 @@
 
     <main id="app-view" class="main-content"></main>
 
-    <!-- Dock inferior flutuante em vidro para telemóvel (< 860px) -->
-    <nav id="mobile-bottom-dock" class="mobile-bottom-dock hidden" aria-label="Navegação rápida">
+    <!-- Barra inferior fixa edge-to-edge com 4 botões (Telemóvel < 860px) -->
+    <nav id="mobile-bottom-dock" class="mobile-bottom-dock hidden" aria-label="Navegação principal">
       <button type="button" class="dock-tab-btn active" data-nav-tab="home">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <svg class="dock-icon-outline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4.5v-6h3v6H18a1 1 0 0 0 1-1V9.5"/>
+        </svg>
+        <svg class="dock-icon-filled" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M11.47 2.22a.75.75 0 0 1 1.06 0l9 8.25a.75.75 0 0 1-.53 1.28H19.5V20a1.5 1.5 0 0 1-1.5 1.5h-4.25a.75.75 0 0 1-.75-.75v-5.25h-2v5.25a.75.75 0 0 1-.75.75H6A1.5 1.5 0 0 1 4.5 20v-8.25H3a.75.75 0 0 1-.53-1.28l9-8.25z"/>
         </svg>
         <span>Início</span>
       </button>
+
       <button type="button" class="dock-tab-btn" data-nav-tab="games">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <svg class="dock-icon-outline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="9"/><polygon points="12 7.5 15.8 10.3 14.3 14.8 9.7 14.8 8.2 10.3 12 7.5"/>
+        </svg>
+        <svg class="dock-icon-filled" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 2.25a9.75 9.75 0 1 0 0 19.5 9.75 9.75 0 0 0 0-19.5zm0 5.1 3.7 2.7-1.4 4.35H9.7L8.3 10.05 12 7.35z"/>
         </svg>
         <span>Jogos</span>
         <span id="dock-games-dot" class="dock-live-dot hidden"></span>
       </button>
+
       <button type="button" class="dock-tab-btn" data-nav-tab="channels">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <svg class="dock-icon-outline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <rect x="2.5" y="5" width="19" height="13" rx="2.5"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="18" x2="12" y2="21"/>
         </svg>
+        <svg class="dock-icon-filled" viewBox="0 0 24 24" fill="currentColor">
+          <rect x="2.5" y="4.5" width="19" height="13.5" rx="2.8"/><rect x="8" y="19.8" width="8" height="1.8" rx="0.9"/>
+        </svg>
         <span>Canais</span>
+      </button>
+
+      <button type="button" class="dock-tab-btn" data-nav-tab="profile">
+        <svg class="dock-icon-outline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/>
+        </svg>
+        <svg class="dock-icon-filled" viewBox="0 0 24 24" fill="currentColor">
+          <circle cx="12" cy="8" r="4.2"/><path d="M4 20.5a8 8 0 0 1 16 0 .5.5 0 0 1-.5.5h-15a.5.5 0 0 1-.5-.5z"/>
+        </svg>
+        <span>Perfil</span>
       </button>
     </nav>
   </div>
@@ -203,43 +213,6 @@
     </div>
   </div>
 
-  <!-- Modal Definições (EPG & Protocolo) -->
-  <div id="settings-modal" class="modal-scrim hidden" role="dialog" aria-modal="true">
-    <div class="glass-modal">
-      <div class="modal-header">
-        <h3>Definições</h3>
-        <button id="btn-settings-close" type="button" class="icon-glass-btn" data-focusable="true" aria-label="Fechar">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
-        </button>
-      </div>
-      <div class="form-stack">
-        <div class="glass-field">
-          <label for="set-epg-url">Guia EPG (XMLTV)</label>
-          <input id="set-epg-url" type="url" placeholder="http://servidor/xmltv.php" />
-        </div>
-        <div class="glass-field">
-          <label>Ajuste de hora EPG</label>
-          <div class="glass-stepper">
-            <button id="btn-shift-dec" type="button" class="stepper-btn" data-focusable="true" aria-label="Diminuir hora">&minus;</button>
-            <span id="set-epg-shift-label" class="stepper-value">Automático (0h)</span>
-            <button id="btn-shift-inc" type="button" class="stepper-btn" data-focusable="true" aria-label="Aumentar hora">+</button>
-          </div>
-        </div>
-        <div id="set-format-wrap" class="glass-field hidden">
-          <label>Protocolo em direto</label>
-          <div id="set-format-segment" class="glass-tabs">
-            <button type="button" class="glass-tab active" data-fmt="m3u8" data-focusable="true">HLS (.m3u8)</button>
-            <button type="button" class="glass-tab" data-fmt="ts" data-focusable="true">MPEG-TS (.ts)</button>
-          </div>
-        </div>
-        <div class="modal-footer">
-          <button id="btn-settings-sync-epg" type="button" class="pill-glass-btn" data-focusable="true">Atualizar EPG</button>
-          <button id="btn-settings-save" type="button" class="pill-primary-btn" data-focusable="true">Guardar</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <!-- Modal O Meu Futebol (Equipas e Ligas preferidas) -->
   <div id="sports-modal" class="modal-scrim hidden" role="dialog" aria-modal="true">
     <div class="glass-modal sports-modal-card">
@@ -275,8 +248,7 @@
     </div>
   </div>
 
-
-  <!-- Modal de Confirmação em Vidro Fumado (substitui window.confirm) -->
+  <!-- Modal de Confirmação em Vidro Fumado -->
   <div id="confirm-modal" class="modal-scrim hidden" role="dialog" aria-modal="true">
     <div class="glass-modal confirm-modal-card">
       <div class="modal-header">

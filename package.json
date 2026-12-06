@@ -1,8 +1,8 @@
 {
   "name": "vorta-tv",
-  "version": "1.9.0",
+  "version": "2.0.0",
   "private": true,
-  "description": "VORTA - TV em Direto (Modernizacao UI v1.9: Glass Sheets nativos, VectorDrawables, Edge-to-Edge, Skeletons e Agrupamento por Dia)",
+  "description": "VORTA - TV em Direto (v2.0: Carrossel Hero Full-Bleed de Jogos, Barra Inferior 4 Botoes e Separador Perfil com Definicoes)",
   "scripts": {
     "android:prepare": "npx cap add android && npx cap sync android && node scripts/patch-android.js",
     "cap:sync": "npx cap sync android && node scripts/patch-android.js"

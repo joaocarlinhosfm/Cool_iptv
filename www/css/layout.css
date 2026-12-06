@@ -2668,3 +2668,494 @@
   0% { background-position: 200% 0; }
   100% { background-position: -200% 0; }
 }
+
+
+/* ============================================================================
+   VORTA v2.0 — BARRA INFERIOR 4 BOTÕES + HERO FULL-BLEED + SEPARADOR PERFIL
+   ============================================================================ */
+
+/* Barra inferior fixa edge-to-edge com 4 botões (estilo limpo, sem flutuar) */
+.mobile-bottom-dock {
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  height: auto !important;
+  min-height: 60px;
+  padding: 6px 8px calc(8px + env(safe-area-inset-bottom)) !important;
+  border-radius: 0 !important;
+  border: none !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.09) !important;
+  background: rgba(6, 9, 15, 0.94) !important;
+  backdrop-filter: blur(20px) !important;
+  -webkit-backdrop-filter: blur(20px) !important;
+  box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.55) !important;
+  grid-template-columns: repeat(4, 1fr) !important;
+  gap: 2px !important;
+}
+
+.dock-tab-btn {
+  border-radius: 12px !important;
+  padding: 4px 0 !important;
+  gap: 4px !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: rgba(148, 163, 184, 0.65) !important;
+  font-size: 0.7rem !important;
+}
+
+.dock-tab-btn .dock-icon-filled {
+  display: none;
+}
+
+.dock-tab-btn.active {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: var(--accent-cyan) !important;
+}
+
+.dock-tab-btn.active .dock-icon-outline {
+  display: none;
+}
+
+.dock-tab-btn.active .dock-icon-filled {
+  display: block;
+  color: var(--accent-cyan);
+  filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.55));
+}
+
+.dock-tab-btn svg {
+  width: 22px !important;
+  height: 22px !important;
+}
+
+/* Cabeçalho transparente flutuante sobre o Hero Full-Bleed no separador Início */
+.app-shell.is-home-hero {
+  padding: 0 !important;
+  gap: 0 !important;
+}
+
+.app-shell.is-home-hero .glass-header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 62px;
+  padding: 8px 16px 0;
+  border-radius: 0;
+  border: none;
+  box-shadow: none;
+  background: linear-gradient(to bottom, rgba(4, 6, 10, 0.84) 0%, rgba(4, 6, 10, 0.35) 65%, transparent 100%);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.app-shell.is-home-hero .main-content {
+  max-width: 100%;
+  padding: 0;
+}
+
+.app-shell.is-home-hero .home-panel {
+  max-height: 100vh;
+}
+
+/* Carrossel Hero Full-Bleed de Jogos (cada jogo em tela grande) */
+.home-stage-fullbleed {
+  gap: 18px;
+}
+
+.fb-hero-carousel-wrap {
+  position: relative;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.fb-hero-track {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.fb-hero-track::-webkit-scrollbar {
+  display: none;
+}
+
+.fb-hero-slide {
+  position: relative;
+  flex: 0 0 100%;
+  width: 100%;
+  min-height: 54vh;
+  max-height: 520px;
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 76px 20px 22px;
+  overflow: hidden;
+  contain: layout style paint;
+}
+
+@media (min-width: 860px) {
+  .fb-hero-slide {
+    min-height: 56vh;
+    max-height: 560px;
+    padding: 86px 42px 28px;
+  }
+}
+
+.fb-hero-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background:
+    linear-gradient(to top, #04060a 0%, rgba(4, 6, 10, 0.62) 38%, rgba(4, 6, 10, 0.18) 100%),
+    radial-gradient(ellipse 68% 92% at 16% 36%, var(--home-glow, rgba(37, 99, 235, 0.38)) 0%, transparent 72%),
+    radial-gradient(ellipse 68% 92% at 84% 36%, var(--away-glow, rgba(56, 189, 248, 0.34)) 0%, transparent 72%),
+    linear-gradient(155deg, #0d1526 0%, #05080f 100%);
+}
+
+.fb-hero-inner {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.fb-hero-arena {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  padding: 8px 0;
+}
+
+.fb-hero-team {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.fb-hero-crest {
+  width: 78px;
+  height: 78px;
+  border-radius: 22px;
+  background: rgba(4, 6, 10, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 14px 32px rgba(0, 0, 0, 0.48);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  overflow: hidden;
+}
+
+@media (min-width: 860px) {
+  .fb-hero-crest {
+    width: 104px;
+    height: 104px;
+    border-radius: 26px;
+    padding: 12px;
+  }
+}
+
+.fb-hero-crest img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55));
+}
+
+.fb-hero-team-name {
+  font-size: 1rem;
+  font-weight: 800;
+  color: #ffffff;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
+  line-height: 1.2;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+@media (min-width: 860px) {
+  .fb-hero-team-name {
+    font-size: 1.2rem;
+  }
+}
+
+.fb-hero-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.fb-hero-score {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 2.4rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
+  text-shadow: 0 4px 20px rgba(0, 0, 0, 0.65);
+}
+
+.fb-hero-kickoff {
+  font-size: 2rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
+  text-shadow: 0 4px 18px rgba(0, 0, 0, 0.65);
+}
+
+@media (min-width: 860px) {
+  .fb-hero-score { font-size: 3.2rem; }
+  .fb-hero-kickoff { font-size: 2.6rem; }
+}
+
+.fb-hero-clock {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.fb-hero-clock.is-live {
+  color: #6ee7b7;
+}
+
+.fb-hero-meta-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.fb-hero-meta-left {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.fb-hero-title-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fb-hero-league {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.fb-hero-channel-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.fb-hero-channel-name {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+
+.fb-hero-cta {
+  height: 44px;
+  padding: 0 24px;
+  font-size: 0.92rem;
+}
+
+@media (max-width: 520px) {
+  .fb-hero-cta {
+    width: 100%;
+  }
+}
+
+/* Pontos indicadores de paginação (ponto ativo alongado em pílula) */
+.hero-dots {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 7px;
+  padding: 4px 20px 2px;
+  max-width: 1240px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+@media (min-width: 860px) {
+  .hero-dots {
+    padding: 6px 42px 4px;
+  }
+}
+
+.hero-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.28);
+  padding: 0;
+  transition: width 0.22s ease, background 0.22s ease;
+}
+
+.hero-dot.active {
+  width: 24px;
+  background: var(--accent-cyan);
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.55);
+}
+
+/* Conteúdo das faixas abaixo do Hero Full-Bleed */
+.home-rails-body {
+  padding: 4px 14px 20px;
+  max-width: 1640px;
+  width: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+@media (min-width: 860px) {
+  .home-rails-body {
+    padding: 8px 24px 28px;
+  }
+}
+
+.home-rail-arrow {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+}
+
+.home-rail-arrow:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+}
+
+.home-rail-arrow svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* ============================================================================
+   SEPARADOR PERFIL (TODAS AS DEFINIÇÕES CENTRALIZADAS)
+   ============================================================================ */
+
+.profile-tab-panel {
+  flex: 1;
+  overflow-y: auto;
+  max-height: calc(100vh - 96px);
+  padding-bottom: 92px;
+}
+
+.profile-tab-stage {
+  max-width: 680px;
+  margin: 4px auto 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.profile-hub-card {
+  padding: 18px;
+  border-radius: var(--radius-xl);
+  background: var(--glass-card-surface);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-specular), 0 10px 28px rgba(0, 0, 0, 0.34);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.profile-hub-card h3 {
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.profile-account-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.profile-avatar-badge {
+  width: 48px;
+  height: 48px;
+  border-radius: 15px;
+  background: rgba(37, 99, 235, 0.18);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  flex-shrink: 0;
+}
+
+.profile-avatar-badge img {
+  width: 100%;
+  height: 100%;
+}
+
+.profile-account-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.profile-account-name {
+  font-size: 1.08rem;
+  font-weight: 800;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.profile-account-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.profile-row-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.profile-save-bar {
+  margin-top: 4px;
+}
+
+.profile-save-btn {
+  width: 100%;
+  height: 46px;
+  font-size: 0.94rem;
+}
+
+.profile-version-foot {
+  text-align: center;
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  padding: 6px 0 12px;
+}

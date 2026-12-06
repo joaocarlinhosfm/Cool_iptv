@@ -23,6 +23,7 @@ import { getEpgNowNext, shouldAutoSyncEpg, syncProfileEpg } from '../../provider
 import { buildMatchesFromEspn, getRequiredEspnSlugs, getSportsPrefs } from '../../providers/sports-matcher.js';
 import { didLastScheduleFetchFail, fetchEspnSchedule, getCachedEspnSchedule } from '../../providers/sports-artwork.js';
 import { renderHomeView } from './home.js';
+import { renderProfileTab } from './profile-tab.js';
 import { renderMatchesSection } from './matches.js';
 import { VirtualChannelView } from '../virtual-channels.js';
 import { focusManager } from '../../core/focus.js';
@@ -100,6 +101,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
         <div id="ws-home-panel" class="home-panel"></div>
         <div id="ws-matches-panel" class="matches-panel hidden"></div>
         <div id="ws-vview-viewport" class="vview-viewport hidden"></div>
+        <div id="ws-profile-panel" class="profile-tab-panel hidden"></div>
       </section>
     </div>
   `;
@@ -111,6 +113,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
   const homePanelEl = container.querySelector('#ws-home-panel');
   const matchesPanelEl = container.querySelector('#ws-matches-panel');
   const viewportEl = container.querySelector('#ws-vview-viewport');
+  const profilePanelEl = container.querySelector('#ws-profile-panel');
 
   function setSidebarCollapsed(collapsed) {
     sidebarCollapsed = collapsed;
@@ -199,6 +202,30 @@ export async function renderWorkspaceView(container, profile, ctx) {
         progressWrap.classList.add('hidden');
       }
     }
+  }
+
+  function paintProfileTab() {
+    if (destroyed || activeTab !== 'profile') return;
+    renderProfileTab(profilePanelEl, {
+      profile: activeProfile,
+      epgCount: epgMap ? epgMap.size : 0,
+      isSyncingEpg: isBackgroundSyncing,
+      onManageLists: () => ctx.openProfiles(),
+      onOpenSportsPrefs: openSportsPrefsModal,
+      onSaveSettings: async (updated) => {
+        activeProfile = updated;
+        await saveProfile(activeProfile);
+        await recomputeMatches();
+        paintProfileTab();
+        ctx.toast('Definições guardadas');
+      },
+      onSyncEpg: async (updated) => {
+        activeProfile = updated;
+        await saveProfile(activeProfile);
+        await runEpgSync({ silent: false });
+        paintProfileTab();
+      }
+    });
   }
 
   function paintHome() {
@@ -367,6 +394,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
       };
       await saveProfile(activeProfile);
       await recomputeMatches({ forceScoreboard: true });
+      if (activeTab === 'profile') paintProfileTab();
       ctx.toast('Preferências de futebol guardadas');
     });
   }
@@ -575,8 +603,8 @@ export async function renderWorkspaceView(container, profile, ctx) {
   async function runEpgSync({ silent = false } = {}) {
     if (!activeProfile.epgUrl) {
       if (!silent) {
-        openSettings();
-        ctx.toast('Adiciona o URL EPG XMLTV nas definições.');
+        selectTab('profile');
+        ctx.toast('Adiciona o URL EPG XMLTV no separador Perfil.');
       }
       return;
     }
@@ -741,7 +769,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
   }
 
   async function selectTab(tab) {
-    if (!['home', 'games', 'channels'].includes(tab)) return;
+    if (!['home', 'games', 'channels', 'profile'].includes(tab)) return;
     isSearching = false;
     activeTab = tab;
     ctx.setActiveNavTab(tab);
@@ -754,6 +782,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
     homePanelEl.classList.toggle('hidden', tab !== 'home');
     matchesPanelEl.classList.toggle('hidden', tab !== 'games');
     viewportEl.classList.toggle('hidden', !isChannels);
+    profilePanelEl.classList.toggle('hidden', tab !== 'profile');
 
     if (tab === 'home') {
       ctx.setHeaderContext('');
@@ -764,6 +793,9 @@ export async function renderWorkspaceView(container, profile, ctx) {
       if (matchedGames.length === 0) isLoadingGames = true;
       paintMatchesView();
       await recomputeMatches();
+    } else if (tab === 'profile') {
+      ctx.setHeaderContext('');
+      paintProfileTab();
     } else {
       ctx.setHeaderContext(activeCategoryObj?.name || (activeCategoryKey === '__favs__' ? 'Favoritos' : activeCategoryKey === '__recent__' ? 'Recentes' : 'Canais'));
       await ensureChannelsTabInitialized();
@@ -850,6 +882,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
         sidebarEl.classList.remove('hidden');
         homePanelEl.classList.add('hidden');
         matchesPanelEl.classList.add('hidden');
+        profilePanelEl.classList.add('hidden');
         viewportEl.classList.remove('hidden');
       }
 

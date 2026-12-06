@@ -1,8 +1,8 @@
 /**
- * Ecrã Principal "Início" VORTA (v1.7 — Liquid Obsidian Glass)
- * - Hero dinâmico (Jogo em Destaque com emblemas/placar OU Último Canal Visto)
- * - Faixas horizontais: Continuar a Ver, Jogos Hoje, Favoritos e Atalhos de Categorias
- * - Atualização in-place (zero flicker, preserva scroll e foco D-Pad) + Event Delegation única
+ * Ecrã Principal "Início" VORTA (v2.0 — Carrossel Hero Full-Bleed de Jogos)
+ * - Cada jogo em destaque aparece em ecrã grande (carrossel horizontal com snap + indicadores em pontos)
+ * - Fallback automático para o Último Canal Visto fora de dias de jogo
+ * - Faixas limpas por baixo: Continuar a Ver, Favoritos e Explorar por Categoria
  */
 
 import { getEpgNowNext } from '../../providers/epg-importer.js';
@@ -47,24 +47,15 @@ function buildCrestHtml(badgeUrl, teamName, sizeClass = 'hero-crest') {
 }
 
 const PLAY_SVG = `<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
-const CHEVRON_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>`;
+const ARROW_RIGHT_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>`;
 
-function pickHeroMatch(matches, nowTs) {
-  if (!matches || matches.length === 0) return null;
-  const horizon36h = nowTs + 36 * 3600 * 1000;
+function pickHeroMatches(matches, nowTs) {
+  if (!matches || matches.length === 0) return [];
+  const horizon48h = nowTs + 48 * 3600 * 1000;
   const activePool = matches.filter(
-    (m) => !m.isFinished && (m.isNow || m.artwork?.liveScore?.state === 'in' || m.startTs <= horizon36h)
+    (m) => !m.isFinished && (m.isNow || m.artwork?.liveScore?.state === 'in' || m.startTs <= horizon48h)
   );
-  if (activePool.length === 0) return null;
-
-  // Prioridade: 1) Jogo ao vivo com equipa preferida -> 2) Jogo ao vivo -> 3) Próximo jogo de equipa preferida -> 4) Próximo jogo
-  const liveTeam = activePool.find((m) => (m.isNow || m.artwork?.liveScore?.state === 'in') && m.hasTeamMatch);
-  if (liveTeam) return liveTeam;
-  const liveAny = activePool.find((m) => m.isNow || m.artwork?.liveScore?.state === 'in');
-  if (liveAny) return liveAny;
-  const nextTeam = activePool.find((m) => m.hasTeamMatch);
-  if (nextTeam) return nextTeam;
-  return activePool[0];
+  return activePool.slice(0, 8);
 }
 
 function pickQuickCategories(categories) {
@@ -108,12 +99,12 @@ function buildHomeChannelCardHtml(ch, idx, railKey, epg, isPlaying) {
   `;
 }
 
-function computeHomeSignature({ heroType, heroId, heroSourceId, recents, railMatches, favorites, quickCats, playingChannelId }) {
+function computeHomeSignature({ heroMatches, heroChannelId, recents, favorites, quickCats, playingChannelId }) {
+  const hmKey = heroMatches.map((m) => `${m.id}:${m.sources?.[0]?.id || ''}:${m.artwork?.liveScore ? 1 : 0}`).join(',');
   const recKey = recents.map((c) => c.id).join(',');
-  const matKey = railMatches.map((m) => `${m.id}:${m.sources?.[0]?.id || ''}:${m.artwork?.liveScore ? 1 : 0}`).join(',');
   const favKey = favorites.map((c) => c.id).join(',');
   const catKey = quickCats.map((c) => c.id).join(',');
-  return `${heroType}|${heroId}|${heroSourceId}|${playingChannelId || ''}|${recKey}|${matKey}|${favKey}|${catKey}`;
+  return `${hmKey}|${heroChannelId || ''}|${playingChannelId || ''}|${recKey}|${favKey}|${catKey}`;
 }
 
 const homeStateMap = new WeakMap();
@@ -138,80 +129,46 @@ export function renderHomeView(containerEl, {
   const recents = (recentChannels || []).slice(0, 12);
   const favorites = (favoriteChannels || []).slice(0, 12);
   const quickCats = pickQuickCategories(categories);
-
-  const heroMatch = pickHeroMatch(matches, nowTs);
-  const heroChannel = !heroMatch && recents.length > 0 ? recents[0] : null;
-  const heroType = heroMatch ? 'match' : heroChannel ? 'channel' : 'welcome';
-  const heroId = heroMatch ? heroMatch.id : heroChannel ? heroChannel.id : 'welcome';
-
-  const next48h = nowTs + 48 * 3600 * 1000;
-  const upcomingMatches = (matches || [])
-    .filter((m) => !m.isFinished && (m.isNow || m.artwork?.liveScore?.state === 'in' || m.startTs <= next48h))
-    .slice(0, 10);
-
-  // Se houver vários jogos, mostrar os restantes na faixa Jogos Hoje (se houver só 1, já está no Hero)
-  const railMatches =
-    heroMatch && upcomingMatches.length > 1
-      ? upcomingMatches.filter((m) => m.id !== heroMatch.id)
-      : heroMatch
-      ? []
-      : upcomingMatches;
+  const heroMatches = pickHeroMatches(matches, nowTs);
+  const heroChannel = heroMatches.length === 0 && recents.length > 0 ? recents[0] : null;
 
   const prevState = homeStateMap.get(containerEl);
-  const pickedHeroSrcIdx = heroMatch
-    ? Math.min(prevState?.heroSourceIdx || 0, Math.max(0, (heroMatch.sources?.length || 1) - 1))
-    : 0;
-  const heroPrimaryCh = heroMatch ? heroMatch.sources?.[pickedHeroSrcIdx] || null : heroChannel;
-
   const sig = computeHomeSignature({
-    heroType,
-    heroId,
-    heroSourceId: heroPrimaryCh?.id || '',
+    heroMatches,
+    heroChannelId: heroChannel?.id || '',
     recents,
-    railMatches,
     favorites,
     quickCats,
     playingChannelId
   });
 
-  // Fast-path in-place update: atualiza placares, minutos e barras EPG sem recriar imagens nem perder scroll
+  // Fast-path in-place update: atualiza placares, minutos e barras EPG sem recriar DOM nem resetar carrossel
   if (prevState && prevState.sig === sig && containerEl.querySelector('.home-stage')) {
-    prevState.heroMatch = heroMatch;
+    prevState.heroMatches = heroMatches;
     prevState.heroChannel = heroChannel;
     prevState.recents = recents;
-    prevState.railMatches = railMatches;
     prevState.favorites = favorites;
     prevState.quickCats = quickCats;
     prevState.callbacks = { onWatchChannel, onOpenTab, onOpenCategory, onOpenSpecial, onOpenSportsPrefs };
 
-    if (heroMatch) {
-      const score = heroMatch.artwork?.liveScore;
-      const tInfo = formatMatchCountdown(heroMatch.startTs, heroMatch.endTs, nowTs);
-      const sbH = containerEl.querySelector('[data-hero-score-home]');
-      const sbA = containerEl.querySelector('[data-hero-score-away]');
+    for (let i = 0; i < heroMatches.length; i++) {
+      const m = heroMatches[i];
+      const slide = containerEl.querySelector(`[data-hero-slide="${i}"]`);
+      if (!slide) continue;
+      const score = m.artwork?.liveScore;
+      const tInfo = formatMatchCountdown(m.startTs, m.endTs, nowTs);
+      const sbH = slide.querySelector('[data-hero-score-home]');
+      const sbA = slide.querySelector('[data-hero-score-away]');
       if (sbH && sbA && score) {
         sbH.textContent = score.home;
         sbA.textContent = score.away;
       }
-      const clk = containerEl.querySelector('[data-hero-clock]');
+      const clk = slide.querySelector('[data-hero-clock]');
       if (clk) {
         clk.textContent = score ? score.clock || '' : tInfo.isLive ? tInfo.label : tInfo.sub;
       }
-    } else if (heroChannel) {
-      const epg = getEpgNowNext(epgMap, heroChannel.tvgKey, shiftHours, nowTs);
-      const epgEl = containerEl.querySelector('[data-hero-ch-epg]');
-      if (epgEl) {
-        epgEl.textContent = epg?.current
-          ? `${epg.current.timeRange} · ${epg.current.title}`
-          : 'Emissão em direto';
-      }
-      const fillEl = containerEl.querySelector('[data-hero-ch-fill]');
-      if (fillEl && epg?.current) {
-        fillEl.style.width = `${epg.current.progressPct}%`;
-      }
     }
 
-    // Atualizar EPG nas faixas de canais (Continuar a Ver + Favoritos)
     const updateChannelRailInPlace = (list, railKey) => {
       for (let i = 0; i < list.length; i++) {
         const ch = list[i];
@@ -234,186 +191,205 @@ export function renderHomeView(containerEl, {
     };
     updateChannelRailInPlace(recents, 'recents');
     updateChannelRailInPlace(favorites, 'favorites');
-
-    // Atualizar scores/horas na faixa Jogos Hoje
-    for (let i = 0; i < railMatches.length; i++) {
-      const m = railMatches[i];
-      const card = containerEl.querySelector(`[data-home-match-idx="${i}"]`);
-      if (!card) continue;
-      const score = m.artwork?.liveScore;
-      const tInfo = formatMatchCountdown(m.startTs, m.endTs, nowTs);
-      const sEl = card.querySelector('[data-hm-score]');
-      if (sEl && score) sEl.textContent = `${score.home} : ${score.away}`;
-      const cEl = card.querySelector('[data-hm-clock]');
-      if (cEl) cEl.textContent = score ? score.clock || '' : tInfo.label;
-    }
     return;
   }
 
-  // Preservar posições de scroll antes do render completo
   const savedScrollTop = containerEl.scrollTop;
   const savedRailsScroll = {};
   containerEl.querySelectorAll('[data-scroll-id]').forEach((el) => {
     savedRailsScroll[el.dataset.scrollId] = el.scrollLeft;
   });
 
-  // 1. Construir Cartão Hero
-  let heroHtml = '';
-  if (heroMatch) {
-    const art = heroMatch.artwork || {};
-    const score = art.liveScore;
-    const tInfo = formatMatchCountdown(heroMatch.startTs, heroMatch.endTs, nowTs);
-    const isLiveNow = Boolean(heroMatch.isNow || score?.state === 'in');
-    const homeGlow = hexToRgba(art.homeColor, 0.34);
-    const awayGlow = hexToRgba(art.awayColor, 0.34);
-    const dStart = new Date(heroMatch.startTs);
-    const kickoffTime = `${String(dStart.getHours()).padStart(2, '0')}:${String(dStart.getMinutes()).padStart(2, '0')}`;
-    const heroSources = (heroMatch.sources || []).slice(0, 4);
+  const heroSourceByMatchId = prevState?.heroSourceByMatchId || new Map();
 
-    const centerHeroHtml = score
-      ? `<div class="hero-center-block">
-           <div class="hero-score">
-             <span data-hero-score-home>${escapeHtml(score.home)}</span>
-             <span class="hero-score-sep">:</span>
-             <span data-hero-score-away>${escapeHtml(score.away)}</span>
-           </div>
-           <div class="hero-clock ${score.state === 'in' ? 'is-live' : ''}" data-hero-clock>${escapeHtml(score.clock || '')}</div>
-         </div>`
-      : `<div class="hero-center-block">
-           <div class="hero-kickoff">${escapeHtml(kickoffTime)}</div>
-           <div class="hero-clock" data-hero-clock>${escapeHtml(isLiveNow ? tInfo.label : tInfo.sub)}</div>
-         </div>`;
+  // 1. Carrossel Hero Full-Bleed de Jogos (cada jogo em tela grande + pontos indicadores)
+  let heroSectionHtml = '';
 
-    heroHtml = `
-      <section class="home-hero-card has-hero-glow${isLiveNow ? ' is-live' : ''}" style="--home-glow:${homeGlow};--away-glow:${awayGlow};">
-        <div class="hero-top-bar">
-          ${
-            isLiveNow
-              ? '<span class="match-live-chip"><span class="live-dot"></span>A DAR</span>'
-              : `<span class="match-schedule-chip">${escapeHtml(tInfo.label)}</span>`
-          }
-          <span class="subtle-tag">${escapeHtml(heroMatch.leagueName || 'Futebol')}</span>
+  if (heroMatches.length > 0) {
+    const slidesHtml = heroMatches
+      .map((m, idx) => {
+        const art = m.artwork || {};
+        const score = art.liveScore;
+        const tInfo = formatMatchCountdown(m.startTs, m.endTs, nowTs);
+        const isLiveNow = Boolean(m.isNow || score?.state === 'in');
+        const homeGlow = hexToRgba(art.homeColor, 0.42);
+        const awayGlow = hexToRgba(art.awayColor, 0.42);
+        const dStart = new Date(m.startTs);
+        const kickoffTime = `${String(dStart.getHours()).padStart(2, '0')}:${String(dStart.getMinutes()).padStart(2, '0')}`;
+        const sourcesList = (m.sources || []).slice(0, 4);
+        const pickedSrcIdx = Math.min(heroSourceByMatchId.get(m.id) || 0, Math.max(0, sourcesList.length - 1));
+        const primaryCh = sourcesList[pickedSrcIdx] || null;
+
+        const centerHtml = score
+          ? `<div class="fb-hero-center">
+               <div class="fb-hero-score">
+                 <span data-hero-score-home>${escapeHtml(score.home)}</span>
+                 <span class="hero-score-sep">:</span>
+                 <span data-hero-score-away>${escapeHtml(score.away)}</span>
+               </div>
+               <div class="fb-hero-clock ${score.state === 'in' ? 'is-live' : ''}" data-hero-clock>${escapeHtml(score.clock || '')}</div>
+             </div>`
+          : `<div class="fb-hero-center">
+               <div class="fb-hero-kickoff">${escapeHtml(kickoffTime)}</div>
+               <div class="fb-hero-clock" data-hero-clock>${escapeHtml(isLiveNow ? tInfo.label : tInfo.sub)}</div>
+             </div>`;
+
+        return `
+          <article class="fb-hero-slide${isLiveNow ? ' is-live' : ''}" data-hero-slide="${idx}" style="--home-glow:${homeGlow};--away-glow:${awayGlow};">
+            <div class="fb-hero-backdrop" aria-hidden="true"></div>
+            <div class="fb-hero-inner">
+              <div class="fb-hero-arena">
+                <div class="fb-hero-team">
+                  ${buildCrestHtml(art.homeBadge, art.homeName, 'fb-hero-crest')}
+                  <span class="fb-hero-team-name">${escapeHtml(art.homeName)}</span>
+                </div>
+                ${centerHtml}
+                <div class="fb-hero-team">
+                  ${buildCrestHtml(art.awayBadge, art.awayName, 'fb-hero-crest')}
+                  <span class="fb-hero-team-name">${escapeHtml(art.awayName)}</span>
+                </div>
+              </div>
+
+              <div class="fb-hero-meta-footer">
+                <div class="fb-hero-meta-left">
+                  <div class="fb-hero-title-line">
+                    ${
+                      isLiveNow
+                        ? '<span class="match-live-chip"><span class="live-dot"></span>A DAR</span>'
+                        : `<span class="match-schedule-chip">${escapeHtml(tInfo.label)}</span>`
+                    }
+                    <span class="fb-hero-league">${escapeHtml(m.leagueName || 'Futebol')}</span>
+                  </div>
+                  <div class="fb-hero-channel-row">
+                    <span class="fb-hero-channel-name" data-hero-ch-label="${idx}">${escapeHtml(primaryCh ? primaryCh.name : 'Sem canal associado')}</span>
+                    ${
+                      sourcesList.length > 1
+                        ? `<div class="hero-sources-pills">
+                             ${sourcesList
+                               .map((src, sIdx) => {
+                                 const lbl =
+                                   m.matchMode === 'rights' && src._slotLabel
+                                     ? src._slotLabel
+                                     : extractQualityBadge(src.name);
+                                 return `<button type="button" class="source-pill ${sIdx === pickedSrcIdx ? 'active' : ''}" data-hero-pick="${idx}:${sIdx}" data-focusable="true">${escapeHtml(lbl === 'STD' ? `F${sIdx + 1}` : lbl)}</button>`;
+                               })
+                               .join('')}
+                           </div>`
+                        : ''
+                    }
+                  </div>
+                </div>
+
+                ${
+                  primaryCh
+                    ? `<button type="button" class="pill-primary-btn fb-hero-cta" data-hero-watch="${idx}" data-focusable="true">
+                         ${PLAY_SVG}<span>${isLiveNow ? 'Ver Agora' : 'Abrir Canal'}</span>
+                       </button>`
+                    : `<button type="button" class="pill-glass-btn fb-hero-cta" data-home-action="open-games" data-focusable="true">
+                         Ver Jogos
+                       </button>`
+                }
+              </div>
+            </div>
+          </article>
+        `;
+      })
+      .join('');
+
+    const dotsHtml =
+      heroMatches.length > 1
+        ? `<div class="hero-dots" id="hero-carousel-dots">
+             ${heroMatches
+               .map(
+                 (_m, idx) =>
+                   `<button type="button" class="hero-dot${idx === 0 ? ' active' : ''}" data-hero-dot="${idx}" aria-label="Jogo ${idx + 1}"></button>`
+               )
+               .join('')}
+           </div>`
+        : '';
+
+    heroSectionHtml = `
+      <section class="fb-hero-carousel-wrap">
+        <div id="hero-carousel-track" class="fb-hero-track" data-scroll-id="hero-carousel">
+          ${slidesHtml}
         </div>
-
-        <div class="hero-match-arena">
-          <div class="hero-team-col">
-            ${buildCrestHtml(art.homeBadge, art.homeName, 'hero-crest')}
-            <span class="hero-team-name">${escapeHtml(art.homeName)}</span>
-          </div>
-
-          ${centerHeroHtml}
-
-          <div class="hero-team-col">
-            ${buildCrestHtml(art.awayBadge, art.awayName, 'hero-crest')}
-            <span class="hero-team-name">${escapeHtml(art.awayName)}</span>
-          </div>
-        </div>
-
-        <div class="hero-bottom-bar">
-          ${
-            heroPrimaryCh
-              ? `<div class="hero-channel-info">
-                   <span class="hero-channel-name" data-hero-ch-label>${escapeHtml(heroPrimaryCh.name)}</span>
-                   ${
-                     heroSources.length > 1
-                       ? `<div class="hero-sources-pills">
-                            ${heroSources
-                              .map((src, sIdx) => {
-                                const lbl =
-                                  heroMatch.matchMode === 'rights' && src._slotLabel
-                                    ? src._slotLabel
-                                    : extractQualityBadge(src.name);
-                                return `<button type="button" class="source-pill ${sIdx === pickedHeroSrcIdx ? 'active' : ''}" data-hero-src="${sIdx}" data-focusable="true">${escapeHtml(lbl === 'STD' ? `Fonte ${sIdx + 1}` : lbl)}</button>`;
-                              })
-                              .join('')}
-                          </div>`
-                       : ''
-                   }
-                 </div>
-                 <button type="button" class="pill-primary-btn hero-cta-btn" data-home-action="watch-hero" data-focusable="true">
-                   ${PLAY_SVG}<span>${isLiveNow ? 'Ver Agora' : 'Abrir Canal'}</span>
-                 </button>`
-              : `<button type="button" class="pill-glass-btn hero-cta-btn" data-home-action="open-games" data-focusable="true">
-                   Ver todos os jogos
-                 </button>`
-          }
-        </div>
+        ${dotsHtml}
       </section>
     `;
   } else if (heroChannel) {
     const epg = getEpgNowNext(epgMap, heroChannel.tvgKey, shiftHours, nowTs);
     const initials = escapeHtml((heroChannel.name || 'TV').slice(0, 3).toUpperCase());
-    heroHtml = `
-      <section class="home-hero-card home-hero-channel">
-        <div class="hero-top-bar">
-          <span class="match-live-chip"><span class="live-dot"></span>EM DIRETO</span>
-          <span class="subtle-tag">Último Canal Visto</span>
-        </div>
-
-        <div class="hero-ch-content">
-          <div class="hero-ch-logo">
-            ${
-              heroChannel.logo
-                ? `<img src="${escapeHtml(heroChannel.logo)}" alt="${escapeHtml(heroChannel.name)}" loading="lazy" referrerpolicy="no-referrer"
-                        onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
-                   <span class="crest-fallback" style="display:none">${initials}</span>`
-                : `<span class="crest-fallback">${initials}</span>`
-            }
+    heroSectionHtml = `
+      <section class="fb-hero-carousel-wrap">
+        <article class="fb-hero-slide fb-hero-fallback">
+          <div class="fb-hero-backdrop" aria-hidden="true"></div>
+          <div class="fb-hero-inner">
+            <div class="hero-ch-content">
+              <div class="hero-ch-logo">
+                ${
+                  heroChannel.logo
+                    ? `<img src="${escapeHtml(heroChannel.logo)}" alt="${escapeHtml(heroChannel.name)}" loading="lazy" referrerpolicy="no-referrer"
+                            onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
+                       <span class="crest-fallback" style="display:none">${initials}</span>`
+                    : `<span class="crest-fallback">${initials}</span>`
+                }
+              </div>
+              <div class="hero-ch-meta">
+                <span class="match-live-chip" style="align-self:flex-start;margin-bottom:4px;"><span class="live-dot"></span>ÚLTIMO CANAL</span>
+                <h2 class="hero-ch-title">${escapeHtml(heroChannel.name)}</h2>
+                <p class="hero-ch-epg">${escapeHtml(
+                  epg?.current ? `${epg.current.timeRange} · ${epg.current.title}` : 'Emissão em direto'
+                )}</p>
+              </div>
+            </div>
+            <div class="fb-hero-meta-footer">
+              <button type="button" class="pill-primary-btn fb-hero-cta" data-home-action="watch-hero-ch" data-focusable="true">
+                ${PLAY_SVG}<span>Retomar Canal</span>
+              </button>
+              <button type="button" class="pill-glass-btn" data-home-action="open-channels" data-focusable="true">
+                Explorar Canais
+              </button>
+            </div>
           </div>
-          <div class="hero-ch-meta">
-            <h2 class="hero-ch-title">${escapeHtml(heroChannel.name)}</h2>
-            <p class="hero-ch-epg" data-hero-ch-epg>${escapeHtml(
-              epg?.current ? `${epg.current.timeRange} · ${epg.current.title}` : 'Emissão em direto'
-            )}</p>
-            ${
-              epg?.current
-                ? `<div class="epg-track hero-epg-track"><div class="epg-fill" data-hero-ch-fill style="width:${epg.current.progressPct}%"></div></div>`
-                : ''
-            }
-          </div>
-        </div>
-
-        <div class="hero-bottom-bar">
-          <button type="button" class="pill-primary-btn hero-cta-btn" data-home-action="watch-hero" data-focusable="true">
-            ${PLAY_SVG}<span>Retomar Canal</span>
-          </button>
-          <button type="button" class="pill-glass-btn" data-home-action="open-channels" data-focusable="true">
-            Todos os Canais
-          </button>
-        </div>
+        </article>
       </section>
     `;
   } else {
-    heroHtml = `
-      <section class="home-hero-card home-hero-welcome">
-        <div class="hero-welcome-body">
-          <img src="assets/vorta-logo.svg" alt="VORTA" class="hero-welcome-emblem" />
-          <div>
-            <h2 class="hero-ch-title">Bem-vindo à VORTA</h2>
-            <p class="hero-ch-epg">Os teus canais de TV em direto e jogos de futebol num só ecrã.</p>
+    heroSectionHtml = `
+      <section class="fb-hero-carousel-wrap">
+        <article class="fb-hero-slide fb-hero-fallback">
+          <div class="fb-hero-backdrop" aria-hidden="true"></div>
+          <div class="fb-hero-inner">
+            <div class="hero-welcome-body">
+              <img src="assets/vorta-logo.svg" alt="VORTA" class="hero-welcome-emblem" />
+              <div>
+                <h2 class="hero-ch-title">VORTA · TV em Direto</h2>
+                <p class="hero-ch-epg">Os teus canais de televisão e jogos de futebol num só lugar.</p>
+              </div>
+            </div>
+            <div class="fb-hero-meta-footer">
+              <button type="button" class="pill-primary-btn fb-hero-cta" data-home-action="open-channels" data-focusable="true">
+                ${PLAY_SVG}<span>Explorar Canais</span>
+              </button>
+              <button type="button" class="pill-glass-btn" data-home-action="open-sports-prefs" data-focusable="true">
+                O Meu Futebol
+              </button>
+            </div>
           </div>
-        </div>
-        <div class="hero-bottom-bar">
-          <button type="button" class="pill-primary-btn hero-cta-btn" data-home-action="open-channels" data-focusable="true">
-            ${PLAY_SVG}<span>Explorar Canais</span>
-          </button>
-          <button type="button" class="pill-glass-btn" data-home-action="open-sports-prefs" data-focusable="true">
-            O Meu Futebol
-          </button>
-        </div>
+        </article>
       </section>
     `;
   }
 
-  // 2. Faixa Continuar a Ver
+  // 2. Faixas horizontais abaixo do Hero
   const recentsHtml =
     recents.length > 0
       ? `
         <section class="home-rail-section">
           <div class="home-rail-head">
             <h3 class="home-rail-title">Continuar a Ver</h3>
-            <button type="button" class="home-rail-more" data-home-action="open-recents" data-focusable="true">
-              <span>Ver todos</span>${CHEVRON_SVG}
+            <button type="button" class="home-rail-arrow" data-home-action="open-recents" data-focusable="true" aria-label="Ver recentes">
+              ${ARROW_RIGHT_SVG}
             </button>
           </div>
           <div class="home-rail-track" data-scroll-id="recents">
@@ -433,79 +409,14 @@ export function renderHomeView(containerEl, {
       `
       : '';
 
-  // 3. Faixa Jogos Hoje
-  const gamesRailHtml =
-    railMatches.length > 0
-      ? `
-        <section class="home-rail-section">
-          <div class="home-rail-head">
-            <h3 class="home-rail-title">Jogos Hoje &amp; Próximos</h3>
-            <div class="home-rail-head-actions">
-              <button type="button" class="home-rail-more" data-home-action="open-sports-prefs" data-focusable="true">
-                <span>Equipas</span>
-              </button>
-              <button type="button" class="home-rail-more" data-home-action="open-games" data-focusable="true">
-                <span>Ver todos (${(matches || []).length})</span>${CHEVRON_SVG}
-              </button>
-            </div>
-          </div>
-          <div class="home-rail-track" data-scroll-id="games">
-            ${railMatches
-              .map((m, idx) => {
-                const art = m.artwork || {};
-                const score = art.liveScore;
-                const tInfo = formatMatchCountdown(m.startTs, m.endTs, nowTs);
-                const isLiveNow = Boolean(m.isNow || score?.state === 'in');
-                const dStart = new Date(m.startTs);
-                const hhmm = `${String(dStart.getHours()).padStart(2, '0')}:${String(dStart.getMinutes()).padStart(2, '0')}`;
-                const glowStyle = `--home-glow:${hexToRgba(art.homeColor, 0.22)};--away-glow:${hexToRgba(art.awayColor, 0.22)};`;
-
-                return `
-                  <button type="button" class="home-match-tile has-club-glow${isLiveNow ? ' is-live' : ''}" style="${glowStyle}" data-home-match-idx="${idx}" data-focusable="true">
-                    <div class="home-match-top">
-                      ${
-                        isLiveNow
-                          ? '<span class="match-live-chip"><span class="live-dot"></span>A DAR</span>'
-                          : `<span class="home-match-day" data-hm-clock>${escapeHtml(tInfo.label)}</span>`
-                      }
-                      <span class="home-match-league">${escapeHtml(m.leagueName || 'Futebol')}</span>
-                    </div>
-                    <div class="home-match-crests">
-                      <div class="home-match-team">
-                        ${buildCrestHtml(art.homeBadge, art.homeName, 'mini-crest')}
-                        <span>${escapeHtml(art.homeName)}</span>
-                      </div>
-                      <div class="home-match-mid">
-                        ${
-                          score
-                            ? `<span class="home-match-score" data-hm-score>${escapeHtml(score.home)} : ${escapeHtml(score.away)}</span>
-                               <span class="home-match-sub ${score.state === 'in' ? 'is-live' : ''}" data-hm-clock>${escapeHtml(score.clock || '')}</span>`
-                            : `<span class="home-match-time">${escapeHtml(hhmm)}</span>`
-                        }
-                      </div>
-                      <div class="home-match-team">
-                        ${buildCrestHtml(art.awayBadge, art.awayName, 'mini-crest')}
-                        <span>${escapeHtml(art.awayName)}</span>
-                      </div>
-                    </div>
-                  </button>
-                `;
-              })
-              .join('')}
-          </div>
-        </section>
-      `
-      : '';
-
-  // 4. Faixa Favoritos
   const favoritesHtml =
     favorites.length > 0
       ? `
         <section class="home-rail-section">
           <div class="home-rail-head">
             <h3 class="home-rail-title">Favoritos</h3>
-            <button type="button" class="home-rail-more" data-home-action="open-favs" data-focusable="true">
-              <span>Ver todos</span>${CHEVRON_SVG}
+            <button type="button" class="home-rail-arrow" data-home-action="open-favs" data-focusable="true" aria-label="Ver favoritos">
+              ${ARROW_RIGHT_SVG}
             </button>
           </div>
           <div class="home-rail-track" data-scroll-id="favorites">
@@ -525,15 +436,14 @@ export function renderHomeView(containerEl, {
       `
       : '';
 
-  // 5. Atalhos rápidos de categorias
   const quickCatsHtml =
     quickCats.length > 0
       ? `
         <section class="home-rail-section">
           <div class="home-rail-head">
-            <h3 class="home-rail-title">Explorar por Categoria</h3>
-            <button type="button" class="home-rail-more" data-home-action="open-channels" data-focusable="true">
-              <span>Todos os canais</span>${CHEVRON_SVG}
+            <h3 class="home-rail-title">Explorar Canais</h3>
+            <button type="button" class="home-rail-arrow" data-home-action="open-channels" data-focusable="true" aria-label="Todos os canais">
+              ${ARROW_RIGHT_SVG}
             </button>
           </div>
           <div class="home-cats-chips" data-scroll-id="cats">
@@ -549,65 +459,106 @@ export function renderHomeView(containerEl, {
       : '';
 
   containerEl.innerHTML = `
-    <div class="home-stage">
-      ${heroHtml}
-      ${recentsHtml}
-      ${gamesRailHtml}
-      ${favoritesHtml}
-      ${quickCatsHtml}
+    <div class="home-stage home-stage-fullbleed">
+      ${heroSectionHtml}
+      <div class="home-rails-body">
+        ${recentsHtml}
+        ${favoritesHtml}
+        ${quickCatsHtml}
+      </div>
     </div>
   `;
 
-  // Restaurar posições de scroll
   if (savedScrollTop > 0) containerEl.scrollTop = savedScrollTop;
   containerEl.querySelectorAll('[data-scroll-id]').forEach((el) => {
     const sl = savedRailsScroll[el.dataset.scrollId];
     if (sl) el.scrollLeft = sl;
   });
 
+  // Sincronizar pontos indicadores com o scroll horizontal do carrossel Hero (via rAF)
+  const heroTrack = containerEl.querySelector('#hero-carousel-track');
+  const heroDotsWrap = containerEl.querySelector('#hero-carousel-dots');
+  if (heroTrack && heroDotsWrap) {
+    let dotRaf = null;
+    const syncDots = () => {
+      dotRaf = null;
+      const w = heroTrack.clientWidth || 1;
+      const activeIdx = Math.max(0, Math.min(heroMatches.length - 1, Math.round(heroTrack.scrollLeft / w)));
+      heroDotsWrap.querySelectorAll('.hero-dot').forEach((d, idx) => {
+        d.classList.toggle('active', idx === activeIdx);
+      });
+    };
+    heroTrack.addEventListener(
+      'scroll',
+      () => {
+        if (dotRaf === null) dotRaf = requestAnimationFrame(syncDots);
+      },
+      { passive: true }
+    );
+    syncDots();
+  }
+
   homeStateMap.set(containerEl, {
     sig,
-    heroMatch,
+    heroMatches,
     heroChannel,
-    heroSourceIdx: pickedHeroSrcIdx,
+    heroSourceByMatchId,
     recents,
-    railMatches,
     favorites,
     quickCats,
     callbacks: { onWatchChannel, onOpenTab, onOpenCategory, onOpenSpecial, onOpenSportsPrefs }
   });
 
-  // Event Delegation única para todo o ecrã Início
   if (!containerEl._vortaHomeDelegated) {
     containerEl._vortaHomeDelegated = true;
     containerEl.addEventListener('click', (event) => {
       const st = homeStateMap.get(containerEl);
       if (!st) return;
 
-      const heroSrcBtn = event.target.closest('[data-hero-src]');
-      if (heroSrcBtn && st.heroMatch) {
-        const sIdx = Number(heroSrcBtn.dataset.heroSrc);
-        const chosen = st.heroMatch.sources?.[sIdx];
-        if (!chosen) return;
-        st.heroSourceIdx = sIdx;
-        containerEl.querySelectorAll('[data-hero-src]').forEach((b) => {
-          b.classList.toggle('active', b === heroSrcBtn);
+      const dotBtn = event.target.closest('[data-hero-dot]');
+      if (dotBtn) {
+        const track = containerEl.querySelector('#hero-carousel-track');
+        if (track) {
+          const idx = Number(dotBtn.dataset.heroDot);
+          track.scrollTo({ left: idx * track.clientWidth, behavior: 'smooth' });
+        }
+        return;
+      }
+
+      const pickBtn = event.target.closest('[data-hero-pick]');
+      if (pickBtn) {
+        const [mIdxStr, sIdxStr] = pickBtn.dataset.heroPick.split(':');
+        const mIdx = Number(mIdxStr);
+        const sIdx = Number(sIdxStr);
+        const match = st.heroMatches?.[mIdx];
+        const chosen = match?.sources?.[sIdx];
+        if (!match || !chosen) return;
+        st.heroSourceByMatchId.set(match.id, sIdx);
+        const slide = containerEl.querySelector(`[data-hero-slide="${mIdx}"]`);
+        slide?.querySelectorAll('[data-hero-pick]').forEach((b) => {
+          b.classList.toggle('active', b === pickBtn);
         });
-        const lbl = containerEl.querySelector('[data-hero-ch-label]');
+        const lbl = slide?.querySelector(`[data-hero-ch-label="${mIdx}"]`);
         if (lbl) lbl.textContent = chosen.name;
+        return;
+      }
+
+      const watchBtn = event.target.closest('[data-hero-watch]');
+      if (watchBtn) {
+        const mIdx = Number(watchBtn.dataset.heroWatch);
+        const match = st.heroMatches?.[mIdx];
+        if (!match) return;
+        const sIdx = st.heroSourceByMatchId.get(match.id) || 0;
+        const ch = match.sources?.[sIdx] || match.sources?.[0];
+        if (ch) st.callbacks.onWatchChannel?.(ch, match.sources);
         return;
       }
 
       const actionBtn = event.target.closest('[data-home-action]');
       if (actionBtn) {
         const act = actionBtn.dataset.homeAction;
-        if (act === 'watch-hero') {
-          if (st.heroMatch) {
-            const ch = st.heroMatch.sources?.[st.heroSourceIdx] || st.heroMatch.sources?.[0];
-            if (ch) st.callbacks.onWatchChannel?.(ch, st.heroMatch.sources);
-          } else if (st.heroChannel) {
-            st.callbacks.onWatchChannel?.(st.heroChannel, st.recents);
-          }
+        if (act === 'watch-hero-ch' && st.heroChannel) {
+          st.callbacks.onWatchChannel?.(st.heroChannel, st.recents);
         } else if (act === 'open-games') {
           st.callbacks.onOpenTab?.('games');
         } else if (act === 'open-channels') {
@@ -629,17 +580,6 @@ export function renderHomeView(containerEl, {
         const list = rail === 'recents' ? st.recents : st.favorites;
         const ch = list?.[idx];
         if (ch) st.callbacks.onWatchChannel?.(ch, list);
-        return;
-      }
-
-      const matchCard = event.target.closest('[data-home-match-idx]');
-      if (matchCard) {
-        const m = st.railMatches?.[Number(matchCard.dataset.homeMatchIdx)];
-        if (m?.sources?.[0]) {
-          st.callbacks.onWatchChannel?.(m.sources[0], m.sources);
-        } else {
-          st.callbacks.onOpenTab?.('games');
-        }
         return;
       }
 
