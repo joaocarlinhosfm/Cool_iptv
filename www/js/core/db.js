@@ -190,20 +190,12 @@ async function deleteByIndex(storeName, indexName, keyRange) {
   }
 }
 
-export async function clearProfileCatalog(profileId) {
-  const range = IDBKeyRange.only(profileId);
-  await deleteByIndex('categories', 'by_profile', range);
-  await deleteByIndex('channels', 'by_profile', range);
-}
 
 export async function clearCategoryChannels(profileId, categoryId) {
   const range = IDBKeyRange.only([profileId, categoryId]);
   await deleteByIndex('channels', 'by_profile_cat', range);
 }
 
-export async function clearProfileEpg(profileId) {
-  await deleteByIndex('epg', 'by_profile', IDBKeyRange.only(profileId));
-}
 
 export async function deleteProfile(profileId) {
   const range = IDBKeyRange.only(profileId);

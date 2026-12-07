@@ -1,8 +1,8 @@
 {
   "name": "vorta-tv",
-  "version": "2.9.0",
+  "version": "2.10.1",
   "private": true,
-  "description": "VORTA - TV em Direto (v2.9.0: Pagina inicial estilo Netflix no Mobile e Android TV (Hero de jogos no topo + faixas horizontais curadas de categorias))",
+  "description": "VORTA - TV em Direto (v2.10.1: Limpeza profunda de dead code JS, 86 classes CSS orfas e seletores duplicados)",
   "scripts": {
     "test": "node --test tests/core.test.mjs",
     "android:prepare": "npx cap add android && npx cap sync android && node scripts/patch-android.js",

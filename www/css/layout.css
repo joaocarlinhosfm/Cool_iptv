@@ -1,6 +1,4 @@
-/* ============================================================================
-   VORTA — LAYOUT LIQUID GLASS (BARRA ÚNICA FLUTUANTE + CANAIS FULL-STAGE)
-   ============================================================================ */
+/* VORTA v2.10.1 — Layout CSS (limpo e sem classes órfãs) */
 
 .app-shell {
   position: relative;
@@ -19,7 +17,6 @@
   }
 }
 
-/* Barra única flutuante em vidro líquido */
 .glass-header {
   position: sticky;
   top: 10px;
@@ -38,8 +35,7 @@
   gap: 10px;
 }
 
-.header-left,
-.header-right {
+.header-left, .header-right {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -86,12 +82,12 @@
   .brand-wordmark {
     display: none;
   }
+
   .header-divider {
     display: none !important;
   }
 }
 
-/* Pesquisa em cápsula de vidro */
 .glass-search {
   position: relative;
   display: flex;
@@ -108,6 +104,7 @@
   .glass-search {
     width: 210px;
   }
+
   .glass-search:focus-within {
     width: 290px;
   }
@@ -147,64 +144,6 @@
   flex-direction: column;
 }
 
-/* ============================================================================
-   ECRÃ DE ONBOARDING & GESTÃO DE PERFIS (LIMPO, CENTRADO, SEM POLUIÇÃO)
-   ============================================================================ */
-
-.onboarding-wrap {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px 4px;
-}
-
-.onboarding-card {
-  width: 100%;
-  max-width: 440px;
-  background: var(--glass-surface);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-  border: 1px solid var(--glass-border);
-  box-shadow: var(--glass-specular), var(--glass-shadow);
-  border-radius: var(--radius-xl);
-  padding: 26px 22px;
-  display: grid;
-  gap: 18px;
-}
-
-.onboarding-brand {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 8px;
-}
-
-.onboarding-brand img {
-  width: 56px;
-  height: 56px;
-}
-
-.onboarding-brand h1 {
-  font-size: 1.35rem;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-}
-
-.onboarding-brand p {
-  font-size: 0.84rem;
-  color: var(--text-secondary);
-}
-
-.profiles-stage {
-  width: 100%;
-  max-width: 820px;
-  margin: 10px auto 0;
-  display: grid;
-  gap: 14px;
-}
-
 .profiles-grid {
   display: grid;
   grid-template-columns: 1fr;
@@ -216,61 +155,6 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-
-.profile-glass-tile {
-  background: var(--glass-card-surface);
-  contain: layout style paint;
-  border: 1px solid var(--glass-border);
-  box-shadow: var(--glass-specular), var(--glass-shadow);
-  border-radius: var(--radius-lg);
-  padding: 18px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 16px;
-  transition: border-color 0.18s ease, transform 0.16s ease, background 0.18s ease;
-}
-
-.profile-glass-tile:hover {
-  background: var(--glass-card-surface-hover);
-  border-color: var(--glass-border-hover);
-}
-
-.profile-tile-top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.profile-tile-name {
-  font-size: 1.05rem;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-}
-
-.profile-tile-sub {
-  margin-top: 4px;
-  font-size: 0.8rem;
-  color: var(--text-dim);
-}
-
-.profile-tile-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.profile-tile-tools {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-/* ============================================================================
-   WORKSPACE 100% TV EM DIRETO — BARRA LATERAL FLUTUANTE RECOLHÍVEL
-   ============================================================================ */
 
 .tv-workspace {
   position: relative;
@@ -302,9 +186,9 @@
   flex-direction: column;
   overflow: hidden;
   transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1),
-              opacity 0.2s ease,
-              transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
-              margin 0.24s ease;
+  opacity 0.2s ease,
+  transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+  margin 0.24s ease;
 }
 
 .tv-sidebar-list {
@@ -405,7 +289,6 @@
   margin: 6px 10px;
 }
 
-/* Palco dos Canais (100% limpo, sem moldura extra) */
 .tv-stage {
   flex: 1;
   min-width: 0;
@@ -433,10 +316,6 @@
   right: 0;
 }
 
-/* ============================================================================
-   MODO TELEMÓVEL: LISTA COMPACTA EM VIDRO LÍQUIDO
-   ============================================================================ */
-
 .ch-list-row {
   position: relative;
   width: 100%;
@@ -462,29 +341,6 @@
 .ch-list-row.is-playing {
   background: var(--glass-surface-active);
   border-color: rgba(56, 189, 248, 0.55);
-}
-
-.ch-logo-disc {
-  width: 42px;
-  height: 42px;
-  border-radius: 12px;
-  background: rgba(4, 6, 10, 0.52);
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  flex-shrink: 0;
-  font-size: 0.74rem;
-  font-weight: 700;
-  color: var(--text-dim);
-}
-
-.ch-logo-disc img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  padding: 5px;
 }
 
 .ch-list-body {
@@ -559,10 +415,6 @@
   background: linear-gradient(90deg, var(--accent), var(--accent-cyan));
   box-shadow: 0 0 8px rgba(56, 189, 248, 0.65);
 }
-
-/* ============================================================================
-   MODO TV / ECRÃ LARGO: GRELHA DE CARTÕES EM VIDRO LÍQUIDO
-   ============================================================================ */
 
 .vview-grid-row {
   display: grid;
@@ -643,10 +495,6 @@
   padding-bottom: 4px;
 }
 
-/* ============================================================================
-   WEB PLAYER OVERLAY (FALLBACK BROWSER)
-   ============================================================================ */
-
 .player-overlay {
   position: fixed;
   inset: 0;
@@ -665,9 +513,17 @@
   background: #000000;
 }
 
-.video-surface.fit-contain { object-fit: contain; }
-.video-surface.fit-cover { object-fit: cover; }
-.video-surface.fit-fill { object-fit: fill; }
+.video-surface.fit-contain {
+  object-fit: contain;
+}
+
+.video-surface.fit-cover {
+  object-fit: cover;
+}
+
+.video-surface.fit-fill {
+  object-fit: fill;
+}
 
 .player-status {
   position: absolute;
@@ -704,7 +560,8 @@
 }
 
 @keyframes spin {
-  to { transform: rotate(360deg); }
+  to { transform: rotate(360deg);
+  };
 }
 
 .player-error-actions {
@@ -729,14 +586,12 @@
   opacity: 0;
 }
 
-.osd-top,
-.osd-bottom-wrap {
+.osd-top, .osd-bottom-wrap {
   pointer-events: auto;
   padding: 18px 20px;
 }
 
-.player-osd.osd-hidden .osd-top,
-.player-osd.osd-hidden .osd-bottom-wrap {
+.player-osd.osd-hidden .osd-top, .player-osd.osd-hidden .osd-bottom-wrap {
   pointer-events: none;
 }
 
@@ -901,11 +756,6 @@
   color: var(--text);
 }
 
-
-/* ============================================================================
-   HUB DE JOGOS, FAIXA "OS TEUS JOGOS" E MODAL "O MEU FUTEBOL"
-   ============================================================================ */
-
 .icon-glass-btn.is-syncing {
   color: var(--accent-cyan);
   border-color: rgba(56, 189, 248, 0.55);
@@ -913,109 +763,10 @@
 }
 
 @keyframes pulseGlass {
-  0%, 100% { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 0 0 0 rgba(56, 189, 248, 0.35); }
-  50% { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 0 14px 2px rgba(56, 189, 248, 0.45); }
-}
-
-.cat-mini-badge {
-  margin-left: auto;
-  font-size: 0.7rem;
-  font-weight: 700;
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--text-secondary);
-}
-
-.cat-mini-badge.is-live {
-  background: rgba(16, 185, 129, 0.22);
-  color: #6ee7b7;
-  border: 1px solid rgba(16, 185, 129, 0.45);
-}
-
-/* Faixa horizontal compacta no topo dos canais */
-.matches-strip {
-  margin-bottom: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.matches-strip-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 4px;
-}
-
-.matches-strip-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 0.82rem;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  color: var(--text-secondary);
-}
-
-.matches-strip-actions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.strip-link-btn {
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--accent-cyan);
-  padding: 3px 6px;
-  border-radius: 8px;
-}
-
-.strip-link-btn:hover {
-  background: rgba(56, 189, 248, 0.12);
-}
-
-.matches-strip-rail {
-  display: flex;
-  gap: 10px;
-  overflow-x: auto;
-  padding: 2px 2px 6px;
-  scroll-snap-type: x proximity;
-}
-
-.match-mini-card {
-  position: relative;
-  flex: 0 0 236px;
-  scroll-snap-align: start;
-  padding: 11px 13px 13px;
-  border-radius: var(--radius-lg);
-  background: var(--glass-card-surface);
-  contain: layout style paint;
-  border: 1px solid var(--glass-border);
-  box-shadow: var(--glass-specular), 0 8px 22px rgba(0, 0, 0, 0.32);
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  text-align: left;
-  overflow: hidden;
-}
-
-.match-mini-card.is-live {
-  border-color: rgba(16, 185, 129, 0.38);
-  background: linear-gradient(155deg, rgba(16, 185, 129, 0.10) 0%, rgba(15, 22, 34, 0.62) 48%, rgba(8, 12, 20, 0.8) 100%);
-}
-
-.match-mini-card:hover {
-  border-color: var(--glass-border-hover);
-  background: var(--glass-surface-hover);
-}
-
-.mini-card-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
+  0%, 100% { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 0 0 0 rgba(56, 189, 248, 0.35);
+  }
+  50% { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 0 14px 2px rgba(56, 189, 248, 0.45);
+  };
 }
 
 .match-live-chip {
@@ -1032,7 +783,6 @@
   border: 1px solid rgba(16, 185, 129, 0.4);
 }
 
-.mini-time-chip,
 .match-schedule-chip {
   font-size: 0.72rem;
   font-weight: 700;
@@ -1043,57 +793,6 @@
   border: 1px solid rgba(56, 189, 248, 0.35);
 }
 
-.mini-tag {
-  font-size: 0.7rem;
-  color: var(--text-dim);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.mini-title {
-  font-size: 0.88rem;
-  font-weight: 700;
-  color: var(--text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.mini-bottom {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.mini-channel {
-  font-size: 0.74rem;
-  color: var(--text-secondary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.mini-play-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 0.7rem;
-  font-weight: 700;
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: rgba(37, 99, 235, 0.82);
-  color: #ffffff;
-  flex-shrink: 0;
-}
-
-.mini-play-pill svg {
-  width: 10px;
-  height: 10px;
-}
-
-/* Vista completa da secção Jogos */
 .matches-panel {
   flex: 1;
   overflow-y: auto;
@@ -1191,18 +890,6 @@
   display: flex;
   align-items: center;
   gap: 8px;
-}
-
-.match-sub-time {
-  font-size: 0.75rem;
-  color: var(--text-dim);
-}
-
-.match-tags {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  flex-wrap: wrap;
 }
 
 .match-card-body {
@@ -1329,7 +1016,6 @@
   justify-content: center;
 }
 
-/* Modal O Meu Futebol */
 .sports-modal-card {
   max-width: 540px;
   max-height: 86vh;
@@ -1398,23 +1084,18 @@
   font-size: 0.86rem;
 }
 
-
-/* ============================================================================
-   EMBLEMAS DAS EQUIPAS, BRILHO SUBTIL DAS CORES NO VIDRO E RESULTADO EM DIRETO
-   ============================================================================ */
-
 .has-club-glow {
   background:
-    radial-gradient(circle at 14% 48%, var(--home-glow, rgba(37, 99, 235, 0.16)) 0%, transparent 56%),
-    radial-gradient(circle at 86% 48%, var(--away-glow, rgba(56, 189, 248, 0.16)) 0%, transparent 56%),
-    var(--glass-card-surface) !important;
+  radial-gradient(circle at 14% 48%, var(--home-glow, rgba(37, 99, 235, 0.16)) 0%, transparent 56%),
+  radial-gradient(circle at 86% 48%, var(--away-glow, rgba(56, 189, 248, 0.16)) 0%, transparent 56%),
+  var(--glass-card-surface) !important;
 }
 
 .has-club-glow:hover {
   background:
-    radial-gradient(circle at 14% 48%, var(--home-glow, rgba(37, 99, 235, 0.22)) 0%, transparent 58%),
-    radial-gradient(circle at 86% 48%, var(--away-glow, rgba(56, 189, 248, 0.22)) 0%, transparent 58%),
-    var(--glass-card-surface-hover) !important;
+  radial-gradient(circle at 14% 48%, var(--home-glow, rgba(37, 99, 235, 0.22)) 0%, transparent 58%),
+  radial-gradient(circle at 86% 48%, var(--away-glow, rgba(56, 189, 248, 0.22)) 0%, transparent 58%),
+  var(--glass-card-surface-hover) !important;
 }
 
 .match-bg-poster {
@@ -1433,7 +1114,6 @@
   z-index: 1;
 }
 
-/* Arena de confronto nos cards completos */
 .match-arena {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -1553,27 +1233,6 @@
   white-space: nowrap;
 }
 
-/* Confronto compacto na faixa "Os Teus Jogos" */
-.match-mini-card {
-  flex: 0 0 264px;
-}
-
-.mini-matchup {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
-  gap: 6px;
-  padding: 2px 0;
-}
-
-.mini-team {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-}
-
 .mini-crest {
   width: 32px;
   height: 32px;
@@ -1597,84 +1256,40 @@
   font-size: 0.64rem;
 }
 
-.mini-team-name {
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: var(--text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 100%;
-}
-
-.mini-score-box {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1px;
-}
-
-.mini-score {
-  font-size: 0.96rem;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  color: var(--text);
-  padding: 2px 8px;
-  border-radius: 8px;
-  background: rgba(4, 6, 10, 0.58);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-.mini-clock {
-  font-size: 0.64rem;
-  font-weight: 700;
-  color: var(--text-dim);
-}
-
-.mini-clock.is-live {
-  color: #6ee7b7;
-}
-
-.mini-vs {
-  font-size: 0.68rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  color: var(--text-dim);
-}
-
-
-/* Ajuste fino do cabeçalho em telemóveis estreitos para não cortar o título "Jogos" */
 @media (max-width: 480px) {
   .glass-header {
     padding: 0 9px;
     gap: 6px;
   }
-  .header-left,
-  .header-right {
+
+  .header-left, .header-right {
     gap: 5px;
   }
+
   .icon-glass-btn {
     width: 34px;
     height: 34px;
   }
+
   .icon-glass-btn svg {
     width: 16px;
     height: 16px;
   }
+
   .glass-search {
     width: 104px;
   }
+
   .glass-search:focus-within {
     width: 156px;
   }
+
   .header-context {
     font-size: 0.85rem;
     max-width: 96px;
   }
 }
 
-
-/* Etiquetas discretas da fonte do canal (EPG vs Canais da Liga) */
 .matches-toolbar-right {
   display: flex;
   align-items: center;
@@ -1717,12 +1332,6 @@
   border: 1px dashed rgba(255, 255, 255, 0.09);
 }
 
-
-/* ============================================================================
-   NAVEGAÇÃO UNIFICADA (TOPO TV + DOCK INFERIOR TELEMÓVEL) E ECRÃ "INÍCIO"
-   ============================================================================ */
-
-/* Pílulas de navegação na barra superior (TV / Ecrã largo >= 860px) */
 .header-nav-pills {
   display: none;
   align-items: center;
@@ -1761,7 +1370,6 @@
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 4px 16px rgba(37, 99, 235, 0.4);
 }
 
-/* Dock inferior flutuante em vidro para telemóvel (< 860px) */
 .mobile-bottom-dock {
   position: fixed;
   left: 14px;
@@ -1825,16 +1433,18 @@
 }
 
 @media (max-width: 859px) {
-  body.has-bottom-dock .home-panel,
-  body.has-bottom-dock .matches-panel {
+  body.has-bottom-dock .home-panel, body.has-bottom-dock .matches-panel {
     padding-bottom: 84px;
   }
+
   body.has-bottom-dock .vview-viewport {
     height: calc(100vh - 160px);
   }
+
   body.has-bottom-dock .toast {
     bottom: 82px;
   }
+
   body.has-bottom-dock .tv-sidebar {
     bottom: 80px;
   }
@@ -1843,10 +1453,6 @@
 .workspace-full-width {
   gap: 0;
 }
-
-/* ============================================================================
-   ECRÃ PRINCIPAL "INÍCIO"
-   ============================================================================ */
 
 .home-panel {
   flex: 1;
@@ -1859,56 +1465,6 @@
   display: flex;
   flex-direction: column;
   gap: 22px;
-}
-
-/* Cartão Hero Dinâmico */
-.home-hero-card {
-  position: relative;
-  border-radius: 24px;
-  padding: 20px 22px;
-  background: var(--glass-card-surface);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: var(--glass-specular), 0 18px 46px rgba(0, 0, 0, 0.48);
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  overflow: hidden;
-  contain: layout style paint;
-}
-
-.home-hero-card.has-hero-glow {
-  background:
-    radial-gradient(ellipse 56% 110% at 14% 50%, var(--home-glow, rgba(37, 99, 235, 0.28)) 0%, transparent 66%),
-    radial-gradient(ellipse 56% 110% at 86% 50%, var(--away-glow, rgba(56, 189, 248, 0.28)) 0%, transparent 66%),
-    linear-gradient(160deg, rgba(16, 23, 38, 0.88) 0%, rgba(7, 10, 18, 0.94) 100%);
-}
-
-.home-hero-card.is-live {
-  border-color: rgba(16, 185, 129, 0.36);
-}
-
-.hero-top-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.hero-match-arena {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
-  gap: 14px;
-  padding: 6px 0;
-}
-
-.hero-team-col {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 9px;
-  min-width: 0;
 }
 
 .hero-crest {
@@ -1926,9 +1482,6 @@
 }
 
 @media (min-width: 860px) {
-  .home-hero-card {
-    padding: 24px 32px;
-  }
   .hero-crest {
     width: 82px;
     height: 82px;
@@ -1962,14 +1515,6 @@
   }
 }
 
-.hero-center-block {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 5px;
-  padding: 0 6px;
-}
-
 .hero-score {
   display: inline-flex;
   align-items: center;
@@ -1982,60 +1527,10 @@
   text-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
 }
 
-.hero-score-sep {
-  opacity: 0.5;
-  font-weight: 600;
-}
-
-.hero-kickoff {
-  font-size: 1.7rem;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  color: #ffffff;
-}
-
 @media (min-width: 860px) {
   .hero-score {
     font-size: 2.75rem;
   }
-  .hero-kickoff {
-    font-size: 2.2rem;
-  }
-}
-
-.hero-clock {
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: var(--text-secondary);
-}
-
-.hero-clock.is-live {
-  color: #6ee7b7;
-}
-
-.hero-bottom-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding-top: 8px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.hero-channel-info {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  min-width: 0;
-}
-
-.hero-channel-name {
-  font-size: 0.85rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  color: var(--text-secondary);
 }
 
 .hero-sources-pills {
@@ -2044,77 +1539,6 @@
   flex-wrap: wrap;
 }
 
-.hero-cta-btn {
-  height: 42px;
-  padding: 0 24px;
-  font-size: 0.9rem;
-}
-
-@media (max-width: 520px) {
-  .hero-cta-btn {
-    width: 100%;
-  }
-}
-
-/* Hero Modo Último Canal / Boas-vindas */
-.hero-ch-content,
-.hero-welcome-body {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.hero-ch-logo {
-  width: 68px;
-  height: 54px;
-  border-radius: 14px;
-  background: rgba(4, 6, 10, 0.55);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 6px;
-  flex-shrink: 0;
-  overflow: hidden;
-}
-
-.hero-ch-logo img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-
-.hero-welcome-emblem {
-  width: 52px;
-  height: 52px;
-  flex-shrink: 0;
-}
-
-.hero-ch-meta {
-  min-width: 0;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.hero-ch-title {
-  font-size: 1.2rem;
-  font-weight: 800;
-  color: var(--text);
-}
-
-.hero-ch-epg {
-  font-size: 0.84rem;
-  color: var(--text-secondary);
-}
-
-.hero-epg-track {
-  margin-top: 6px;
-  max-width: 360px;
-}
-
-/* Faixas Horizontais do Início */
 .home-rail-section {
   display: flex;
   flex-direction: column;
@@ -2136,32 +1560,6 @@
   letter-spacing: -0.01em;
 }
 
-.home-rail-head-actions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.home-rail-more {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--accent-cyan);
-  padding: 4px 8px;
-  border-radius: 999px;
-}
-
-.home-rail-more svg {
-  width: 14px;
-  height: 14px;
-}
-
-.home-rail-more:hover {
-  background: rgba(56, 189, 248, 0.12);
-}
-
 .home-rail-track {
   display: flex;
   gap: 12px;
@@ -2170,7 +1568,6 @@
   scroll-snap-type: x proximity;
 }
 
-/* Cartão de Canal no Início (estilo Continuar a Ver / Favoritos do mockup) */
 .home-ch-card {
   position: relative;
   flex: 0 0 172px;
@@ -2244,12 +1641,6 @@
   color: var(--text-secondary);
 }
 
-.home-ch-live-dot {
-  position: absolute;
-  top: 7px;
-  right: 8px;
-}
-
 .home-ch-info {
   display: flex;
   flex-direction: column;
@@ -2274,145 +1665,6 @@
   text-overflow: ellipsis;
 }
 
-/* Cartão Compacto de Jogo na faixa "Jogos Hoje" do Início */
-.home-match-tile {
-  position: relative;
-  flex: 0 0 226px;
-  scroll-snap-align: start;
-  padding: 12px 14px;
-  border-radius: 18px;
-  background: var(--glass-card-surface);
-  border: 1px solid var(--glass-border);
-  box-shadow: var(--glass-specular), 0 10px 24px rgba(0, 0, 0, 0.34);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  text-align: left;
-  overflow: hidden;
-  contain: layout style paint;
-}
-
-@media (min-width: 860px) {
-  .home-match-tile {
-    flex: 0 0 256px;
-  }
-}
-
-.home-match-tile.is-live {
-  border-color: rgba(16, 185, 129, 0.42);
-}
-
-.home-match-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.home-match-day {
-  font-size: 0.7rem;
-  font-weight: 700;
-  color: #bae6fd;
-}
-
-.home-match-league {
-  font-size: 0.68rem;
-  color: var(--text-dim);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.home-match-crests {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
-  gap: 8px;
-}
-
-.home-match-team {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 5px;
-  min-width: 0;
-}
-
-.home-match-team span {
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: var(--text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 100%;
-}
-
-.home-match-mid {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-}
-
-.home-match-time {
-  font-size: 0.96rem;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  color: var(--text);
-}
-
-.home-match-score {
-  font-size: 1rem;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  color: #ffffff;
-}
-
-.home-match-sub {
-  font-size: 0.66rem;
-  font-weight: 700;
-  color: var(--text-dim);
-}
-
-.home-match-sub.is-live {
-  color: #6ee7b7;
-}
-
-/* Atalhos rápidos de categorias */
-.home-cats-chips {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  padding: 2px 2px 6px;
-}
-
-.home-cat-chip {
-  flex-shrink: 0;
-  height: 38px;
-  padding: 0 16px;
-  border-radius: var(--radius-pill);
-  background: var(--glass-card-surface);
-  border: 1px solid var(--glass-border);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: var(--text-secondary);
-}
-
-.home-cat-chip:hover {
-  background: var(--glass-card-surface-hover);
-  border-color: var(--glass-border-hover);
-  color: var(--text);
-}
-
-
-/* ============================================================================
-   VORTA v1.9 — MODERNIZAÇÃO UI (PESQUISA EXPANSÍVEL, STEPPER, DROPZONE,
-   SKELETONS, CONTRASTE DE LOGÓTIPOS E AGRUPAMENTO POR DIA)
-   ============================================================================ */
-
-/* Botão perigo em cápsula (modal de confirmação) */
 .pill-danger-btn {
   height: 38px;
   padding: 0 18px;
@@ -2437,7 +1689,6 @@
   max-width: 390px;
 }
 
-/* Pesquisa expansível no telemóvel (< 860px) */
 .mobile-search-trigger {
   display: inline-flex;
 }
@@ -2467,10 +1718,7 @@
     display: none !important;
   }
 
-  .glass-header.search-expanded .header-left,
-  .glass-header.search-expanded .mobile-search-trigger,
-  .glass-header.search-expanded #btn-ws-settings,
-  .glass-header.search-expanded #btn-nav-profiles {
+  .glass-header.search-expanded .header-left, .glass-header.search-expanded .mobile-search-trigger, .glass-header.search-expanded #btn-ws-settings, .glass-header.search-expanded #btn-nav-profiles {
     display: none !important;
   }
 
@@ -2494,7 +1742,6 @@
   }
 }
 
-/* Stepper de Fuso Horário EPG (substitui <select>) */
 .glass-stepper {
   height: 44px;
   padding: 4px;
@@ -2533,7 +1780,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Dropzone moderna para ficheiros M3U (substitui <input type="file"> padrão) */
 .sr-only-input {
   position: absolute;
   width: 1px;
@@ -2581,17 +1827,11 @@
   color: var(--text-dim);
 }
 
-/* Contraste inteligente nos logótipos de canais (torna legíveis logos escuros como DAZN) */
-.ch-logo-disc,
-.ch-card-logo,
-.home-ch-visual,
-.match-ch-logo,
-.hero-ch-logo {
+.ch-card-logo, .home-ch-visual, .match-ch-logo {
   background: radial-gradient(circle at center, rgba(255, 255, 255, 0.14) 0%, rgba(15, 23, 42, 0.62) 78%) !important;
   border-color: rgba(255, 255, 255, 0.11) !important;
 }
 
-/* Cabeçalhos de agrupamento por dia na secção Jogos */
 .matches-day-header {
   grid-column: 1 / -1;
   display: flex;
@@ -2615,7 +1855,6 @@
   background: linear-gradient(90deg, rgba(56, 189, 248, 0.28), transparent);
 }
 
-/* Skeleton Loaders modernos (substituem spinners secos) */
 .match-skeleton-card {
   padding: 16px;
   border-radius: var(--radius-xl);
@@ -2639,8 +1878,7 @@
   padding: 8px 0;
 }
 
-.skel-bar,
-.skel-circle {
+.skel-bar, .skel-circle {
   display: block;
   background: linear-gradient(90deg, rgba(255, 255, 255, 0.05) 25%, rgba(255, 255, 255, 0.12) 50%, rgba(255, 255, 255, 0.05) 75%);
   background-size: 200% 100%;
@@ -2652,11 +1890,29 @@
   border-radius: 999px;
 }
 
-.skel-w-20 { width: 20%; }
-.skel-w-24 { width: 24%; }
-.skel-w-28 { width: 28%; }
-.skel-h-36 { width: 100%; height: 36px; border-radius: 12px; }
-.skel-h-40 { width: 100%; height: 40px; border-radius: 999px; }
+.skel-w-20 {
+  width: 20%;
+}
+
+.skel-w-24 {
+  width: 24%;
+}
+
+.skel-w-28 {
+  width: 28%;
+}
+
+.skel-h-36 {
+  width: 100%;
+  height: 36px;
+  border-radius: 12px;
+}
+
+.skel-h-40 {
+  width: 100%;
+  height: 40px;
+  border-radius: 999px;
+}
 
 .skel-circle {
   width: 48px;
@@ -2665,16 +1921,12 @@
 }
 
 @keyframes skelShimmer {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
+  0% { background-position: 200% 0;
+  }
+  100% { background-position: -200% 0;
+  };
 }
 
-
-/* ============================================================================
-   VORTA v2.0 — BARRA INFERIOR 4 BOTÕES + HERO FULL-BLEED + SEPARADOR PERFIL
-   ============================================================================ */
-
-/* Barra inferior fixa edge-to-edge com 4 botões (estilo limpo, sem flutuar) */
 .mobile-bottom-dock {
   left: 0 !important;
   right: 0 !important;
@@ -2730,7 +1982,6 @@
   height: 22px !important;
 }
 
-/* Cabeçalho transparente flutuante sobre o Hero Full-Bleed no separador Início */
 .app-shell.is-home-hero {
   padding: 0 !important;
   gap: 0 !important;
@@ -2760,7 +2011,6 @@
   max-height: 100vh;
 }
 
-/* Carrossel Hero Full-Bleed de Jogos (cada jogo em tela grande) */
 .home-stage-fullbleed {
   gap: 18px;
 }
@@ -2812,10 +2062,10 @@
   inset: 0;
   z-index: 0;
   background:
-    linear-gradient(to top, #04060a 0%, rgba(4, 6, 10, 0.62) 38%, rgba(4, 6, 10, 0.18) 100%),
-    radial-gradient(ellipse 68% 92% at 16% 36%, var(--home-glow, rgba(37, 99, 235, 0.38)) 0%, transparent 72%),
-    radial-gradient(ellipse 68% 92% at 84% 36%, var(--away-glow, rgba(56, 189, 248, 0.34)) 0%, transparent 72%),
-    linear-gradient(155deg, #0d1526 0%, #05080f 100%);
+  linear-gradient(to top, #04060a 0%, rgba(4, 6, 10, 0.62) 38%, rgba(4, 6, 10, 0.18) 100%),
+  radial-gradient(ellipse 68% 92% at 16% 36%, var(--home-glow, rgba(37, 99, 235, 0.38)) 0%, transparent 72%),
+  radial-gradient(ellipse 68% 92% at 84% 36%, var(--away-glow, rgba(56, 189, 248, 0.34)) 0%, transparent 72%),
+  linear-gradient(155deg, #0d1526 0%, #05080f 100%);
 }
 
 .fb-hero-inner {
@@ -2829,165 +2079,6 @@
   gap: 22px;
 }
 
-.fb-hero-arena {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
-  gap: 14px;
-  padding: 8px 0;
-}
-
-.fb-hero-team {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 10px;
-  min-width: 0;
-}
-
-.fb-hero-crest {
-  width: 78px;
-  height: 78px;
-  border-radius: 22px;
-  background: rgba(4, 6, 10, 0.42);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 14px 32px rgba(0, 0, 0, 0.48);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 10px;
-  overflow: hidden;
-}
-
-@media (min-width: 860px) {
-  .fb-hero-crest {
-    width: 104px;
-    height: 104px;
-    border-radius: 26px;
-    padding: 12px;
-  }
-}
-
-.fb-hero-crest img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55));
-}
-
-.fb-hero-team-name {
-  font-size: 1rem;
-  font-weight: 800;
-  color: #ffffff;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
-  line-height: 1.2;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-@media (min-width: 860px) {
-  .fb-hero-team-name {
-    font-size: 1.2rem;
-  }
-}
-
-.fb-hero-center {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-}
-
-.fb-hero-score {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 2.4rem;
-  font-weight: 900;
-  font-variant-numeric: tabular-nums;
-  color: #ffffff;
-  text-shadow: 0 4px 20px rgba(0, 0, 0, 0.65);
-}
-
-.fb-hero-kickoff {
-  font-size: 2rem;
-  font-weight: 900;
-  font-variant-numeric: tabular-nums;
-  color: #ffffff;
-  text-shadow: 0 4px 18px rgba(0, 0, 0, 0.65);
-}
-
-@media (min-width: 860px) {
-  .fb-hero-score { font-size: 3.2rem; }
-  .fb-hero-kickoff { font-size: 2.6rem; }
-}
-
-.fb-hero-clock {
-  font-size: 0.82rem;
-  font-weight: 700;
-  color: var(--text-secondary);
-}
-
-.fb-hero-clock.is-live {
-  color: #6ee7b7;
-}
-
-.fb-hero-meta-footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.fb-hero-meta-left {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
-
-.fb-hero-title-line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.fb-hero-league {
-  font-size: 0.82rem;
-  font-weight: 700;
-  color: var(--text-secondary);
-}
-
-.fb-hero-channel-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.fb-hero-channel-name {
-  font-size: 0.84rem;
-  font-weight: 600;
-  color: var(--text-dim);
-}
-
-.fb-hero-cta {
-  height: 44px;
-  padding: 0 24px;
-  font-size: 0.92rem;
-}
-
-@media (max-width: 520px) {
-  .fb-hero-cta {
-    width: 100%;
-  }
-}
-
-/* Pontos indicadores de paginação (ponto ativo alongado em pílula) */
 .hero-dots {
   display: flex;
   align-items: center;
@@ -3020,7 +2111,6 @@
   box-shadow: 0 0 10px rgba(56, 189, 248, 0.55);
 }
 
-/* Conteúdo das faixas abaixo do Hero Full-Bleed */
 .home-rails-body {
   padding: 4px 14px 20px;
   max-width: 1640px;
@@ -3056,10 +2146,6 @@
   width: 18px;
   height: 18px;
 }
-
-/* ============================================================================
-   SEPARADOR PERFIL (TODAS AS DEFINIÇÕES CENTRALIZADAS)
-   ============================================================================ */
 
 .profile-tab-panel {
   flex: 1;
@@ -3153,18 +2239,6 @@
   font-size: 0.94rem;
 }
 
-.profile-version-foot {
-  text-align: center;
-  font-size: 0.75rem;
-  color: var(--text-dim);
-  padding: 6px 0 12px;
-}
-
-
-/* ============================================================================
-   VORTA v2.1 — FUNDOS PERSONALIZADOS DE JOGOS (ESTÁDIO + FEIXES + MARCA D'ÁGUA)
-   ============================================================================ */
-
 .fb-hero-backdrop {
   overflow: hidden;
   background: linear-gradient(155deg, #0b1324 0%, #04060a 100%) !important;
@@ -3187,65 +2261,35 @@
   inset: 0;
   pointer-events: none;
   background:
-    linear-gradient(122deg, var(--home-glow, rgba(37, 99, 235, 0.42)) 0%, transparent 48%),
-    linear-gradient(238deg, var(--away-glow, rgba(56, 189, 248, 0.38)) 0%, transparent 48%),
-    radial-gradient(ellipse 65% 80% at 15% 32%, var(--home-glow, rgba(37, 99, 235, 0.32)) 0%, transparent 70%),
-    radial-gradient(ellipse 65% 80% at 85% 32%, var(--away-glow, rgba(56, 189, 248, 0.30)) 0%, transparent 70%);
+  linear-gradient(122deg, var(--home-glow, rgba(37, 99, 235, 0.42)) 0%, transparent 48%),
+  linear-gradient(238deg, var(--away-glow, rgba(56, 189, 248, 0.38)) 0%, transparent 48%),
+  radial-gradient(ellipse 65% 80% at 15% 32%, var(--home-glow, rgba(37, 99, 235, 0.32)) 0%, transparent 70%),
+  radial-gradient(ellipse 65% 80% at 85% 32%, var(--away-glow, rgba(56, 189, 248, 0.30)) 0%, transparent 70%);
 }
 
-/* Textura subtil específica por competição */
 .fb-hero-pattern {
   position: absolute;
   inset: 0;
   pointer-events: none;
   opacity: 0.22;
   background-image:
-    repeating-linear-gradient(
-      90deg,
-      rgba(255, 255, 255, 0.03) 0px,
-      rgba(255, 255, 255, 0.03) 1px,
-      transparent 1px,
-      transparent 44px
-    );
+  repeating-linear-gradient(
+  90deg,
+  rgba(255, 255, 255, 0.03) 0px,
+  rgba(255, 255, 255, 0.03) 1px,
+  transparent 1px,
+  transparent 44px
+  );
 }
 
 .fb-hero-slide[data-league-theme="champions"] .fb-hero-pattern {
   opacity: 0.34;
   background-image:
-    radial-gradient(circle at 22% 24%, rgba(125, 211, 252, 0.22) 0px, transparent 2px),
-    radial-gradient(circle at 76% 18%, rgba(125, 211, 252, 0.2) 0px, transparent 2px),
-    radial-gradient(circle at 50% 14%, rgba(255, 255, 255, 0.18) 0px, transparent 2px),
-    radial-gradient(circle at 38% 34%, rgba(56, 189, 248, 0.15) 0px, transparent 2px),
-    radial-gradient(circle at 64% 30%, rgba(56, 189, 248, 0.15) 0px, transparent 2px);
-}
-
-/* Emblemas ampliados em marca d'água nas laterais */
-.fb-hero-wm {
-  position: absolute;
-  top: 50%;
-  width: 170px;
-  height: 170px;
-  object-fit: contain;
-  opacity: 0.10;
-  pointer-events: none;
-  transform: translateY(-56%);
-}
-
-.fb-hero-wm-left {
-  left: -34px;
-}
-
-.fb-hero-wm-right {
-  right: -34px;
-}
-
-@media (min-width: 860px) {
-  .fb-hero-wm {
-    width: 240px;
-    height: 240px;
-  }
-  .fb-hero-wm-left { left: -24px; }
-  .fb-hero-wm-right { right: -24px; }
+  radial-gradient(circle at 22% 24%, rgba(125, 211, 252, 0.22) 0px, transparent 2px),
+  radial-gradient(circle at 76% 18%, rgba(125, 211, 252, 0.2) 0px, transparent 2px),
+  radial-gradient(circle at 50% 14%, rgba(255, 255, 255, 0.18) 0px, transparent 2px),
+  radial-gradient(circle at 38% 34%, rgba(56, 189, 248, 0.15) 0px, transparent 2px),
+  radial-gradient(circle at 64% 30%, rgba(56, 189, 248, 0.15) 0px, transparent 2px);
 }
 
 .fb-hero-vignette {
@@ -3253,19 +2297,13 @@
   inset: 0;
   pointer-events: none;
   background:
-    linear-gradient(to top, #04060a 0%, rgba(4, 6, 10, 0.68) 34%, rgba(4, 6, 10, 0.18) 72%, rgba(4, 6, 10, 0.52) 100%);
+  linear-gradient(to top, #04060a 0%, rgba(4, 6, 10, 0.68) 34%, rgba(4, 6, 10, 0.18) 72%, rgba(4, 6, 10, 0.52) 100%);
 }
-
-
-/* ============================================================================
-   VORTA v2.2 — TRANSIÇÃO FLUIDA EM EFEITO VIDRO (HERO -> CANAIS) + CLEAN UI
-   ============================================================================ */
 
 .home-stage-fullbleed {
   gap: 0 !important;
 }
 
-/* Mais respiro no fundo do Hero para a folha de vidro subir suavemente por cima */
 .fb-hero-slide {
   min-height: 52vh !important;
   padding: 72px 20px 64px !important;
@@ -3278,56 +2316,21 @@
   }
 }
 
-/* Vinheta suave sem corte preto brusco no fundo (deixa as cores dos clubes atravessarem o vidro) */
 .fb-hero-vignette {
   background:
-    linear-gradient(
-      to top,
-      rgba(4, 6, 10, 0.52) 0%,
-      rgba(4, 6, 10, 0.24) 30%,
-      rgba(4, 6, 10, 0.08) 68%,
-      rgba(4, 6, 10, 0.56) 100%
-    ) !important;
+  linear-gradient(
+  to top,
+  rgba(4, 6, 10, 0.52) 0%,
+  rgba(4, 6, 10, 0.24) 30%,
+  rgba(4, 6, 10, 0.08) 68%,
+  rgba(4, 6, 10, 0.56) 100%
+  ) !important;
 }
 
 .fb-hero-inner {
   gap: 16px !important;
 }
 
-.fb-hero-badge-row {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-}
-
-.fb-hero-meta-footer {
-  flex-direction: column !important;
-  align-items: center !important;
-  gap: 12px !important;
-}
-
-.fb-hero-sources-center {
-  justify-content: center;
-}
-
-.fb-hero-single-ch {
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: rgba(226, 232, 240, 0.78);
-  letter-spacing: 0.02em;
-}
-
-.fb-hero-cta {
-  max-width: 300px;
-  height: 44px;
-  border-radius: 999px;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.34),
-    0 10px 28px rgba(37, 99, 235, 0.45) !important;
-}
-
-/* Pontos indicadores flutuando sobre a transição para o vidro */
 .hero-dots {
   position: relative;
   z-index: 3;
@@ -3337,7 +2340,6 @@
   padding: 0 20px !important;
 }
 
-/* Folha de vidro líquido fluida que sobrepõe a base do Hero */
 .home-rails-body {
   position: relative;
   z-index: 2;
@@ -3345,17 +2347,17 @@
   padding: 22px 16px 32px !important;
   border-radius: 30px 30px 0 0;
   background: linear-gradient(
-    180deg,
-    rgba(13, 20, 34, 0.66) 0%,
-    rgba(7, 11, 20, 0.88) 140px,
-    rgba(4, 6, 10, 0.98) 320px
+  180deg,
+  rgba(13, 20, 34, 0.66) 0%,
+  rgba(7, 11, 20, 0.88) 140px,
+  rgba(4, 6, 10, 0.98) 320px
   );
   backdrop-filter: blur(24px) saturate(145%);
   -webkit-backdrop-filter: blur(24px) saturate(145%);
   border-top: 1px solid rgba(255, 255, 255, 0.14);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    0 -18px 42px rgba(0, 0, 0, 0.42);
+  inset 0 1px 0 rgba(255, 255, 255, 0.16),
+  0 -18px 42px rgba(0, 0, 0, 0.42);
   gap: 24px !important;
 }
 
@@ -3366,15 +2368,14 @@
   }
 }
 
-/* Cartões de canais mais limpos (sem caixa dupla / borda interna pesada) */
 .home-ch-card {
   padding: 12px 12px 13px !important;
   border-radius: 20px !important;
   background: linear-gradient(
-    160deg,
-    rgba(255, 255, 255, 0.075) 0%,
-    rgba(15, 23, 38, 0.62) 55%,
-    rgba(8, 12, 22, 0.78) 100%
+  160deg,
+  rgba(255, 255, 255, 0.075) 0%,
+  rgba(15, 23, 38, 0.62) 55%,
+  rgba(8, 12, 22, 0.78) 100%
   ) !important;
   border: 1px solid rgba(255, 255, 255, 0.09) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 8px 22px rgba(0, 0, 0, 0.28) !important;
@@ -3386,10 +2387,10 @@
   border-radius: 13px !important;
   border: none !important;
   background: radial-gradient(
-    circle at center,
-    rgba(255, 255, 255, 0.13) 0%,
-    rgba(15, 23, 42, 0.28) 76%,
-    transparent 100%
+  circle at center,
+  rgba(255, 255, 255, 0.13) 0%,
+  rgba(15, 23, 42, 0.28) 76%,
+  transparent 100%
   ) !important;
 }
 
@@ -3411,19 +2412,10 @@
   letter-spacing: -0.015em;
 }
 
-
-/* ============================================================================
-   VORTA v2.5 — ANDROID TV 10-FOOT UI (SCOPED EM body.tv-layout)
-   O layout móvel permanece 100% intacto quando body.tv-layout não está ativo.
-   ============================================================================ */
-
-.tv-nav-rail,
-.tv-clock,
-.tv-hero-nav-btn {
+.tv-nav-rail, .tv-clock, .tv-hero-nav-btn {
   display: none;
 }
 
-/* Ativar Rail Lateral + Relógio em Android TV */
 body.tv-layout .tv-nav-rail:not(.hidden) {
   display: flex;
   flex-direction: column;
@@ -3443,8 +2435,7 @@ body.tv-layout .tv-nav-rail:not(.hidden) {
   overflow: hidden;
 }
 
-body.tv-layout .tv-nav-rail:focus-within,
-body.tv-layout .tv-nav-rail:hover {
+body.tv-layout .tv-nav-rail:focus-within, body.tv-layout .tv-nav-rail:hover {
   width: 224px;
 }
 
@@ -3460,20 +2451,6 @@ body.tv-layout .rail-logo {
   width: 36px;
   height: 36px;
   flex-shrink: 0;
-}
-
-body.tv-layout .rail-wordmark {
-  font-size: 1.15rem;
-  font-weight: 800;
-  letter-spacing: 0.16em;
-  color: #f8fafc;
-  opacity: 0;
-  transition: opacity 0.18s ease;
-}
-
-body.tv-layout .tv-nav-rail:focus-within .rail-wordmark,
-body.tv-layout .tv-nav-rail:hover .rail-wordmark {
-  opacity: 1;
 }
 
 body.tv-layout .rail-nav-group {
@@ -3552,12 +2529,10 @@ body.tv-layout .rail-label {
   transition: opacity 0.16s ease;
 }
 
-body.tv-layout .tv-nav-rail:focus-within .rail-label,
-body.tv-layout .tv-nav-rail:hover .rail-label {
+body.tv-layout .tv-nav-rail:focus-within .rail-label, body.tv-layout .tv-nav-rail:hover .rail-label {
   opacity: 1;
 }
 
-/* Relógio discreto no canto superior direito */
 body.tv-layout .tv-clock:not(.hidden) {
   display: block;
   position: fixed;
@@ -3573,9 +2548,7 @@ body.tv-layout .tv-clock:not(.hidden) {
   pointer-events: none;
 }
 
-/* Ocultar cabeçalho superior e dock inferior móvel no workspace TV */
-body.tv-layout:not(.in-profiles-view) .glass-header,
-body.tv-layout .mobile-bottom-dock {
+body.tv-layout:not(.in-profiles-view) .glass-header, body.tv-layout .mobile-bottom-dock {
   display: none !important;
 }
 
@@ -3588,10 +2561,6 @@ body.tv-layout:not(.in-profiles-view) .main-content {
   max-width: 100% !important;
   padding: 0 !important;
 }
-
-/* ============================================================================
-   TV INÍCIO: HERO ASSIMÉTRICO 16:9 À ESQUERDA + SWIMLANES 16:9
-   ============================================================================ */
 
 body.tv-layout .home-panel {
   max-height: 100vh !important;
@@ -3607,8 +2576,8 @@ body.tv-layout .fb-hero-slide {
 
 body.tv-layout .fb-hero-vignette {
   background:
-    linear-gradient(90deg, #04060a 0%, rgba(4, 6, 10, 0.82) 38%, rgba(4, 6, 10, 0.25) 72%, rgba(4, 6, 10, 0.14) 100%),
-    linear-gradient(to top, #04060a 0%, rgba(4, 6, 10, 0.35) 32%, transparent 68%) !important;
+  linear-gradient(90deg, #04060a 0%, rgba(4, 6, 10, 0.82) 38%, rgba(4, 6, 10, 0.25) 72%, rgba(4, 6, 10, 0.14) 100%),
+  linear-gradient(to top, #04060a 0%, rgba(4, 6, 10, 0.35) 32%, transparent 68%) !important;
 }
 
 body.tv-layout .fb-hero-inner {
@@ -3616,42 +2585,6 @@ body.tv-layout .fb-hero-inner {
   max-width: 620px !important;
   align-items: flex-start !important;
   gap: 18px !important;
-}
-
-body.tv-layout .fb-hero-badge-row {
-  justify-content: flex-start !important;
-}
-
-body.tv-layout .fb-hero-arena {
-  display: inline-flex !important;
-  align-items: center !important;
-  gap: 26px !important;
-  padding: 4px 0 !important;
-}
-
-body.tv-layout .fb-hero-crest {
-  width: 82px !important;
-  height: 82px !important;
-  border-radius: 22px !important;
-}
-
-body.tv-layout .fb-hero-team-name {
-  font-size: 1.05rem !important;
-}
-
-body.tv-layout .fb-hero-meta-footer {
-  align-items: flex-start !important;
-  gap: 14px !important;
-}
-
-body.tv-layout .fb-hero-sources-center {
-  justify-content: flex-start !important;
-}
-
-body.tv-layout .fb-hero-cta {
-  height: 48px !important;
-  padding: 0 30px !important;
-  font-size: 1rem !important;
 }
 
 body.tv-layout .hero-dots {
@@ -3676,7 +2609,6 @@ body.tv-layout .tv-hero-nav-btn {
   margin: 0 6px;
 }
 
-/* Na TV, swimlanes fluem diretamente em obsidiana sem folha móvel sobreposta */
 body.tv-layout .home-rails-body {
   margin-top: 0 !important;
   padding: 12px 54px 48px !important;
@@ -3716,10 +2648,6 @@ body.tv-layout .home-ch-name {
 body.tv-layout .home-ch-epg {
   font-size: 0.84rem !important;
 }
-
-/* ============================================================================
-   TV CANAIS: LAYOUT DE 3 COLUNAS (CATEGORIAS 22% | CANAIS 46% | DETALHES 32%)
-   ============================================================================ */
 
 body.tv-layout .tv-workspace:not(.workspace-full-width) {
   display: grid !important;
@@ -3762,11 +2690,6 @@ body.tv-layout .ch-list-row {
   border-radius: 16px !important;
 }
 
-body.tv-layout .ch-list-name {
-  font-size: 1rem !important;
-}
-
-/* Coluna 3: Painel de Detalhes & EPG do canal focado */
 body.tv-layout .tv-channel-detail:not(.hidden) {
   display: flex;
   flex-direction: column;
@@ -3778,102 +2701,6 @@ body.tv-layout .tv-channel-detail:not(.hidden) {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 18px 40px rgba(0, 0, 0, 0.48);
 }
 
-.tv-detail-card {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  gap: 16px;
-}
-
-.tv-detail-logo-wrap {
-  height: 118px;
-  border-radius: 18px;
-  background: radial-gradient(circle at center, rgba(255, 255, 255, 0.15) 0%, rgba(15, 23, 42, 0.42) 78%);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 18px;
-}
-
-.tv-detail-logo-wrap img {
-  max-width: 82%;
-  max-height: 82%;
-  object-fit: contain;
-}
-
-.tv-detail-fallback {
-  font-size: 1.8rem;
-  font-weight: 800;
-  color: var(--accent-cyan);
-}
-
-.tv-detail-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.tv-detail-title {
-  font-size: 1.45rem;
-  font-weight: 800;
-  color: #ffffff;
-  line-height: 1.2;
-}
-
-.tv-detail-epg-block,
-.tv-detail-epg-next-block {
-  padding: 14px 16px;
-  border-radius: 16px;
-  background: rgba(4, 6, 10, 0.45);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.tv-detail-epg-label {
-  font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0.09em;
-  color: var(--accent-cyan);
-  margin-bottom: 6px;
-}
-
-.tv-detail-epg-now {
-  font-size: 1.05rem;
-  font-weight: 700;
-  color: #f8fafc;
-}
-
-.tv-detail-epg-time {
-  margin-top: 4px;
-  font-size: 0.85rem;
-  color: var(--text-dim);
-}
-
-.tv-detail-epg-next {
-  font-size: 0.94rem;
-  font-weight: 600;
-  color: var(--text-secondary);
-}
-
-.tv-detail-hints {
-  margin-top: auto;
-  padding-top: 14px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  display: flex;
-  justify-content: space-between;
-  font-size: 0.84rem;
-  color: var(--text-dim);
-}
-
-.tv-detail-hints strong {
-  color: #f8fafc;
-  margin-right: 4px;
-}
-
-/* ============================================================================
-   TV JOGOS (GRELHA 3 COLUNAS), PESQUISAR DEDICADO E PERFIL (2 COLUNAS)
-   ============================================================================ */
-
 body.tv-layout .matches-panel {
   max-height: 100vh !important;
   padding: 36px 54px 48px !important;
@@ -3884,7 +2711,6 @@ body.tv-layout .matches-grid {
   gap: 20px !important;
 }
 
-/* Separador Pesquisar TV */
 .tv-search-panel {
   flex: 1;
   overflow-y: auto;
@@ -3964,7 +2790,6 @@ body.tv-layout .matches-grid {
   flex: none !important;
 }
 
-/* Perfil TV em 2 colunas largas */
 body.tv-layout .profile-tab-panel {
   max-height: 100vh !important;
   padding: 40px 54px 48px !important;
@@ -3978,17 +2803,10 @@ body.tv-layout .profile-tab-stage {
   align-items: start;
 }
 
-body.tv-layout .profile-account-card,
-body.tv-layout .profile-save-bar {
+body.tv-layout .profile-account-card, body.tv-layout .profile-save-bar {
   grid-column: 1 / -1;
 }
 
-
-/* ============================================================================
-   VORTA v2.6 — OPÇÃO A1 (EDITORIAL CINEMATOGRÁFICO + FLOATING LIQUID DOCK)
-   ============================================================================ */
-
-/* Hero A1: fusão total em #04060A sem bordas nem cortes */
 .a1-hero-slide {
   min-height: 52vh !important;
   max-height: 490px !important;
@@ -3998,13 +2816,13 @@ body.tv-layout .profile-save-bar {
 
 .a1-hero-vignette {
   background:
-    linear-gradient(
-      to top,
-      #04060a 0%,
-      rgba(4, 6, 10, 0.86) 24%,
-      rgba(4, 6, 10, 0.32) 56%,
-      rgba(4, 6, 10, 0.58) 100%
-    ) !important;
+  linear-gradient(
+  to top,
+  #04060a 0%,
+  rgba(4, 6, 10, 0.86) 24%,
+  rgba(4, 6, 10, 0.32) 56%,
+  rgba(4, 6, 10, 0.58) 100%
+  ) !important;
 }
 
 .a1-hero-inner {
@@ -4124,14 +2942,12 @@ body.tv-layout .profile-save-bar {
   height: 19px;
 }
 
-/* Pontos indicadores discretos sem margem negativa forçada */
 .a1-hero-dots {
   margin-top: 0 !important;
   margin-bottom: 10px !important;
   justify-content: center !important;
 }
 
-/* Área das faixas em preto puro #04060A (zero borda/folha rígida) */
 .a1-rails-body {
   margin-top: 0 !important;
   padding: 6px 16px 104px !important;
@@ -4144,7 +2960,6 @@ body.tv-layout .profile-save-bar {
   gap: 22px !important;
 }
 
-/* Cartões 16:9 A1 ("Continuar a Ver") */
 .a1-ch-card {
   position: relative;
   flex: 0 0 218px !important;
@@ -4214,7 +3029,6 @@ body.tv-layout .profile-save-bar {
   max-width: 100%;
 }
 
-/* Faixa compacta "Jogos Hoje" em pílulas */
 .a1-today-track {
   gap: 10px !important;
 }
@@ -4266,13 +3080,11 @@ body.tv-layout .profile-save-bar {
   color: #6ee7b7;
 }
 
-/* Edge fade suave nas faixas horizontais */
 .a1-edge-fade {
   -webkit-mask-image: linear-gradient(to right, #000 0%, #000 90%, transparent 100%);
   mask-image: linear-gradient(to right, #000 0%, #000 90%, transparent 100%);
 }
 
-/* Barra inferior flutuante em cápsula Liquid Glass (Telemóvel < 860px) */
 @media (max-width: 859px) {
   .mobile-bottom-dock {
     left: 14px !important;
@@ -4286,25 +3098,18 @@ body.tv-layout .profile-save-bar {
     backdrop-filter: blur(26px) saturate(160%) !important;
     -webkit-backdrop-filter: blur(26px) saturate(160%) !important;
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.2),
-      0 14px 36px rgba(0, 0, 0, 0.65) !important;
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 14px 36px rgba(0, 0, 0, 0.65) !important;
   }
 }
 
-
-/* ============================================================================
-   VORTA v2.6.1 — ANDROID TV POLIMENTO FINAL (ALINHAMENTO TOTAL COM MOCKUP)
-   ============================================================================ */
-
-/* 1. Barra Lateral: largura fixa 96px, ícone em cima + rótulo sempre visível em baixo */
 body.tv-layout .tv-nav-rail:not(.hidden) {
   width: 96px !important;
   padding: 26px 10px 24px !important;
   align-items: center;
 }
 
-body.tv-layout .tv-nav-rail:focus-within,
-body.tv-layout .tv-nav-rail:hover {
+body.tv-layout .tv-nav-rail:focus-within, body.tv-layout .tv-nav-rail:hover {
   width: 96px !important;
 }
 
@@ -4371,7 +3176,6 @@ body.tv-layout .rail-item.active::before {
   width: 4px !important;
 }
 
-/* 2. Hero TV 16:9: respiro superior (overscan), emblemas livres, marca VORTA e estádio nítido */
 body.tv-layout .tv-hero-slide {
   min-height: 55vh !important;
   max-height: 530px !important;
@@ -4387,8 +3191,8 @@ body.tv-layout .tv-hero-stadium {
 
 body.tv-layout .tv-hero-vignette {
   background:
-    linear-gradient(90deg, #04060a 0%, rgba(4, 6, 10, 0.86) 34%, rgba(4, 6, 10, 0.22) 66%, rgba(4, 6, 10, 0.10) 100%),
-    linear-gradient(to top, #04060a 0%, rgba(4, 6, 10, 0.42) 24%, transparent 56%) !important;
+  linear-gradient(90deg, #04060a 0%, rgba(4, 6, 10, 0.86) 34%, rgba(4, 6, 10, 0.22) 66%, rgba(4, 6, 10, 0.10) 100%),
+  linear-gradient(to top, #04060a 0%, rgba(4, 6, 10, 0.42) 24%, transparent 56%) !important;
 }
 
 body.tv-layout .tv-hero-watermark {
@@ -4511,7 +3315,6 @@ body.tv-layout .a1-hero-dots {
   margin-bottom: 12px !important;
 }
 
-/* 3. Canais em Destaque na TV: exatamente 4 cartões 16:9 lado a lado + halo de contraste + foco sem recorte */
 body.tv-layout .a1-rails-body {
   padding: 6px 54px 48px !important;
   gap: 24px !important;
@@ -4555,7 +3358,6 @@ body.tv-layout .a1-ch-program {
   font-size: 0.92rem !important;
 }
 
-/* 4. Jogos Hoje na TV: pílulas 10-foot maiores para leitura confortável */
 body.tv-layout .a1-today-pill {
   height: 62px !important;
   padding: 0 20px !important;
@@ -4573,14 +3375,7 @@ body.tv-layout .a1-pill-time {
   font-size: 1rem !important;
 }
 
-
-/* ============================================================================
-   VORTA v2.8.0 — REDESIGN LISTA DE CANAIS ANDROID (PREVIEW 16:9 + EPG INLINE)
-   Scoped exclusivamente para mobile (< 860px e fora de body.tv-layout).
-   ============================================================================ */
-
-.mobile-ch-hero,
-.mobile-ch-toolbar {
+.mobile-ch-hero, .mobile-ch-toolbar {
   display: none;
 }
 
@@ -4697,13 +3492,11 @@ body.tv-layout .a1-pill-time {
     position: absolute;
     inset: 0;
     background:
-      radial-gradient(circle at 50% 38%, rgba(56, 189, 248, 0.16) 0%, rgba(37, 99, 235, 0.07) 42%, rgba(4, 6, 10, 0.96) 80%);
+    radial-gradient(circle at 50% 38%, rgba(56, 189, 248, 0.16) 0%, rgba(37, 99, 235, 0.07) 42%, rgba(4, 6, 10, 0.96) 80%);
     pointer-events: none;
   }
 
-  .mch-stage-top,
-  .mch-stage-center,
-  .mch-stage-bottom {
+  .mch-stage-top, .mch-stage-center, .mch-stage-bottom {
     position: relative;
     z-index: 2;
   }
@@ -4960,12 +3753,6 @@ body.tv-layout .a1-pill-time {
   }
 }
 
-
-/* ============================================================================
-   VORTA v2.8.1 — ANDROID TV CANAIS EM 2 COLUNAS (LIQUID OBSIDIAN GLASS)
-   Otimizado para 960x540 (1080p @ 2x) e 1280x720+: zero sobreposições.
-   ============================================================================ */
-
 .tv-ch-header {
   display: none;
 }
@@ -4979,7 +3766,6 @@ body.tv-layout .tv-workspace:not(.workspace-full-width) {
   background: #04060a;
 }
 
-/* Coluna 1: Categorias em Vidro Fumado Obsidiana */
 body.tv-layout .tv-workspace:not(.workspace-full-width) .tv-sidebar {
   position: static !important;
   width: 100% !important;
@@ -5016,7 +3802,6 @@ body.tv-layout .cat-btn:focus {
   color: #ffffff !important;
 }
 
-/* Coluna 2: Cabeçalho + Lista Larga de Canais + Barra Inferior "A Seguir" */
 body.tv-layout .tv-workspace:not(.workspace-full-width) .tv-stage {
   display: flex !important;
   flex-direction: column !important;
@@ -5026,7 +3811,6 @@ body.tv-layout .tv-workspace:not(.workspace-full-width) .tv-stage {
   overflow: hidden;
 }
 
-/* Cabeçalho compacto da categoria ativa */
 body.tv-layout .tv-ch-header:not(.hidden) {
   display: flex;
   align-items: center;
@@ -5072,7 +3856,7 @@ body.tv-layout .tv-ch-header-hints {
   font-size: 0.78rem;
   color: #94a3b8;
   flex-shrink: 0;
-  padding-right: 68px; /* espaço para não colidir com o relógio #tv-clock */
+  padding-right: 68px;
 }
 
 body.tv-layout .tv-ch-header-hints strong {
@@ -5080,7 +3864,6 @@ body.tv-layout .tv-ch-header-hints strong {
   margin-right: 3px;
 }
 
-/* Viewport virtualizado largo e sem esmagamento */
 body.tv-layout .vview-viewport {
   flex: 1 !important;
   min-height: 0 !important;
@@ -5108,8 +3891,8 @@ body.tv-layout .ch-list-row:focus {
   background: linear-gradient(135deg, rgba(37, 99, 235, 0.28) 0%, rgba(14, 24, 44, 0.94) 100%) !important;
   border-color: rgba(56, 189, 248, 0.92) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22),
-              0 0 0 2px rgba(56, 189, 248, 0.78),
-              0 10px 26px rgba(37, 99, 235, 0.42) !important;
+  0 0 0 2px rgba(56, 189, 248, 0.78),
+  0 10px 26px rgba(37, 99, 235, 0.42) !important;
 }
 
 body.tv-layout .ch-logo-tile {
@@ -5142,7 +3925,6 @@ body.tv-layout .ch-inline-epg-fill {
   box-shadow: 0 0 10px rgba(56, 189, 248, 0.6);
 }
 
-/* Barra inferior compacta "A Seguir" (substitui a 3.ª coluna lateral) */
 body.tv-layout .tv-channel-detail:not(.hidden) {
   display: flex !important;
   flex-direction: row !important;
@@ -5158,9 +3940,7 @@ body.tv-layout .tv-channel-detail:not(.hidden) {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 10px 24px rgba(0, 0, 0, 0.5) !important;
 }
 
-.tv-epg-bar-left,
-.tv-epg-bar-next,
-.tv-epg-bar-right {
+.tv-epg-bar-left, .tv-epg-bar-next, .tv-epg-bar-right {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -5257,28 +4037,14 @@ body.tv-layout .tv-channel-detail:not(.hidden) {
   color: #94a3b8;
 }
 
-
-/* ============================================================================
-   VORTA v2.8.2 — NITIDEZ 1080P (ZERO BLUR DE SUBPIXEL EM TEXTOS E LOGÓTIPOS)
-   ============================================================================ */
-
 body.tv-layout {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
 
-.ch-logo-tile img,
-.a1-ch-visual img,
-.rail-logo,
-.tv-hero-crest-free img,
-.a1-mini-crest img {
+.ch-logo-tile img, .a1-ch-visual img, .rail-logo, .tv-hero-crest-free img, .a1-mini-crest img {
   image-rendering: -webkit-optimize-contrast;
 }
-
-
-/* ============================================================================
-   VORTA v2.9.0 — PÁGINA INICIAL ESTILO NETFLIX (HERO JOGOS + FAIXAS CATEGORIAS)
-   ============================================================================ */
 
 body:not(.tv-layout) .a1-rails-body {
   padding-bottom: 112px !important;
@@ -5298,8 +4064,7 @@ body:not(.tv-layout) .a1-rails-body {
   transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
-.home-rail-arrow:hover,
-.home-rail-arrow:focus {
+.home-rail-arrow:hover, .home-rail-arrow:focus {
   background: rgba(56, 189, 248, 0.18);
   border-color: rgba(56, 189, 248, 0.55);
   color: #ffffff;
@@ -5310,8 +4075,520 @@ body:not(.tv-layout) .a1-rails-body {
   height: 15px;
 }
 
-/* Contraste radial subtil atrás dos logótipos nos cartões 16:9 (também no mobile) */
 body:not(.tv-layout) .a1-ch-visual {
   background: radial-gradient(circle at center, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.02) 62%, transparent 82%);
   border-radius: 10px;
+}
+
+.welcome-stage {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 4px 28px;
+}
+
+.welcome-shell {
+  width: 100%;
+  max-width: 980px;
+  border-radius: 26px;
+  overflow: hidden;
+  background: linear-gradient(155deg, rgba(13, 20, 36, 0.92) 0%, rgba(5, 8, 15, 0.98) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 24px 60px rgba(0, 0, 0, 0.72);
+  display: grid;
+  grid-template-columns: 1fr;
+}
+
+.welcome-brand-col {
+  position: relative;
+  padding: 28px 24px 24px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 210px;
+}
+
+.welcome-stadium-bg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.welcome-stadium-bg img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: right center;
+  opacity: 0.52;
+}
+
+.welcome-stadium-vignette {
+  position: absolute;
+  inset: 0;
+  background:
+  linear-gradient(to top, #070b14 8%, rgba(7, 11, 20, 0.74) 55%, rgba(7, 11, 20, 0.35) 100%),
+  linear-gradient(90deg, rgba(7, 11, 20, 0.92) 0%, rgba(7, 11, 20, 0.45) 65%, transparent 100%);
+}
+
+.welcome-brand-content {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.welcome-logo-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.welcome-logo-img {
+  width: 40px;
+  height: 40px;
+  filter: drop-shadow(0 0 14px rgba(56, 189, 248, 0.45));
+}
+
+.welcome-wordmark {
+  font-size: 1.3rem;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  color: #ffffff;
+}
+
+.welcome-headline {
+  font-size: 1.48rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.18;
+  color: #ffffff;
+}
+
+.welcome-sub {
+  font-size: 0.86rem;
+  line-height: 1.45;
+  color: rgba(203, 213, 225, 0.84);
+}
+
+.welcome-pills-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.welcome-feature-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #e2e8f0;
+}
+
+.welcome-action-col {
+  padding: 22px 20px 26px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background: rgba(4, 6, 10, 0.65);
+}
+
+.welcome-flow-box {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.welcome-step-head h2, .welcome-form-title h3 {
+  font-size: 1.12rem;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.welcome-step-head p, .welcome-form-title p {
+  margin-top: 4px;
+  font-size: 0.82rem;
+  color: var(--text-dim);
+}
+
+.source-method-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.source-method-card {
+  width: 100%;
+  padding: 14px;
+  border-radius: 16px;
+  background: rgba(16, 24, 42, 0.72);
+  border: 1.5px solid rgba(255, 255, 255, 0.09);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  text-align: left;
+  transition: border-color 0.16s ease, background 0.16s ease, transform 0.15s ease;
+}
+
+.source-method-card.is-recommended {
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.2) 0%, rgba(15, 23, 42, 0.86) 100%);
+  border-color: rgba(56, 189, 248, 0.34);
+}
+
+.source-method-card:hover, .source-method-card:focus {
+  border-color: #38bdf8;
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.3) 0%, rgba(16, 26, 48, 0.94) 100%);
+}
+
+.source-method-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.source-method-icon svg {
+  width: 21px;
+  height: 21px;
+}
+
+.source-method-icon.is-cobalt {
+  background: rgba(37, 99, 235, 0.25);
+  border: 1px solid rgba(56, 189, 248, 0.42);
+  color: #38bdf8;
+}
+
+.source-method-icon.is-cyan {
+  background: rgba(14, 165, 233, 0.2);
+  border: 1px solid rgba(56, 189, 248, 0.32);
+  color: #7dd3fc;
+}
+
+.source-method-icon.is-emerald {
+  background: rgba(16, 185, 129, 0.18);
+  border: 1px solid rgba(16, 185, 129, 0.36);
+  color: #6ee7b7;
+}
+
+.source-method-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.source-method-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.source-method-title-row strong {
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.source-rec-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.18);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  color: #38bdf8;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.source-method-desc {
+  font-size: 0.78rem;
+  line-height: 1.35;
+  color: rgba(148, 163, 184, 0.88);
+}
+
+.source-back-btn {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  margin-bottom: 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #cbd5e1;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.source-back-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+.glass-pass-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.glass-pass-wrap input {
+  width: 100%;
+  padding-right: 44px;
+}
+
+.glass-pass-eye {
+  position: absolute;
+  right: 8px;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  color: #94a3b8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.glass-pass-eye.is-visible {
+  color: #38bdf8;
+}
+
+.glass-pass-eye svg {
+  width: 18px;
+  height: 18px;
+}
+
+.welcome-submit-btn {
+  height: 48px !important;
+  margin-top: 6px;
+  font-size: 0.94rem !important;
+  font-weight: 700 !important;
+}
+
+.welcome-add-modal {
+  max-width: 480px !important;
+}
+
+@media (min-width: 820px) {
+  .welcome-shell {
+    grid-template-columns: 1.05fr 1fr;
+    min-height: 440px;
+  }
+
+  .welcome-brand-col {
+    padding: 38px 34px;
+    border-right: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .welcome-headline {
+    font-size: 1.85rem;
+  }
+
+  .welcome-action-col {
+    padding: 32px 32px;
+  }
+}
+
+body.tv-layout .welcome-stage {
+  padding: 24px 48px !important;
+  min-height: 100vh;
+}
+
+body.tv-layout .welcome-shell {
+  max-width: 1040px;
+}
+
+.profiles-hub {
+  width: 100%;
+  max-width: 880px;
+  margin: 14px auto 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.profiles-hub-head h2 {
+  font-size: 1.38rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+}
+
+.profiles-hub-head p {
+  margin-top: 4px;
+  font-size: 0.84rem;
+  color: var(--text-dim);
+}
+
+.profiles-selector-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+@media (min-width: 640px) {
+  .profiles-selector-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+body.tv-layout .profiles-selector-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.profile-selector-card {
+  border-radius: 20px;
+  background: linear-gradient(150deg, rgba(16, 24, 42, 0.84) 0%, rgba(8, 12, 22, 0.94) 100%);
+  border: 1.5px solid rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 12px 30px rgba(0, 0, 0, 0.45);
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  transition: border-color 0.16s ease, transform 0.16s ease;
+}
+
+.profile-selector-card:hover, .profile-selector-card:focus-within {
+  border-color: rgba(56, 189, 248, 0.65);
+}
+
+.profile-selector-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  text-align: left;
+  padding: 4px;
+  border-radius: 14px;
+}
+
+.profile-avatar-orb {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+.profile-avatar-orb.is-cobalt {
+  background: linear-gradient(135deg, #1d4ed8 0%, #38bdf8 100%);
+  box-shadow: 0 8px 20px rgba(37, 99, 235, 0.4);
+}
+
+.profile-avatar-orb.is-cyan {
+  background: linear-gradient(135deg, #0284c7 0%, #22d3ee 100%);
+  box-shadow: 0 8px 20px rgba(14, 165, 233, 0.35);
+}
+
+.profile-avatar-orb.is-emerald {
+  background: linear-gradient(135deg, #059669 0%, #34d399 100%);
+  box-shadow: 0 8px 20px rgba(16, 185, 129, 0.35);
+}
+
+.profile-selector-info {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.profile-selector-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.profile-selector-name {
+  font-size: 1.04rem;
+  font-weight: 700;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.profile-selector-meta {
+  font-size: 0.78rem;
+  color: rgba(148, 163, 184, 0.85);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.profile-selector-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.profile-add-tile {
+  min-height: 82px;
+  padding: 16px;
+  border-radius: 20px;
+  background: rgba(12, 18, 32, 0.45);
+  border: 1.5px dashed rgba(56, 189, 248, 0.34);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  text-align: center;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+.profile-add-tile:hover, .profile-add-tile:focus {
+  background: rgba(37, 99, 235, 0.16);
+  border-color: #38bdf8;
+}
+
+.profile-add-circle {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.16);
+  color: #38bdf8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 2px;
+}
+
+.profile-add-circle svg {
+  width: 18px;
+  height: 18px;
+}
+
+.profile-add-title {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.profile-add-sub {
+  font-size: 0.75rem;
+  color: var(--text-dim);
 }

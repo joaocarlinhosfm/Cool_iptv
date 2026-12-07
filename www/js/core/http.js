@@ -14,10 +14,6 @@ export function isNativePlatform() {
   return Boolean(cap && typeof cap.isNativePlatform === 'function' && cap.isNativePlatform());
 }
 
-export function getPlatformName() {
-  const cap = window.Capacitor;
-  return cap && typeof cap.getPlatform === 'function' ? cap.getPlatform() : 'web';
-}
 
 function getCapacitorHttp() {
   return window.Capacitor?.Plugins?.CapacitorHttp || null;

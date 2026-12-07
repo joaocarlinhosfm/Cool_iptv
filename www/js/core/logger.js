@@ -27,21 +27,12 @@ function pushEntry(level, scope, message) {
   }
 }
 
-export function logInfo(scope, message) {
-  pushEntry('INFO', scope, message);
-}
 
 export function logWarn(scope, errOrMsg) {
   pushEntry('WARN', scope, errOrMsg);
 }
 
-export function logError(scope, errOrMsg) {
-  pushEntry('ERR', scope, errOrMsg);
-}
 
-export function getLogs() {
-  return entries.slice().reverse();
-}
 
 export function clearLogs() {
   entries.length = 0;

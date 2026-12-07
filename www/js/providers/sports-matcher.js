@@ -394,9 +394,6 @@ export function getSportsPrefs(profile) {
   };
 }
 
-export function getLeagueById(leagueId) {
-  return LEAGUE_BY_ID.get(leagueId) || null;
-}
 
 export function getLeagueByEspnSlug(slug) {
   return LEAGUE_BY_SLUG.get(slug) || null;
