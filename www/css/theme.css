@@ -1,4 +1,4 @@
-/* VORTA v2.10.1 — Theme Tokens */
+/* VORTA v2.12.0 — Multi-Theme Engine (Paletas + Geometria + Materiais + Tipografia) */
 
 :root {
   --bg-deep: #04060a;
@@ -16,8 +16,8 @@
   );
   --glass-surface-active: linear-gradient(
   150deg,
-  rgba(56, 189, 248, 0.22) 0%,
-  rgba(37, 99, 235, 0.28) 52%,
+  rgba(var(--accent-cyan-rgb), 0.22) 0%,
+  rgba(var(--accent-rgb), 0.28) 52%,
   rgba(14, 24, 44, 0.80) 100%
   );
   --glass-modal-bg: linear-gradient(
@@ -40,7 +40,7 @@
   rgba(11, 17, 28, 0.94) 100%
   );
   --glass-border: rgba(255, 255, 255, 0.09);
-  --glass-border-hover: rgba(56, 189, 248, 0.42);
+  --glass-border-hover: rgba(var(--accent-cyan-rgb), 0.42);
   --glass-specular: inset 0 1px 0 rgba(255, 255, 255, 0.14),
   inset 0 -1px 0 rgba(0, 0, 0, 0.45);
   --glass-shadow: 0 14px 36px rgba(0, 0, 0, 0.44);
@@ -48,7 +48,12 @@
   --text-secondary: rgba(226, 232, 240, 0.72);
   --text-dim: rgba(148, 163, 184, 0.58);
   --accent: #2563eb;
+  --accent-rgb: 37, 99, 235;
   --accent-cyan: #38bdf8;
+  --accent-cyan-rgb: 56, 189, 248;
+  --bg-top-glow: #0b1222;
+  --focus-border: rgba(255, 255, 255, 0.92);
+  --focus-card-scale: 1.035;
   --live: #10b981;
   --fav: #facc15;
   --danger: #f87171;
@@ -108,7 +113,7 @@ body {
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(56, 189, 248, 0.35);
+  background: rgba(var(--accent-cyan-rgb), 0.35);
 }
 
 .ambient-canvas {
@@ -118,10 +123,10 @@ body {
   pointer-events: none;
   background-color: var(--bg-deep);
   background-image:
-  radial-gradient(ellipse 62% 52% at 12% 4%, rgba(37, 99, 235, 0.24) 0%, transparent 70%),
-  radial-gradient(ellipse 48% 44% at 88% 18%, rgba(56, 189, 248, 0.14) 0%, transparent 72%),
+  radial-gradient(ellipse 62% 52% at 12% 4%, rgba(var(--accent-rgb), 0.24) 0%, transparent 70%),
+  radial-gradient(ellipse 48% 44% at 88% 18%, rgba(var(--accent-cyan-rgb), 0.14) 0%, transparent 72%),
   radial-gradient(ellipse 54% 46% at 48% 96%, rgba(16, 185, 129, 0.09) 0%, transparent 72%),
-  radial-gradient(ellipse at 50% 0%, #0b1222 0%, #04060a 72%);
+  radial-gradient(ellipse at 50% 0%, var(--bg-top-glow) 0%, var(--bg-deep) 72%);
 }
 
 button, input, select {
@@ -171,8 +176,8 @@ button:active {
 
 .icon-glass-btn.is-fav {
   color: var(--accent-cyan);
-  border-color: rgba(56, 189, 248, 0.45);
-  background: rgba(37, 99, 235, 0.2);
+  border-color: rgba(var(--accent-cyan-rgb), 0.45);
+  background: rgba(var(--accent-rgb), 0.2);
 }
 
 .icon-glass-btn.is-fav {
@@ -225,9 +230,9 @@ button:active {
   font-size: 0.85rem;
   font-weight: 600;
   color: #ffffff;
-  background: linear-gradient(135deg, rgba(37, 99, 235, 0.92), rgba(14, 165, 233, 0.78));
-  border: 1px solid rgba(125, 211, 252, 0.45);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 8px 22px rgba(37, 99, 235, 0.35);
+  background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.92), rgba(var(--accent-cyan-rgb), 0.78));
+  border: 1px solid rgba(var(--accent-cyan-rgb), 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 8px 22px rgba(var(--accent-rgb), 0.35);
   white-space: nowrap;
 }
 
@@ -237,8 +242,8 @@ button:active {
 }
 
 .pill-primary-btn:hover {
-  background: linear-gradient(135deg, #2563eb, #0ea5e9);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 10px 26px rgba(37, 99, 235, 0.48);
+  background: linear-gradient(135deg, var(--accent), var(--accent-cyan));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 10px 26px rgba(var(--accent-rgb), 0.48);
 }
 
 .live-dot {
@@ -283,7 +288,7 @@ button:active {
 .glass-tab.active {
   background: var(--glass-surface-active);
   color: var(--text);
-  border: 1px solid rgba(56, 189, 248, 0.35);
+  border: 1px solid rgba(var(--accent-cyan-rgb), 0.35);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }
 
@@ -432,7 +437,7 @@ button:active {
   background: rgba(12, 18, 30, 0.84);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(56, 189, 248, 0.35);
+  border: 1px solid rgba(var(--accent-cyan-rgb), 0.35);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 14px 32px rgba(0, 0, 0, 0.55);
   max-width: 90vw;
   text-align: center;
@@ -447,4 +452,286 @@ button:active {
 
 body.tv-mode {
   --glass-blur: blur(10px) saturate(120%);
+}
+
+
+/* ============================================================================
+   TEMA 2: EMERALD PITCH — BROADCAST DESPORTIVO
+   Além das cores: cantos técnicos, faixa lateral esquerda estilo TV desportiva,
+   padrão diagonal subtil de relvado e títulos em maiúsculas técnicas.
+   ============================================================================ */
+[data-theme="emerald"] {
+  --bg-deep: #030806;
+  --bg-top-glow: #0a1f16;
+  --accent: #059669;
+  --accent-rgb: 5, 150, 105;
+  --accent-cyan: #34d399;
+  --accent-cyan-rgb: 52, 211, 153;
+  --live: #fbbf24;
+  --glass-surface: linear-gradient(158deg, rgba(52, 211, 153, 0.08) 0%, rgba(10, 23, 18, 0.72) 48%, rgba(4, 11, 8, 0.88) 100%);
+  --glass-surface-hover: linear-gradient(158deg, rgba(52, 211, 153, 0.14) 0%, rgba(14, 34, 26, 0.82) 50%, rgba(6, 16, 12, 0.92) 100%);
+  --glass-surface-active: linear-gradient(150deg, rgba(52, 211, 153, 0.24) 0%, rgba(5, 150, 105, 0.32) 52%, rgba(8, 28, 20, 0.9) 100%);
+  --glass-card-surface: linear-gradient(158deg, rgba(52, 211, 153, 0.07) 0%, rgba(10, 23, 18, 0.86) 44%, rgba(5, 12, 9, 0.94) 100%);
+  --glass-card-surface-hover: linear-gradient(158deg, rgba(52, 211, 153, 0.13) 0%, rgba(15, 34, 26, 0.9) 46%, rgba(7, 17, 13, 0.96) 100%);
+  --glass-modal-bg: linear-gradient(160deg, rgba(52, 211, 153, 0.09) 0%, rgba(9, 22, 17, 0.92) 38%, rgba(4, 10, 8, 0.97) 100%);
+  --glass-border: rgba(52, 211, 153, 0.14);
+  --glass-border-hover: rgba(52, 211, 153, 0.5);
+  --radius-xl: 12px;
+  --radius-lg: 10px;
+  --radius-md: 8px;
+  --radius-pill: 10px;
+}
+
+[data-theme="emerald"] .ambient-canvas {
+  background-image:
+    repeating-linear-gradient(
+      -35deg,
+      rgba(52, 211, 153, 0.028) 0px,
+      rgba(52, 211, 153, 0.028) 18px,
+      transparent 18px,
+      transparent 44px
+    ),
+    radial-gradient(ellipse 64% 52% at 14% 6%, rgba(5, 150, 105, 0.28) 0%, transparent 70%),
+    radial-gradient(ellipse 46% 42% at 88% 20%, rgba(251, 191, 36, 0.09) 0%, transparent 72%),
+    radial-gradient(ellipse at 50% 0%, #0a1f16 0%, #030806 72%);
+}
+
+[data-theme="emerald"] .home-rail-title,
+[data-theme="emerald"] .matches-day-header span,
+[data-theme="emerald"] .tv-ch-header-title,
+[data-theme="emerald"] .profile-hub-card h3 {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 800;
+}
+
+[data-theme="emerald"] .home-rail-title,
+[data-theme="emerald"] .matches-day-header span {
+  padding-left: 10px;
+  border-left: 3px solid var(--accent-cyan);
+}
+
+[data-theme="emerald"] .ch-list-row,
+[data-theme="emerald"] .match-glass-card,
+[data-theme="emerald"] .profile-hub-card,
+[data-theme="emerald"] .mc-card {
+  border-left: 3px solid rgba(52, 211, 153, 0.34) !important;
+}
+
+[data-theme="emerald"] .ch-list-row.is-selected,
+[data-theme="emerald"] .ch-list-row:focus,
+[data-theme="emerald"] .match-glass-card.is-live {
+  border-left-color: var(--accent-cyan) !important;
+}
+
+[data-theme="emerald"] .arena-scoreboard,
+[data-theme="emerald"] .mc-score-val,
+[data-theme="emerald"] .tv-hero-score-val {
+  font-weight: 900;
+  letter-spacing: 0.06em;
+}
+
+/* ============================================================================
+   TEMA 3: CRIMSON CINEMA — SALA DE CINEMA WIDESCREEN
+   Além das cores: cantos retos widescreen (6-8px), dock móvel ancorado de ponta
+   a ponta com filete carmesim, superfícies mate profundas sem reflexo distrativo.
+   ============================================================================ */
+[data-theme="cinema"] {
+  --bg-deep: #090406;
+  --bg-top-glow: #210a12;
+  --accent: #e11d48;
+  --accent-rgb: 225, 29, 72;
+  --accent-cyan: #fb7185;
+  --accent-cyan-rgb: 251, 113, 133;
+  --live: #f59e0b;
+  --glass-surface: linear-gradient(180deg, rgba(24, 11, 16, 0.9) 0%, rgba(12, 5, 8, 0.96) 100%);
+  --glass-surface-hover: linear-gradient(180deg, rgba(36, 15, 23, 0.94) 0%, rgba(18, 8, 12, 0.98) 100%);
+  --glass-surface-active: linear-gradient(145deg, rgba(225, 29, 72, 0.32) 0%, rgba(28, 10, 17, 0.94) 100%);
+  --glass-card-surface: linear-gradient(180deg, rgba(22, 10, 15, 0.94) 0%, rgba(12, 5, 8, 0.98) 100%);
+  --glass-card-surface-hover: linear-gradient(180deg, rgba(34, 14, 22, 0.96) 0%, rgba(16, 7, 11, 0.98) 100%);
+  --glass-modal-bg: linear-gradient(180deg, rgba(24, 10, 16, 0.96) 0%, rgba(10, 4, 7, 0.99) 100%);
+  --glass-border: rgba(251, 113, 133, 0.13);
+  --glass-border-hover: rgba(251, 113, 133, 0.48);
+  --glass-specular: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --radius-xl: 8px;
+  --radius-lg: 6px;
+  --radius-md: 6px;
+  --radius-pill: 8px;
+}
+
+[data-theme="cinema"] .ambient-canvas {
+  background-image:
+    radial-gradient(ellipse 75% 44% at 50% 0%, rgba(225, 29, 72, 0.24) 0%, transparent 66%),
+    radial-gradient(ellipse 52% 40% at 88% 88%, rgba(245, 158, 11, 0.07) 0%, transparent 72%),
+    linear-gradient(180deg, #16070c 0%, #090406 58%);
+}
+
+[data-theme="cinema"] .home-ch-card,
+[data-theme="cinema"] .match-glass-card,
+[data-theme="cinema"] .ch-list-row,
+[data-theme="cinema"] .mch-stage-card,
+[data-theme="cinema"] .mc-hero,
+[data-theme="cinema"] .mc-card,
+[data-theme="cinema"] .welcome-shell,
+[data-theme="cinema"] .profile-selector-card {
+  border-radius: 8px !important;
+}
+
+[data-theme="cinema"] .mobile-bottom-dock {
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  border-radius: 0 !important;
+  border: none !important;
+  border-top: 2px solid rgba(225, 29, 72, 0.6) !important;
+  background: rgba(10, 4, 7, 0.97) !important;
+  padding: 6px 10px calc(8px + env(safe-area-inset-bottom)) !important;
+}
+
+[data-theme="cinema"] .a1-white-cta,
+[data-theme="cinema"] .pill-primary-btn,
+[data-theme="cinema"] .pill-glass-btn,
+[data-theme="cinema"] .filter-chip,
+[data-theme="cinema"] .matches-day-pill {
+  border-radius: 6px !important;
+}
+
+/* ============================================================================
+   TEMA 4: ROYAL AMETHYST — NEO-GLASS IRIDESCENTE
+   Além das cores: cantos ultra-orgânicos (26px), dupla aurora luminosa,
+   vidro mais saturado e barras de progresso EPG espessas com brilho prismático.
+   ============================================================================ */
+[data-theme="amethyst"] {
+  --bg-deep: #06040c;
+  --bg-top-glow: #1b1138;
+  --accent: #7c3aed;
+  --accent-rgb: 124, 58, 237;
+  --accent-cyan: #a78bfa;
+  --accent-cyan-rgb: 167, 139, 250;
+  --live: #38bdf8;
+  --glass-blur: blur(26px) saturate(175%);
+  --glass-surface: linear-gradient(155deg, rgba(167, 139, 250, 0.12) 0%, rgba(20, 14, 40, 0.62) 48%, rgba(9, 6, 20, 0.82) 100%);
+  --glass-surface-hover: linear-gradient(155deg, rgba(167, 139, 250, 0.19) 0%, rgba(30, 20, 58, 0.72) 48%, rgba(14, 9, 30, 0.88) 100%);
+  --glass-surface-active: linear-gradient(145deg, rgba(167, 139, 250, 0.28) 0%, rgba(124, 58, 237, 0.36) 52%, rgba(22, 14, 48, 0.88) 100%);
+  --glass-card-surface: linear-gradient(155deg, rgba(167, 139, 250, 0.1) 0%, rgba(18, 13, 36, 0.78) 46%, rgba(9, 6, 19, 0.92) 100%);
+  --glass-card-surface-hover: linear-gradient(155deg, rgba(167, 139, 250, 0.17) 0%, rgba(28, 20, 56, 0.85) 48%, rgba(13, 9, 28, 0.95) 100%);
+  --glass-modal-bg: linear-gradient(155deg, rgba(167, 139, 250, 0.13) 0%, rgba(17, 12, 34, 0.9) 42%, rgba(8, 5, 17, 0.96) 100%);
+  --glass-border: rgba(167, 139, 250, 0.18);
+  --glass-border-hover: rgba(167, 139, 250, 0.56);
+  --radius-xl: 26px;
+  --radius-lg: 22px;
+  --radius-md: 16px;
+  --radius-pill: 999px;
+}
+
+[data-theme="amethyst"] .ambient-canvas {
+  background-image:
+    radial-gradient(ellipse 68% 54% at 16% 8%, rgba(124, 58, 237, 0.34) 0%, transparent 68%),
+    radial-gradient(ellipse 56% 48% at 86% 24%, rgba(56, 189, 248, 0.18) 0%, transparent 70%),
+    radial-gradient(ellipse 60% 44% at 50% 96%, rgba(167, 139, 250, 0.14) 0%, transparent 70%),
+    radial-gradient(ellipse at 50% 0%, #191033 0%, #06040c 74%);
+}
+
+[data-theme="amethyst"] .ch-inline-epg-track,
+[data-theme="amethyst"] .epg-track {
+  height: 5px;
+}
+
+[data-theme="amethyst"] .ch-inline-epg-fill,
+[data-theme="amethyst"] .ch-edge-progress-fill,
+[data-theme="amethyst"] .epg-fill {
+  background: linear-gradient(90deg, #7c3aed 0%, #a78bfa 55%, #38bdf8 100%) !important;
+  box-shadow: 0 0 12px rgba(167, 139, 250, 0.75) !important;
+}
+
+[data-theme="amethyst"] .home-ch-card,
+[data-theme="amethyst"] .match-glass-card,
+[data-theme="amethyst"] .profile-hub-card,
+[data-theme="amethyst"] .mc-card {
+  border-radius: 24px !important;
+}
+
+/* ============================================================================
+   TEMA 5: GRAPHITE GOLD — ARQUITETÓNICO MINIMALISTA (ZERO-BLUR TURBO)
+   Além das cores: cantos afiados (3-4px), desativa backdrop-filter para máxima
+   velocidade em boxes TV, linhas finas douradas, tipografia editorial espaçada
+   e foco D-Pad sem escala com contorno fino de precisão.
+   ============================================================================ */
+[data-theme="graphite"] {
+  --bg-deep: #08080a;
+  --bg-top-glow: #161519;
+  --accent: #d97706;
+  --accent-rgb: 217, 119, 6;
+  --accent-cyan: #fbbf24;
+  --accent-cyan-rgb: 251, 191, 36;
+  --live: #fbbf24;
+  --glass-blur: none;
+  --glass-surface: #111115;
+  --glass-surface-hover: #19191f;
+  --glass-surface-active: linear-gradient(135deg, rgba(217, 119, 6, 0.24) 0%, #171512 100%);
+  --glass-card-surface: #121216;
+  --glass-card-surface-hover: #1a1a20;
+  --glass-modal-bg: #101014;
+  --glass-border: rgba(251, 191, 36, 0.16);
+  --glass-border-hover: rgba(251, 191, 36, 0.55);
+  --glass-specular: none;
+  --glass-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+  --radius-xl: 4px;
+  --radius-lg: 3px;
+  --radius-md: 2px;
+  --radius-pill: 4px;
+  --focus-card-scale: 1;
+  --focus-border: #fbbf24;
+}
+
+[data-theme="graphite"] .ambient-canvas {
+  background-image:
+    linear-gradient(180deg, #131317 0%, #08080a 45%, #060608 100%);
+}
+
+[data-theme="graphite"] .glass-header,
+[data-theme="graphite"] .tv-sidebar,
+[data-theme="graphite"] .glass-modal,
+[data-theme="graphite"] .mobile-bottom-dock,
+[data-theme="graphite"] .home-rails-body,
+[data-theme="graphite"] .toast {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+[data-theme="graphite"] .home-ch-card,
+[data-theme="graphite"] .match-glass-card,
+[data-theme="graphite"] .ch-list-row,
+[data-theme="graphite"] .mch-stage-card,
+[data-theme="graphite"] .mc-hero,
+[data-theme="graphite"] .mc-card,
+[data-theme="graphite"] .welcome-shell,
+[data-theme="graphite"] .profile-selector-card,
+[data-theme="graphite"] .profile-add-tile,
+[data-theme="graphite"] .source-method-card,
+[data-theme="graphite"] .pill-primary-btn,
+[data-theme="graphite"] .pill-glass-btn,
+[data-theme="graphite"] .a1-white-cta,
+[data-theme="graphite"] .filter-chip,
+[data-theme="graphite"] .matches-day-pill,
+[data-theme="graphite"] .mobile-ch-filter-pill,
+[data-theme="graphite"] .mobile-bottom-dock {
+  border-radius: 4px !important;
+}
+
+[data-theme="graphite"] .mobile-bottom-dock {
+  background: #101014 !important;
+  border: 1px solid rgba(251, 191, 36, 0.34) !important;
+}
+
+[data-theme="graphite"] .home-rail-title,
+[data-theme="graphite"] .matches-day-header span,
+[data-theme="graphite"] .tv-ch-header-title,
+[data-theme="graphite"] .profile-hub-card h3,
+[data-theme="graphite"] .mc-card-head h4 {
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-weight: 700;
+  font-size: 0.88rem !important;
+  color: #fbbf24;
 }

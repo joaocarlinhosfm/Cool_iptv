@@ -1,8 +1,8 @@
 {
   "name": "vorta-tv",
-  "version": "2.11.0",
+  "version": "2.12.0",
   "private": true,
-  "description": "VORTA - TV em Direto (v2.11.0: Hub de Jogos enriquecido e Centro de Jogo (Pressao do Jogo/Momentum, Estatisticas, Cronologia, Onzes e Info))",
+  "description": "VORTA - TV em Direto (v2.12.0: Motor de 5 Temas completos com geometria, materiais, tipografia e foco distintos nas Definicoes (Perfil))",
   "scripts": {
     "test": "node --test tests/core.test.mjs",
     "android:prepare": "npx cap add android && npx cap sync android && node scripts/patch-android.js",

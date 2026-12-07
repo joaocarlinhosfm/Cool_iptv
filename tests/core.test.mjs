@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { escapeHtml } from '../www/js/core/utils.js';
+import { DEFAULT_THEME_ID, VORTA_THEMES, normalizeThemeId } from '../www/js/core/themes.js';
 
 function loadWorkerFunctions(filePath, fnNames) {
   const src = fs.readFileSync(filePath, 'utf8');
@@ -45,4 +46,16 @@ test('computeStableChannelHash resiste a rotação de tokens no URL', () => {
   // Nomes diferentes produzem hashes diferentes
   const u3 = computeStableChannelHash('', 'outro canal', 'http://srv.com/live/42.ts?token=aaa');
   assert.notEqual(u1, u3);
+});
+
+test('VORTA_THEMES expõe os 5 temas e normalizeThemeId valida entradas inválidas', () => {
+  assert.equal(VORTA_THEMES.length, 5);
+  assert.deepEqual(
+    VORTA_THEMES.map((t) => t.id),
+    ['obsidian', 'emerald', 'cinema', 'amethyst', 'graphite']
+  );
+  assert.equal(normalizeThemeId('cinema'), 'cinema');
+  assert.equal(normalizeThemeId('GRAPHITE'), 'graphite');
+  assert.equal(normalizeThemeId('desconhecido'), DEFAULT_THEME_ID);
+  assert.equal(normalizeThemeId(null), DEFAULT_THEME_ID);
 });

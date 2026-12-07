@@ -31,6 +31,7 @@ import { createMatchDetailController } from './match-detail.js';
 import { VirtualChannelView } from '../virtual-channels.js';
 import { focusManager } from '../../core/focus.js';
 import { logWarn } from '../../core/logger.js';
+import { VORTA_THEMES, applyTheme } from '../../core/themes.js';
 
 const STAR_SVG = `<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><polygon points="12 2.8 14.9 8.7 21.4 9.6 16.7 14.2 17.8 20.6 12 17.5 6.2 20.6 7.3 14.2 2.6 9.6 9.1 8.7 12 2.8"/></svg>`;
 const STAR_OUTLINE_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><polygon points="12 2.8 14.9 8.7 21.4 9.6 16.7 14.2 17.8 20.6 12 17.5 6.2 20.6 7.3 14.2 2.6 9.6 9.1 8.7 12 2.8"/></svg>`;
@@ -476,6 +477,12 @@ export async function renderWorkspaceView(container, profile, ctx) {
       isSyncingEpg: isBackgroundSyncing,
       onManageLists: () => ctx.openProfiles(),
       onOpenSportsPrefs: openSportsPrefsModal,
+      onChangeTheme: async (themeId) => {
+        const applied = applyTheme(themeId);
+        activeProfile = await patchProfile(activeProfile.id, { preferences: { theme: applied } }, activeProfile);
+        const themeMeta = VORTA_THEMES.find((t) => t.id === applied);
+        ctx.toast(`Tema alterado para ${themeMeta?.name || applied}`);
+      },
       onSaveSettings: async (updated) => {
         activeProfile = await patchProfile(activeProfile.id, { epgUrl: updated.epgUrl, preferences: updated.preferences }, activeProfile);
         await recomputeMatches();

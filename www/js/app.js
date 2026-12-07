@@ -8,6 +8,7 @@ import { getProfiles, openDatabase } from './core/db.js';
 import { clearLogs, formatLogsText, logWarn } from './core/logger.js';
 import { checkForOtaUpdate, downloadAndInstallOta } from './core/ota-updater.js';
 import { focusManager } from './core/focus.js';
+import { applyTheme, getSavedThemeId } from './core/themes.js';
 import { PlayerOverlay } from './ui/player-overlay.js';
 import { renderProfilesView } from './ui/views/profiles.js';
 import { renderWorkspaceView } from './ui/views/workspace.js';
@@ -283,6 +284,7 @@ const appContext = {
   },
 
   openProfile: async (profile) => {
+    if (profile?.preferences?.theme) applyTheme(profile.preferences.theme);
     if (viewController?.cleanup) viewController.cleanup();
     viewController = null;
 
@@ -341,6 +343,7 @@ async function detectTvEnvironment() {
 }
 
 async function bootstrap() {
+  applyTheme(getSavedThemeId(), { persist: false });
   await detectTvEnvironment();
   focusManager.init();
   appContext.player = new PlayerOverlay(appContext);

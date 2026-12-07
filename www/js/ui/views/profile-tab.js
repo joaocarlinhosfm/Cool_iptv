@@ -1,10 +1,11 @@
 import { APP_VERSION, escapeHtml } from '../../core/utils.js';
 /**
- * Separador "Perfil" VORTA (v2.0) — Centraliza conta ativa, listas, O Meu Futebol, EPG e reprodução.
+ * Separador "Perfil" VORTA (v2.12.0) — Centraliza conta ativa, Aparência & Tema (5 estilos),
+ * O Meu Futebol, EPG, reprodução e diagnóstico OTA.
  */
 
 import { getSportsPrefs } from '../../providers/sports-matcher.js';
-
+import { VORTA_THEMES, getSavedThemeId, normalizeThemeId } from '../../core/themes.js';
 
 function formatShiftLabel(val) {
   if (val === 0) return 'Automático (0h)';
@@ -17,6 +18,7 @@ export function renderProfileTab(containerEl, {
   isSyncingEpg = false,
   onManageLists,
   onOpenSportsPrefs,
+  onChangeTheme,
   onSaveSettings,
   onSyncEpg,
   onCheckUpdates,
@@ -26,6 +28,7 @@ export function renderProfileTab(containerEl, {
   const sports = getSportsPrefs(profile);
   let draftShift = Number(profile?.preferences?.epgShiftHours ?? 0) || 0;
   let draftFormat = profile?.preferences?.liveFormat === 'ts' ? 'ts' : 'm3u8';
+  let draftTheme = normalizeThemeId(profile?.preferences?.theme || getSavedThemeId());
 
   const typeLabel = isXtream ? 'Xtream Codes' : profile?.type === 'm3u_url' ? 'M3U (Link)' : 'M3U (Ficheiro)';
   const expText = profile?.expiresAt
@@ -38,6 +41,31 @@ export function renderProfileTab(containerEl, {
       : profile?.epgUrl
       ? 'Guia configurado (por atualizar)'
       : 'Sem URL EPG configurado';
+
+  const themesGridHtml = VORTA_THEMES.map((t) => {
+    const isActive = t.id === draftTheme;
+    const [bg, acc1, acc2] = t.swatches;
+    return `
+      <button type="button" class="theme-option-card ${isActive ? 'active' : ''}" data-pick-theme="${t.id}" data-focusable="true">
+        <div class="theme-preview-bar" style="background:${bg};border-radius:${t.previewRadius};border-left:${t.id === 'emerald' ? `3px solid ${acc2}` : '1px solid rgba(255,255,255,0.12)'};">
+          <div class="theme-preview-left">
+            <span class="theme-preview-pill" style="background:linear-gradient(90deg, ${acc1}, ${acc2});border-radius:${t.previewRadius};"></span>
+            <span class="theme-preview-line"></span>
+          </div>
+          <span class="theme-swatches">
+            <span class="theme-swatch-dot" style="background:${bg}"></span>
+            <span class="theme-swatch-dot" style="background:${acc1}"></span>
+            <span class="theme-swatch-dot" style="background:${acc2}"></span>
+          </span>
+        </div>
+        <div class="theme-option-head">
+          <span class="theme-option-name">${escapeHtml(t.name)}</span>
+          <span class="subtle-tag">${escapeHtml(t.badge)}</span>
+        </div>
+        <div class="theme-option-traits">${escapeHtml(t.traits)}</div>
+      </button>
+    `;
+  }).join('');
 
   containerEl.innerHTML = `
     <div class="profile-tab-stage">
@@ -58,6 +86,19 @@ export function renderProfileTab(containerEl, {
           <button id="pt-manage-lists" type="button" class="pill-glass-btn" data-focusable="true">
             Gerir ou Trocar Listas
           </button>
+        </div>
+      </section>
+
+      <!-- Aparência & Tema (5 Estilos Completos) -->
+      <section class="profile-hub-card profile-themes-card">
+        <div class="profile-row-between">
+          <div>
+            <h3>Aparência & Tema</h3>
+            <p class="muted-sm">Altera paleta OLED, geometria, materiais, barra e estilo de foco em tempo real.</p>
+          </div>
+        </div>
+        <div id="pt-themes-grid" class="themes-grid">
+          ${themesGridHtml}
         </div>
       </section>
 
@@ -153,15 +194,27 @@ export function renderProfileTab(containerEl, {
   const btnDec = containerEl.querySelector('#pt-shift-dec');
   const btnInc = containerEl.querySelector('#pt-shift-inc');
   const fmtSeg = containerEl.querySelector('#pt-format-segment');
+  const themesGrid = containerEl.querySelector('#pt-themes-grid');
 
   function buildSettingsPatch() {
-    const prefs = { epgShiftHours: draftShift };
+    const prefs = { epgShiftHours: draftShift, theme: draftTheme };
     if (isXtream) prefs.liveFormat = draftFormat;
     return {
       epgUrl: epgUrlInput.value.trim(),
       preferences: prefs
     };
   }
+
+  themesGrid.addEventListener('click', (event) => {
+    const card = event.target.closest('[data-pick-theme]');
+    if (!card) return;
+    const nextTheme = normalizeThemeId(card.dataset.pickTheme);
+    draftTheme = nextTheme;
+    themesGrid.querySelectorAll('[data-pick-theme]').forEach((el) => {
+      el.classList.toggle('active', el === card);
+    });
+    onChangeTheme?.(nextTheme);
+  });
 
   btnDec.addEventListener('click', () => {
     draftShift = Math.max(-6, draftShift - 1);
