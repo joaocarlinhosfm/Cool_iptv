@@ -31,10 +31,27 @@ function buildCrestHtml(badgeUrl, teamName) {
   return `<div class="mc-hero-crest"><span class="crest-fallback">${initials}</span></div>`;
 }
 
+const BALL_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><polygon points="12 7.2 15.8 10 14.3 14.4 9.7 14.4 8.2 10" fill="currentColor" stroke="none"/><line x1="12" y1="7.2" x2="12" y2="2.8"/><line x1="15.8" y1="10" x2="20.4" y2="8.5"/><line x1="14.3" y1="14.4" x2="17.8" y2="19"/><line x1="9.7" y1="14.4" x2="6.2" y2="19"/><line x1="8.2" y1="10" x2="3.6" y2="8.5"/></svg>`;
+const SUB_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9h12m0 0-3.2-3.2M17 9l-3.2 3.2" stroke="#22c55e"/><path d="M19 15H7m0 0 3.2-3.2M7 15l3.2 3.2" stroke="#ef4444"/></svg>`;
+
+function buildSmallCrestHtml(badgeUrl, teamName) {
+  const initials = escapeHtml(teamInitials(teamName));
+  if (badgeUrl) {
+    return `
+      <span class="mc-mom-crest">
+        <img decoding="async" src="${escapeHtml(badgeUrl)}" alt="${escapeHtml(teamName)}" loading="lazy" referrerpolicy="no-referrer"
+             onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
+        <span class="crest-fallback" style="display:none">${initials}</span>
+      </span>
+    `;
+  }
+  return `<span class="mc-mom-crest"><span class="crest-fallback">${initials}</span></span>`;
+}
+
 function buildMomentumSvgHtml(summary, match) {
   const art = match.artwork || {};
-  const homeColor = art.homeColor || '#10B981';
-  const awayColor = art.awayColor || '#38BDF8';
+  const homeColor = art.homeColor || '#22C55E';
+  const awayColor = art.awayColor || '#60A5FA';
 
   if (!summary || summary.state === 'pre' || !Array.isArray(summary.momentum) || summary.momentum.length === 0) {
     return `
@@ -52,46 +69,60 @@ function buildMomentumSvgHtml(summary, match) {
 
   const series = summary.momentum;
   const maxMin = Math.max(90, series.length);
-  const w = 900;
-  const h = 152;
-  const midY = 78;
-  const maxBarH = 54;
-  const padX = 28;
-  const usableW = w - padX * 2;
-  const stepX = usableW / maxMin;
-  const barW = Math.max(3, stepX * 0.72);
+  const w = 600;
+  const h = 140;
+  const midY = 70;
+  const maxAmp = 66;
+  const stepX = w / Math.max(1, maxMin - 1);
 
-  const barsSvg = series
-    .map((pt, idx) => {
-      if (!pt.played || pt.value === 0) return '';
-      const x = (padX + idx * stepX).toFixed(1);
-      const mag = Math.max(3, Math.round((Math.abs(pt.value) / 100) * maxBarH));
-      if (pt.value > 0) {
-        const y = midY - mag;
-        return `<rect x="${x}" y="${y}" width="${barW.toFixed(1)}" height="${mag}" rx="1.5" fill="${escapeHtml(homeColor)}" opacity="0.88" />`;
-      }
-      return `<rect x="${x}" y="${midY}" width="${barW.toFixed(1)}" height="${mag}" rx="1.5" fill="${escapeHtml(awayColor)}" opacity="0.88" />`;
-    })
-    .join('');
+  // Build continuous sharp mountain-peak polygons above (home) and below (away) midline
+  let playedEndX = 0;
+  const homePts = [`0,${midY}`];
+  const awayPts = [`0,${midY}`];
 
-  // Plot key event markers (goals & red cards) along top/bottom rail
-  const eventMarkersSvg = (summary.events || [])
-    .filter((ev) => ['goal', 'penalty', 'own-goal', 'red'].includes(ev.kind) && ev.minute > 0)
-    .map((ev) => {
-      const mIdx = Math.min(maxMin - 1, Math.max(0, ev.minute - 1));
-      const cx = (padX + mIdx * stepX + barW / 2).toFixed(1);
-      const cy = ev.side === 'home' ? 14 : h - 14;
-      const isGoal = ev.kind !== 'red';
-      const fill = isGoal ? '#10B981' : '#EF4444';
-      const glyph = isGoal ? '⚽' : '🟥';
-      return `<g>
-        <circle cx="${cx}" cy="${cy}" r="9" fill="${fill}" fill-opacity="0.22" stroke="${fill}" stroke-width="1.2" />
-        <text x="${cx}" y="${cy + 3.5}" text-anchor="middle" font-size="9" fill="#ffffff">${glyph}</text>
-      </g>`;
-    })
-    .join('');
+  for (let i = 0; i < series.length; i++) {
+    const pt = series[i];
+    if (!pt.played) break;
+    const x = (i * stepX).toFixed(1);
+    playedEndX = x;
+    const val = pt.value || 0;
+    if (val > 0) {
+      const yH = (midY - Math.max(2, (val / 100) * maxAmp)).toFixed(1);
+      homePts.push(`${x},${yH}`);
+      awayPts.push(`${x},${midY}`);
+    } else if (val < 0) {
+      const yA = (midY + Math.max(2, (Math.abs(val) / 100) * maxAmp)).toFixed(1);
+      homePts.push(`${x},${midY}`);
+      awayPts.push(`${x},${yA}`);
+    } else {
+      homePts.push(`${x},${midY}`);
+      awayPts.push(`${x},${midY}`);
+    }
+  }
+  homePts.push(`${playedEndX},${midY}`);
+  awayPts.push(`${playedEndX},${midY}`);
 
-  const halfX = (padX + 45 * stepX).toFixed(1);
+  const halfPct = ((45 / maxMin) * 100).toFixed(2);
+  const keyEvents = (summary.events || []).filter(
+    (ev) => ['goal', 'penalty', 'own-goal', 'red'].includes(ev.kind) && ev.minute > 0
+  );
+
+  function renderRailMarkers(targetSide) {
+    const list = keyEvents.filter((ev) => ev.side === targetSide);
+    if (list.length === 0) return '';
+    const markerColor = targetSide === 'home' ? homeColor : awayColor;
+    return list
+      .map((ev) => {
+        const pct = Math.max(3, Math.min(97, (ev.minute / maxMin) * 100)).toFixed(1);
+        const isRed = ev.kind === 'red';
+        const title = `${ev.displayClock || `${ev.minute}'`} ${ev.player || ev.label}`;
+        if (isRed) {
+          return `<span class="mc-mom-marker is-red" style="left:${pct}%" title="${escapeHtml(title)}"><span class="mc-card-rect is-red"></span></span>`;
+        }
+        return `<span class="mc-mom-marker is-goal" style="left:${pct}%;color:${escapeHtml(markerColor)};border-color:${escapeHtml(markerColor)};" title="${escapeHtml(title)}">${BALL_SVG}</span>`;
+      })
+      .join('');
+  }
 
   return `
     <div class="mc-card mc-momentum-card">
@@ -103,44 +134,57 @@ function buildMomentumSvgHtml(summary, match) {
         </div>
       </div>
 
-      <div class="mc-momentum-svg-wrap">
-        <svg viewBox="0 0 ${w} ${h}" class="mc-momentum-svg" role="img" aria-label="Gráfico de pressão do jogo">
-          <rect x="${padX}" y="${midY - maxBarH}" width="${usableW}" height="${maxBarH}" fill="${escapeHtml(homeColor)}" opacity="0.06" />
-          <rect x="${padX}" y="${midY}" width="${usableW}" height="${maxBarH}" fill="${escapeHtml(awayColor)}" opacity="0.06" />
-          <line x1="${padX}" y1="${midY}" x2="${w - padX}" y2="${midY}" stroke="rgba(255,255,255,0.22)" stroke-width="1" />
-          <line x1="${halfX}" y1="22" x2="${halfX}" y2="${h - 22}" stroke="rgba(255,255,255,0.16)" stroke-dasharray="3 3" stroke-width="1" />
-          ${barsSvg}
-          ${eventMarkersSvg}
-          <text x="${padX}" y="${midY - 4}" font-size="10" fill="rgba(148,163,184,0.75)">1'</text>
-          <text x="${halfX}" y="15" text-anchor="middle" font-size="10" font-weight="700" fill="rgba(148,163,184,0.8)">INT</text>
-          <text x="${w - padX}" y="${midY - 4}" text-anchor="end" font-size="10" fill="rgba(148,163,184,0.75)">${maxMin}'</text>
-        </svg>
+      <div class="mc-mom-stage">
+        <div class="mc-mom-crests" aria-hidden="true">
+          ${buildSmallCrestHtml(art.homeBadge, art.homeName || match.homeTeam)}
+          ${buildSmallCrestHtml(art.awayBadge, art.awayName || match.awayTeam)}
+        </div>
+
+        <div class="mc-mom-chart-col">
+          <div class="mc-mom-rail is-top">${renderRailMarkers('home')}</div>
+
+          <div class="mc-mom-wave-box">
+            <div class="mc-mom-band is-home" style="background:${escapeHtml(hexToRgba(homeColor, 0.22))}"></div>
+            <div class="mc-mom-band is-away" style="background:${escapeHtml(hexToRgba(awayColor, 0.22))}"></div>
+            <div class="mc-mom-half-line" style="left:${halfPct}%"></div>
+            <svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" class="mc-mom-svg" role="img" aria-label="Gráfico de pressão do jogo">
+              <polygon points="${homePts.join(' ')}" fill="${escapeHtml(homeColor)}" opacity="0.92" />
+              <polygon points="${awayPts.join(' ')}" fill="${escapeHtml(awayColor)}" opacity="0.92" />
+              <line x1="0" y1="${midY}" x2="${w}" y2="${midY}" stroke="rgba(255,255,255,0.28)" stroke-width="1.2" />
+            </svg>
+          </div>
+
+          <div class="mc-mom-rail is-bottom">${renderRailMarkers('away')}</div>
+        </div>
       </div>
     </div>
   `;
 }
 
-function getEventBadgeVisual(kind) {
+function buildEventIconHtml(kind) {
   if (kind === 'goal' || kind === 'penalty' || kind === 'own-goal') {
-    return { cls: 'is-goal', icon: '⚽' };
+    return `<span class="mc-tl-icon is-goal">${BALL_SVG}</span>`;
   }
   if (kind === 'red') {
-    return { cls: 'is-red', icon: '🟥' };
+    return `<span class="mc-tl-icon"><span class="mc-card-rect is-red"></span></span>`;
   }
   if (kind === 'yellow') {
-    return { cls: 'is-yellow', icon: '🟨' };
+    return `<span class="mc-tl-icon"><span class="mc-card-rect is-yellow"></span></span>`;
   }
   if (kind === 'sub') {
-    return { cls: 'is-sub', icon: '⇄' };
+    return `<span class="mc-tl-icon is-sub">${SUB_SVG}</span>`;
   }
-  return { cls: 'is-var', icon: 'VAR' };
+  if (kind === 'var') {
+    return `<span class="mc-tl-icon is-var">VAR</span>`;
+  }
+  return '';
 }
 
 function buildTimelineTabHtml(summary, match) {
   const momentumHtml = buildMomentumSvgHtml(summary, match);
-  const events = summary?.events || [];
+  const eventsAsc = summary?.events || [];
 
-  if (events.length === 0) {
+  if (eventsAsc.length === 0) {
     return `
       ${momentumHtml}
       <div class="mc-card">
@@ -151,55 +195,80 @@ function buildTimelineTabHtml(summary, match) {
     `;
   }
 
-  const rowsHtml = events
-    .map((ev) => {
-      const vis = getEventBadgeVisual(ev.kind);
-      const isHome = ev.side === 'home';
-      const metaSub =
-        ev.kind === 'sub' && ev.secondary
-          ? `Sai: ${ev.secondary}`
-          : ev.secondary
-          ? `Assist.: ${ev.secondary}`
-          : ev.label;
+  // Most recent events at the top (descending order)
+  const eventsDesc = eventsAsc.slice().reverse();
+  const hasSecondHalf = eventsDesc.some((e) => e.minute > 45);
+  const hasFirstHalf = eventsDesc.some((e) => e.minute <= 45);
+  let insertedHalfDivider = false;
 
-      return `
-        <div class="mc-tl-row ${isHome ? 'is-home' : 'is-away'}">
-          <div class="mc-tl-side mc-tl-home">
-            ${
-              isHome
-                ? `<div class="mc-tl-text">
-                     <strong>${escapeHtml(ev.player)}</strong>
-                     <span>${escapeHtml(metaSub)}</span>
-                   </div>
-                   <span class="mc-tl-icon ${vis.cls}">${vis.icon}</span>`
-                : ''
-            }
-          </div>
-          <div class="mc-tl-min">${escapeHtml(ev.displayClock || `${ev.minute}'`)}</div>
-          <div class="mc-tl-side mc-tl-away">
-            ${
-              !isHome
-                ? `<span class="mc-tl-icon ${vis.cls}">${vis.icon}</span>
-                   <div class="mc-tl-text">
-                     <strong>${escapeHtml(ev.player)}</strong>
-                     <span>${escapeHtml(metaSub)}</span>
-                   </div>`
-                : ''
-            }
-          </div>
+  const chunks = [];
+
+  if (summary?.completed) {
+    const scoreStr = summary.homeScore !== '' && summary.awayScore !== '' ? ` · ${summary.homeScore} - ${summary.awayScore}` : '';
+    chunks.push(`<div class="mc-tl-divider"><span>Final${escapeHtml(scoreStr)}</span></div>`);
+  }
+
+  for (let i = 0; i < eventsDesc.length; i++) {
+    const ev = eventsDesc[i];
+    if (hasSecondHalf && hasFirstHalf && !insertedHalfDivider && ev.minute <= 45) {
+      insertedHalfDivider = true;
+      chunks.push(`<div class="mc-tl-divider"><span>Intervalo</span></div>`);
+    }
+
+    const isHome = ev.side === 'home';
+    const isGoal = ev.kind === 'goal' || ev.kind === 'penalty' || ev.kind === 'own-goal';
+    const iconHtml = buildEventIconHtml(ev.kind);
+    const minStr = ev.displayClock || `${ev.minute}'`;
+
+    let subText = '';
+    if (ev.kind === 'sub') {
+      subText = ev.secondary || '';
+    } else if (isGoal) {
+      if (ev.kind === 'penalty') subText = ev.secondary ? `Penálti · ${ev.secondary}` : 'Penálti';
+      else if (ev.kind === 'own-goal') subText = 'Autogolo';
+      else subText = ev.secondary || '';
+    } else if (ev.kind === 'yellow' || ev.kind === 'red') {
+      subText = ev.reason || '';
+    }
+
+    const scorePillHtml =
+      isGoal && ev.runningScore
+        ? `<span class="mc-tl-score-pill">${escapeHtml(ev.runningScore)}</span>`
+        : '';
+
+    const primaryText = ev.player || ev.label;
+
+    if (isHome) {
+      chunks.push(`
+        <div class="mc-tl-item is-home${isGoal ? ' is-goal-row' : ''}">
+          <span class="mc-tl-min">${escapeHtml(minStr)}</span>
+          ${iconHtml}
+          ${scorePillHtml}
+          <span class="mc-tl-primary">${escapeHtml(primaryText)}</span>
+          ${subText ? `<span class="mc-tl-secondary">${escapeHtml(subText)}</span>` : ''}
         </div>
-      `;
-    })
-    .join('');
+      `);
+    } else {
+      chunks.push(`
+        <div class="mc-tl-item is-away${isGoal ? ' is-goal-row' : ''}">
+          ${subText ? `<span class="mc-tl-secondary">${escapeHtml(subText)}</span>` : ''}
+          <span class="mc-tl-primary">${escapeHtml(primaryText)}</span>
+          ${scorePillHtml}
+          ${iconHtml}
+          <span class="mc-tl-min">${escapeHtml(minStr)}</span>
+        </div>
+      `);
+    }
+  }
 
   return `
     ${momentumHtml}
     <div class="mc-card">
       <div class="mc-card-head">
-        <h4>Cronologia do Jogo</h4>
-        <span class="subtle-tag">${events.length} eventos</span>
+        <h4>Momentos do Jogo</h4>
+        <span class="subtle-tag">${eventsDesc.length} eventos</span>
       </div>
-      <div class="mc-tl-list">${rowsHtml}</div>
+      <div class="mc-tl-list">${chunks.join('')}</div>
     </div>
   `;
 }

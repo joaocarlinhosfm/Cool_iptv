@@ -17,6 +17,7 @@ const SUMMARY_LIVE_TTL_MS = 30 * 1000;
 const SUMMARY_STATIC_TTL_MS = 10 * 60 * 1000;
 const summaryCacheMap = new Map();
 const summaryInFlightMap = new Map();
+const stickyEventsByMatchId = new Map();
 const MAX_CONCURRENT_REQUESTS = 4;
 
 const BUILTIN_TEAM_COLORS = {
@@ -678,10 +679,29 @@ function parseClockMinute(clockStr) {
 
 function classifyDetailEvent(det) {
   const typeText = String(det?.type?.text || det?.type?.id || '').toLowerCase();
-  if (det?.ownGoal || typeText.includes('own goal')) {
+  const bodyText = String(det?.text || det?.shortText || '').toLowerCase();
+
+  if (
+    typeText.includes('kickoff') ||
+    typeText.includes('start') ||
+    typeText.includes('halftime') ||
+    typeText.includes('half time') ||
+    typeText.includes('full time') ||
+    typeText.includes('end regular') ||
+    typeText.includes('match end') ||
+    bodyText.startsWith('first half begins') ||
+    bodyText.startsWith('second half begins') ||
+    bodyText.startsWith('first half ends') ||
+    bodyText.startsWith('second half ends') ||
+    bodyText.startsWith('match ends')
+  ) {
+    return { kind: 'phase', label: 'Fase' };
+  }
+
+  if (det?.ownGoal || typeText.includes('own goal') || bodyText.includes('own goal')) {
     return { kind: 'own-goal', label: 'Autogolo' };
   }
-  if (det?.penaltyKick || typeText.includes('penalty')) {
+  if (det?.penaltyKick || typeText.includes('penalty') || bodyText.includes('converts the penalty')) {
     return { kind: 'penalty', label: 'Penálti' };
   }
   if (det?.scoringPlay || typeText.includes('goal')) {
@@ -693,36 +713,183 @@ function classifyDetailEvent(det) {
   if (det?.yellowCard || typeText.includes('yellow card')) {
     return { kind: 'yellow', label: 'Cartão Amarelo' };
   }
-  if (typeText.includes('sub')) {
+  if (typeText.includes('sub') || bodyText.startsWith('substitution')) {
     return { kind: 'sub', label: 'Substituição' };
   }
-  if (typeText.includes('var') || typeText.includes('disallowed')) {
+  if (
+    typeText.includes('var') ||
+    typeText.includes('disallowed') ||
+    typeText.includes('overturned') ||
+    bodyText.includes('var decision') ||
+    bodyText.includes('video assistant')
+  ) {
     return { kind: 'var', label: 'VAR' };
   }
   return { kind: 'info', label: det?.type?.text || 'Lance' };
 }
 
+function translateCardReason(rawText) {
+  const t = String(rawText || '').toLowerCase();
+  if (!t) return '';
+  if (t.includes('bad foul') || t.includes('dangerous play') || t.includes('foul')) return 'Falta';
+  if (t.includes('handball') || t.includes('hand ball')) return 'Mão na bola';
+  if (t.includes('dissent') || t.includes('argument')) return 'Protestos';
+  if (t.includes('unsporting') || t.includes('unsportsmanlike')) return 'Conduta antidesportiva';
+  if (t.includes('time wasting') || t.includes('delay')) return 'Perda de tempo';
+  if (t.includes('simulation') || t.includes('diving')) return 'Simulação';
+  if (t.includes('violent') || t.includes('serious foul')) return 'Jogo violento';
+  if (t.includes('excessive celebration')) return 'Celebração excessiva';
+  if (t.includes('entering the field') || t.includes('re-entering')) return 'Entrada em campo';
+  return '';
+}
+
+function extractPlayersFromText(kind, text) {
+  const raw = String(text || '').trim();
+  if (!raw) return { player: '', secondary: '', reason: '' };
+
+  if (kind === 'sub') {
+    // "Substitution, Alverca. Matheus França replaces A. Vidigal."
+    const mSub = raw.match(/substitution[^.]*\.\s*([^.(]+?)\s+replaces\s+([^.(]+)/i);
+    if (mSub) {
+      return {
+        player: mSub[1].trim().replace(/\.$/, ''),
+        secondary: mSub[2].trim().replace(/\.$/, ''),
+        reason: ''
+      };
+    }
+  }
+
+  if (kind === 'goal' || kind === 'penalty' || kind === 'own-goal') {
+    // "Goal! Alverca 1, Moreirense 0. Matheus França (Alverca) right footed shot... Assisted by S. Gómez."
+    let player = '';
+    let secondary = '';
+    const mOwn = raw.match(/own goal by\s+([^,(]+)/i);
+    if (mOwn) {
+      player = mOwn[1].trim();
+    } else {
+      const mGoal = raw.match(/\.\s*([^.(]+?)\s*\([^)]+\)/);
+      if (mGoal) player = mGoal[1].trim();
+    }
+    const mAssist = raw.match(/assisted by\s+([^.(]+?)(?:\s+with|\s+following|\.|,|$)/i);
+    if (mAssist) secondary = mAssist[1].trim();
+    return { player, secondary, reason: '' };
+  }
+
+  if (kind === 'yellow' || kind === 'red') {
+    // "Kevyn (Moreirense) is shown the yellow card for a bad foul."
+    const mCard = raw.match(/^([^.(]+?)\s*\([^)]+\)\s+is shown/i);
+    return {
+      player: mCard ? mCard[1].trim() : '',
+      secondary: '',
+      reason: translateCardReason(raw)
+    };
+  }
+
+  return { player: '', secondary: '', reason: '' };
+}
+
+function isGenericPlayerName(name, label) {
+  const n = String(name || '').trim().toLowerCase();
+  if (!n) return true;
+  if (n === String(label || '').trim().toLowerCase()) return true;
+  return ['golo', 'goal', 'penálti', 'penalty', 'autogolo', 'own goal', 'cartão amarelo', 'cartão vermelho', 'substituição', 'var', 'lance'].includes(n);
+}
+
+function normalizePlayerKey(name) {
+  return String(name || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+}
+
+function kindGroupOf(kind) {
+  if (kind === 'goal' || kind === 'penalty' || kind === 'own-goal') return 'goal';
+  return kind;
+}
+
+function scoreEventRichness(ev) {
+  let s = 0;
+  if (ev.player && !isGenericPlayerName(ev.player, ev.label)) s += 5;
+  if (ev.secondary) s += 3;
+  if (ev.reason) s += 2;
+  if (ev.displayClock && ev.displayClock.includes('+')) s += 1;
+  return s;
+}
+
+function mergeTimelineEventLists(lists) {
+  const merged = [];
+  let seqCounter = 0;
+
+  for (let l = 0; l < lists.length; l++) {
+    const arr = lists[l];
+    if (!Array.isArray(arr)) continue;
+    for (let i = 0; i < arr.length; i++) {
+      const ev = arr[i];
+      if (!ev || ev.kind === 'phase' || ev.kind === 'info') continue;
+      const grp = kindGroupOf(ev.kind);
+      const pKey = isGenericPlayerName(ev.player, ev.label) ? '' : normalizePlayerKey(ev.player);
+
+      let matchIdx = -1;
+      for (let j = 0; j < merged.length; j++) {
+        const cur = merged[j];
+        if (cur.side !== ev.side || kindGroupOf(cur.kind) !== grp) continue;
+        const minDiff = Math.abs((cur.minute || 0) - (ev.minute || 0));
+        if (minDiff > 1) continue;
+
+        const curKey = isGenericPlayerName(cur.player, cur.label) ? '' : normalizePlayerKey(cur.player);
+        // Same player (or one side lacks player name at same minute)
+        if ((pKey && curKey && (pKey === curKey || pKey.includes(curKey) || curKey.includes(pKey))) || (minDiff === 0 && (!pKey || !curKey))) {
+          matchIdx = j;
+          break;
+        }
+      }
+
+      if (matchIdx === -1) {
+        merged.push({ ...ev, _seq: seqCounter++ });
+      } else {
+        const prev = merged[matchIdx];
+        const nextRicher = scoreEventRichness(ev) > scoreEventRichness(prev);
+        const primary = nextRicher ? ev : prev;
+        const fallback = nextRicher ? prev : ev;
+        merged[matchIdx] = {
+          ...primary,
+          player: !isGenericPlayerName(primary.player, primary.label) ? primary.player : fallback.player,
+          secondary: primary.secondary || fallback.secondary || '',
+          reason: primary.reason || fallback.reason || '',
+          displayClock: primary.displayClock || fallback.displayClock,
+          _seq: prev._seq
+        };
+      }
+    }
+  }
+
+  merged.sort((a, b) => (a.minute - b.minute) || (a._seq - b._seq));
+  return merged;
+}
+
 function buildMatchMomentumSeries({ state, clock, events, commentary, homeStatsMap, awayStatsMap }) {
   if (state === 'pre') return [];
 
-  const currentMin = state === 'post' ? 90 : Math.max(15, Math.min(105, parseClockMinute(clock) || 45));
+  const maxEvMin = (events || []).reduce((acc, e) => Math.max(acc, e.minute || 0), 0);
+  const currentMin = state === 'post' ? Math.max(90, maxEvMin) : Math.max(12, Math.min(105, Math.max(parseClockMinute(clock) || 30, maxEvMin)));
   const totalMins = Math.max(90, currentMin);
   const raw = new Float32Array(totalMins + 1);
 
   const homePoss = parseFloat(homeStatsMap.possessionPct) || 50;
   const awayPoss = parseFloat(awayStatsMap.possessionPct) || 50;
-  const possBias = Math.max(-24, Math.min(24, (homePoss - awayPoss) * 0.65));
+  const possBias = Math.max(-24, Math.min(24, (homePoss - awayPoss) * 0.7));
 
   const homeShots = parseFloat(homeStatsMap.totalShots) || 0;
   const awayShots = parseFloat(awayStatsMap.totalShots) || 0;
-  const shotRatio = homeShots + awayShots > 0 ? ((homeShots - awayShots) / (homeShots + awayShots)) * 26 : 0;
+  const shotRatio = homeShots + awayShots > 0 ? ((homeShots - awayShots) / (homeShots + awayShots)) * 28 : 0;
 
-  // Base territorial rhythm seeded deterministically from possession & shot balance
+  // Expressive territorial rhythm seeded deterministically from possession & shot balance
   for (let m = 1; m <= currentMin; m++) {
     const wave =
-      Math.sin(m * 0.27) * 16 +
-      Math.cos(m * 0.13 + 0.8) * 11 +
-      Math.sin(m * 0.51) * 7;
+      Math.sin(m * 0.24) * 20 +
+      Math.cos(m * 0.14 + 0.7) * 15 +
+      Math.sin(m * 0.57) * 10;
     raw[m] = possBias * 0.65 + shotRatio * 0.55 + wave;
   }
 
@@ -736,39 +903,48 @@ function buildMatchMomentumSeries({ state, clock, events, commentary, homeStatsM
     const side = item?.teamSide === 'home' ? 1 : item?.teamSide === 'away' ? -1 : 0;
     if (!side) continue;
 
-    let weight = 10;
-    if (txt.includes('goal') || txt.includes('golo')) weight = 46;
-    else if (txt.includes('saved') || txt.includes('post') || txt.includes('crossbar') || txt.includes('attempt')) weight = 28;
-    else if (txt.includes('corner')) weight = 18;
-    else if (txt.includes('free kick') || txt.includes('foul')) weight = 12;
+    let weight = 14;
+    if (txt.includes('goal') || txt.includes('golo')) weight = 64;
+    else if (txt.includes('saved') || txt.includes('post') || txt.includes('crossbar') || txt.includes('attempt')) weight = 36;
+    else if (txt.includes('corner')) weight = 24;
+    else if (txt.includes('free kick') || txt.includes('foul')) weight = 16;
 
     for (let d = -2; d <= 2; d++) {
       const idx = min + d;
       if (idx >= 1 && idx <= currentMin) {
-        const decay = d === 0 ? 1 : Math.abs(d) === 1 ? 0.55 : 0.25;
+        const decay = d === 0 ? 1 : Math.abs(d) === 1 ? 0.52 : 0.22;
         raw[idx] += side * weight * decay;
       }
     }
   }
 
-  // Strong spikes for confirmed timeline events (goals, red cards, penalties)
+  // Sharp peaks for confirmed timeline events (goals, red cards, penalties)
   for (let i = 0; i < events.length; i++) {
     const ev = events[i];
     const min = Math.max(1, Math.min(currentMin, ev.minute || 1));
     const side = ev.side === 'home' ? 1 : -1;
-    let spike = 24;
-    if (ev.kind === 'goal' || ev.kind === 'penalty' || ev.kind === 'own-goal') spike = 58;
-    else if (ev.kind === 'red') spike = -38; // red card swings momentum to opponent
-    else if (ev.kind === 'yellow') spike = 14;
+    let spike = 22;
+    if (ev.kind === 'goal' || ev.kind === 'penalty' || ev.kind === 'own-goal') spike = 82;
+    else if (ev.kind === 'red') spike = -46;
+    else if (ev.kind === 'yellow') spike = -14;
+    else if (ev.kind === 'sub') spike = 18;
 
     for (let d = -2; d <= 2; d++) {
       const idx = min + d;
       if (idx >= 1 && idx <= currentMin) {
-        const decay = d === 0 ? 1 : Math.abs(d) === 1 ? 0.6 : 0.3;
+        const decay = d === 0 ? 1 : Math.abs(d) === 1 ? 0.55 : 0.22;
         raw[idx] += side * spike * decay;
       }
     }
   }
+
+  // Dynamic peak normalization so surges fill 85%-96% of the chart band cleanly
+  let maxAbs = 1;
+  for (let m = 1; m <= currentMin; m++) {
+    const a = Math.abs(raw[m]);
+    if (a > maxAbs) maxAbs = a;
+  }
+  const scale = maxAbs > 0 ? 94 / Math.max(maxAbs, 48) : 1;
 
   const out = [];
   for (let m = 1; m <= totalMins; m++) {
@@ -779,8 +955,9 @@ function buildMatchMomentumSeries({ state, clock, events, commentary, homeStatsM
     const prev = raw[Math.max(1, m - 1)];
     const cur = raw[m];
     const next = raw[Math.min(currentMin, m + 1)];
-    const smoothed = Math.round(Math.max(-96, Math.min(96, prev * 0.25 + cur * 0.5 + next * 0.25)));
-    out.push({ minute: m, value: smoothed, played: true });
+    const blended = (prev * 0.18 + cur * 0.64 + next * 0.18) * scale;
+    const clamped = Math.round(Math.max(-96, Math.min(96, blended)));
+    out.push({ minute: m, value: clamped, played: true });
   }
   return out;
 }
@@ -794,6 +971,8 @@ function normalizeMatchSummary(raw, leagueSlug, eventId) {
 
   const homeTeamId = String(homeComp?.team?.id || homeComp?.id || '');
   const awayTeamId = String(awayComp?.team?.id || awayComp?.id || '');
+  const homeTeamLabel = homeComp?.team?.shortDisplayName || homeComp?.team?.displayName || '';
+  const awayTeamLabel = awayComp?.team?.shortDisplayName || awayComp?.team?.displayName || '';
 
   const statusType = comp?.status?.type || {};
   const state = statusType.state || 'pre';
@@ -802,56 +981,85 @@ function normalizeMatchSummary(raw, leagueSlug, eventId) {
   if (completed) clock = 'Final';
   else if (/\b(ht|half)\b/i.test(String(statusType.shortDetail || ''))) clock = 'Int.';
 
-  // 1. Timeline events
-  const events = [];
-  const rawDetails = Array.isArray(comp?.details) ? comp.details : [];
-  for (let i = 0; i < rawDetails.length; i++) {
-    const det = rawDetails[i];
-    const detTeamId = String(det?.team?.id || '');
-    const side = detTeamId && detTeamId === awayTeamId ? 'away' : 'home';
-    const displayClock = det?.clock?.displayValue || '';
-    const minute = parseClockMinute(displayClock);
-    const { kind, label } = classifyDetailEvent(det);
-    const athletes = Array.isArray(det?.athletesInvolved) ? det.athletesInvolved : [];
-    const player = athletes[0]?.displayName || athletes[0]?.shortName || det?.text || label;
-    const secondary = athletes[1]?.displayName || athletes[1]?.shortName || '';
-
-    events.push({
-      minute,
-      displayClock: displayClock || (minute ? `${minute}'` : ''),
-      side,
-      kind,
-      label,
-      player,
-      secondary
-    });
-  }
-
-  // Fallback to keyEvents if comp.details was empty
-  if (events.length === 0 && Array.isArray(raw?.keyEvents)) {
+  // 1. Timeline events: keyEvents FIRST (retains yellows, reds, subs, goals with scorers),
+  //    merged with comp.details + sticky live memory so events stay fixed throughout the match.
+  const keyEventsParsed = [];
+  if (Array.isArray(raw?.keyEvents)) {
     for (let i = 0; i < raw.keyEvents.length; i++) {
       const ke = raw.keyEvents[i];
+      const { kind, label } = classifyDetailEvent(ke);
+      if (kind === 'phase' || kind === 'info') continue;
       const keTeamId = String(ke?.team?.id || '');
       const side = keTeamId && keTeamId === awayTeamId ? 'away' : 'home';
       const displayClock = ke?.clock?.displayValue || '';
       const minute = parseClockMinute(displayClock);
-      const { kind, label } = classifyDetailEvent(ke);
       const participants = Array.isArray(ke?.participants) ? ke.participants : [];
-      const player = participants[0]?.athlete?.displayName || ke?.text || label;
-      const secondary = participants[1]?.athlete?.displayName || '';
-      events.push({
+      const fromText = extractPlayersFromText(kind, ke?.text || ke?.shortText || '');
+      const rawP1 = participants[0]?.athlete?.displayName || participants[0]?.athlete?.shortName || fromText.player || '';
+      const rawP2 = participants[1]?.athlete?.displayName || participants[1]?.athlete?.shortName || fromText.secondary || '';
+      const reason = fromText.reason || '';
+
+      keyEventsParsed.push({
         minute,
         displayClock: displayClock || (minute ? `${minute}'` : ''),
         side,
         kind,
         label,
-        player,
-        secondary
+        player: rawP1 || (side === 'home' ? homeTeamLabel : awayTeamLabel) || label,
+        secondary: rawP2,
+        reason
       });
     }
   }
 
-  events.sort((a, b) => a.minute - b.minute);
+  const detailsParsed = [];
+  const rawDetails = Array.isArray(comp?.details) ? comp.details : [];
+  for (let i = 0; i < rawDetails.length; i++) {
+    const det = rawDetails[i];
+    const { kind, label } = classifyDetailEvent(det);
+    if (kind === 'phase' || kind === 'info') continue;
+    const detTeamId = String(det?.team?.id || '');
+    const side = detTeamId && detTeamId === awayTeamId ? 'away' : 'home';
+    const displayClock = det?.clock?.displayValue || '';
+    const minute = parseClockMinute(displayClock);
+    const athletes = Array.isArray(det?.athletesInvolved) ? det.athletesInvolved : [];
+    const fromText = extractPlayersFromText(kind, det?.text || '');
+    const rawP1 = athletes[0]?.displayName || athletes[0]?.shortName || fromText.player || '';
+    const rawP2 = athletes[1]?.displayName || athletes[1]?.shortName || fromText.secondary || '';
+    const reason = fromText.reason || '';
+
+    detailsParsed.push({
+      minute,
+      displayClock: displayClock || (minute ? `${minute}'` : ''),
+      side,
+      kind,
+      label,
+      player: rawP1 || (side === 'home' ? homeTeamLabel : awayTeamLabel) || label,
+      secondary: rawP2,
+      reason
+    });
+  }
+
+  const stickyKey = `${leagueSlug}:${eventId}`;
+  const prevSticky = stickyEventsByMatchId.get(stickyKey) || [];
+  const events = mergeTimelineEventLists([keyEventsParsed, detailsParsed, prevSticky]);
+  if (events.length > 0) {
+    stickyEventsByMatchId.set(stickyKey, events);
+  }
+
+  // Compute sequential running score on goals (chronological order)
+  let runHome = 0;
+  let runAway = 0;
+  for (let i = 0; i < events.length; i++) {
+    const ev = events[i];
+    if (ev.kind === 'goal' || ev.kind === 'penalty' || ev.kind === 'own-goal') {
+      if (ev.side === 'home') runHome += 1;
+      else runAway += 1;
+      ev.runningScore = `${runHome} - ${runAway}`;
+    } else {
+      ev.runningScore = '';
+    }
+  }
 
   // 2. Comparative Statistics
   const boxTeams = Array.isArray(raw?.boxscore?.teams) ? raw.boxscore.teams : [];

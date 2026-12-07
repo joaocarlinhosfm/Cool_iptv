@@ -1,8 +1,8 @@
 {
   "name": "vorta-tv",
-  "version": "2.13.0",
+  "version": "2.13.1",
   "private": true,
-  "description": "VORTA - TV em Direto (v2.13.0: Cartazes Full-Bleed Total nos jogos (estadio real da equipa da casa a 40% + emblemas e cores dos clubes))",
+  "description": "VORTA - TV em Direto (v2.13.1: Cronologia fixa com eventos mais recentes no topo, placar por golo e grafico Pressao do Jogo redesenhado)",
   "scripts": {
     "test": "node --test tests/core.test.mjs",
     "android:prepare": "npx cap add android && npx cap sync android && node scripts/patch-android.js",
