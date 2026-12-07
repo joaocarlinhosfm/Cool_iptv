@@ -354,6 +354,10 @@ async function bootstrap() {
         return;
       }
       if (sportsModal.close()) return;
+      if (viewController?.isMatchDetailOpen && viewController.isMatchDetailOpen()) {
+        viewController.closeMatchDetail();
+        return;
+      }
       if (viewController?.closeModal && viewController.closeModal()) return;
       if (appContext.player.handleBackAction()) return;
 

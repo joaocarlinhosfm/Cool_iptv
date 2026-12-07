@@ -27,6 +27,7 @@ import { renderHomeView } from './home.js';
 import { renderProfileTab } from './profile-tab.js';
 import { renderSearchTab } from './search-tab.js';
 import { renderMatchesSection } from './matches.js';
+import { createMatchDetailController } from './match-detail.js';
 import { VirtualChannelView } from '../virtual-channels.js';
 import { focusManager } from '../../core/focus.js';
 import { logWarn } from '../../core/logger.js';
@@ -77,6 +78,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
 
   let matchedGames = [];
   let matchesFilter = 'all';
+  let matchesDayFilter = 'today';
   let playingChannelId = null;
   let epgMap = new Map();
   let epgLoadedFromDb = false;
@@ -129,6 +131,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
   const catListEl = container.querySelector('#ws-cat-list');
   const homePanelEl = container.querySelector('#ws-home-panel');
   const matchesPanelEl = container.querySelector('#ws-matches-panel');
+  const matchDetailCtrl = createMatchDetailController(container, { onWatchChannel: (ch, sources) => openChannelDirect(ch, sources) });
   const tvChHeaderEl = container.querySelector('#tv-ch-header');
   const mobileHeroEl = container.querySelector('#mobile-ch-hero');
   const mobileToolbarEl = container.querySelector('#mobile-ch-toolbar');
@@ -530,11 +533,18 @@ export async function renderWorkspaceView(container, profile, ctx) {
       isLoadingGames,
       fetchFailed: didLastScheduleFetchFail(),
       filter: matchesFilter,
+      dayFilter: matchesDayFilter,
       onFilterChange: (nextFilter) => {
         matchesFilter = nextFilter;
         paintMatchesView();
       },
+      onDayFilterChange: (nextDay) => {
+        matchesDayFilter = nextDay;
+        if (matchesFilter === 'live') matchesFilter = 'all';
+        paintMatchesView();
+      },
       onWatchChannel: (ch, sources) => openChannelDirect(ch, sources),
+      onOpenMatchDetail: (match, sIdx) => matchDetailCtrl.open(match, sIdx),
       onOpenPrefs: openSportsPrefsModal,
       onRefreshGames: async () => {
         await recomputeMatches({ forceScoreboard: true });
@@ -1079,6 +1089,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
 
   async function selectTab(tab) {
     if (!['home', 'games', 'channels', 'search', 'profile'].includes(tab)) return;
+    matchDetailCtrl.close();
     if (document.activeElement && !document.activeElement.closest('#tv-nav-rail')) {
       focusManager.saveTabFocus(activeTab, document.activeElement);
     }
@@ -1287,12 +1298,15 @@ export async function renderWorkspaceView(container, profile, ctx) {
   return {
     getActiveTab: () => activeTab,
     selectTab,
+    isMatchDetailOpen: () => matchDetailCtrl.isOpen(),
+    closeMatchDetail: () => matchDetailCtrl.close(),
     isSidebarOpenMobile: () => activeTab === 'channels' && window.innerWidth < 860 && !sidebarCollapsed,
     closeSidebar: () => setSidebarCollapsed(true),
     cleanup: () => {
       destroyed = true;
       clearInterval(epgTickInterval);
       unregisterFocus();
+      matchDetailCtrl.destroy();
       ctx.setEpgSyncing(false);
       ctx.setLiveGamesIndicator(false);
       ctx.unbindWorkspaceHeader();

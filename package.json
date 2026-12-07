@@ -1,8 +1,8 @@
 {
   "name": "vorta-tv",
-  "version": "2.10.1",
+  "version": "2.11.0",
   "private": true,
-  "description": "VORTA - TV em Direto (v2.10.1: Limpeza profunda de dead code JS, 86 classes CSS orfas e seletores duplicados)",
+  "description": "VORTA - TV em Direto (v2.11.0: Hub de Jogos enriquecido e Centro de Jogo (Pressao do Jogo/Momentum, Estatisticas, Cronologia, Onzes e Info))",
   "scripts": {
     "test": "node --test tests/core.test.mjs",
     "android:prepare": "npx cap add android && npx cap sync android && node scripts/patch-android.js",

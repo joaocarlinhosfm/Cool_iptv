@@ -885,7 +885,7 @@ export function buildMatchesFromEspn({
     if (!ev || seenEventIds.has(ev.id)) continue;
 
     const estimatedEnd = ev.startTs + 115 * 60000;
-    if (ev.completed && nowTs > estimatedEnd + 45 * 60000) continue;
+    if (ev.startTs < nowTs - 36 * 3600 * 1000) continue;
     if (ev.startTs > maxHorizon) continue;
 
     const league = getLeagueByEspnSlug(ev.leagueSlug);
@@ -935,7 +935,14 @@ export function buildMatchesFromEspn({
       homeTeam: ev.homeName,
       awayTeam: ev.awayName,
       leagueId,
+      leagueSlug: ev.leagueSlug || '',
       leagueName: league?.name || ev.leagueName || 'Futebol',
+      venueName: ev.venueName || '',
+      venueCity: ev.venueCity || '',
+      homeRedCards: ev.homeRedCards || 0,
+      awayRedCards: ev.awayRedCards || 0,
+      homeRecord: ev.homeRecord || '',
+      awayRecord: ev.awayRecord || '',
       startTs: ev.startTs,
       endTs: estimatedEnd,
       isNow,
