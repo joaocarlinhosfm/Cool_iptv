@@ -6,6 +6,7 @@
   --surface-glass-rgb: 10, 17, 30;
   --glass-fusion-blur: blur(22px) saturate(145%);
   --ambient-photo-opacity: 0.19;
+  --match-stadium-opacity: 0.40;
   --glass-surface: linear-gradient(
   158deg,
   rgba(255, 255, 255, 0.062) 0%,

@@ -1,8 +1,8 @@
 {
   "name": "vorta-tv",
-  "version": "2.12.1",
+  "version": "2.13.0",
   "private": true,
-  "description": "VORTA - TV em Direto (v2.12.1: Fundo atmosferico global e transicao Fusao Glass Continua a partir do Hero de futebol nos 5 temas)",
+  "description": "VORTA - TV em Direto (v2.13.0: Cartazes Full-Bleed Total nos jogos (estadio real da equipa da casa a 40% + emblemas e cores dos clubes))",
   "scripts": {
     "test": "node --test tests/core.test.mjs",
     "android:prepare": "npx cap add android && npx cap sync android && node scripts/patch-android.js",

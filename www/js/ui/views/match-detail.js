@@ -475,7 +475,7 @@ export function createMatchDetailController(hostEl, { onWatchChannel }) {
     const isFinished = Boolean(m.isFinished || liveScore?.state === 'post');
     const homeGlow = hexToRgba(art.homeColor, 0.34);
     const awayGlow = hexToRgba(art.awayColor, 0.34);
-    const stadiumUrl = getCachedStadiumPhoto(art.homeName || m.homeTeam) || 'assets/tv-stadium-bg.webp';
+    const stadiumUrl = getCachedStadiumPhoto(art.homeName || m.homeTeam, m.venueName) || 'assets/tv-stadium-bg.webp';
     const dStart = new Date(m.startTs);
     const kickoffTime = `${String(dStart.getHours()).padStart(2, '0')}:${String(dStart.getMinutes()).padStart(2, '0')}`;
 

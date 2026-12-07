@@ -5557,3 +5557,104 @@ body.tv-layout .tv-workspace:not(.workspace-full-width) .tv-sidebar {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
+
+
+/* ============================================================================
+   VORTA v2.13.0 — CARTAZES FULL-BLEED TOTAL NOS JOGOS (ESTÁDIO A 40%)
+   ============================================================================ */
+
+.match-glass-card.has-poster-fullbleed {
+  background: var(--bg-deep);
+}
+
+.match-poster-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.match-poster-stadium {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 35%;
+  opacity: var(--match-stadium-opacity, 0.40);
+  filter: saturate(1.1) contrast(1.06);
+  transform: scale(1.02);
+}
+
+.match-poster-glow {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 68% 84% at 14% 34%, var(--home-glow, rgba(var(--accent-rgb), 0.28)) 0%, transparent 72%),
+    radial-gradient(ellipse 68% 84% at 86% 34%, var(--away-glow, rgba(var(--accent-cyan-rgb), 0.28)) 0%, transparent 72%);
+}
+
+.match-poster-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(var(--bg-deep-rgb), 0.34) 0%,
+    rgba(var(--bg-deep-rgb), 0.54) 48%,
+    rgba(var(--bg-deep-rgb), 0.88) 100%
+  );
+}
+
+.match-glass-card > *:not(.match-bg-poster):not(.match-poster-bg):not(.ch-edge-progress) {
+  position: relative;
+  z-index: 1;
+}
+
+.match-glass-card.has-poster-fullbleed .team-crest {
+  filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.78));
+}
+
+.match-glass-card.has-poster-fullbleed .arena-team-name,
+.match-glass-card.has-poster-fullbleed .arena-scoreboard,
+.match-glass-card.has-poster-fullbleed .arena-kickoff {
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
+}
+
+.match-glass-card.has-poster-fullbleed .match-card-channel {
+  background: rgba(var(--bg-deep-rgb), 0.62);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.match-venue-line {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  align-self: center;
+  max-width: 100%;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(var(--bg-deep-rgb), 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: rgba(226, 232, 240, 0.84);
+}
+
+.match-venue-line svg {
+  width: 11px;
+  height: 11px;
+  color: var(--accent-cyan);
+  flex-shrink: 0;
+}
+
+.match-venue-line span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Alinhar o estádio do Centro de Jogo também a 40% */
+.mc-hero-bg img {
+  opacity: var(--match-stadium-opacity, 0.40);
+}

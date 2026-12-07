@@ -16,7 +16,7 @@ import {
   getSportsPrefs,
   normalizeText
 } from '../../providers/sports-matcher.js';
-import { hexToRgba } from '../../providers/sports-artwork.js';
+import { getCachedStadiumPhoto, hexToRgba } from '../../providers/sports-artwork.js';
 
 function teamInitials(name) {
   const words = String(name || '')
@@ -101,7 +101,7 @@ function computeMatchStructureSig(list, extraKey = '') {
     const p = m.sources?.[0];
     const art = m.artwork || {};
     parts.push(
-      `${m.id}|${m.matchMode}|${p?.id || ''}|${(m.sources || []).length}|${art.homeBadge || ''}|${art.awayBadge || ''}|${m.isFinished ? 1 : 0}|${art.liveScore ? 1 : 0}|${m.homeRedCards || 0}|${m.awayRedCards || 0}`
+      `${m.id}|${m.matchMode}|${p?.id || ''}|${(m.sources || []).length}|${art.homeBadge || ''}|${art.awayBadge || ''}|${m.isFinished ? 1 : 0}|${art.liveScore ? 1 : 0}|${m.homeRedCards || 0}|${m.awayRedCards || 0}|${getCachedStadiumPhoto(art.homeName || m.homeTeam, m.venueName) ? 1 : 0}`
     );
   }
   return parts.join('~');
@@ -111,6 +111,7 @@ const PLAY_SVG = `<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="
 const TUNE_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2" fill="currentColor"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2" fill="currentColor"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="11" cy="18" r="2" fill="currentColor"/></svg>`;
 const REFRESH_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>`;
 const STATS_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><line x1="6" y1="20" x2="6" y2="11"/><line x1="12" y1="20" x2="12" y2="5"/><line x1="18" y1="20" x2="18" y2="14"/></svg>`;
+const PIN_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>`;
 
 const sectionStateMap = new WeakMap();
 
@@ -338,6 +339,9 @@ export function renderMatchesSection(containerEl, {
         const glowStyle = buildGlassGlowStyle(art);
         const hasMultipleSources = sourcesList.length > 1;
         const canOpenDetail = Boolean(m.leagueSlug && !String(m.id).startsWith('custom:'));
+        const stadiumUrl = hasMatchup
+          ? getCachedStadiumPhoto(art.homeName || m.homeTeam, m.venueName) || 'assets/tv-stadium-bg.webp'
+          : '';
 
         const dStart = new Date(m.startTs);
         const kickoffTime = `${String(dStart.getHours()).padStart(2, '0')}:${String(dStart.getMinutes()).padStart(2, '0')}`;
@@ -364,9 +368,15 @@ export function renderMatchesSection(containerEl, {
             : '';
 
         return `${leagueHeaderHtml}
-          <article class="match-glass-card has-club-glow ${isLiveNow ? 'is-live' : ''} ${canOpenDetail ? 'is-clickable' : ''}" style="${glowStyle}" data-match-idx="${idx}" ${canOpenDetail ? 'data-open-detail="true"' : ''}>
+          <article class="match-glass-card has-club-glow ${hasMatchup ? 'has-poster-fullbleed' : ''} ${isLiveNow ? 'is-live' : ''} ${canOpenDetail ? 'is-clickable' : ''}" style="${glowStyle}" data-match-idx="${idx}" ${canOpenDetail ? 'data-open-detail="true"' : ''}>
             ${
-              !hasMatchup && art.epgIcon
+              hasMatchup
+                ? `<div class="match-poster-bg" aria-hidden="true">
+                     <img decoding="async" class="match-poster-stadium" src="${escapeHtml(stadiumUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.src='assets/tv-stadium-bg.webp';this.onerror=null;" />
+                     <div class="match-poster-glow"></div>
+                     <div class="match-poster-scrim"></div>
+                   </div>`
+                : art.epgIcon
                 ? `<img decoding="async" class="match-bg-poster" src="${escapeHtml(art.epgIcon)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" />`
                 : ''
             }
@@ -406,7 +416,12 @@ export function renderMatchesSection(containerEl, {
                          ${m.awayRedCards > 0 ? `<span class="match-red-card-badge" title="Cartão vermelho">🟥</span>` : ''}
                        </span>
                      </div>
-                   </div>`
+                   </div>
+                   ${
+                     m.venueName
+                       ? `<div class="match-venue-line">${PIN_SVG}<span>${escapeHtml(m.venueCity ? `${m.venueName} · ${m.venueCity}` : m.venueName)}</span></div>`
+                       : ''
+                   }`
                 : `<div class="match-card-body">
                      <h3 class="match-card-title">${escapeHtml(m.title)}</h3>
                      ${m.desc ? `<p class="match-card-desc">${escapeHtml(m.desc)}</p>` : ''}

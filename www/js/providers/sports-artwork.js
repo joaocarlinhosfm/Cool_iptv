@@ -370,14 +370,64 @@ export async function fetchEspnSchedule(slugs, { force = false, onPartialUpdate 
 
 
 /* ============================================================================
-   FOTOGRAFIAS REAIS DE ESTÁDIOS (TheSportsDB + Cache 14 dias no IndexedDB)
+   FOTOGRAFIAS REAIS DE ESTÁDIOS (Wikimedia/Wikipedia + TheSportsDB + Cache 30d)
    ============================================================================ */
 
-const STADIUM_CACHE_KEY = '__vorta_stadiums_v1__';
-const STADIUM_TTL_MS = 14 * 24 * 3600 * 1000;
+const STADIUM_CACHE_KEY = '__vorta_stadiums_v2__';
+const STADIUM_TTL_MS = 30 * 24 * 3600 * 1000;
 let stadiumMemoryMap = null;
 let stadiumLoadPromise = null;
 const stadiumInFlightKeys = new Set();
+
+const TEAM_FULL_SEARCH_MAP = {
+  sporting: 'Sporting CP',
+  benfica: 'SL Benfica',
+  porto: 'FC Porto',
+  braga: 'SC Braga',
+  vitoria_sc: 'Vitoria Guimaraes',
+  famalicao: 'FC Famalicao',
+  boavista: 'Boavista FC',
+  rio_ave: 'Rio Ave FC',
+  gil_vicente: 'Gil Vicente FC',
+  estoril: 'Estoril Praia',
+  moreirense: 'Moreirense FC',
+  santa_clara: 'CD Santa Clara',
+  arouca: 'FC Arouca',
+  casa_pia: 'Casa Pia AC',
+  nacional: 'CD Nacional',
+  estrela: 'Estrela Amadora',
+  avs: 'AVS Futebol SAD',
+  farense: 'SC Farense',
+  alverca: 'FC Alverca',
+  tondela: 'CD Tondela',
+  vizela: 'FC Vizela',
+  chaves: 'GD Chaves',
+  man_city: 'Manchester City',
+  man_utd: 'Manchester United',
+  arsenal: 'Arsenal',
+  liverpool: 'Liverpool',
+  chelsea: 'Chelsea',
+  tottenham: 'Tottenham Hotspur',
+  real_madrid: 'Real Madrid',
+  barcelona: 'FC Barcelona',
+  atletico: 'Atletico Madrid',
+  bayern: 'Bayern Munich',
+  dortmund: 'Borussia Dortmund',
+  psg: 'Paris Saint-Germain',
+  inter: 'Inter Milan',
+  milan: 'AC Milan',
+  juventus: 'Juventus',
+  napoli: 'SSC Napoli'
+};
+
+function normalizeVenueKey(venueName) {
+  return String(venueName || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+}
 
 async function ensureStadiumCacheLoaded() {
   if (stadiumMemoryMap) return stadiumMemoryMap;
@@ -411,21 +461,65 @@ async function persistStadiumCache() {
 }
 
 /**
- * Leitura síncrona instantânea do URL do estádio da equipa da casa (se já em cache).
+ * Leitura síncrona instantânea do URL do estádio da equipa da casa (ou estádio oficial do jogo).
  */
-export function getCachedStadiumPhoto(teamName) {
-  if (!stadiumMemoryMap || !teamName) return '';
-  const k = canonicalTeamKey(teamName);
-  if (!k) return '';
-  const rec = stadiumMemoryMap.get(k);
-  return rec && rec.url ? rec.url : '';
+export function getCachedStadiumPhoto(teamName, venueName = '') {
+  if (!stadiumMemoryMap) return '';
+  if (venueName) {
+    const vk = `v:${normalizeVenueKey(venueName)}`;
+    const vRec = stadiumMemoryMap.get(vk);
+    if (vRec && vRec.url) return vRec.url;
+  }
+  if (teamName) {
+    const k = canonicalTeamKey(teamName);
+    if (k) {
+      const rec = stadiumMemoryMap.get(k);
+      if (rec && rec.url) return rec.url;
+    }
+  }
+  return '';
 }
 
-async function fetchSingleStadiumFromSportsDb(teamName) {
+async function fetchStadiumFromWikipedia(venueQuery, lang = 'en') {
+  const q = String(venueQuery || '').trim();
+  if (q.length < 4) return '';
+  try {
+    const data = await httpGetPublicJson(`https://${lang}.wikipedia.org/w/api.php`, {
+      params: {
+        action: 'query',
+        generator: 'search',
+        gsrsearch: q,
+        gsrlimit: 3,
+        prop: 'pageimages',
+        piprop: 'thumbnail',
+        pithumbsize: 960,
+        format: 'json',
+        origin: '*'
+      },
+      timeoutMs: 8000
+    });
+    const pagesObj = data?.query?.pages;
+    if (!pagesObj || typeof pagesObj !== 'object') return '';
+    const pages = Object.values(pagesObj).sort((a, b) => (a.index || 99) - (b.index || 99));
+    for (let i = 0; i < pages.length; i++) {
+      const p = pages[i];
+      const src = p?.thumbnail?.source || '';
+      const w = Number(p?.thumbnail?.width || 0);
+      const h = Number(p?.thumbnail?.height || 0);
+      if (!src || /\.svg(\?|$)/i.test(src)) continue;
+      if (w >= 400 && w >= h) return src;
+    }
+    return '';
+  } catch {
+    return '';
+  }
+}
+
+async function fetchSingleStadiumFromSportsDb(teamName, teamKey) {
   const tryQuery = async (q) => {
     const data = await httpGetPublicJson('https://www.thesportsdb.com/api/v1/json/3/searchteams.php', {
       params: { t: q },
-      timeoutMs: 9000
+      timeoutMs: 8500
     });
     const teams = Array.isArray(data?.teams) ? data.teams : [];
     const pick =
@@ -435,9 +529,13 @@ async function fetchSingleStadiumFromSportsDb(teamName) {
     return pick ? pick.strStadiumThumb || pick.strTeamFanart1 || '' : '';
   };
 
-  let url = await tryQuery(teamName);
-  if (!url) {
-    const stripped = String(teamName || '')
+  const mapped = teamKey && TEAM_FULL_SEARCH_MAP[teamKey] ? TEAM_FULL_SEARCH_MAP[teamKey] : '';
+  let url = mapped ? await tryQuery(mapped) : '';
+  if (!url && teamName && teamName.toLowerCase() !== mapped.toLowerCase()) {
+    url = await tryQuery(teamName);
+  }
+  if (!url && teamName) {
+    const stripped = String(teamName)
       .replace(/\b(?:fc|cf|sc|cd|ud|sd|ac|as|sl|ss|ssc|gd|ad|clube|club|acores|madeira)\b/gi, ' ')
       .replace(/\s+/g, ' ')
       .trim();
@@ -448,30 +546,57 @@ async function fetchSingleStadiumFromSportsDb(teamName) {
   return url;
 }
 
+async function resolveStadiumPhoto(homeName, teamKey, venueName) {
+  // 1. Nome oficial do estádio via Wikipedia/Wikimedia (EN e PT)
+  if (venueName) {
+    const wikiEn = await fetchStadiumFromWikipedia(venueName, 'en');
+    if (wikiEn) return wikiEn;
+    const wikiPt = await fetchStadiumFromWikipedia(venueName, 'pt');
+    if (wikiPt) return wikiPt;
+  }
+  // 2. Fallback por clube no TheSportsDB com dicionário expandido
+  const dbUrl = await fetchSingleStadiumFromSportsDb(homeName, teamKey);
+  if (dbUrl) return dbUrl;
+  // 3. Último fallback: pesquisa de estádio pelo nome completo do clube
+  const clubLabel = (teamKey && TEAM_FULL_SEARCH_MAP[teamKey]) || homeName;
+  if (clubLabel) {
+    return await fetchStadiumFromWikipedia(`${clubLabel} stadium`, 'en');
+  }
+  return '';
+}
+
 /**
- * Obtém em segundo plano as fotos reais dos estádios das equipas da casa dos jogos em destaque.
+ * Obtém em segundo plano as fotos reais dos estádios das equipas da casa para o Hero, Jogos e Centro de Jogo.
  */
-export async function fetchStadiumPhotosForMatches(matches, onUpdated = null) {
+export async function fetchStadiumPhotosForMatches(matches, onUpdated = null, maxMatches = 24) {
   if (!Array.isArray(matches) || matches.length === 0) return;
   const cache = await ensureStadiumCacheLoaded();
   const now = Date.now();
   let foundAnyInCache = false;
   const missing = [];
+  const seenKeys = new Set();
 
-  for (let i = 0; i < Math.min(8, matches.length); i++) {
-    const homeName = matches[i]?.artwork?.homeName || matches[i]?.homeTeam || '';
-    if (!homeName) continue;
-    const k = canonicalTeamKey(homeName);
-    if (!k) continue;
+  for (let i = 0; i < Math.min(maxMatches, matches.length); i++) {
+    const m = matches[i];
+    const homeName = m?.artwork?.homeName || m?.homeTeam || '';
+    const venueName = m?.venueName || '';
+    if (!homeName && !venueName) continue;
 
-    const existing = cache.get(k);
+    const teamKey = homeName ? canonicalTeamKey(homeName) : '';
+    const venueKey = venueName ? `v:${normalizeVenueKey(venueName)}` : '';
+    const primaryKey = venueKey || teamKey;
+    if (!primaryKey || seenKeys.has(primaryKey)) continue;
+    seenKeys.add(primaryKey);
+
+    const existing = (venueKey && cache.get(venueKey)) || (teamKey && cache.get(teamKey)) || null;
     if (existing && now - (existing.updatedAt || 0) < STADIUM_TTL_MS) {
       if (existing.url) foundAnyInCache = true;
       continue;
     }
-    if (!stadiumInFlightKeys.has(k)) {
-      stadiumInFlightKeys.add(k);
-      missing.push({ k, homeName });
+
+    if (!stadiumInFlightKeys.has(primaryKey)) {
+      stadiumInFlightKeys.add(primaryKey);
+      missing.push({ primaryKey, teamKey, venueKey, homeName, venueName });
     }
   }
 
@@ -482,15 +607,17 @@ export async function fetchStadiumPhotosForMatches(matches, onUpdated = null) {
   if (missing.length === 0) return;
 
   let changed = false;
-  await runWithConcurrency(missing, 3, async ({ k, homeName }) => {
+  await runWithConcurrency(missing, 3, async ({ primaryKey, teamKey, venueKey, homeName, venueName }) => {
     try {
-      const url = await fetchSingleStadiumFromSportsDb(homeName);
-      cache.set(k, { url: url || '', updatedAt: Date.now() });
+      const url = await resolveStadiumPhoto(homeName, teamKey, venueName);
+      const record = { url: url || '', updatedAt: Date.now() };
+      if (venueKey) cache.set(venueKey, record);
+      if (teamKey) cache.set(teamKey, record);
       if (url) changed = true;
     } catch {
       // Não gravar erro de rede para tentar novamente depois
     } finally {
-      stadiumInFlightKeys.delete(k);
+      stadiumInFlightKeys.delete(primaryKey);
     }
   });
 

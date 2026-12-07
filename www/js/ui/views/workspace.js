@@ -574,6 +574,11 @@ export async function renderWorkspaceView(container, profile, ctx) {
       }
     } else if (activeTab === 'games') {
       paintMatchesView();
+      if (matchedGames.length > 0) {
+        fetchStadiumPhotosForMatches(matchedGames, () => {
+          if (!destroyed && activeTab === 'games') paintMatchesView();
+        }, 28);
+      }
     }
   }
 

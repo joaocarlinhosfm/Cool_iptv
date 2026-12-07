@@ -270,7 +270,7 @@ function computeHomeSignature({
   favSig
 }) {
   const hmKey = heroMatches
-    .map((m) => `${m.id}:${m.sources?.[0]?.id || ''}:${m.artwork?.liveScore ? 1 : 0}:${getCachedStadiumPhoto(m.artwork?.homeName || m.homeTeam) ? 1 : 0}`)
+    .map((m) => `${m.id}:${m.sources?.[0]?.id || ''}:${m.artwork?.liveScore ? 1 : 0}:${getCachedStadiumPhoto(m.artwork?.homeName || m.homeTeam, m.venueName) ? 1 : 0}`)
     .join(',');
   const prKey = primaryRail.map((c) => c.id).join(',');
   const tmKey = todayMatches.map((m) => m.id).join(',');
@@ -396,7 +396,7 @@ export function renderHomeView(containerEl, {
         const primaryCh = sourcesList[pickedSrcIdx] || null;
         const isPrimaryFav = primaryCh && favoritesSet ? favoritesSet.has(primaryCh.id) : false;
 
-        const stadiumUrl = getCachedStadiumPhoto(art.homeName || m.homeTeam) || 'assets/tv-stadium-bg.webp';
+        const stadiumUrl = getCachedStadiumPhoto(art.homeName || m.homeTeam, m.venueName) || 'assets/tv-stadium-bg.webp';
         const leagueTheme = m.leagueId || 'football';
         const cleanChName = primaryCh ? cleanChannelLabel(primaryCh.name) || primaryCh.name : '';
 
