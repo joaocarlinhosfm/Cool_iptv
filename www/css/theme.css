@@ -2,6 +2,10 @@
 
 :root {
   --bg-deep: #04060a;
+  --bg-deep-rgb: 4, 6, 10;
+  --surface-glass-rgb: 10, 17, 30;
+  --glass-fusion-blur: blur(22px) saturate(145%);
+  --ambient-photo-opacity: 0.19;
   --glass-surface: linear-gradient(
   158deg,
   rgba(255, 255, 255, 0.062) 0%,
@@ -121,12 +125,35 @@ body {
   inset: 0;
   z-index: 0;
   pointer-events: none;
+  overflow: hidden;
   background-color: var(--bg-deep);
   background-image:
-  radial-gradient(ellipse 62% 52% at 12% 4%, rgba(var(--accent-rgb), 0.24) 0%, transparent 70%),
-  radial-gradient(ellipse 48% 44% at 88% 18%, rgba(var(--accent-cyan-rgb), 0.14) 0%, transparent 72%),
-  radial-gradient(ellipse 54% 46% at 48% 96%, rgba(16, 185, 129, 0.09) 0%, transparent 72%),
-  radial-gradient(ellipse at 50% 0%, var(--bg-top-glow) 0%, var(--bg-deep) 72%);
+    radial-gradient(ellipse 72% 54% at 14% 12%, rgba(var(--accent-rgb), 0.34) 0%, transparent 68%),
+    radial-gradient(ellipse 58% 48% at 88% 36%, rgba(var(--accent-cyan-rgb), 0.22) 0%, transparent 70%),
+    radial-gradient(ellipse 66% 52% at 22% 84%, rgba(var(--accent-rgb), 0.24) 0%, transparent 70%),
+    radial-gradient(ellipse 56% 44% at 80% 96%, rgba(16, 185, 129, 0.14) 0%, transparent 72%),
+    linear-gradient(180deg, var(--bg-top-glow) 0%, #070d19 48%, var(--bg-deep) 100%);
+}
+
+.ambient-canvas::before {
+  content: "";
+  position: absolute;
+  inset: -4%;
+  background: url("../assets/tv-stadium-bg.webp") center 32% / cover no-repeat;
+  opacity: var(--ambient-photo-opacity);
+  filter: saturate(0.72) contrast(1.06);
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+
+.ambient-canvas::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 80% 60% at 50% 44%, rgba(var(--bg-deep-rgb), 0.18) 0%, rgba(var(--bg-deep-rgb), 0.62) 100%),
+    linear-gradient(180deg, rgba(var(--bg-deep-rgb), 0.28) 0%, rgba(var(--bg-deep-rgb), 0.44) 52%, rgba(var(--bg-deep-rgb), 0.68) 100%);
+  pointer-events: none;
 }
 
 button, input, select {
@@ -452,6 +479,7 @@ button:active {
 
 body.tv-mode {
   --glass-blur: blur(10px) saturate(120%);
+  --glass-fusion-blur: blur(14px) saturate(130%);
 }
 
 
@@ -462,6 +490,9 @@ body.tv-mode {
    ============================================================================ */
 [data-theme="emerald"] {
   --bg-deep: #030806;
+  --bg-deep-rgb: 3, 8, 6;
+  --surface-glass-rgb: 9, 24, 18;
+  --ambient-photo-opacity: 0.21;
   --bg-top-glow: #0a1f16;
   --accent: #059669;
   --accent-rgb: 5, 150, 105;
@@ -486,14 +517,16 @@ body.tv-mode {
   background-image:
     repeating-linear-gradient(
       -35deg,
-      rgba(52, 211, 153, 0.028) 0px,
-      rgba(52, 211, 153, 0.028) 18px,
+      rgba(52, 211, 153, 0.032) 0px,
+      rgba(52, 211, 153, 0.032) 18px,
       transparent 18px,
       transparent 44px
     ),
-    radial-gradient(ellipse 64% 52% at 14% 6%, rgba(5, 150, 105, 0.28) 0%, transparent 70%),
-    radial-gradient(ellipse 46% 42% at 88% 20%, rgba(251, 191, 36, 0.09) 0%, transparent 72%),
-    radial-gradient(ellipse at 50% 0%, #0a1f16 0%, #030806 72%);
+    radial-gradient(ellipse 72% 54% at 14% 12%, rgba(5, 150, 105, 0.36) 0%, transparent 68%),
+    radial-gradient(ellipse 56% 48% at 88% 40%, rgba(52, 211, 153, 0.2) 0%, transparent 70%),
+    radial-gradient(ellipse 64% 52% at 24% 86%, rgba(5, 150, 105, 0.26) 0%, transparent 72%),
+    radial-gradient(ellipse 48% 42% at 84% 94%, rgba(251, 191, 36, 0.12) 0%, transparent 72%),
+    linear-gradient(180deg, #0b2419 0%, #06130d 52%, #030806 100%);
 }
 
 [data-theme="emerald"] .home-rail-title,
@@ -538,6 +571,9 @@ body.tv-mode {
    ============================================================================ */
 [data-theme="cinema"] {
   --bg-deep: #090406;
+  --bg-deep-rgb: 9, 4, 6;
+  --surface-glass-rgb: 24, 10, 15;
+  --ambient-photo-opacity: 0.16;
   --bg-top-glow: #210a12;
   --accent: #e11d48;
   --accent-rgb: 225, 29, 72;
@@ -561,9 +597,10 @@ body.tv-mode {
 
 [data-theme="cinema"] .ambient-canvas {
   background-image:
-    radial-gradient(ellipse 75% 44% at 50% 0%, rgba(225, 29, 72, 0.24) 0%, transparent 66%),
-    radial-gradient(ellipse 52% 40% at 88% 88%, rgba(245, 158, 11, 0.07) 0%, transparent 72%),
-    linear-gradient(180deg, #16070c 0%, #090406 58%);
+    radial-gradient(ellipse 76% 52% at 50% 6%, rgba(225, 29, 72, 0.32) 0%, transparent 66%),
+    radial-gradient(ellipse 58% 46% at 14% 64%, rgba(225, 29, 72, 0.2) 0%, transparent 70%),
+    radial-gradient(ellipse 56% 44% at 86% 86%, rgba(245, 158, 11, 0.13) 0%, transparent 72%),
+    linear-gradient(180deg, #1d0910 0%, #11060a 52%, #090406 100%);
 }
 
 [data-theme="cinema"] .home-ch-card,
@@ -603,6 +640,10 @@ body.tv-mode {
    ============================================================================ */
 [data-theme="amethyst"] {
   --bg-deep: #06040c;
+  --bg-deep-rgb: 6, 4, 12;
+  --surface-glass-rgb: 18, 12, 36;
+  --glass-fusion-blur: blur(26px) saturate(175%);
+  --ambient-photo-opacity: 0.2;
   --bg-top-glow: #1b1138;
   --accent: #7c3aed;
   --accent-rgb: 124, 58, 237;
@@ -626,10 +667,11 @@ body.tv-mode {
 
 [data-theme="amethyst"] .ambient-canvas {
   background-image:
-    radial-gradient(ellipse 68% 54% at 16% 8%, rgba(124, 58, 237, 0.34) 0%, transparent 68%),
-    radial-gradient(ellipse 56% 48% at 86% 24%, rgba(56, 189, 248, 0.18) 0%, transparent 70%),
-    radial-gradient(ellipse 60% 44% at 50% 96%, rgba(167, 139, 250, 0.14) 0%, transparent 70%),
-    radial-gradient(ellipse at 50% 0%, #191033 0%, #06040c 74%);
+    radial-gradient(ellipse 72% 54% at 16% 10%, rgba(124, 58, 237, 0.4) 0%, transparent 68%),
+    radial-gradient(ellipse 58% 48% at 86% 34%, rgba(56, 189, 248, 0.24) 0%, transparent 70%),
+    radial-gradient(ellipse 66% 52% at 24% 84%, rgba(124, 58, 237, 0.28) 0%, transparent 72%),
+    radial-gradient(ellipse 56% 44% at 76% 96%, rgba(167, 139, 250, 0.2) 0%, transparent 70%),
+    linear-gradient(180deg, #1d123b 0%, #0e0920 52%, #06040c 100%);
 }
 
 [data-theme="amethyst"] .ch-inline-epg-track,
@@ -659,6 +701,10 @@ body.tv-mode {
    ============================================================================ */
 [data-theme="graphite"] {
   --bg-deep: #08080a;
+  --bg-deep-rgb: 8, 8, 10;
+  --surface-glass-rgb: 16, 16, 20;
+  --glass-fusion-blur: none;
+  --ambient-photo-opacity: 0;
   --bg-top-glow: #161519;
   --accent: #d97706;
   --accent-rgb: 217, 119, 6;
@@ -686,7 +732,14 @@ body.tv-mode {
 
 [data-theme="graphite"] .ambient-canvas {
   background-image:
-    linear-gradient(180deg, #131317 0%, #08080a 45%, #060608 100%);
+    radial-gradient(ellipse 70% 46% at 18% 14%, rgba(217, 119, 6, 0.16) 0%, transparent 68%),
+    radial-gradient(ellipse 58% 44% at 84% 82%, rgba(251, 191, 36, 0.1) 0%, transparent 70%),
+    linear-gradient(180deg, #19181d 0%, #0f0f13 52%, #08080a 100%);
+}
+
+[data-theme="graphite"] .ambient-canvas::before,
+[data-theme="graphite"] .ambient-canvas::after {
+  display: none;
 }
 
 [data-theme="graphite"] .glass-header,

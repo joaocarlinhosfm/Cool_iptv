@@ -1,8 +1,8 @@
 {
   "name": "vorta-tv",
-  "version": "2.12.0",
+  "version": "2.12.1",
   "private": true,
-  "description": "VORTA - TV em Direto (v2.12.0: Motor de 5 Temas completos com geometria, materiais, tipografia e foco distintos nas Definicoes (Perfil))",
+  "description": "VORTA - TV em Direto (v2.12.1: Fundo atmosferico global e transicao Fusao Glass Continua a partir do Hero de futebol nos 5 temas)",
   "scripts": {
     "test": "node --test tests/core.test.mjs",
     "android:prepare": "npx cap add android && npx cap sync android && node scripts/patch-android.js",
