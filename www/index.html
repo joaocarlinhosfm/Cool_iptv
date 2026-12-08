@@ -17,7 +17,7 @@
 
   <div id="app-shell" class="app-shell">
     <!-- Barra Lateral Fixa Android TV (Navigation Rail em Vidro Fumado — v2.6.1) -->
-    <aside id="tv-nav-rail" class="tv-nav-rail hidden" data-focus-zone="tv-rail" aria-label="Navegação TV">
+    <aside id="tv-nav-rail" class="tv-nav-rail hidden" aria-label="Navegação TV">
       <div class="rail-brand">
         <img decoding="async" src="assets/vorta-logo.webp" alt="VORTA" class="rail-logo" />
       </div>
@@ -104,7 +104,7 @@
     <div id="tv-clock" class="tv-clock hidden" aria-hidden="true"></div>
 
     <!-- Barra superior minimalista (flutua sobre o Hero no Início) -->
-    <header class="glass-header" data-focus-zone="topbar">
+    <header class="glass-header">
       <div class="header-left">
         <button id="btn-sidebar-toggle" class="icon-glass-btn hidden" type="button" data-focusable="true" aria-label="Categorias" title="Categorias">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
@@ -130,7 +130,7 @@
         <button type="button" class="nav-pill-btn" data-nav-tab="profile" data-focusable="true">Perfil</button>
       </nav>
 
-      <div id="header-actions" class="header-right">
+      <div class="header-right">
         <!-- Pesquisa expansível no telemóvel, sempre acessível na TV -->
         <button id="btn-search-toggle" class="icon-glass-btn mobile-search-trigger hidden" type="button" data-focusable="true" aria-label="Pesquisar" title="Pesquisar">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
@@ -235,7 +235,7 @@
       </div>
     </div>
 
-    <aside id="player-drawer" class="player-drawer hidden" data-focus-zone="player-drawer">
+    <aside id="player-drawer" class="player-drawer hidden">
       <div class="drawer-head">
         <h3>Canais</h3>
         <button id="btn-drawer-close" type="button" class="icon-glass-btn" data-focusable="true" aria-label="Fechar">
@@ -246,7 +246,7 @@
     </aside>
 
     <!-- OSD Liquid Glass Web -->
-    <div id="player-osd" class="player-osd" data-focus-zone="player">
+    <div id="player-osd" class="player-osd">
       <div class="osd-top">
         <div class="osd-channel-meta">
           <button id="btn-player-close" type="button" class="icon-glass-btn" data-focusable="true" aria-label="Fechar">
@@ -344,6 +344,27 @@
 
       <div class="modal-footer">
         <button id="btn-sports-save" type="button" class="pill-primary-btn" data-focusable="true">Guardar Preferências</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de Escolha de Canal (apenas quando um jogo dá em 2+ canais diferentes) -->
+  <div id="match-channel-modal" class="modal-scrim hidden" role="dialog" aria-modal="true" aria-labelledby="match-channel-title">
+    <div class="glass-modal match-channel-modal-card">
+      <div class="modal-header">
+        <div>
+          <h3 id="match-channel-title">Escolher Canal</h3>
+          <p id="match-channel-subtitle" class="muted-sm"></p>
+        </div>
+        <button id="btn-match-channel-close" type="button" class="icon-glass-btn" data-focusable="true" aria-label="Fechar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/>
+          </svg>
+        </button>
+      </div>
+      <div id="match-channel-list" class="match-channel-list"></div>
+      <div class="modal-footer">
+        <button id="btn-match-channel-cancel" type="button" class="pill-glass-btn" data-focusable="true">Cancelar</button>
       </div>
     </div>
   </div>

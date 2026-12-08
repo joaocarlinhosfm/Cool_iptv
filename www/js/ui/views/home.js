@@ -1,4 +1,5 @@
 import { escapeHtml } from '../../core/utils.js';
+import { focusManager } from '../../core/focus.js';
 /**
  * Ecrã Principal "Início" VORTA (v2.9.0 — Layout Netflix: Hero de Jogos + Faixas Curadas de Categorias)
  * - Hero Full-Bleed no topo com os jogos do dia (estádio fundido em #04060A, emblemas, placar/hora, CTA direto)
@@ -10,7 +11,7 @@ import { escapeHtml } from '../../core/utils.js';
  */
 
 import { getEpgNowNext } from '../../providers/epg-importer.js';
-import { extractQualityBadge, formatMatchCountdown } from '../../providers/sports-matcher.js';
+import { formatCleanChannelDisplayName, formatMatchCountdown, groupMatchSourcesByChannel } from '../../providers/sports-matcher.js';
 import { getCachedStadiumPhoto, hexToRgba } from '../../providers/sports-artwork.js';
 
 function cleanChannelLabel(rawName) {
@@ -384,13 +385,58 @@ function computeHomeSignature({
   favSig
 }) {
   const hmKey = heroMatches
-    .map((m) => `${m.id}:${m.sources?.[0]?.id || ''}:${m.artwork?.liveScore ? 1 : 0}:${getCachedStadiumPhoto(m.artwork?.homeName || m.homeTeam, m.venueName) ? 1 : 0}`)
+    .map((m) => `${m.id}:${m.sources?.[0]?.id || ''}:${m.isNow ? 1 : 0}:${m.isFinished ? 1 : 0}:${m.artwork?.liveScore ? 1 : 0}:${getCachedStadiumPhoto(m.artwork?.homeName || m.homeTeam, m.venueName) ? 1 : 0}`)
     .join(',');
   const prKey = primaryRail.map((c) => c.id).join(',');
-  const tmKey = todayMatches.map((m) => m.id).join(',');
+  const tmKey = todayMatches.map((m) => `${m.id}:${m.isNow ? 1 : 0}`).join(',');
   const favKey = favorites.map((c) => c.id).join(',');
   const catKey = categoryRails.map((r) => `${r.key}:${r.channels[0]?.id || ''}:${r.channels.length}`).join(';');
   return `${isTvLayout ? 'TV' : 'MOB'}|${hmKey}|${heroChannelId || ''}|${playingChannelId || ''}|${primaryRailKey}:${prKey}|${tmKey}|${favKey}|${catKey}|${favSig}`;
+}
+
+function syncHeroSlideFocusability(containerEl, activeSlideIdx) {
+  const slides = containerEl.querySelectorAll('[data-hero-slide]');
+  slides.forEach((slide) => {
+    const idx = Number(slide.dataset.heroSlide);
+    const isActive = idx === activeSlideIdx;
+    if (slide.matches('[data-focus-group="true"]')) {
+      slide.tabIndex = isActive ? 0 : -1;
+      if (isActive) slide.removeAttribute('data-tv-skip');
+      else slide.setAttribute('data-tv-skip', 'true');
+    }
+    slide.querySelectorAll('[data-focusable="true"], button').forEach((btn) => {
+      if (btn.classList.contains('hero-dot')) return;
+      btn.tabIndex = isActive ? 0 : -1;
+      if (isActive) btn.removeAttribute('data-tv-skip');
+      else btn.setAttribute('data-tv-skip', 'true');
+    });
+  });
+}
+
+function captureHomeFocus(containerEl) {
+  const active = document.activeElement;
+  if (!active || !containerEl.contains(active)) return null;
+
+  if (active.dataset.heroSlide !== undefined) return { sel: `[data-hero-slide="${active.dataset.heroSlide}"]` };
+  if (active.dataset.heroWatch !== undefined) return { sel: `[data-hero-watch="${active.dataset.heroWatch}"]` };
+  if (active.dataset.heroStep !== undefined) return { sel: `[data-hero-step="${active.dataset.heroStep}"]` };
+  if (active.dataset.heroFav !== undefined) return { sel: `[data-hero-fav="${active.dataset.heroFav}"]` };
+  if (active.dataset.todayIdx !== undefined) return { sel: `[data-today-idx="${active.dataset.todayIdx}"]` };
+  if (active.dataset.homeRail !== undefined && active.dataset.homeIdx !== undefined) {
+    return { sel: `[data-home-rail="${CSS.escape(active.dataset.homeRail)}"][data-home-idx="${active.dataset.homeIdx}"]` };
+  }
+  if (active.dataset.openCatIdx !== undefined) return { sel: `[data-open-cat-idx="${active.dataset.openCatIdx}"]` };
+  if (active.dataset.homeAction !== undefined) return { sel: `[data-home-action="${CSS.escape(active.dataset.homeAction)}"]` };
+  return null;
+}
+
+function restoreHomeFocus(containerEl, snap) {
+  if (!snap || !snap.sel) return;
+  const target = containerEl.querySelector(snap.sel);
+  if (target && target.isConnected && !target.closest('.hidden') && target.dataset.tvSkip !== 'true') {
+    target.focus({ preventScroll: true });
+    focusManager.syncGroupForElement(target);
+  }
 }
 
 const homeStateMap = new WeakMap();
@@ -406,6 +452,7 @@ export function renderHomeView(containerEl, {
   profile,
   playingChannelId,
   onWatchChannel,
+  onWatchMatch,
   onToggleFavorite,
   onOpenTab,
   onOpenCategory,
@@ -429,7 +476,7 @@ export function renderHomeView(containerEl, {
   const primaryRailTitle = hasRecents ? 'Continuar a Ver' : 'Canais em Destaque';
   const primaryRail = hasRecents ? recents : featured;
 
-  const categoryRails = buildCuratedCategoryRails(categories, allChannels, isTvLayout ? 3 : 4, 12);
+  const categoryRails = buildCuratedCategoryRails(categories, allChannels, isTvLayout ? 3 : 4, 12, dominantRegion);
   const railsByKey = new Map();
   railsByKey.set(primaryRailKey, primaryRail);
   if (favorites.length > 0) railsByKey.set('favorites', favorites);
@@ -459,7 +506,74 @@ export function renderHomeView(containerEl, {
     prevState.railsByKey = railsByKey;
     prevState.categoryRails = categoryRails;
     prevState.todayMatches = todayMatches;
-    prevState.callbacks = { onWatchChannel, onToggleFavorite, onOpenTab, onOpenCategory, onOpenSpecial, onOpenSportsPrefs };
+    prevState.callbacks = { onWatchChannel, onWatchMatch, onToggleFavorite, onOpenTab, onOpenCategory, onOpenSpecial, onOpenSportsPrefs };
+
+    // Atualizar placares e relógios ao vivo no Hero sem destruir o DOM
+    for (let idx = 0; idx < heroMatches.length; idx++) {
+      const m = heroMatches[idx];
+      const slide = containerEl.querySelector(`[data-hero-slide="${idx}"]`);
+      if (!slide) continue;
+      const art = m.artwork || {};
+      const score = art.liveScore;
+      const tInfo = formatMatchCountdown(m.startTs, m.endTs, nowTs);
+      const isLiveNow = Boolean(m.isNow || score?.state === 'in');
+      const dStart = new Date(m.startTs);
+      const kickoffTime = `${String(dStart.getHours()).padStart(2, '0')}:${String(dStart.getMinutes()).padStart(2, '0')}`;
+      const chOpts =
+        Array.isArray(m.channelOptions) && m.channelOptions.length > 0
+          ? m.channelOptions
+          : groupMatchSourcesByChannel(m.sources || []);
+      const primaryCh = chOpts[0]?.best || m.sources?.[0] || null;
+      const cleanChName =
+        chOpts.length > 2
+          ? `${chOpts[0].label} +${chOpts.length - 1} canais`
+          : chOpts.length === 2
+          ? `${chOpts[0].label} · ${chOpts[1].label}`
+          : primaryCh
+          ? formatCleanChannelDisplayName(primaryCh)
+          : '';
+
+      const tvScoreEl = slide.querySelector(`[data-tv-score-val="${idx}"]`);
+      if (tvScoreEl) {
+        tvScoreEl.textContent = score ? `${score.home} : ${score.away}` : kickoffTime;
+      }
+      const tvSubEl = slide.querySelector(`[data-tv-score-sub="${idx}"]`);
+      if (tvSubEl) {
+        const subTxt = score?.clock || tInfo.countdown || '';
+        tvSubEl.textContent = subTxt;
+        tvSubEl.classList.toggle('hidden', !subTxt);
+      }
+
+      const a1TitleEl = slide.querySelector(`[data-a1-hero-title="${idx}"]`);
+      if (a1TitleEl) {
+        a1TitleEl.textContent = score
+          ? `${art.homeName} ${score.home} - ${score.away} ${art.awayName}`
+          : `${art.homeName} vs ${art.awayName}`;
+      }
+      const a1SubEl = slide.querySelector(`[data-a1-hero-sub="${idx}"]`);
+      if (a1SubEl) {
+        a1SubEl.textContent = isLiveNow && score?.clock
+          ? `${score.clock}${cleanChName ? ` · ${cleanChName}` : ''}`
+          : `${kickoffTime}${cleanChName ? ` · ${cleanChName}` : ''}`;
+      }
+    }
+
+    // Atualizar pílulas "Jogos Hoje" in-place
+    for (let idx = 0; idx < todayMatches.length; idx++) {
+      const m = todayMatches[idx];
+      const pill = containerEl.querySelector(`[data-today-idx="${idx}"]`);
+      if (!pill) continue;
+      const score = m.artwork?.liveScore;
+      const isLive = Boolean(m.isNow || score?.state === 'in');
+      const dStart = new Date(m.startTs);
+      const timeStr = `${String(dStart.getHours()).padStart(2, '0')}:${String(dStart.getMinutes()).padStart(2, '0')}`;
+      pill.classList.toggle('is-live', isLive);
+      const timeEl = pill.querySelector('.a1-pill-time');
+      if (timeEl) {
+        timeEl.textContent = score ? `${score.home} - ${score.away}` : timeStr;
+        timeEl.classList.toggle('is-live', isLive);
+      }
+    }
 
     for (const [railKey, list] of railsByKey.entries()) {
       for (let i = 0; i < list.length; i++) {
@@ -484,13 +598,13 @@ export function renderHomeView(containerEl, {
     return;
   }
 
+  const homeFocusSnap = captureHomeFocus(containerEl);
   const savedScrollTop = containerEl.scrollTop;
   const savedRailsScroll = {};
   containerEl.querySelectorAll('[data-scroll-id]').forEach((el) => {
     savedRailsScroll[el.dataset.scrollId] = el.scrollLeft;
   });
 
-  const heroSourceByMatchId = prevState?.heroSourceByMatchId || new Map();
 
   // 1. Hero Cinematográfico Full-Bleed (Jogos no topo)
   let heroSectionHtml = '';
@@ -506,14 +620,23 @@ export function renderHomeView(containerEl, {
         const awayGlow = hexToRgba(art.awayColor, 0.36);
         const dStart = new Date(m.startTs);
         const kickoffTime = `${String(dStart.getHours()).padStart(2, '0')}:${String(dStart.getMinutes()).padStart(2, '0')}`;
-        const sourcesList = (m.sources || []).slice(0, 4);
-        const pickedSrcIdx = Math.min(heroSourceByMatchId.get(m.id) || 0, Math.max(0, sourcesList.length - 1));
-        const primaryCh = sourcesList[pickedSrcIdx] || null;
+        const chOpts =
+          Array.isArray(m.channelOptions) && m.channelOptions.length > 0
+            ? m.channelOptions
+            : groupMatchSourcesByChannel(m.sources || []);
+        const primaryCh = chOpts[0]?.best || m.sources?.[0] || null;
         const isPrimaryFav = primaryCh && favoritesSet ? favoritesSet.has(primaryCh.id) : false;
 
         const stadiumUrl = getCachedStadiumPhoto(art.homeName || m.homeTeam, m.venueName) || 'assets/tv-stadium-bg.webp';
         const leagueTheme = m.leagueId || 'football';
-        const cleanChName = primaryCh ? cleanChannelLabel(primaryCh.name) || primaryCh.name : '';
+        const cleanChName =
+          chOpts.length > 2
+            ? `${chOpts[0].label} +${chOpts.length - 1} canais`
+            : chOpts.length === 2
+            ? `${chOpts[0].label} · ${chOpts[1].label}`
+            : primaryCh
+            ? formatCleanChannelDisplayName(primaryCh)
+            : '';
 
         if (isTvLayout) {
           const tvCenterMain = score ? `${score.home} : ${score.away}` : kickoffTime;
@@ -545,8 +668,8 @@ export function renderHomeView(containerEl, {
                   </div>
 
                   <div class="tv-hero-score-col">
-                    <div class="tv-hero-score-val">${escapeHtml(tvCenterMain)}</div>
-                    ${tvCenterSub ? `<div class="tv-hero-score-sub">${escapeHtml(tvCenterSub)}</div>` : ''}
+                    <div class="tv-hero-score-val" data-tv-score-val="${idx}">${escapeHtml(tvCenterMain)}</div>
+                    <div class="tv-hero-score-sub${tvCenterSub ? '' : ' hidden'}" data-tv-score-sub="${idx}">${escapeHtml(tvCenterSub)}</div>
                   </div>
 
                   <div class="tv-hero-team">
@@ -557,7 +680,7 @@ export function renderHomeView(containerEl, {
 
                 ${
                   cleanChName
-                    ? `<div class="tv-hero-channel-pill" data-hero-ch-label="${idx}">${escapeHtml(cleanChName)}</div>`
+                    ? `<div class="tv-hero-channel-pill">${escapeHtml(cleanChName)}</div>`
                     : ''
                 }
 
@@ -590,7 +713,7 @@ export function renderHomeView(containerEl, {
           : `${kickoffTime}${cleanChName ? ` · ${cleanChName}` : ''}`;
 
         return `
-          <article class="fb-hero-slide a1-hero-slide${isLiveNow ? ' is-live' : ''}" data-hero-slide="${idx}" data-league-theme="${escapeHtml(leagueTheme)}" style="--home-glow:${homeGlow};--away-glow:${awayGlow};">
+          <article class="fb-hero-slide a1-hero-slide${isLiveNow ? ' is-live' : ''}" tabindex="0" data-focus-group="true" data-hero-slide="${idx}" data-league-theme="${escapeHtml(leagueTheme)}" style="--home-glow:${homeGlow};--away-glow:${awayGlow};">
             <div class="fb-hero-backdrop" aria-hidden="true">
               <img decoding="async" class="fb-hero-stadium" src="${escapeHtml(stadiumUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-img-fallback="stadium" />
               <div class="fb-hero-beams"></div>
@@ -609,35 +732,20 @@ export function renderHomeView(containerEl, {
                 </span>
               </div>
 
-              <h2 class="a1-hero-title">${escapeHtml(matchHeadline)}</h2>
-              <p class="a1-hero-sub" data-hero-ch-label="${idx}">${escapeHtml(subLine)}</p>
+              <h2 class="a1-hero-title" data-a1-hero-title="${idx}">${escapeHtml(matchHeadline)}</h2>
+              <p class="a1-hero-sub" data-a1-hero-sub="${idx}">${escapeHtml(subLine)}</p>
 
-              ${
-                sourcesList.length > 1
-                  ? `<div class="hero-sources-pills a1-hero-sources">
-                       ${sourcesList
-                         .map((src, sIdx) => {
-                           const lbl =
-                             m.matchMode === 'rights' && src._slotLabel
-                               ? src._slotLabel
-                               : extractQualityBadge(src.name);
-                           return `<button type="button" class="source-pill ${sIdx === pickedSrcIdx ? 'active' : ''}" data-hero-pick="${idx}:${sIdx}" data-focusable="true">${escapeHtml(lbl === 'STD' ? `F${sIdx + 1}` : lbl)}</button>`;
-                         })
-                         .join('')}
-                     </div>`
-                  : ''
-              }
 
               <div class="a1-hero-actions">
                 ${
                   primaryCh
-                    ? `<button type="button" class="a1-white-cta" data-hero-watch="${idx}" data-focusable="true">
+                    ? `<button type="button" class="a1-white-cta" data-hero-watch="${idx}" data-focusable="true" data-group-default="true">
                          ${PLAY_SVG}<span>${isLiveNow ? 'Ver Agora' : 'Abrir Canal'}</span>
                        </button>
                        <button type="button" class="a1-fav-circle${isPrimaryFav ? ' active' : ''}" data-hero-fav="${idx}" data-focusable="true" aria-label="Favorito">
                          ${isPrimaryFav ? STAR_FILLED_SVG : STAR_OUTLINE_SVG}
                        </button>`
-                    : `<button type="button" class="a1-white-cta" data-home-action="open-games" data-focusable="true">
+                    : `<button type="button" class="a1-white-cta" data-home-action="open-games" data-focusable="true" data-group-default="true">
                          Ver Jogos
                        </button>`
                 }
@@ -655,7 +763,7 @@ export function renderHomeView(containerEl, {
              ${heroMatches
                .map(
                  (_m, idx) =>
-                   `<button type="button" class="hero-dot${idx === 0 ? ' active' : ''}" data-hero-dot="${idx}" aria-label="Jogo ${idx + 1}"></button>`
+                   `<button type="button" class="hero-dot${idx === 0 ? ' active' : ''}" data-hero-dot="${idx}" data-tv-skip="true" aria-label="Jogo ${idx + 1}"></button>`
                )
                .join('')}
              <button type="button" class="tv-hero-nav-btn" data-hero-step="1" data-focusable="true" aria-label="Jogo seguinte">&rsaquo;</button>
@@ -726,7 +834,7 @@ export function renderHomeView(containerEl, {
         <section class="home-rail-section">
           <div class="home-rail-head">
             <h3 class="home-rail-title">Jogos Hoje</h3>
-            <button type="button" class="home-rail-arrow" data-home-action="open-games" data-focusable="true" aria-label="Ver todos os jogos">
+            <button type="button" class="home-rail-arrow" data-tv-skip="true" data-home-action="open-games" data-focusable="true" aria-label="Ver todos os jogos">
               ${ARROW_RIGHT_SVG}
             </button>
           </div>
@@ -744,7 +852,7 @@ export function renderHomeView(containerEl, {
         <section class="home-rail-section">
           <div class="home-rail-head">
             <h3 class="home-rail-title">${escapeHtml(primaryRailTitle)}</h3>
-            <button type="button" class="home-rail-arrow" data-home-action="${hasRecents ? 'open-recents' : 'open-channels'}" data-focusable="true" aria-label="Ver mais">
+            <button type="button" class="home-rail-arrow" data-tv-skip="true" data-home-action="${hasRecents ? 'open-recents' : 'open-channels'}" data-focusable="true" aria-label="Ver mais">
               ${ARROW_RIGHT_SVG}
             </button>
           </div>
@@ -772,7 +880,7 @@ export function renderHomeView(containerEl, {
         <section class="home-rail-section">
           <div class="home-rail-head">
             <h3 class="home-rail-title">Favoritos</h3>
-            <button type="button" class="home-rail-arrow" data-home-action="open-favs" data-focusable="true" aria-label="Ver favoritos">
+            <button type="button" class="home-rail-arrow" data-tv-skip="true" data-home-action="open-favs" data-focusable="true" aria-label="Ver favoritos">
               ${ARROW_RIGHT_SVG}
             </button>
           </div>
@@ -800,7 +908,7 @@ export function renderHomeView(containerEl, {
         <section class="home-rail-section">
           <div class="home-rail-head">
             <h3 class="home-rail-title">${escapeHtml(rail.title)}</h3>
-            <button type="button" class="home-rail-arrow" data-open-cat-idx="${rIdx}" data-focusable="true" aria-label="Abrir categoria ${escapeHtml(rail.title)}">
+            <button type="button" class="home-rail-arrow" data-tv-skip="true" data-open-cat-idx="${rIdx}" data-focusable="true" aria-label="Abrir categoria ${escapeHtml(rail.title)}">
               ${ARROW_RIGHT_SVG}
             </button>
           </div>
@@ -840,17 +948,37 @@ export function renderHomeView(containerEl, {
     if (sl) el.scrollLeft = sl;
   });
 
+  const initialSlideIdx = Math.max(0, Math.min(Math.max(0, heroMatches.length - 1), prevState?.activeHeroSlideIdx || 0));
+  const stateObj = {
+    sig,
+    heroMatches,
+    heroChannel,
+    activeHeroSlideIdx: initialSlideIdx,
+    railsByKey,
+    categoryRails,
+    todayMatches,
+    callbacks: { onWatchChannel, onWatchMatch, onToggleFavorite, onOpenTab, onOpenCategory, onOpenSpecial, onOpenSportsPrefs }
+  };
+  homeStateMap.set(containerEl, stateObj);
+
   const heroTrack = containerEl.querySelector('#hero-carousel-track');
   const heroDotsWrap = containerEl.querySelector('#hero-carousel-dots');
-  if (heroTrack && heroDotsWrap) {
+  if (heroTrack) {
+    if (initialSlideIdx > 0 && heroTrack.clientWidth > 0) {
+      heroTrack.scrollLeft = initialSlideIdx * heroTrack.clientWidth;
+    }
     let dotRaf = null;
     const syncDots = () => {
       dotRaf = null;
       const w = heroTrack.clientWidth || 1;
       const activeIdx = Math.max(0, Math.min(heroMatches.length - 1, Math.round(heroTrack.scrollLeft / w)));
-      heroDotsWrap.querySelectorAll('.hero-dot').forEach((d, idx) => {
-        d.classList.toggle('active', idx === activeIdx);
-      });
+      stateObj.activeHeroSlideIdx = activeIdx;
+      syncHeroSlideFocusability(containerEl, activeIdx);
+      if (heroDotsWrap) {
+        heroDotsWrap.querySelectorAll('.hero-dot').forEach((d, idx) => {
+          d.classList.toggle('active', idx === activeIdx);
+        });
+      }
     };
     heroTrack.addEventListener(
       'scroll',
@@ -862,16 +990,7 @@ export function renderHomeView(containerEl, {
     syncDots();
   }
 
-  homeStateMap.set(containerEl, {
-    sig,
-    heroMatches,
-    heroChannel,
-    heroSourceByMatchId,
-    railsByKey,
-    categoryRails,
-    todayMatches,
-    callbacks: { onWatchChannel, onToggleFavorite, onOpenTab, onOpenCategory, onOpenSpecial, onOpenSportsPrefs }
-  });
+  restoreHomeFocus(containerEl, homeFocusSnap);
 
   if (!containerEl._vortaHomeDelegated) {
     containerEl._vortaHomeDelegated = true;
@@ -886,6 +1005,8 @@ export function renderHomeView(containerEl, {
           const w = track.clientWidth || 1;
           const curIdx = Math.round(track.scrollLeft / w);
           const nextIdx = (curIdx + Number(stepBtn.dataset.heroStep) + st.heroMatches.length) % st.heroMatches.length;
+          st.activeHeroSlideIdx = nextIdx;
+          syncHeroSlideFocusability(containerEl, nextIdx);
           track.scrollTo({ left: nextIdx * w, behavior: 'smooth' });
         }
         return;
@@ -901,35 +1022,12 @@ export function renderHomeView(containerEl, {
         return;
       }
 
-      const pickBtn = event.target.closest('[data-hero-pick]');
-      if (pickBtn) {
-        const [mIdxStr, sIdxStr] = pickBtn.dataset.heroPick.split(':');
-        const mIdx = Number(mIdxStr);
-        const sIdx = Number(sIdxStr);
-        const match = st.heroMatches?.[mIdx];
-        const chosen = match?.sources?.[sIdx];
-        if (!match || !chosen) return;
-        st.heroSourceByMatchId.set(match.id, sIdx);
-        const slide = containerEl.querySelector(`[data-hero-slide="${mIdx}"]`);
-        slide?.querySelectorAll('[data-hero-pick]').forEach((b) => {
-          b.classList.toggle('active', b === pickBtn);
-        });
-        const lbl = slide?.querySelector(`[data-hero-ch-label="${mIdx}"]`);
-        if (lbl) {
-          const dStart = new Date(match.startTs);
-          const kickoffTime = `${String(dStart.getHours()).padStart(2, '0')}:${String(dStart.getMinutes()).padStart(2, '0')}`;
-          lbl.textContent = `${kickoffTime} · ${cleanChannelLabel(chosen.name) || chosen.name}`;
-        }
-        return;
-      }
-
       const favBtn = event.target.closest('[data-hero-fav]');
       if (favBtn) {
         const mIdx = Number(favBtn.dataset.heroFav);
         const match = st.heroMatches?.[mIdx];
         if (!match) return;
-        const sIdx = st.heroSourceByMatchId.get(match.id) || 0;
-        const ch = match.sources?.[sIdx] || match.sources?.[0];
+        const ch = match.channelOptions?.[0]?.best || match.sources?.[0];
         if (ch) st.callbacks.onToggleFavorite?.(ch);
         return;
       }
@@ -938,18 +1036,15 @@ export function renderHomeView(containerEl, {
       if (watchBtn) {
         const mIdx = Number(watchBtn.dataset.heroWatch);
         const match = st.heroMatches?.[mIdx];
-        if (!match) return;
-        const sIdx = st.heroSourceByMatchId.get(match.id) || 0;
-        const ch = match.sources?.[sIdx] || match.sources?.[0];
-        if (ch) st.callbacks.onWatchChannel?.(ch, match.sources);
+        if (match) st.callbacks.onWatchMatch?.(match);
         return;
       }
 
       const todayBtn = event.target.closest('[data-today-idx]');
       if (todayBtn) {
         const m = st.todayMatches?.[Number(todayBtn.dataset.todayIdx)];
-        if (m?.sources?.[0]) {
-          st.callbacks.onWatchChannel?.(m.sources[0], m.sources);
+        if (m?.sources?.length > 0) {
+          st.callbacks.onWatchMatch?.(m);
         } else {
           st.callbacks.onOpenTab?.('games');
         }

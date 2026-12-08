@@ -963,12 +963,6 @@
   text-overflow: ellipsis;
 }
 
-.match-sources-row {
-  display: flex;
-  gap: 5px;
-  flex-wrap: wrap;
-}
-
 .source-pill {
   font-size: 0.68rem;
   font-weight: 700;
@@ -1233,29 +1227,6 @@
   white-space: nowrap;
 }
 
-.mini-crest {
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-  background: rgba(4, 6, 10, 0.48);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  padding: 4px;
-}
-
-.mini-crest img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-
-.mini-crest .crest-fallback {
-  font-size: 0.64rem;
-}
-
 @media (max-width: 480px) {
   .glass-header {
     padding: 0 9px;
@@ -1467,78 +1438,6 @@
   gap: 22px;
 }
 
-.hero-crest {
-  width: 64px;
-  height: 64px;
-  border-radius: 18px;
-  background: rgba(4, 6, 10, 0.46);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 10px 24px rgba(0, 0, 0, 0.42);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 8px;
-  overflow: hidden;
-}
-
-@media (min-width: 860px) {
-  .hero-crest {
-    width: 82px;
-    height: 82px;
-    border-radius: 22px;
-    padding: 10px;
-  }
-}
-
-.hero-crest img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.5));
-}
-
-.hero-team-name {
-  font-size: 0.92rem;
-  font-weight: 700;
-  color: var(--text);
-  line-height: 1.2;
-  max-width: 100%;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-@media (min-width: 860px) {
-  .hero-team-name {
-    font-size: 1.06rem;
-  }
-}
-
-.hero-score {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 2rem;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-  font-variant-numeric: tabular-nums;
-  color: #ffffff;
-  text-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
-}
-
-@media (min-width: 860px) {
-  .hero-score {
-    font-size: 2.75rem;
-  }
-}
-
-.hero-sources-pills {
-  display: flex;
-  gap: 5px;
-  flex-wrap: wrap;
-}
-
 .home-rail-section {
   display: flex;
   flex-direction: column;
@@ -1718,7 +1617,7 @@
     display: none !important;
   }
 
-  .glass-header.search-expanded .header-left, .glass-header.search-expanded .mobile-search-trigger, .glass-header.search-expanded #btn-ws-settings, .glass-header.search-expanded #btn-nav-profiles {
+  .glass-header.search-expanded .header-left, .glass-header.search-expanded .mobile-search-trigger {
     display: none !important;
   }
 
@@ -2874,10 +2773,6 @@ body.tv-layout .profile-account-card, body.tv-layout .profile-save-bar {
   font-size: 0.88rem;
   font-weight: 500;
   color: rgba(203, 213, 225, 0.85);
-}
-
-.a1-hero-sources {
-  margin-top: 2px;
 }
 
 .a1-hero-actions {
@@ -4862,12 +4757,6 @@ body.tv-layout .match-center-overlay {
   color: #f8fafc;
 }
 
-.mc-stream-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
 .mc-watch-cta {
   height: 40px;
   padding: 0 18px;
@@ -5939,4 +5828,81 @@ body.tv-layout .tv-workspace:not(.workspace-full-width) .tv-sidebar {
 /* Alinhar o estádio do Centro de Jogo também a 40% */
 .mc-hero-bg img {
   opacity: var(--match-stadium-opacity, 0.40);
+}
+
+
+/* Modal de Escolha de Canal de Jogo (apenas quando 2+ canais distintos transmitem) */
+.match-channel-modal-card {
+  max-width: 440px;
+}
+
+.match-channel-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 54vh;
+  overflow-y: auto;
+  padding: 2px;
+}
+
+.match-channel-option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: var(--radius-lg);
+  background: var(--glass-surface);
+  border: 1px solid var(--glass-border);
+  text-align: left;
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
+}
+
+.match-channel-option:hover,
+.match-channel-option:focus {
+  background: rgba(var(--accent-rgb), 0.22);
+  border-color: rgba(var(--accent-cyan-rgb), 0.72);
+}
+
+.match-channel-opt-logo {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  overflow: hidden;
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.match-channel-opt-logo img {
+  max-width: 82%;
+  max-height: 82%;
+  object-fit: contain;
+}
+
+.match-channel-opt-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.match-channel-opt-meta strong {
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.match-channel-opt-meta span {
+  font-size: 0.76rem;
+  color: var(--text-dim);
 }

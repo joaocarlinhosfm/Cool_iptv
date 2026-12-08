@@ -102,13 +102,6 @@ export class VirtualChannelView {
     this.renderNow();
   }
 
-  refreshVisible() {
-    this.clearNodes();
-    if (this.items.length > 0) {
-      this.renderNow();
-    }
-  }
-
   /**
    * Atualiza os nós já montados no DOM sem destruir imagens/logótipos (zero flicker).
    */

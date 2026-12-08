@@ -13,7 +13,7 @@ function getNativePlayer() {
   return window.Capacitor?.Plugins?.NativePlayer || null;
 }
 
-export async function getInstalledAppVersion() {
+async function getInstalledAppVersion() {
   const np = getNativePlayer();
   if (np && typeof np.getAppVersion === 'function') {
     try {

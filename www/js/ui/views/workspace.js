@@ -100,11 +100,11 @@ export async function renderWorkspaceView(container, profile, ctx) {
     <div id="tv-workspace" class="tv-workspace workspace-full-width ${sidebarCollapsed ? 'sidebar-collapsed' : ''}">
       <div id="sidebar-backdrop" class="sidebar-backdrop hidden"></div>
 
-      <aside id="tv-sidebar" class="tv-sidebar hidden" data-focus-zone="categories" aria-label="Categorias">
+      <aside id="tv-sidebar" class="tv-sidebar hidden" aria-label="Categorias">
         <div id="ws-cat-list" class="tv-sidebar-list"></div>
       </aside>
 
-      <section class="tv-stage" data-focus-zone="channels">
+      <section class="tv-stage">
         <div id="ws-home-panel" class="home-panel"></div>
         <div id="ws-matches-panel" class="matches-panel hidden"></div>
         <div id="ws-cinema-panel" class="cinema-panel hidden"></div>
@@ -136,7 +136,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
   const homePanelEl = container.querySelector('#ws-home-panel');
   const matchesPanelEl = container.querySelector('#ws-matches-panel');
   const cinemaPanelEl = container.querySelector('#ws-cinema-panel');
-  const matchDetailCtrl = createMatchDetailController(container, { onWatchChannel: (ch, sources) => openChannelDirect(ch, sources) });
+  const matchDetailCtrl = createMatchDetailController(container, { onWatchMatch: (match) => openMatchWatch(match) });
   const cinemaDetailCtrl = createCinemaDetailController(container, {
     onPlayVod: (payload) => ctx.player.openVod(payload),
     onStatesChanged: () => cinemaCtrl.refreshUserStates(),
@@ -247,7 +247,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
     const progNext = epg?.next ? `A seguir ${epg.next.time} · ${epg.next.title}` : '';
 
     mobileHeroEl.innerHTML = `
-      <div class="mch-stage-card" data-mch-play="true">
+      <div class="mch-stage-card">
         <div class="mch-stage-bg" aria-hidden="true"></div>
 
         <div class="mch-stage-top">
@@ -267,7 +267,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
                 : `<span class="mch-logo-fallback">${initials}</span>`
             }
           </div>
-          <button type="button" class="mch-play-pill" data-mch-play="true">
+          <button type="button" class="mch-play-pill">
             ${PLAY_SVG}<span>Ver em Direto</span>
           </button>
         </div>
@@ -509,7 +509,11 @@ export async function renderWorkspaceView(container, profile, ctx) {
           activeProfile
         );
         await recomputeMatches();
+        focusManager.clearFocusGroup();
         paintProfileTab();
+        if (document.body.classList.contains('tv-layout')) {
+          profilePanelEl.querySelector('#pt-save-settings')?.focus({ preventScroll: true });
+        }
         ctx.toast('Definições guardadas');
       },
       onSyncEpg: async (updated) => {
@@ -535,6 +539,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
       profile: activeProfile,
       playingChannelId,
       onWatchChannel: (ch, list) => openChannelDirect(ch, list),
+      onWatchMatch: (match) => openMatchWatch(match),
       onToggleFavorite: async (ch) => {
         if (!ch) return;
         const isFav = await toggleFavorite(activeProfile.id, ch);
@@ -571,13 +576,17 @@ export async function renderWorkspaceView(container, profile, ctx) {
       onDayFilterChange: (nextDay) => {
         matchesDayFilter = nextDay;
         if (matchesFilter === 'live') matchesFilter = 'all';
+        const needsExtra = ['yesterday', 'day2', 'day3', 'all'].includes(nextDay);
+        if (needsExtra && !extraDaysLoaded) {
+          isLoadingGames = true;
+        }
         paintMatchesView();
-        if (['yesterday', 'day2', 'day3', 'all'].includes(nextDay)) {
+        if (needsExtra) {
           recomputeMatches({ includeExtraDays: true });
         }
       },
-      onWatchChannel: (ch, sources) => openChannelDirect(ch, sources),
-      onOpenMatchDetail: (match, sIdx) => matchDetailCtrl.open(match, sIdx),
+      onWatchMatch: (match) => openMatchWatch(match),
+      onOpenMatchDetail: (match) => matchDetailCtrl.open(match),
       onOpenPrefs: openSportsPrefsModal,
       onRefreshGames: async () => {
         await recomputeMatches({ forceScoreboard: true, includeExtraDays: ['yesterday', 'day2', 'day3', 'all'].includes(matchesDayFilter) });
@@ -637,7 +646,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
 
     if (slugs.length > 0) {
       isLoadingGames = true;
-      if (activeTab === 'games' && matchedGames.length === 0) {
+      if (activeTab === 'games' && (matchedGames.length === 0 || (includeExtraDays && !extraDaysLoaded))) {
         paintMatchesView();
       }
       try {
@@ -653,6 +662,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
         });
         if (!destroyed && passToken === gamesLoadToken) {
           latestEspnEvents = freshEvents;
+          if (includeExtraDays) extraDaysLoaded = true;
           isLoadingGames = false;
           rebuildMatchesSync();
         }
@@ -666,6 +676,42 @@ export async function renderWorkspaceView(container, profile, ctx) {
       isLoadingGames = false;
       rebuildMatchesSync();
     }
+  }
+
+  async function openMatchWatch(match) {
+    if (!match) return;
+    const options =
+      Array.isArray(match.channelOptions) && match.channelOptions.length > 0
+        ? match.channelOptions
+        : groupMatchSourcesByChannel(match.sources || []);
+    if (options.length === 0) return;
+
+    let chosenOption = options[0];
+    if (options.length > 1) {
+      const matchTitle =
+        match.artwork?.homeName && match.artwork?.awayName
+          ? `${match.artwork.homeName} vs ${match.artwork.awayName}`
+          : match.title || 'Escolher Canal';
+      chosenOption = await ctx.pickMatchChannel({
+        title: matchTitle,
+        subtitle: 'Este jogo dá em mais do que um canal. Escolhe o canal:',
+        options
+      });
+      if (!chosenOption) return;
+    }
+
+    const playlist = [];
+    const seen = new Set();
+    const pushUnique = (ch) => {
+      if (ch && !seen.has(ch.id)) {
+        seen.add(ch.id);
+        playlist.push(ch);
+      }
+    };
+    pushUnique(chosenOption.best);
+    (chosenOption.variants || []).forEach(pushUnique);
+    options.forEach((opt) => pushUnique(opt.best));
+    openChannelDirect(chosenOption.best, playlist);
   }
 
   function openChannelDirect(channel, playlist = null) {
@@ -863,7 +909,8 @@ export async function renderWorkspaceView(container, profile, ctx) {
       else if (activeTab === 'home') paintHome();
     }
     if (hasLiveGames || activeTab === 'games' || activeTab === 'home') {
-      recomputeMatches({ forceScoreboard: hasLiveGames });
+      const needExtra = activeTab === 'games' && ['yesterday', 'day2', 'day3', 'all'].includes(matchesDayFilter);
+      recomputeMatches({ forceScoreboard: hasLiveGames, includeExtraDays: needExtra });
     }
   }, 60000);
 
@@ -955,7 +1002,6 @@ export async function renderWorkspaceView(container, profile, ctx) {
     }
     if (isBackgroundSyncing) return;
     isBackgroundSyncing = true;
-    ctx.setEpgSyncing(true);
 
     try {
       await ensureAllChannelsLoaded();
@@ -970,7 +1016,6 @@ export async function renderWorkspaceView(container, profile, ctx) {
       if (destroyed) return;
       activeProfile = res.profile;
       epgMap = await loadProfileEpgMap(activeProfile.id);
-      ctx.setEpgActive(epgMap.size > 0);
       if (activeTab === 'channels') { vview.updateVisible(patchChannelElement); if (isMobileChannelsMode()) paintMobileChannelHero(); }
       await recomputeMatches();
       if (!silent) {
@@ -983,7 +1028,6 @@ export async function renderWorkspaceView(container, profile, ctx) {
     } finally {
       isBackgroundSyncing = false;
       if (!destroyed) {
-        ctx.setEpgSyncing(false);
         if (!silent) ctx.setLoading(false);
       }
     }
@@ -1009,22 +1053,6 @@ export async function renderWorkspaceView(container, profile, ctx) {
         await runEpgSync({ silent: true });
       }
     } catch (err) { logWarn('workspace', err); }
-  }
-
-  function openSettings() {
-    ctx.openProfileSettings(activeProfile, {
-      onSave: async (updated) => {
-        activeProfile = await patchProfile(activeProfile.id, { epgUrl: updated.epgUrl, preferences: updated.preferences }, activeProfile);
-        if (activeTab === 'channels') { vview.updateVisible(patchChannelElement); if (isMobileChannelsMode()) paintMobileChannelHero(); }
-        else if (activeTab === 'home') paintHome();
-        await recomputeMatches();
-        ctx.toast('Definições guardadas');
-      },
-      onSyncEpg: async (updated) => {
-        activeProfile = await patchProfile(activeProfile.id, { epgUrl: updated.epgUrl, preferences: updated.preferences }, activeProfile);
-        await runEpgSync({ silent: false });
-      }
-    });
   }
 
   function setChannels(channels, heading) {
@@ -1128,6 +1156,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
 
   async function selectTab(tab) {
     if (!['home', 'games', 'cinema', 'channels', 'search', 'profile'].includes(tab)) return;
+    focusManager.clearFocusGroup();
     matchDetailCtrl.close();
     cinemaDetailCtrl.close();
     if (document.activeElement && !document.activeElement.closest('#tv-nav-rail')) {
@@ -1162,16 +1191,22 @@ export async function renderWorkspaceView(container, profile, ctx) {
       ctx.setHeaderContext('');
       paintHome();
       recomputeMatches();
+      if (isTvLayout && !destroyed && activeTab === 'home') {
+        focusManager.restoreTabFocus('home', '#ws-home-panel [data-focusable="true"], #ws-home-panel [data-focus-group="true"]');
+      }
     } else if (tab === 'games') {
       ctx.setHeaderContext('');
       if (matchedGames.length === 0) isLoadingGames = true;
       paintMatchesView();
       await recomputeMatches();
+      if (isTvLayout && !destroyed && activeTab === 'games') {
+        focusManager.restoreTabFocus('games', '#ws-matches-panel .match-glass-card[data-focus-group="true"], #ws-matches-panel [data-focus-group="true"]');
+      }
     } else if (tab === 'cinema') {
       ctx.setHeaderContext('');
       await cinemaCtrl.load(activeProfile);
       if (isTvLayout && !destroyed && activeTab === 'cinema') {
-        focusManager.restoreTabFocus('cinema', '#ws-cinema-panel [data-focusable="true"]');
+        focusManager.restoreTabFocus('cinema', '#ws-cinema-panel [data-focus-group="true"], #ws-cinema-panel [data-focusable="true"]');
       }
     } else if (tab === 'search') {
       ctx.setHeaderContext('');
@@ -1186,6 +1221,9 @@ export async function renderWorkspaceView(container, profile, ctx) {
     } else if (tab === 'profile') {
       ctx.setHeaderContext('');
       paintProfileTab();
+      if (isTvLayout && !destroyed && activeTab === 'profile') {
+        focusManager.restoreTabFocus('profile', '#ws-profile-panel .profile-hub-card[data-focus-group="true"]');
+      }
     } else {
       ctx.setHeaderContext(activeCategoryObj?.name || (activeCategoryKey === '__favs__' ? 'Favoritos' : activeCategoryKey === '__recent__' ? 'Recentes' : 'Canais'));
       await ensureChannelsTabInitialized();
@@ -1237,7 +1275,6 @@ export async function renderWorkspaceView(container, profile, ctx) {
 
   ctx.bindWorkspaceHeader({
     initialTab: 'home',
-    epgActive: epgMap.size > 0,
     onSelectTab: (tab) => selectTab(tab),
     onToggleSidebar: () => {
       setSidebarCollapsed(!sidebarCollapsed);
@@ -1246,8 +1283,6 @@ export async function renderWorkspaceView(container, profile, ctx) {
         if (activeBtn) activeBtn.focus();
       }
     },
-    onSyncEpg: () => runEpgSync({ silent: false }),
-    onOpenSettings: openSettings,
     onSearch: async (query) => {
       const q = query.trim();
       if (activeTab === 'cinema') {
@@ -1325,6 +1360,9 @@ export async function renderWorkspaceView(container, profile, ctx) {
   // Abrir imediatamente no ecrã principal "Início"
   ctx.setHeaderContext('');
   paintHome();
+  if (document.body.classList.contains('tv-layout')) {
+    focusManager.restoreTabFocus('home', '#ws-home-panel [data-focusable="true"], #ws-home-panel [data-focus-group="true"]');
+  }
   recomputeMatches();
 
   // Carregar EPG do IndexedDB em segundo plano (descarta expirados) e só depois verificar auto-sync
@@ -1334,7 +1372,6 @@ export async function renderWorkspaceView(container, profile, ctx) {
       if (destroyed) return;
       epgMap = loadedEpg;
       epgLoadedFromDb = true;
-      ctx.setEpgActive(epgMap.size > 0);
       if (activeTab === 'channels') { vview.updateVisible(patchChannelElement); if (isMobileChannelsMode()) paintMobileChannelHero(); }
       else if (activeTab === 'home') paintHome();
       if (latestEspnEvents.length > 0) {
@@ -1363,7 +1400,6 @@ export async function renderWorkspaceView(container, profile, ctx) {
       matchDetailCtrl.destroy();
       cinemaDetailCtrl.destroy();
       cinemaCtrl.destroy();
-      ctx.setEpgSyncing(false);
       ctx.setLiveGamesIndicator(false);
       ctx.unbindWorkspaceHeader();
       if (vview) vview.destroy();

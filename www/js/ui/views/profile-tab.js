@@ -46,7 +46,7 @@ export function renderProfileTab(containerEl, {
     const isActive = t.id === draftTheme;
     const [bg, acc1, acc2] = t.swatches;
     return `
-      <button type="button" class="theme-option-card ${isActive ? 'active' : ''}" data-pick-theme="${t.id}" data-focusable="true">
+      <button type="button" class="theme-option-card ${isActive ? 'active' : ''}" data-pick-theme="${t.id}" data-focusable="true" ${isActive ? 'data-group-default="true"' : ''}>
         <div class="theme-preview-bar" style="background:${bg};border-radius:${t.previewRadius};border-left:${t.id === 'emerald' ? `3px solid ${acc2}` : '1px solid rgba(255,255,255,0.12)'};">
           <div class="theme-preview-left">
             <span class="theme-preview-pill" style="background:linear-gradient(90deg, ${acc1}, ${acc2});border-radius:${t.previewRadius};"></span>
@@ -70,7 +70,7 @@ export function renderProfileTab(containerEl, {
   containerEl.innerHTML = `
     <div class="profile-tab-stage">
       <!-- Cartão da Conta Ativa -->
-      <section class="profile-hub-card profile-account-card">
+      <section class="profile-hub-card profile-account-card" tabindex="0" data-focus-group="true" data-focus-direct="true">
         <div class="profile-account-head">
           <div class="profile-avatar-badge">
             <img decoding="async" src="assets/vorta-logo.webp" alt="VORTA" />
@@ -83,14 +83,14 @@ export function renderProfileTab(containerEl, {
         </div>
 
         <div class="profile-account-actions">
-          <button id="pt-manage-lists" type="button" class="pill-glass-btn" data-focusable="true">
+          <button id="pt-manage-lists" type="button" class="pill-glass-btn" data-focusable="true" data-group-default="true">
             Gerir ou Trocar Listas
           </button>
         </div>
       </section>
 
       <!-- Aparência & Tema (5 Estilos Completos) -->
-      <section class="profile-hub-card profile-themes-card">
+      <section class="profile-hub-card profile-themes-card" tabindex="0" data-focus-group="true">
         <div class="profile-row-between">
           <div>
             <h3>Aparência & Tema</h3>
@@ -103,20 +103,20 @@ export function renderProfileTab(containerEl, {
       </section>
 
       <!-- O Meu Futebol -->
-      <section class="profile-hub-card">
+      <section class="profile-hub-card" tabindex="0" data-focus-group="true" data-focus-direct="true">
         <div class="profile-row-between">
           <div>
             <h3>O Meu Futebol</h3>
             <p class="muted-sm">${escapeHtml(sportsSummary)}</p>
           </div>
-          <button id="pt-open-sports" type="button" class="pill-glass-btn" data-focusable="true">
+          <button id="pt-open-sports" type="button" class="pill-glass-btn" data-focusable="true" data-group-default="true">
             Editar
           </button>
         </div>
       </section>
 
       <!-- Cinema & Séries (TMDB + Real-Debrid) -->
-      <section class="profile-hub-card">
+      <section class="profile-hub-card" tabindex="0" data-focus-group="true">
         <div class="profile-row-between">
           <div>
             <h3>Cinema & Séries (Real-Debrid)</h3>
@@ -128,7 +128,7 @@ export function renderProfileTab(containerEl, {
         <div class="form-stack" style="margin-top: 6px;">
           <div class="glass-field">
             <label for="pt-tmdb-token">TMDB Read Access Token (Bearer)</label>
-            <input id="pt-tmdb-token" type="password" value="${escapeHtml(profile?.tmdbToken || '')}" placeholder="eyJhbGciOiJIUzI1NiJ9..." data-focusable="true" />
+            <input id="pt-tmdb-token" type="password" value="${escapeHtml(profile?.tmdbToken || '')}" placeholder="eyJhbGciOiJIUzI1NiJ9..." data-focusable="true" data-group-default="true" />
           </div>
 
           <div class="glass-field">
@@ -139,13 +139,13 @@ export function renderProfileTab(containerEl, {
       </section>
 
       <!-- Guia EPG (XMLTV) -->
-      <section class="profile-hub-card">
+      <section class="profile-hub-card" tabindex="0" data-focus-group="true">
         <div class="profile-row-between">
           <div>
             <h3>Guia EPG (XMLTV)</h3>
             <p class="muted-sm">${escapeHtml(epgSummary)}</p>
           </div>
-          <button id="pt-sync-epg" type="button" class="pill-glass-btn ${isSyncingEpg ? 'is-syncing' : ''}" data-focusable="true">
+          <button id="pt-sync-epg" type="button" class="pill-glass-btn ${isSyncingEpg ? 'is-syncing' : ''}" data-focusable="true" data-group-default="true">
             ${isSyncingEpg ? 'A atualizar...' : 'Atualizar EPG'}
           </button>
         </div>
@@ -153,7 +153,7 @@ export function renderProfileTab(containerEl, {
         <div class="form-stack" style="margin-top: 6px;">
           <div class="glass-field">
             <label for="pt-epg-url">URL XMLTV</label>
-            <input id="pt-epg-url" type="url" value="${escapeHtml(profile?.epgUrl || '')}" placeholder="http://servidor/xmltv.php" />
+            <input id="pt-epg-url" type="url" value="${escapeHtml(profile?.epgUrl || '')}" placeholder="http://servidor/xmltv.php" data-focusable="true" />
           </div>
 
           <div class="glass-field">
@@ -171,13 +171,13 @@ export function renderProfileTab(containerEl, {
         isXtream
           ? `
         <!-- Protocolo de Reprodução -->
-        <section class="profile-hub-card">
+        <section class="profile-hub-card" tabindex="0" data-focus-group="true">
           <h3>Reprodução em Direto</h3>
           <div class="glass-field">
             <label>Protocolo Xtream</label>
             <div id="pt-format-segment" class="glass-tabs">
-              <button type="button" class="glass-tab ${draftFormat === 'm3u8' ? 'active' : ''}" data-pt-fmt="m3u8" data-focusable="true">HLS (.m3u8)</button>
-              <button type="button" class="glass-tab ${draftFormat === 'ts' ? 'active' : ''}" data-pt-fmt="ts" data-focusable="true">MPEG-TS (.ts)</button>
+              <button type="button" class="glass-tab ${draftFormat === 'm3u8' ? 'active' : ''}" data-pt-fmt="m3u8" data-focusable="true" ${draftFormat === 'm3u8' ? 'data-group-default="true"' : ''}>HLS (.m3u8)</button>
+              <button type="button" class="glass-tab ${draftFormat === 'ts' ? 'active' : ''}" data-pt-fmt="ts" data-focusable="true" ${draftFormat === 'ts' ? 'data-group-default="true"' : ''}>MPEG-TS (.ts)</button>
             </div>
           </div>
         </section>
@@ -193,7 +193,7 @@ export function renderProfileTab(containerEl, {
       </div>
 
       <!-- Atualizações Over-the-Air -->
-      <section class="profile-hub-card">
+      <section class="profile-hub-card" tabindex="0" data-focus-group="true">
         <div class="profile-row-between">
           <div>
             <h3>Atualizações da App (OTA)</h3>
@@ -203,7 +203,7 @@ export function renderProfileTab(containerEl, {
             <button id="pt-open-logs" type="button" class="pill-glass-btn" data-focusable="true">
               Diagnóstico
             </button>
-            <button id="pt-check-ota" type="button" class="pill-glass-btn" data-focusable="true">
+            <button id="pt-check-ota" type="button" class="pill-glass-btn" data-focusable="true" data-group-default="true">
               Procurar
             </button>
           </div>
@@ -243,6 +243,8 @@ export function renderProfileTab(containerEl, {
     draftTheme = nextTheme;
     themesGrid.querySelectorAll('[data-pick-theme]').forEach((el) => {
       el.classList.toggle('active', el === card);
+      if (el === card) el.setAttribute('data-group-default', 'true');
+      else el.removeAttribute('data-group-default');
     });
     onChangeTheme?.(nextTheme);
   });

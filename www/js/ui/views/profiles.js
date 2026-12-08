@@ -487,8 +487,8 @@ export async function renderProfilesView(container, ctx) {
         const accentCls = idx % 3 === 0 ? 'is-cobalt' : idx % 3 === 1 ? 'is-cyan' : 'is-emerald';
 
         return `
-          <article class="profile-selector-card" data-id="${escapeHtml(p.id)}">
-            <button type="button" class="profile-selector-main" data-action="open" data-focusable="true">
+          <article class="profile-selector-card" data-id="${escapeHtml(p.id)}" tabindex="0" data-focus-group="true">
+            <button type="button" class="profile-selector-main" data-action="open" data-focusable="true" data-group-default="true">
               <div class="profile-avatar-orb ${accentCls}">
                 <span>${escapeHtml(getProfileInitials(p.name))}</span>
               </div>
@@ -574,8 +574,10 @@ export async function renderProfilesView(container, ctx) {
       });
     });
 
-    const firstOpen = gridEl.querySelector('[data-action="open"]');
-    if (firstOpen) firstOpen.focus();
+    const firstTarget = document.body.classList.contains('tv-layout')
+      ? gridEl.querySelector('.profile-selector-card[data-focus-group="true"]') || gridEl.querySelector('#btn-grid-add-profile')
+      : gridEl.querySelector('[data-action="open"]');
+    if (firstTarget) firstTarget.focus();
   }
 
   await render();

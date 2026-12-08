@@ -361,7 +361,7 @@ export function canonicalTeamKey(name) {
   return result;
 }
 
-export function teamsLookEqual(nameA, nameB) {
+function teamsLookEqual(nameA, nameB) {
   if (!nameA || !nameB) return false;
   const keyA = canonicalTeamKey(nameA);
   const keyB = canonicalTeamKey(nameB);
@@ -376,7 +376,7 @@ export function teamsLookEqual(nameA, nameB) {
   return tokA.some((t) => tokB.has(t));
 }
 
-export function getDefaultSportsPrefs() {
+function getDefaultSportsPrefs() {
   return {
     leagues: ['liga_portugal', 'champions'],
     teams: [],
@@ -425,20 +425,129 @@ export function getRequiredEspnSlugs(sportsPrefs) {
   return Array.from(slugs);
 }
 
-export function cleanChannelBaseName(name) {
+function cleanChannelBaseName(name) {
   let s = normalizeText(name);
-  s = s.replace(/^(pt|por|portugal|uk|es|fr|it|de|br|us|eu|vip|raw|hevc)\s+/g, '');
-  s = s.replace(/\b(4k|uhd|fhd|full hd|hd|sd|hevc|h265|h264|50fps|60fps|raw|vip|backup|bak|pt|por|portugal)\b/g, ' ');
+  s = s.replace(/^(pt|por|portugal|uk|es|fr|it|de|br|us|eu|vip|raw|hevc|hq|uhd|fhd|fh|hd|sd)\s+/g, '');
+  s = s.replace(/\b(\d+)(?:uhd|fhd|fh|hd|sd)\b/g, '$1');
+  s = s.replace(/\b(4k|uhd|2160p?|fhd|fh|full hd|1080p?|hd|720p?|sd|480p?|hevc|h265|h 265|h264|h 264|50fps|60fps|25fps|30fps|fps|raw|vip|hq|lq|low|backup|bak|alt|opt|hdr10|hdr|dolby|pt|por|portugal)\b/g, ' ');
   return s.replace(/\s+/g, ' ').trim();
 }
 
-export function extractQualityBadge(channelName) {
-  const u = String(channelName || '').toUpperCase();
-  if (/\b(4K|UHD|2160P?)\b/.test(u)) return '4K';
-  if (/\b(FHD|1080P?)\b/.test(u)) return 'FHD';
-  if (/\b(HD|720P?)\b/.test(u)) return 'HD';
-  if (/\b(SD|480P?)\b/.test(u)) return 'SD';
-  return 'STD';
+function scoreStreamResolution(channel) {
+  const name = String(channel?.name || '');
+  const u = name.toUpperCase();
+  let score = 0;
+
+  if (isPortugueseChannelName(name)) score += 30;
+  else if (isForeignPrefixedChannel(name)) score -= 40;
+
+  if (/\b(4K|UHD|2160P?)\b|\d+UHD\b/.test(u)) score += 100;
+  else if (/\b(FHD|FH|FULL\s*HD|1080P?)\b|\d+(?:FHD|FH)\b/.test(u)) score += 75;
+  else if (/\b(HD|720P?)\b|\d+HD\b/.test(u)) score += 50;
+  else if (/\b(SD|480P?)\b|\d+SD\b/.test(u)) score += 15;
+  else score += 30;
+
+  if (/\b(50FPS|60FPS|RAW)\b/.test(u)) score += 12;
+  if (/\b(HEVC|H265|H\.265)\b/.test(u)) score += 5;
+  if (/\b(BACKUP|BAK|LOW|LQ)\b/.test(u)) score -= 25;
+  return score;
+}
+
+/**
+ * Normaliza a identidade canónica de um canal para colapsar variantes de qualidade
+ * (ex.: "SPORT TV 1", "SPORT TV 1 FH", "PT: Sport TV 1 4K", "SPORT.TV 1 FHD", "SportTV1 HD")
+ * na mesma chave, mantendo canais realmente diferentes separados (ex.: "Sport TV 1" vs "TVI" vs "Sport TV +").
+ */
+export function canonicalChannelIdentityKey(channelOrName) {
+  const raw =
+    typeof channelOrName === 'string'
+      ? channelOrName
+      : channelOrName?._slotLabel || channelOrName?.name || '';
+  if (!raw) return '';
+
+  // Preservar "+" explícito em canais como "Sport TV +" antes de normalizar pontuação
+  const preservedPlus = String(raw).replace(/(sport\s*\.?\s*tv|sporttv)\s*\+/gi, '$1 plus ');
+  let s = normalizeText(preservedPlus);
+  s = s.replace(/^(?:pt|por|portugal|uk|es|fr|it|de|br|us|eu|vip|raw|hevc|hq|uhd|fhd|fh|hd|sd)\s+/g, '');
+  s = s.replace(/\b(\d+)(?:uhd|fhd|fh|hd|sd)\b/g, '$1');
+  s = s.replace(
+    /\b(?:4k|uhd|2160p?|fhd|fh|full hd|1080p?|hd|720p?|sd|480p?|hevc|h265|h 265|h264|h 264|50fps|60fps|25fps|30fps|fps|raw|vip|hq|lq|low|backup|bak|alt|opt|hdr10|hdr|dolby|pt|por|portugal)\b/g,
+    ' '
+  );
+  s = s.replace(/\s+/g, ' ').trim();
+
+  // Normalizar variantes de espaçamento e rebrandings do mesmo canal
+  s = s.replace(/\bsport\s*tv\s*plus\b|\bsporttv\s*plus\b/g, 'sport tv plus');
+  s = s.replace(/\bsport\s*tv\s*(\d+)\b|\bsporttv\s*(\d+)\b/g, (_, n1, n2) => `sport tv ${n1 || n2}`);
+  s = s.replace(/\b(?:eleven\s*sports?|eleven|dazn)\s*(\d+)\b/g, 'dazn $1');
+  s = s.replace(/\b(?:benfica\s*tv|btv)(?:\s*1)?\b/g, 'btv');
+  s = s.replace(/\brtp\s*(\d+)\b/g, 'rtp $1');
+  s = s.replace(/\bcanal\s*11\b/g, 'canal 11');
+  s = s.replace(/\bsporting\s*tv\b/g, 'sporting tv');
+  s = s.replace(/\bporto\s*canal\b/g, 'porto canal');
+
+  return s.replace(/\s+/g, ' ').trim() || normalizeText(raw);
+}
+
+/**
+ * Devolve o nome limpo do canal sem prefixos de país nem etiquetas de qualidade (4K/FHD/FH/HD/SD).
+ */
+export function formatCleanChannelDisplayName(channel) {
+  if (!channel) return '';
+  if (channel._slotLabel) return String(channel._slotLabel).trim();
+  let label = String(channel.name || '').trim();
+  if (!label) return '';
+  label = label.replace(/^(?:PT|POR|PORTUGAL|UK|ES|FR|IT|DE|BR|US|EU|VIP|RAW|HEVC)\s*[:|\-]\s*/i, '');
+  label = label.replace(/^(?:PT|POR|PORTUGAL)\s+/i, '');
+  label = label.replace(/\bsport\s*\.\s*tv/gi, 'Sport TV');
+  label = label.replace(/\bsporttv\s*(\d+|\+)/gi, 'Sport TV $1');
+  label = label.replace(/\b(\d+)(?:UHD|FHD|FH|HD|SD)\b/gi, '$1');
+  label = label.replace(
+    /[\[(]?\b(?:4K|UHD|2160P?|FHD|FH|FULL\s*HD|1080P?|HD|720P?|SD|480P?|HEVC|H\.?265|H\.?264|50FPS|60FPS|25FPS|30FPS|RAW|VIP|HQ|LQ|LOW|BACKUP|BAK|HDR10?|DOLBY)\b[\])]?/gi,
+    ' '
+  );
+  label = label.replace(/\(\s*\)|\[\s*\]/g, ' ');
+  label = label.replace(/[\s|:_\-]+$/g, '').replace(/\s+/g, ' ').trim();
+  return label || String(channel.name || '').trim();
+}
+
+/**
+ * Agrupa fontes de um jogo por canal distinto, elegendo automaticamente
+ * a stream de maior qualidade em cada canal (sem repetir o mesmo canal em qualidades diferentes).
+ */
+export function groupMatchSourcesByChannel(sources) {
+  if (!Array.isArray(sources) || sources.length === 0) return [];
+  const groups = [];
+  const byKey = new Map();
+
+  for (let i = 0; i < sources.length; i++) {
+    const ch = sources[i];
+    if (!ch) continue;
+    const key = canonicalChannelIdentityKey(ch) || String(ch.id || i);
+    let grp = byKey.get(key);
+    if (!grp) {
+      grp = {
+        key,
+        label: formatCleanChannelDisplayName(ch),
+        best: ch,
+        variants: []
+      };
+      byKey.set(key, grp);
+      groups.push(grp);
+    }
+    if (!grp.variants.some((v) => v.id === ch.id)) {
+      grp.variants.push(ch);
+    }
+  }
+
+  for (let i = 0; i < groups.length; i++) {
+    const grp = groups[i];
+    grp.variants.sort((a, b) => scoreStreamResolution(b) - scoreStreamResolution(a));
+    grp.best = grp.variants[0];
+    grp.label = formatCleanChannelDisplayName(grp.best) || grp.label;
+  }
+
+  return groups;
 }
 
 function isPortugueseChannelName(name) {
@@ -464,7 +573,7 @@ function scoreChannelQuality(channel, favoritesSet) {
 
   const u = String(channel.name || '').toUpperCase();
   if (/\b(4K|UHD|2160P?)\b/.test(u)) score += 45;
-  else if (/\b(FHD|1080P?)\b/.test(u)) score += 35;
+  else if (/\b(FHD|FH|FULL\s*HD|1080P?)\b|\d+(?:FHD|FH)\b/.test(u)) score += 35;
   else if (/\b(HD|720P?)\b/.test(u)) score += 22;
   else if (/\b(SD|480P?)\b/.test(u)) score += 8;
   else score += 15;
@@ -925,6 +1034,26 @@ export function buildMatchesFromEspn({
       matchMode = sources.length > 0 ? 'rights' : 'none';
     }
 
+    const channelOptions = groupMatchSourcesByChannel(sources);
+    const orderedSources = [];
+    const seenSrcIds = new Set();
+    for (let c = 0; c < channelOptions.length; c++) {
+      const best = channelOptions[c].best;
+      if (best && !seenSrcIds.has(best.id)) {
+        seenSrcIds.add(best.id);
+        orderedSources.push(best);
+      }
+    }
+    for (let c = 0; c < channelOptions.length; c++) {
+      const vars = channelOptions[c].variants || [];
+      for (let v = 0; v < vars.length; v++) {
+        if (vars[v] && !seenSrcIds.has(vars[v].id)) {
+          seenSrcIds.add(vars[v].id);
+          orderedSources.push(vars[v]);
+        }
+      }
+    }
+
     const isNow = ev.state === 'in';
     const isFinished = ev.state === 'post' || ev.completed;
 
@@ -952,7 +1081,8 @@ export function buildMatchesFromEspn({
       matchedLeagues: [league?.name || ev.leagueName || 'Futebol'],
       matchedCustom,
       hasTeamMatch: matchedTeams.length > 0 || matchedCustom.length > 0,
-      sources,
+      sources: orderedSources,
+      channelOptions,
       artwork: {
         homeName: ev.homeName,
         awayName: ev.awayName,
@@ -1009,7 +1139,8 @@ export function buildMatchesFromEspn({
         matchedLeagues: [],
         matchedCustom: hits,
         hasTeamMatch: true,
-        sources: item.resolvedChannels.slice(0, 4),
+        sources: item.resolvedChannels.slice(0, 8),
+        channelOptions: groupMatchSourcesByChannel(item.resolvedChannels.slice(0, 8)),
         artwork: {
           homeName: '',
           awayName: '',

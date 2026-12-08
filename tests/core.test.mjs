@@ -7,6 +7,9 @@ import { DEFAULT_THEME_ID, VORTA_THEMES, normalizeThemeId } from '../www/js/core
 import { isAdultText, detectDominantRegion, scoreCategoryForHome } from '../www/js/ui/views/home.js';
 import { buildMatchActivitySeries, computeBoxscoreDelta } from '../www/js/providers/sports-artwork.js';
 import { normalizeAddonUrls, parseRdStream } from '../www/js/providers/cinema-engine.js';
+import { isElementInsideOtherFocusGroup, resolveSpatialCandidate } from '../www/js/core/focus.js';
+import { sortMatchesForDisplay } from '../www/js/ui/views/matches.js';
+import { canonicalChannelIdentityKey, formatCleanChannelDisplayName, groupMatchSourcesByChannel } from '../www/js/providers/sports-matcher.js';
 
 function loadWorkerFunctions(filePath, fnNames) {
   const src = fs.readFileSync(filePath, 'utf8');
@@ -223,4 +226,103 @@ test('normalizeAddonUrls converte stremio:// para https:// e remove /manifest.js
     'https://torrentio.strem.fun/realdebrid=KEY123',
     'https://comet.elfhosted.com/abc'
   ]);
+});
+
+test('Grupos de foco D-Pad bloqueiam filhos no nível exterior e liberam quando dentro do grupo ativo', () => {
+  const card1 = { id: 'card1', parentElement: null, closest: (sel) => (sel === '[data-focus-group="true"]' ? card1 : null) };
+  const btnWatch = { id: 'watch1', parentElement: card1, closest: (sel) => (sel === '[data-focus-group="true"]' ? card1 : null) };
+  const topBtn = { id: 'topBtn', parentElement: { closest: () => null } };
+
+  // Nível exterior (activeGroup = null): botão interno é ignorado, quadro e botão solto passam
+  assert.equal(isElementInsideOtherFocusGroup(btnWatch, null), true);
+  assert.equal(isElementInsideOtherFocusGroup(card1, null), false);
+  assert.equal(isElementInsideOtherFocusGroup(topBtn, null), false);
+
+  // Dentro do grupo card1 (activeGroup = card1): botão interno é permitido
+  assert.equal(isElementInsideOtherFocusGroup(btnWatch, card1), false);
+
+  // Dentro de outro grupo: filho de card1 continua bloqueado
+  const card2 = { id: 'card2' };
+  assert.equal(isElementInsideOtherFocusGroup(btnWatch, card2), true);
+});
+
+test('resolveSpatialCandidate salta diretamente de quadro em quadro na direção das setas', () => {
+  const c1 = { el: 'card1', rect: { left: 100, top: 100, width: 300, height: 220 }, inRail: false };
+  const c2 = { el: 'card2', rect: { left: 430, top: 100, width: 300, height: 220 }, inRail: false };
+  const c3 = { el: 'card3', rect: { left: 100, top: 350, width: 300, height: 220 }, inRail: false };
+  const rail = { el: 'rail', rect: { left: 0, top: 100, width: 70, height: 60 }, inRail: true };
+
+  assert.equal(resolveSpatialCandidate([rail, c1, c2, c3], c1, 'ArrowRight'), 'card2');
+  assert.equal(resolveSpatialCandidate([rail, c1, c2, c3], c1, 'ArrowDown'), 'card3');
+  assert.equal(resolveSpatialCandidate([rail, c1, c2, c3], c2, 'ArrowLeft'), 'card1');
+  assert.equal(resolveSpatialCandidate([rail, c1, c2, c3], c3, 'ArrowUp'), 'card1');
+  // Saindo do rail para a direita ignora itens do próprio rail
+  const rail2 = { el: 'rail2', rect: { left: 10, top: 180, width: 70, height: 60 }, inRail: true };
+  assert.equal(resolveSpatialCandidate([rail, rail2, c1], rail, 'ArrowRight', { inRail: true }), 'card1');
+});
+
+test('sortMatchesForDisplay mantém ordem determinística (Ao Vivo -> Agendados -> Terminados) antes do patch', () => {
+  const unsorted = [
+    { id: 'fin1', isNow: false, isFinished: true, leagueName: 'Liga Portugal', startTs: 1000 },
+    { id: 'pre2', isNow: false, isFinished: false, leagueName: 'Premier League', startTs: 2000 },
+    { id: 'live1', isNow: true, isFinished: false, leagueName: 'Champions League', startTs: 1500 },
+    { id: 'pre1', isNow: false, isFinished: false, leagueName: 'Champions League', startTs: 3000 }
+  ];
+  const sorted = sortMatchesForDisplay(unsorted);
+  assert.deepEqual(
+    sorted.map((m) => m.id),
+    ['live1', 'pre1', 'pre2', 'fin1']
+  );
+  // Idempotente em chamadas consecutivas
+  assert.deepEqual(
+    sortMatchesForDisplay(sorted).map((m) => m.id),
+    ['live1', 'pre1', 'pre2', 'fin1']
+  );
+});
+
+test('groupMatchSourcesByChannel trata SPORT TV 1 e SPORT TV 1 FH como o mesmo canal e separa canais distintos', () => {
+  // Caso 1: SPORT TV 1 vs SPORT TV 1 FH (mesmo canal, FH vence pela maior qualidade sem abrir popup)
+  const fhPair = [
+    { id: 'c_plain', name: 'SPORT TV 1' },
+    { id: 'c_fh', name: 'SPORT TV 1 FH' }
+  ];
+  const gFh = groupMatchSourcesByChannel(fhPair);
+  assert.equal(gFh.length, 1);
+  assert.equal(gFh[0].best.id, 'c_fh');
+  assert.equal(gFh[0].label, 'SPORT TV 1');
+
+  // Caso 2: Mesmo canal em 5 qualidades -> 1 única opção, elegendo automaticamente 4K
+  const sameChannel = [
+    { id: 'c1', name: 'PT: Sport TV 1 SD' },
+    { id: 'c2', name: 'PT | SPORT.TV 1 FH' },
+    { id: 'c3', name: 'PT: SportTV1 4K 50FPS' },
+    { id: 'c4', name: 'PT: Sport TV 1 HD BACKUP' },
+    { id: 'c5', name: 'SPORT TV 1' }
+  ];
+  const g1 = groupMatchSourcesByChannel(sameChannel);
+  assert.equal(g1.length, 1);
+  assert.equal(g1[0].best.id, 'c3');
+  assert.equal(g1[0].label, 'Sport TV 1');
+  assert.equal(g1[0].variants.length, 5);
+
+  // Caso 3: Dois canais diferentes (Sport TV 1 + TVI) com várias qualidades -> 2 opções distintas
+  const twoChannels = [
+    { id: 's1', name: 'PT: Sport TV 1 HD' },
+    { id: 's2', name: 'PT: Sport TV 1 FH' },
+    { id: 't1', name: 'PT: TVI HD' },
+    { id: 't2', name: 'PT: TVI FHD' }
+  ];
+  const g2 = groupMatchSourcesByChannel(twoChannels);
+  assert.equal(g2.length, 2);
+  assert.equal(g2[0].label, 'Sport TV 1');
+  assert.equal(g2[0].best.id, 's2');
+  assert.equal(g2[1].label, 'TVI');
+  assert.equal(g2[1].best.id, 't2');
+
+  // Caso 4: Identidades canónicas e limpeza de etiquetas FH/FHD/4K
+  assert.equal(canonicalChannelIdentityKey('SPORT TV 1'), canonicalChannelIdentityKey('SPORT TV 1 FH'));
+  assert.equal(canonicalChannelIdentityKey('SPORT TV 1'), canonicalChannelIdentityKey('SPORT TV 1FH'));
+  assert.notEqual(canonicalChannelIdentityKey('PT: Sport TV 1 FHD'), canonicalChannelIdentityKey('PT: Sport TV + FHD'));
+  assert.equal(canonicalChannelIdentityKey('PT: Eleven Sports 1 FH'), canonicalChannelIdentityKey('PT: DAZN 1 4K'));
+  assert.equal(formatCleanChannelDisplayName({ name: 'PT: Sport.TV 1 FH' }), 'Sport TV 1');
 });

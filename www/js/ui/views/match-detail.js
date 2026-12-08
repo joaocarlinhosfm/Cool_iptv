@@ -1,5 +1,5 @@
 import { escapeHtml } from '../../core/utils.js';
-import { extractQualityBadge, formatMatchCountdown } from '../../providers/sports-matcher.js';
+import { formatCleanChannelDisplayName, formatMatchCountdown, groupMatchSourcesByChannel } from '../../providers/sports-matcher.js';
 import { fetchMatchSummary, getCachedStadiumPhoto, hexToRgba } from '../../providers/sports-artwork.js';
 
 const PLAY_SVG = `<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
@@ -583,7 +583,7 @@ function buildInfoTabHtml(summary, match) {
   `;
 }
 
-export function createMatchDetailController(hostEl, { onWatchChannel }) {
+export function createMatchDetailController(hostEl, { onWatchMatch }) {
   const overlayEl = document.createElement('section');
   overlayEl.id = 'ws-match-detail';
   overlayEl.className = 'match-center-overlay hidden';
@@ -593,7 +593,6 @@ export function createMatchDetailController(hostEl, { onWatchChannel }) {
   let activeMatch = null;
   let activeSummary = null;
   let activeTab = 'summary'; // 'summary' | 'stats' | 'lineups' | 'info'
-  let selectedSourceIdx = 0;
   let isLoadingSummary = false;
   let livePollTimer = null;
   let openToken = 0;
@@ -685,9 +684,19 @@ export function createMatchDetailController(hostEl, { onWatchChannel }) {
     const awayGlow = hexToRgba(art.awayColor, 0.34);
     const stadiumUrl = getCachedStadiumPhoto(art.homeName || m.homeTeam, m.venueName) || 'assets/tv-stadium-bg.webp';
 
-    const sourcesList = (m.sources || []).slice(0, 5);
-    const safeSrcIdx = Math.min(selectedSourceIdx, Math.max(0, sourcesList.length - 1));
-    const chosenCh = sourcesList[safeSrcIdx] || null;
+    const channelOptions =
+      Array.isArray(m.channelOptions) && m.channelOptions.length > 0
+        ? m.channelOptions
+        : groupMatchSourcesByChannel(m.sources || []);
+    const chosenCh = channelOptions[0]?.best || m.sources?.[0] || null;
+    const channelLabel =
+      channelOptions.length > 2
+        ? `${channelOptions[0].label} +${channelOptions.length - 1} canais`
+        : channelOptions.length === 2
+        ? `${channelOptions[0].label} · ${channelOptions[1].label}`
+        : chosenCh
+        ? formatCleanChannelDisplayName(chosenCh)
+        : '';
 
     overlayEl.innerHTML = `
       <div class="mc-shell">
@@ -729,19 +738,7 @@ export function createMatchDetailController(hostEl, { onWatchChannel }) {
             chosenCh
               ? `<div class="mc-stream-bar">
                    <div class="mc-stream-info">
-                     <span class="mc-stream-ch" id="mc-stream-ch">${escapeHtml(chosenCh.name)}</span>
-                     ${
-                       sourcesList.length > 1
-                         ? `<div class="mc-stream-pills">
-                              ${sourcesList
-                                .map((s, idx) => {
-                                  const q = extractQualityBadge(s.name);
-                                  return `<button type="button" class="source-pill ${idx === safeSrcIdx ? 'active' : ''}" data-mc-src="${idx}" data-focusable="true">${escapeHtml(q === 'STD' ? `F${idx + 1}` : q)}</button>`;
-                                })
-                                .join('')}
-                            </div>`
-                         : ''
-                     }
+                     <span class="mc-stream-ch" id="mc-stream-ch">${escapeHtml(channelLabel)}</span>
                    </div>
                    <button type="button" class="pill-primary-btn mc-watch-cta" data-mc-action="watch" data-focusable="true">
                      ${PLAY_SVG}<span id="mc-watch-label">${isLiveNow ? 'Ver em Direto' : 'Abrir Canal'}</span>
@@ -793,16 +790,7 @@ export function createMatchDetailController(hostEl, { onWatchChannel }) {
       btn.classList.toggle('active', btn.dataset.mcTab === activeTab);
     });
 
-    const sourcesList = (m.sources || []).slice(0, 5);
-    const safeSrcIdx = Math.min(selectedSourceIdx, Math.max(0, sourcesList.length - 1));
-    const chosenCh = sourcesList[safeSrcIdx] || null;
-    const chLbl = overlayEl.querySelector('#mc-stream-ch');
-    if (chLbl && chosenCh) {
-      chLbl.textContent = chosenCh.name;
-    }
-    overlayEl.querySelectorAll('[data-mc-src]').forEach((btn) => {
-      btn.classList.toggle('active', Number(btn.dataset.mcSrc) === safeSrcIdx);
-    });
+
 
     const bodyEl = overlayEl.querySelector('#mc-body');
     if (bodyEl) {
@@ -850,8 +838,7 @@ export function createMatchDetailController(hostEl, { onWatchChannel }) {
       if (act === 'close') close();
       else if (act === 'refresh') loadSummary(true);
       else if (act === 'watch' && activeMatch?.sources?.length) {
-        const ch = activeMatch.sources[selectedSourceIdx] || activeMatch.sources[0];
-        if (ch) onWatchChannel?.(ch, activeMatch.sources);
+        onWatchMatch?.(activeMatch);
       }
       return;
     }
@@ -859,13 +846,6 @@ export function createMatchDetailController(hostEl, { onWatchChannel }) {
     const tabBtn = event.target.closest('[data-mc-tab]');
     if (tabBtn) {
       activeTab = tabBtn.dataset.mcTab;
-      patchDynamicRegions();
-      return;
-    }
-
-    const srcBtn = event.target.closest('[data-mc-src]');
-    if (srcBtn) {
-      selectedSourceIdx = Number(srcBtn.dataset.mcSrc) || 0;
       patchDynamicRegions();
       return;
     }
@@ -915,7 +895,7 @@ export function createMatchDetailController(hostEl, { onWatchChannel }) {
   }
 
   return {
-    async open(match, initialSourceIdx = 0) {
+    async open(match) {
       if (!match) return;
       openerEl = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
       openToken += 1;
@@ -925,7 +905,6 @@ export function createMatchDetailController(hostEl, { onWatchChannel }) {
       activeSummary = null;
       selectedActivityMinute = null;
       activeTab = 'summary';
-      selectedSourceIdx = initialSourceIdx;
       overlayEl.classList.remove('hidden');
       overlayEl.scrollTop = 0;
       mountShell();

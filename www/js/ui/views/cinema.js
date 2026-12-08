@@ -105,8 +105,8 @@ export function createCinemaController(panelEl, { onOpenDetail, onOpenProfileSet
 
         <div class="cin-rails-body">
           <div class="cin-toolbar">
-            <div class="cin-filter-pills">
-              <button type="button" class="filter-chip active" data-cin-filter="all" data-focusable="true">Destaque</button>
+            <div class="cin-filter-pills" tabindex="0" data-focus-group="true">
+              <button type="button" class="filter-chip active" data-cin-filter="all" data-focusable="true" data-group-default="true">Destaque</button>
               <button type="button" class="filter-chip" data-cin-filter="movie" data-focusable="true">Filmes</button>
               <button type="button" class="filter-chip" data-cin-filter="series" data-focusable="true">Séries</button>
               <button type="button" class="filter-chip" data-cin-filter="watchlist" data-focusable="true">Minha Lista</button>
@@ -115,7 +115,7 @@ export function createCinemaController(panelEl, { onOpenDetail, onOpenProfileSet
             <div class="cin-search-box">
               ${SEARCH_SVG}
               <input id="cin-search-input" type="search" value="${escapeHtml(searchQuery)}" placeholder="Pesquisar filmes ou séries..." autocomplete="off" data-focusable="true" />
-              <button id="cin-search-clear" type="button" class="mobile-ch-clear-btn ${searchQuery ? '' : 'hidden'}" aria-label="Limpar">&times;</button>
+              <button id="cin-search-clear" type="button" class="mobile-ch-clear-btn ${searchQuery ? '' : 'hidden'}" data-tv-skip="true" aria-label="Limpar">&times;</button>
             </div>
           </div>
 
@@ -179,7 +179,7 @@ export function createCinemaController(panelEl, { onOpenDetail, onOpenProfileSet
       heroSlot.innerHTML =
         heroItem && !trimmedQuery
           ? `
-          <header class="cin-hero">
+          <header class="cin-hero" tabindex="0" data-focus-group="true">
             <div class="cin-hero-bg" aria-hidden="true">
               <img decoding="async" src="${escapeHtml(heroItem.backdrop || heroItem.poster)}" alt="" data-img-fallback="remove" />
               <div class="cin-hero-vignette"></div>
@@ -194,7 +194,7 @@ export function createCinemaController(panelEl, { onOpenDetail, onOpenProfileSet
               <h1 class="cin-hero-title">${escapeHtml(heroItem.title)}</h1>
               ${heroItem.overview ? `<p class="cin-hero-overview">${escapeHtml(heroItem.overview)}</p>` : ''}
               <div class="cin-hero-actions">
-                <button type="button" class="pill-primary-btn" data-cin-open="${heroItem.type}:${heroItem.tmdbId}" data-focusable="true">
+                <button type="button" class="pill-primary-btn" data-cin-open="${heroItem.type}:${heroItem.tmdbId}" data-focusable="true" data-group-default="true">
                   ${PLAY_SVG}<span>Ver Fontes RD+</span>
                 </button>
                 <button type="button" class="pill-glass-btn" data-cin-watchlist="${heroItem.type}:${heroItem.tmdbId}" data-focusable="true">
@@ -208,7 +208,10 @@ export function createCinemaController(panelEl, { onOpenDetail, onOpenProfileSet
     }
 
     panelEl.querySelectorAll('[data-cin-filter]').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.cinFilter === activeFilter && !trimmedQuery);
+      const isAct = btn.dataset.cinFilter === activeFilter && !trimmedQuery;
+      btn.classList.toggle('active', isAct);
+      if (isAct) btn.setAttribute('data-group-default', 'true');
+      else btn.removeAttribute('data-group-default');
     });
 
     const inputEl = panelEl.querySelector('#cin-search-input');

@@ -1,8 +1,8 @@
 {
   "name": "vorta-tv",
-  "version": "2.16.0",
+  "version": "2.18.0",
   "private": true,
-  "description": "VORTA - TV em Direto & Cinema (v2.16.0: Modulo Cinema & Series com catalogo TMDB, streams Real-Debrid, legendas PT e player VOD Media3)",
+  "description": "VORTA - TV em Direto & Cinema (v2.18.0: Selecao automatica da melhor qualidade por canal (incl. FH/FHD/4K) e popup de escolha apenas para canais distintos)",
   "scripts": {
     "test": "node --test tests/core.test.mjs",
     "android:prepare": "npx cap add android && npx cap sync android && node scripts/patch-android.js",

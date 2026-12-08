@@ -419,7 +419,7 @@ function userStateKey(profileId, channelId) {
   return `${profileId}::${channelId}`;
 }
 
-export async function getUserStates(profileId) {
+async function getUserStates(profileId) {
   const db = await openDatabase();
   const tx = db.transaction('user_state', 'readonly');
   return reqToPromise(tx.objectStore('user_state').index('by_profile').getAll(IDBKeyRange.only(profileId)));

@@ -9,6 +9,7 @@ import { clearLogs, formatLogsText, logWarn } from './core/logger.js';
 import { checkForOtaUpdate, downloadAndInstallOta } from './core/ota-updater.js';
 import { focusManager } from './core/focus.js';
 import { applyTheme, getSavedThemeId } from './core/themes.js';
+import { escapeHtml } from './core/utils.js';
 import { PlayerOverlay } from './ui/player-overlay.js';
 import { renderProfilesView } from './ui/views/profiles.js';
 import { renderWorkspaceView } from './ui/views/workspace.js';
@@ -48,6 +49,12 @@ const confirmTitleEl = document.getElementById('confirm-title');
 const confirmMsgEl = document.getElementById('confirm-message');
 const btnConfirmCancel = document.getElementById('btn-confirm-cancel');
 const btnConfirmOk = document.getElementById('btn-confirm-ok');
+const matchChannelModal = document.getElementById('match-channel-modal');
+const matchChannelTitleEl = document.getElementById('match-channel-title');
+const matchChannelSubEl = document.getElementById('match-channel-subtitle');
+const matchChannelListEl = document.getElementById('match-channel-list');
+const btnMatchChannelClose = document.getElementById('btn-match-channel-close');
+const btnMatchChannelCancel = document.getElementById('btn-match-channel-cancel');
 
 let currentView = 'profiles';
 let lastActiveProfile = null;
@@ -58,6 +65,9 @@ let searchDebounce = null;
 let toastTimer = null;
 let lastBackPressTs = 0;
 let confirmResolver = null;
+let matchChannelResolver = null;
+let matchChannelOpenerEl = null;
+let matchChannelOptions = [];
 
 function toast(message, durationMs = 2800) {
   toastEl.textContent = message;
@@ -114,6 +124,84 @@ function confirmAction({ title = 'Confirmar', message = '', okLabel = 'Eliminar'
     btnConfirmOk.textContent = okLabel;
     confirmModal.classList.remove('hidden');
     btnConfirmCancel.focus();
+  });
+}
+
+function closeMatchChannelModal(selectedOption = null) {
+  if (matchChannelModal.classList.contains('hidden')) return false;
+  matchChannelModal.classList.add('hidden');
+  matchChannelListEl.innerHTML = '';
+  matchChannelOptions = [];
+  const res = matchChannelResolver;
+  matchChannelResolver = null;
+  const opener = matchChannelOpenerEl;
+  matchChannelOpenerEl = null;
+  if (!selectedOption && opener && opener.isConnected && !opener.closest('.hidden')) {
+    opener.focus({ preventScroll: true });
+    focusManager.syncGroupForElement(opener);
+  }
+  if (res) res(selectedOption);
+  return true;
+}
+
+btnMatchChannelClose.addEventListener('click', () => closeMatchChannelModal(null));
+btnMatchChannelCancel.addEventListener('click', () => closeMatchChannelModal(null));
+matchChannelModal.addEventListener('click', (event) => {
+  if (event.target === matchChannelModal) {
+    closeMatchChannelModal(null);
+    return;
+  }
+  const optBtn = event.target.closest('[data-pick-ch-idx]');
+  if (optBtn) {
+    const idx = Number(optBtn.dataset.pickChIdx);
+    const chosen = matchChannelOptions[idx] || null;
+    closeMatchChannelModal(chosen);
+  }
+});
+
+function pickMatchChannel({ title = 'Escolher Canal', subtitle = 'Este jogo dá em mais do que um canal. Escolhe onde queres ver:', options = [] } = {}) {
+  if (!Array.isArray(options) || options.length === 0) return Promise.resolve(null);
+  if (options.length === 1) return Promise.resolve(options[0]);
+
+  if (!matchChannelModal.classList.contains('hidden')) {
+    closeMatchChannelModal(null);
+  }
+
+  return new Promise((resolve) => {
+    matchChannelOpenerEl =
+      document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
+    matchChannelResolver = resolve;
+    matchChannelOptions = options;
+    matchChannelTitleEl.textContent = title || 'Escolher Canal';
+    matchChannelSubEl.textContent = subtitle;
+
+    matchChannelListEl.innerHTML = options
+      .map((opt, idx) => {
+        const ch = opt.best || {};
+        const label = opt.label || ch.name || `Canal ${idx + 1}`;
+        const initials = escapeHtml(label.slice(0, 2).toUpperCase());
+        return `
+          <button type="button" class="match-channel-option" data-pick-ch-idx="${idx}" data-focusable="true">
+            <span class="match-channel-opt-logo">
+              ${
+                ch.logo
+                  ? `<img decoding="async" src="${escapeHtml(ch.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-img-fallback="next" />
+                     <span style="display:none">${initials}</span>`
+                  : `<span>${initials}</span>`
+              }
+            </span>
+            <span class="match-channel-opt-meta">
+              <strong>${escapeHtml(label)}</strong>
+              <span>Melhor qualidade automática</span>
+            </span>
+          </button>
+        `;
+      })
+      .join('');
+
+    matchChannelModal.classList.remove('hidden');
+    const firstBtn = matchChannelListEl.querySelector('.match-channel-option') || btnMatchChannelCancel;
+    firstBtn.focus({ preventScroll: true });
   });
 }
 
@@ -184,6 +272,7 @@ const appContext = {
   toast,
   setLoading,
   confirmAction,
+  pickMatchChannel,
   checkForUpdates: () => runOtaCheck({ silent: false }),
   openDiagnostics: async () => {
     const text = formatLogsText();
@@ -200,6 +289,7 @@ const appContext = {
   player: null,
   isModalOpen: () =>
     !confirmModal.classList.contains('hidden') ||
+    !matchChannelModal.classList.contains('hidden') ||
     sportsModal.isOpen() ||
     Boolean(document.querySelector('#add-source-modal:not(.hidden)')) ||
     Boolean(document.querySelector('#ws-match-detail:not(.hidden)')) ||
@@ -230,9 +320,6 @@ const appContext = {
     dockGamesDot.classList.toggle('hidden', !hasLive);
     railGamesDot.classList.toggle('hidden', !hasLive);
   },
-
-  setEpgActive: () => {},
-  setEpgSyncing: () => {},
 
   openSportsPrefs: (currentPrefs, onSave) => {
     sportsModal.open(currentPrefs, onSave);
@@ -286,6 +373,7 @@ const appContext = {
   },
 
   openProfile: async (profile) => {
+    focusManager.clearFocusGroup();
     if (profile?.preferences?.theme) applyTheme(profile.preferences.theme);
     if (viewController?.cleanup) viewController.cleanup();
     viewController = null;
@@ -348,12 +436,27 @@ async function bootstrap() {
   applyTheme(getSavedThemeId(), { persist: false });
   await detectTvEnvironment();
   focusManager.init();
+  focusManager.registerHandler((event) => {
+    const k = event.key;
+    if (k === 'Escape' || k === 'Backspace' || k === 'GoBack' || k === 'BrowserBack') {
+      if (closeMatchChannelModal(null)) {
+        event.preventDefault();
+        return true;
+      }
+      if (closeConfirmModal(false)) {
+        event.preventDefault();
+        return true;
+      }
+    }
+    return false;
+  });
   appContext.player = new PlayerOverlay(appContext);
 
   const capApp = window.Capacitor?.Plugins?.App;
   if (capApp && typeof capApp.addListener === 'function') {
     capApp.addListener('backButton', () => {
       if (closeConfirmModal(false)) return;
+      if (closeMatchChannelModal(null)) return;
       if (glassHeader.classList.contains('search-expanded')) {
         setMobileSearchOpen(false);
         return;
@@ -369,6 +472,7 @@ async function bootstrap() {
       }
       if (viewController?.closeModal && viewController.closeModal()) return;
       if (appContext.player.handleBackAction()) return;
+      if (focusManager.exitFocusGroup({ restoreFocus: true })) return;
 
       if (currentView === 'profiles') {
         if (lastActiveProfile) {
