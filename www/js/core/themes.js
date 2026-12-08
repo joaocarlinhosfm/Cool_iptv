@@ -44,10 +44,18 @@ export const VORTA_THEMES = [
   {
     id: 'graphite',
     name: 'Graphite Gold',
-    badge: 'Minimalista',
-    traits: 'Cantos afiados · Sem blur (Turbo) · Tipografia editorial',
+    badge: 'Editorial',
+    traits: 'Cantos afiados · Sem blur (Turbo) · Acento dourado',
     swatches: ['#08080A', '#D97706', '#FBBF24'],
     previewRadius: '2px'
+  },
+  {
+    id: 'minimal',
+    name: 'VORTA Minimal',
+    badge: 'Híbrido',
+    traits: 'OLED #0A0A0B · Menta #3DDC97 · Zero blur · Foco TV 3px',
+    swatches: ['#0A0A0B', '#0A7A4B', '#3DDC97'],
+    previewRadius: '14px'
   }
 ];
 

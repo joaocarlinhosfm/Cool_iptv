@@ -303,15 +303,17 @@ const appContext = {
   },
 
   setActiveNavTab: (tab) => {
-    tvNavRail.querySelectorAll('[data-nav-tab]').forEach((b) => {
-      b.classList.toggle('active', b.dataset.navTab === tab);
-    });
-    headerNavPills.querySelectorAll('[data-nav-tab]').forEach((b) => {
-      b.classList.toggle('active', b.dataset.navTab === tab);
-    });
-    mobileBottomDock.querySelectorAll('[data-nav-tab]').forEach((b) => {
-      b.classList.toggle('active', b.dataset.navTab === tab);
-    });
+    const syncNavGroup = (rootEl) => {
+      rootEl.querySelectorAll('[data-nav-tab]').forEach((b) => {
+        const isCurrent = b.dataset.navTab === tab;
+        b.classList.toggle('active', isCurrent);
+        if (isCurrent) b.setAttribute('aria-current', 'page');
+        else b.removeAttribute('aria-current');
+      });
+    };
+    syncNavGroup(tvNavRail);
+    syncNavGroup(headerNavPills);
+    syncNavGroup(mobileBottomDock);
     sidebarToggleBtn.classList.toggle('hidden', tab !== 'channels');
     appShell.classList.toggle('is-home-hero', tab === 'home' || tab === 'cinema');
   },

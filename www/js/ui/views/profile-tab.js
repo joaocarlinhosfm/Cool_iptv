@@ -1,6 +1,6 @@
 import { APP_VERSION, escapeHtml } from '../../core/utils.js';
 /**
- * Separador "Perfil" VORTA (v2.12.0) — Centraliza conta ativa, Aparência & Tema (5 estilos),
+ * Separador "Perfil" VORTA (v2.12.0) — Centraliza conta ativa, Aparência & Tema (6 estilos),
  * O Meu Futebol, EPG, reprodução e diagnóstico OTA.
  */
 
@@ -89,7 +89,7 @@ export function renderProfileTab(containerEl, {
         </div>
       </section>
 
-      <!-- Aparência & Tema (5 Estilos Completos) -->
+      <!-- Aparência & Tema (6 Estilos Completos) -->
       <section class="profile-hub-card profile-themes-card" tabindex="0" data-focus-group="true">
         <div class="profile-row-between">
           <div>

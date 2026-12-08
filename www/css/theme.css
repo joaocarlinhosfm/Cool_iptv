@@ -51,7 +51,7 @@
   --glass-shadow: 0 14px 36px rgba(0, 0, 0, 0.44);
   --text: #f8fafc;
   --text-secondary: rgba(226, 232, 240, 0.72);
-  --text-dim: rgba(148, 163, 184, 0.58);
+  --text-dim: rgba(180, 194, 214, 0.80);
   --accent: #2563eb;
   --accent-rgb: 37, 99, 235;
   --accent-cyan: #38bdf8;
@@ -483,6 +483,19 @@ body.tv-mode {
   --glass-fusion-blur: blur(14px) saturate(130%);
 }
 
+/* Android TV: desativar blur em tempo real para 60fps estáveis em TV Boxes modestas */
+body.tv-layout {
+  --glass-blur: none;
+  --glass-fusion-blur: none;
+}
+
+body.tv-layout .modal-scrim,
+body.tv-layout .glass-modal,
+body.tv-layout .toast {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
 
 /* ============================================================================
    TEMA 2: EMERALD PITCH — BROADCAST DESPORTIVO
@@ -788,4 +801,317 @@ body.tv-mode {
   font-weight: 700;
   font-size: 0.88rem !important;
   color: #fbbf24;
+}
+
+
+/* ============================================================================
+   TEMA 6: VORTA MINIMAL — PROTÓTIPO HÍBRIDO (OLED #0A0A0B + MENTA #3DDC97)
+   Combina a disciplina plana do sistema minimalista (zero blur, zero sombras,
+   raios 14/24px, contraste WCAG AA > 7:1, foco TV 3px em #F2F2F3 e separadores
+   sublinhados) com os emblemas, acesso a Canais, gráfico Casa/Fora e 10-Foot UI.
+   ============================================================================ */
+[data-theme="minimal"] {
+  --bg-deep: #0a0a0b;
+  --bg-deep-rgb: 10, 10, 11;
+  --surface-glass-rgb: 20, 20, 22;
+  --glass-fusion-blur: none;
+  --glass-blur: none;
+  --ambient-photo-opacity: 0;
+  --match-stadium-opacity: 0;
+  --bg-top-glow: #141416;
+  --text: #f2f2f3;
+  --text-secondary: #b4b4bc;
+  --text-dim: #9a9aa2;
+  --accent: #3ddc97;
+  --accent-rgb: 61, 220, 151;
+  --accent-cyan: #3ddc97;
+  --accent-cyan-rgb: 61, 220, 151;
+  --live: #3ddc97;
+  --glass-surface: #141416;
+  --glass-surface-hover: #1c1c20;
+  --glass-surface-active: #1e1e22;
+  --glass-card-surface: #141416;
+  --glass-card-surface-hover: #1c1c20;
+  --glass-modal-bg: #141416;
+  --glass-border: #26262a;
+  --glass-border-hover: #3f3f46;
+  --glass-specular: none;
+  --glass-shadow: none;
+  --radius-xl: 24px;
+  --radius-lg: 14px;
+  --radius-md: 14px;
+  --radius-pill: 14px;
+  --focus-border: #f2f2f3;
+  --focus-card-scale: 1;
+}
+
+/* Fundo plano absoluto sem auroras nem camadas de GPU */
+[data-theme="minimal"] .ambient-canvas {
+  background: #0a0a0b !important;
+}
+
+[data-theme="minimal"] .ambient-canvas::before,
+[data-theme="minimal"] .ambient-canvas::after {
+  display: none;
+}
+
+/* Zero blur e zero sombras compostas em todas as superfícies */
+[data-theme="minimal"] .glass-header,
+[data-theme="minimal"] .tv-sidebar,
+[data-theme="minimal"] .glass-modal,
+[data-theme="minimal"] .modal-scrim,
+[data-theme="minimal"] .mobile-bottom-dock,
+[data-theme="minimal"] .home-rails-body,
+[data-theme="minimal"] .tv-nav-rail,
+[data-theme="minimal"] .toast {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
+}
+
+/* Botões primários: Menta sólido #3DDC97 com texto escuro #04140C (10.7:1) */
+[data-theme="minimal"] .pill-primary-btn,
+[data-theme="minimal"] .a1-white-cta,
+[data-theme="minimal"] .tv-hero-cta {
+  background: #3ddc97 !important;
+  color: #04140c !important;
+  border: 1px solid #3ddc97 !important;
+  box-shadow: none !important;
+  border-radius: 14px !important;
+  font-weight: 600;
+}
+
+[data-theme="minimal"] .pill-primary-btn:hover,
+[data-theme="minimal"] .a1-white-cta:hover,
+[data-theme="minimal"] .tv-hero-cta:hover {
+  background: #52e4a5 !important;
+  border-color: #52e4a5 !important;
+}
+
+/* Botões secundários planos com borda limpa #26262A */
+[data-theme="minimal"] .pill-glass-btn,
+[data-theme="minimal"] .mc-back-btn,
+[data-theme="minimal"] .icon-glass-btn {
+  background: #141416 !important;
+  border: 1px solid #26262a !important;
+  box-shadow: none !important;
+  color: #f2f2f3 !important;
+  border-radius: 14px !important;
+}
+
+[data-theme="minimal"] .pill-glass-btn:hover,
+[data-theme="minimal"] .mc-back-btn:hover,
+[data-theme="minimal"] .icon-glass-btn:hover {
+  background: #1c1c20 !important;
+  border-color: #3f3f46 !important;
+}
+
+/* Chips de dia e filtro invertidos estilo protótipo (Hoje em branco #F2F2F3) */
+[data-theme="minimal"] .matches-day-pill,
+[data-theme="minimal"] .filter-chip {
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  color: #9a9aa2 !important;
+  border-radius: 999px !important;
+  box-shadow: none !important;
+}
+
+[data-theme="minimal"] .matches-day-pill.active,
+[data-theme="minimal"] .filter-chip.active {
+  background: #f2f2f3 !important;
+  border-color: #f2f2f3 !important;
+  color: #0a0a0b !important;
+  font-weight: 600;
+}
+
+/* Cartões planos com raios 14px / 24px (híbrido: mantém emblemas e canais limpos) */
+[data-theme="minimal"] .home-ch-card,
+[data-theme="minimal"] .a1-ch-card,
+[data-theme="minimal"] .a1-today-pill,
+[data-theme="minimal"] .ch-list-row,
+[data-theme="minimal"] .profile-selector-card,
+[data-theme="minimal"] .profile-add-tile,
+[data-theme="minimal"] .source-method-card,
+[data-theme="minimal"] .match-channel-option {
+  background: #141416 !important;
+  border: 1px solid #26262a !important;
+  box-shadow: none !important;
+  border-radius: 14px !important;
+}
+
+[data-theme="minimal"] .match-glass-card,
+[data-theme="minimal"] .profile-hub-card,
+[data-theme="minimal"] .mc-card,
+[data-theme="minimal"] .mc-hero,
+[data-theme="minimal"] .mch-stage-card,
+[data-theme="minimal"] .welcome-shell,
+[data-theme="minimal"] .glass-modal {
+  background: #141416 !important;
+  border: 1px solid #26262a !important;
+  box-shadow: none !important;
+  border-radius: 24px !important;
+}
+
+/* Jogos híbridos: remove foto de estádio e glows dos cartões da lista para leitura rápida */
+[data-theme="minimal"] .match-glass-card .match-poster-bg {
+  display: none !important;
+}
+
+[data-theme="minimal"] .match-glass-card {
+  padding: 14px 16px;
+  gap: 10px;
+}
+
+[data-theme="minimal"] .match-glass-card.is-live {
+  border-color: rgba(61, 220, 151, 0.45) !important;
+}
+
+[data-theme="minimal"] .match-glass-card .team-crest {
+  filter: none !important;
+}
+
+[data-theme="minimal"] .match-glass-card .arena-team-name,
+[data-theme="minimal"] .match-glass-card .arena-scoreboard,
+[data-theme="minimal"] .match-glass-card .arena-kickoff {
+  text-shadow: none !important;
+}
+
+[data-theme="minimal"] .match-glass-card .match-card-channel {
+  background: #0a0a0b !important;
+  border: 1px solid #1e1e22 !important;
+  border-radius: 14px !important;
+}
+
+/* Badges AO VIVO limpos em Menta #3DDC97 */
+[data-theme="minimal"] .match-live-chip,
+[data-theme="minimal"] .a1-live-pill,
+[data-theme="minimal"] .mch-live-badge,
+[data-theme="minimal"] .tv-epg-live-pill {
+  background: rgba(61, 220, 151, 0.12) !important;
+  border: 1px solid rgba(61, 220, 151, 0.32) !important;
+  color: #3ddc97 !important;
+}
+
+/* Centro de Jogo: separadores sublinhados em #3DDC97 (estilo protótipo) */
+[data-theme="minimal"] .mc-tabs {
+  background: transparent !important;
+  border: none !important;
+  border-bottom: 1px solid #1e1e22 !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  gap: 12px;
+}
+
+[data-theme="minimal"] .mc-tab-btn {
+  border-radius: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  border-bottom: 2px solid transparent !important;
+  color: #9a9aa2 !important;
+  box-shadow: none !important;
+}
+
+[data-theme="minimal"] .mc-tab-btn.active {
+  background: transparent !important;
+  color: #f2f2f3 !important;
+  border-bottom-color: #3ddc97 !important;
+  box-shadow: none !important;
+}
+
+[data-theme="minimal"] .mc-hero-bg img {
+  opacity: 0.16 !important;
+}
+
+/* Hero do Início: estádio contido e fusão limpa para #0A0A0B */
+[data-theme="minimal"] .fb-hero-stadium {
+  opacity: 0.34 !important;
+}
+
+[data-theme="minimal"] .fb-hero-beams,
+[data-theme="minimal"] .fb-hero-pattern {
+  display: none !important;
+}
+
+[data-theme="minimal"] .a1-rails-body {
+  background: #0a0a0b !important;
+}
+
+/* Dock inferior móvel ancorado e plano com ponto indicador #3DDC97 */
+[data-theme="minimal"] .mobile-bottom-dock {
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  border-radius: 0 !important;
+  border: none !important;
+  border-top: 1px solid #1e1e22 !important;
+  background: #0a0a0b !important;
+  padding: 6px 8px calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+[data-theme="minimal"] .dock-tab-btn {
+  color: #8a8a93 !important;
+}
+
+[data-theme="minimal"] .dock-tab-btn.active {
+  color: #f2f2f3 !important;
+}
+
+[data-theme="minimal"] .dock-tab-btn.active .dock-icon-filled {
+  color: #f2f2f3 !important;
+  filter: none !important;
+}
+
+[data-theme="minimal"] .dock-tab-btn.active::after {
+  content: "";
+  width: 4px;
+  height: 4px;
+  border-radius: 2px;
+  background: #3ddc97;
+  display: block;
+}
+
+/* Android TV Navigation Rail plano e sóbrio */
+[data-theme="minimal"] body.tv-layout .tv-nav-rail:not(.hidden),
+body.tv-layout[data-theme="minimal"] .tv-nav-rail:not(.hidden) {
+  background: #0a0a0b !important;
+  border-right: 1px solid #1e1e22 !important;
+}
+
+[data-theme="minimal"] body.tv-layout .rail-item.active,
+body.tv-layout[data-theme="minimal"] .rail-item.active {
+  background: #141416 !important;
+  color: #f2f2f3 !important;
+}
+
+[data-theme="minimal"] body.tv-layout .rail-item.active .rail-icon-filled,
+body.tv-layout[data-theme="minimal"] .rail-item.active .rail-icon-filled {
+  color: #3ddc97 !important;
+  filter: none !important;
+}
+
+/* Tipografia editorial limpa */
+[data-theme="minimal"] .home-rail-title,
+[data-theme="minimal"] .matches-day-header span,
+[data-theme="minimal"] .tv-ch-header-title,
+[data-theme="minimal"] .profile-hub-card h3 {
+  letter-spacing: -0.01em;
+  font-weight: 600;
+}
+
+[data-theme="minimal"] .matches-day-header span {
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #9a9aa2;
+}
+
+/* Acessibilidade Android / Android TV: respeitar "Remover animações" do sistema */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

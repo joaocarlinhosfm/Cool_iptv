@@ -54,14 +54,15 @@ test('computeStableChannelHash resiste a rotação de tokens no URL', () => {
   assert.notEqual(u1, u3);
 });
 
-test('VORTA_THEMES expõe os 5 temas e normalizeThemeId valida entradas inválidas', () => {
-  assert.equal(VORTA_THEMES.length, 5);
+test('VORTA_THEMES expõe os 6 temas (incl. minimal) e normalizeThemeId valida entradas inválidas', () => {
+  assert.equal(VORTA_THEMES.length, 6);
   assert.deepEqual(
     VORTA_THEMES.map((t) => t.id),
-    ['obsidian', 'emerald', 'cinema', 'amethyst', 'graphite']
+    ['obsidian', 'emerald', 'cinema', 'amethyst', 'graphite', 'minimal']
   );
   assert.equal(normalizeThemeId('cinema'), 'cinema');
   assert.equal(normalizeThemeId('GRAPHITE'), 'graphite');
+  assert.equal(normalizeThemeId('MINIMAL'), 'minimal');
   assert.equal(normalizeThemeId('desconhecido'), DEFAULT_THEME_ID);
   assert.equal(normalizeThemeId(null), DEFAULT_THEME_ID);
 });

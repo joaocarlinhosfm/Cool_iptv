@@ -55,7 +55,7 @@ body.tv-layout .cinema-panel {
   min-height: 360px;
   display: flex;
   align-items: flex-end;
-  padding: 84px 20px 26px;
+  padding: calc(84px + env(safe-area-inset-top, 0px)) 20px 26px;
   overflow: hidden;
 }
 
@@ -316,7 +316,7 @@ body.tv-layout .cinema-panel {
 .cin-detail-shell {
   position: relative;
   min-height: 100%;
-  padding: 20px 20px calc(36px + env(safe-area-inset-bottom));
+  padding: calc(20px + env(safe-area-inset-top, 0px)) 20px calc(36px + env(safe-area-inset-bottom, 0px));
   display: grid;
   align-content: start;
   gap: 18px;
@@ -562,7 +562,34 @@ body.tv-layout .cin-rails-body {
 }
 
 body.tv-layout .cinema-detail-overlay {
-  left: 78px;
+  left: 96px;
+}
+
+body.tv-layout .cin-streams-panel {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: rgba(var(--surface-glass-rgb), 0.94);
+}
+
+body.tv-layout .cin-rate-badge,
+body.tv-layout .cin-type-badge,
+body.tv-layout .cin-rd-pill,
+body.tv-layout .cin-rd-badge,
+body.tv-layout .cin-poster-sub,
+body.tv-layout .cin-stream-meta,
+body.tv-layout .cin-stream-status {
+  font-size: 0.8rem;
+}
+
+@media (pointer: coarse) {
+  .cin-ep-pill {
+    min-height: 44px;
+    padding: 10px 14px;
+  }
+
+  .cin-stream-card {
+    min-height: 60px;
+  }
 }
 
 /* Compatibilidade com os 5 Temas VORTA */
@@ -591,4 +618,35 @@ body.tv-layout .cinema-detail-overlay {
 [data-theme="graphite"] .cin-stream-card,
 [data-theme="graphite"] .cin-setup-card {
   border-radius: 4px !important;
+}
+
+[data-theme="minimal"] .cin-streams-panel {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: #141416 !important;
+  border: 1px solid #26262a !important;
+  box-shadow: none !important;
+  border-radius: 24px !important;
+}
+
+[data-theme="minimal"] .cin-poster-media,
+[data-theme="minimal"] .cin-stream-card,
+[data-theme="minimal"] .cin-ep-pill {
+  background: #141416 !important;
+  border: 1px solid #26262a !important;
+  box-shadow: none !important;
+  border-radius: 14px !important;
+}
+
+[data-theme="minimal"] .cin-setup-card {
+  background: #141416 !important;
+  border: 1px solid #26262a !important;
+  box-shadow: none !important;
+  border-radius: 24px !important;
+}
+
+[data-theme="minimal"] .cin-rd-pill,
+[data-theme="minimal"] .cin-rd-badge.is-cached {
+  background: #3ddc97 !important;
+  color: #04140c !important;
 }
