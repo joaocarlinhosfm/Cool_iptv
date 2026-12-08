@@ -28,6 +28,8 @@ import { renderProfileTab } from './profile-tab.js';
 import { renderSearchTab } from './search-tab.js';
 import { renderMatchesSection } from './matches.js';
 import { createMatchDetailController } from './match-detail.js';
+import { createCinemaController } from './cinema.js';
+import { createCinemaDetailController } from './cinema-detail.js';
 import { VirtualChannelView } from '../virtual-channels.js';
 import { focusManager } from '../../core/focus.js';
 import { logWarn } from '../../core/logger.js';
@@ -105,6 +107,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
       <section class="tv-stage" data-focus-zone="channels">
         <div id="ws-home-panel" class="home-panel"></div>
         <div id="ws-matches-panel" class="matches-panel hidden"></div>
+        <div id="ws-cinema-panel" class="cinema-panel hidden"></div>
         <div id="tv-ch-header" class="tv-ch-header hidden"></div>
         <div id="mobile-ch-hero" class="mobile-ch-hero hidden"></div>
         <div id="mobile-ch-toolbar" class="mobile-ch-toolbar hidden">
@@ -132,7 +135,18 @@ export async function renderWorkspaceView(container, profile, ctx) {
   const catListEl = container.querySelector('#ws-cat-list');
   const homePanelEl = container.querySelector('#ws-home-panel');
   const matchesPanelEl = container.querySelector('#ws-matches-panel');
+  const cinemaPanelEl = container.querySelector('#ws-cinema-panel');
   const matchDetailCtrl = createMatchDetailController(container, { onWatchChannel: (ch, sources) => openChannelDirect(ch, sources) });
+  const cinemaDetailCtrl = createCinemaDetailController(container, {
+    onPlayVod: (payload) => ctx.player.openVod(payload),
+    onStatesChanged: () => cinemaCtrl.refreshUserStates(),
+    toast: ctx.toast
+  });
+  const cinemaCtrl = createCinemaController(cinemaPanelEl, {
+    onOpenDetail: (item, savedState) => cinemaDetailCtrl.open(activeProfile, item, savedState),
+    onOpenProfileSettings: () => selectTab('profile'),
+    toast: ctx.toast
+  });
   const tvChHeaderEl = container.querySelector('#tv-ch-header');
   const mobileHeroEl = container.querySelector('#mobile-ch-hero');
   const mobileToolbarEl = container.querySelector('#mobile-ch-toolbar');
@@ -248,7 +262,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
             ${
               target.logo
                 ? `<img decoding="async" src="${escapeHtml(target.logo)}" alt="${escapeHtml(cleanName)}" referrerpolicy="no-referrer"
-                        onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
+                        data-img-fallback="next" />
                    <span class="mch-logo-fallback" style="display:none">${initials}</span>`
                 : `<span class="mch-logo-fallback">${initials}</span>`
             }
@@ -484,7 +498,16 @@ export async function renderWorkspaceView(container, profile, ctx) {
         ctx.toast(`Tema alterado para ${themeMeta?.name || applied}`);
       },
       onSaveSettings: async (updated) => {
-        activeProfile = await patchProfile(activeProfile.id, { epgUrl: updated.epgUrl, preferences: updated.preferences }, activeProfile);
+        activeProfile = await patchProfile(
+          activeProfile.id,
+          {
+            epgUrl: updated.epgUrl,
+            tmdbToken: updated.tmdbToken,
+            rdAddons: updated.rdAddons,
+            preferences: updated.preferences
+          },
+          activeProfile
+        );
         await recomputeMatches();
         paintProfileTab();
         ctx.toast('Definições guardadas');
@@ -549,12 +572,15 @@ export async function renderWorkspaceView(container, profile, ctx) {
         matchesDayFilter = nextDay;
         if (matchesFilter === 'live') matchesFilter = 'all';
         paintMatchesView();
+        if (['yesterday', 'day2', 'day3', 'all'].includes(nextDay)) {
+          recomputeMatches({ includeExtraDays: true });
+        }
       },
       onWatchChannel: (ch, sources) => openChannelDirect(ch, sources),
       onOpenMatchDetail: (match, sIdx) => matchDetailCtrl.open(match, sIdx),
       onOpenPrefs: openSportsPrefsModal,
       onRefreshGames: async () => {
-        await recomputeMatches({ forceScoreboard: true });
+        await recomputeMatches({ forceScoreboard: true, includeExtraDays: ['yesterday', 'day2', 'day3', 'all'].includes(matchesDayFilter) });
         ctx.toast('Jogos e resultados atualizados');
       }
     });
@@ -594,7 +620,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
     paintMatchesSurfaces();
   }
 
-  async function recomputeMatches({ forceScoreboard = false } = {}) {
+  async function recomputeMatches({ forceScoreboard = false, includeExtraDays = false } = {}) {
     if (destroyed) return;
     const passToken = ++gamesLoadToken;
     await ensureAllChannelsLoaded();
@@ -617,6 +643,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
       try {
         const freshEvents = await fetchEspnSchedule(slugs, {
           force: forceScoreboard,
+          includeExtraDays,
           onPartialUpdate: (partialEvents) => {
             if (!destroyed && passToken === gamesLoadToken && partialEvents.length > 0) {
               latestEspnEvents = partialEvents;
@@ -758,7 +785,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
           ${
             ch.logo
               ? `<img decoding="async" src="${escapeHtml(ch.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer"
-                      onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
+                      data-img-fallback="next" />
                  <span class="ch-tile-fallback" style="display:none">${escapeHtml(initials)}</span>`
               : `<span class="ch-tile-fallback">${escapeHtml(initials)}</span>`
           }
@@ -804,7 +831,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
           <div class="ch-card-logo">
             ${
               ch.logo
-                ? `<img decoding="async" src="${escapeHtml(ch.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" />`
+                ? `<img decoding="async" src="${escapeHtml(ch.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-img-fallback="remove" />`
                 : escapeHtml(initials)
             }
           </div>
@@ -1100,8 +1127,9 @@ export async function renderWorkspaceView(container, profile, ctx) {
   }
 
   async function selectTab(tab) {
-    if (!['home', 'games', 'channels', 'search', 'profile'].includes(tab)) return;
+    if (!['home', 'games', 'cinema', 'channels', 'search', 'profile'].includes(tab)) return;
     matchDetailCtrl.close();
+    cinemaDetailCtrl.close();
     if (document.activeElement && !document.activeElement.closest('#tv-nav-rail')) {
       focusManager.saveTabFocus(activeTab, document.activeElement);
     }
@@ -1121,6 +1149,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
 
     homePanelEl.classList.toggle('hidden', tab !== 'home');
     matchesPanelEl.classList.toggle('hidden', tab !== 'games');
+    cinemaPanelEl.classList.toggle('hidden', tab !== 'cinema');
     mobileHeroEl.classList.toggle('hidden', !(isChannels && !isTvLayout));
     mobileToolbarEl.classList.toggle('hidden', !(isChannels && !isTvLayout));
     viewportEl.classList.toggle('hidden', !isChannels);
@@ -1138,6 +1167,12 @@ export async function renderWorkspaceView(container, profile, ctx) {
       if (matchedGames.length === 0) isLoadingGames = true;
       paintMatchesView();
       await recomputeMatches();
+    } else if (tab === 'cinema') {
+      ctx.setHeaderContext('');
+      await cinemaCtrl.load(activeProfile);
+      if (isTvLayout && !destroyed && activeTab === 'cinema') {
+        focusManager.restoreTabFocus('cinema', '#ws-cinema-panel [data-focusable="true"]');
+      }
     } else if (tab === 'search') {
       ctx.setHeaderContext('');
       await ensureAllChannelsLoaded();
@@ -1215,6 +1250,10 @@ export async function renderWorkspaceView(container, profile, ctx) {
     onOpenSettings: openSettings,
     onSearch: async (query) => {
       const q = query.trim();
+      if (activeTab === 'cinema') {
+        cinemaCtrl.search(q);
+        return;
+      }
       if (!q) {
         if (isSearching) {
           isSearching = false;
@@ -1312,13 +1351,18 @@ export async function renderWorkspaceView(container, profile, ctx) {
     selectTab,
     isMatchDetailOpen: () => matchDetailCtrl.isOpen(),
     closeMatchDetail: () => matchDetailCtrl.close(),
+    isCinemaDetailOpen: () => cinemaDetailCtrl.isOpen(),
+    closeCinemaDetail: () => cinemaDetailCtrl.close(),
     isSidebarOpenMobile: () => activeTab === 'channels' && window.innerWidth < 860 && !sidebarCollapsed,
     closeSidebar: () => setSidebarCollapsed(true),
     cleanup: () => {
       destroyed = true;
       clearInterval(epgTickInterval);
+      clearTimeout(mobileSearchTimer);
       unregisterFocus();
       matchDetailCtrl.destroy();
+      cinemaDetailCtrl.destroy();
+      cinemaCtrl.destroy();
       ctx.setEpgSyncing(false);
       ctx.setLiveGamesIndicator(false);
       ctx.unbindWorkspaceHeader();

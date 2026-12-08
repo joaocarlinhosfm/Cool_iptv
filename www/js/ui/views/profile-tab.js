@@ -115,6 +115,29 @@ export function renderProfileTab(containerEl, {
         </div>
       </section>
 
+      <!-- Cinema & Séries (TMDB + Real-Debrid) -->
+      <section class="profile-hub-card">
+        <div class="profile-row-between">
+          <div>
+            <h3>Cinema & Séries (Real-Debrid)</h3>
+            <p class="muted-sm">Chaves guardadas com encriptação Android KeyStore.</p>
+          </div>
+          <span class="subtle-tag">${profile?.tmdbToken ? 'TMDB Ativo' : 'Por configurar'}</span>
+        </div>
+
+        <div class="form-stack" style="margin-top: 6px;">
+          <div class="glass-field">
+            <label for="pt-tmdb-token">TMDB Read Access Token (Bearer)</label>
+            <input id="pt-tmdb-token" type="password" value="${escapeHtml(profile?.tmdbToken || '')}" placeholder="eyJhbGciOiJIUzI1NiJ9..." data-focusable="true" />
+          </div>
+
+          <div class="glass-field">
+            <label for="pt-rd-addons">URLs dos Addons Real-Debrid (1 por linha)</label>
+            <textarea id="pt-rd-addons" rows="2" placeholder="https://torrentio.strem.fun/realdebrid=API_KEY/manifest.json" class="cin-addons-textarea" data-focusable="true">${escapeHtml((profile?.rdAddons || []).join('\n'))}</textarea>
+          </div>
+        </div>
+      </section>
+
       <!-- Guia EPG (XMLTV) -->
       <section class="profile-hub-card">
         <div class="profile-row-between">
@@ -195,12 +218,20 @@ export function renderProfileTab(containerEl, {
   const btnInc = containerEl.querySelector('#pt-shift-inc');
   const fmtSeg = containerEl.querySelector('#pt-format-segment');
   const themesGrid = containerEl.querySelector('#pt-themes-grid');
+  const tmdbTokenInput = containerEl.querySelector('#pt-tmdb-token');
+  const rdAddonsInput = containerEl.querySelector('#pt-rd-addons');
 
   function buildSettingsPatch() {
     const prefs = { epgShiftHours: draftShift, theme: draftTheme };
     if (isXtream) prefs.liveFormat = draftFormat;
+    const rdAddons = String(rdAddonsInput?.value || '')
+      .split(/\r?\n/)
+      .map((s) => s.trim())
+      .filter(Boolean);
     return {
       epgUrl: epgUrlInput.value.trim(),
+      tmdbToken: String(tmdbTokenInput?.value || '').trim(),
+      rdAddons,
       preferences: prefs
     };
   }

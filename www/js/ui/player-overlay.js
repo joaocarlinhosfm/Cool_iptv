@@ -302,15 +302,120 @@ export class PlayerOverlay {
     }
   }
 
+  async openVod({
+    profile,
+    item,
+    season = null,
+    episode = null,
+    streams = [],
+    selectedStreamIdx = 0,
+    subtitles = [],
+    startPositionMs = 0,
+    onProgress
+  }) {
+    const chosen = streams[selectedStreamIdx] || streams[0];
+    if (!chosen) return;
+
+    const epTag = season && episode ? ` · T${season}:E${episode}` : '';
+    const vodTitle = `${item.title}${epTag}`;
+    const vodMeta = [chosen.resolution, chosen.hdr, chosen.audio, chosen.sizeLabel].filter(Boolean).join(' · ');
+
+    const nativePlugin = window.Capacitor?.Plugins?.NativePlayer;
+    if (nativePlugin && typeof nativePlugin.play === 'function') {
+      try {
+        const nativePlaylist = streams.map((st, idx) => ({
+          id: `${item.type}_${item.tmdbId}_${idx}`,
+          name: vodTitle,
+          filename: st.filename || '',
+          url: st.url,
+          isVod: true,
+          vodMeta: [st.resolution, st.hdr, st.audio, st.sizeLabel].filter(Boolean).join(' · '),
+          startPositionMs: idx === selectedStreamIdx ? startPositionMs : 0,
+          subtitles
+        }));
+
+        const result = await nativePlugin.play({
+          playlist: nativePlaylist,
+          liveMatches: [],
+          startIndex: selectedStreamIdx,
+          isXtream: false,
+          liveFormat: 'm3u8'
+        });
+
+        if (result && !result.cancelled && result.isVod) {
+          await onProgress?.({
+            positionMs: Number(result.positionMs) || 0,
+            durationMs: Number(result.durationMs) || 0
+          });
+        }
+      } catch (err) {
+        this.ctx.toast(`Erro Media3 VOD: ${err?.message || err}`);
+      }
+      return;
+    }
+
+    this.profile = profile;
+    this.playlist = [{ id: `${item.type}_${item.tmdbId}`, name: vodTitle, url: chosen.url }];
+    this.currentIndex = 0;
+    this.currentChannel = this.playlist[0];
+    this.currentUrl = chosen.url;
+    this.isOpen = true;
+
+    this.els.overlay.classList.remove('hidden');
+    this.els.title.textContent = vodTitle;
+    this.els.subtitle.textContent = vodMeta || 'Real-Debrid VOD';
+    this.els.epgBlock.classList.add('hidden');
+    this.els.btnPrev.classList.add('hidden');
+    this.els.btnNext.classList.add('hidden');
+    this.els.btnDrawerOpen.classList.add('hidden');
+    this.els.btnFormatToggle.classList.add('hidden');
+    this.showOsd();
+
+    if (this._vodMetaCleanup) {
+      this._vodMetaCleanup();
+      this._vodMetaCleanup = null;
+    }
+    const onLoadedMeta = () => {
+      if (startPositionMs > 5000 && this.els.video.duration > 0) {
+        this.els.video.currentTime = startPositionMs / 1000;
+      }
+      this.els.video.removeEventListener('loadedmetadata', onLoadedMeta);
+      this._vodMetaCleanup = null;
+    };
+    this._vodMetaCleanup = () => this.els.video.removeEventListener('loadedmetadata', onLoadedMeta);
+    this.els.video.addEventListener('loadedmetadata', onLoadedMeta);
+
+    this.onStateChange = async (ev) => {
+      if (ev.type === 'closed') {
+        const posMs = Number(ev.positionMs) || 0;
+        const durMs = Number(ev.durationMs) || 0;
+        this.onStateChange = () => {};
+        await onProgress?.({ positionMs: posMs, durationMs: durMs });
+      }
+    };
+
+    this.manager.play(chosen.url);
+  }
+
   close() {
     if (!this.isOpen) return false;
+    const rawPos = Number(this.els.video?.currentTime) || 0;
+    const rawDur = Number(this.els.video?.duration);
+    const positionMs = Math.floor(rawPos * 1000);
+    const durationMs = Number.isFinite(rawDur) && rawDur > 0 ? Math.floor(rawDur * 1000) : 0;
+
+    if (this._vodMetaCleanup) {
+      this._vodMetaCleanup();
+      this._vodMetaCleanup = null;
+    }
+
     this.closeDrawer();
     this.manager.stop();
     clearTimeout(this.osdTimer);
 
     this.isOpen = false;
     this.els.overlay.classList.add('hidden');
-    this.onStateChange({ type: 'closed', channel: this.currentChannel });
+    this.onStateChange({ type: 'closed', channel: this.currentChannel, positionMs, durationMs });
     return true;
   }
 

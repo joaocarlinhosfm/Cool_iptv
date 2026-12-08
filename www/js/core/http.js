@@ -39,13 +39,16 @@ function appendParams(url, params) {
   return parsed.toString();
 }
 
-async function fetchJsonDirect(fullUrl, timeoutMs) {
+async function fetchJsonDirect(fullUrl, timeoutMs, extraHeaders = null) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(fullUrl, {
       method: 'GET',
-      headers: { Accept: 'application/json, text/plain, */*' },
+      headers: {
+        Accept: 'application/json, text/plain, */*',
+        ...(extraHeaders || {})
+      },
       signal: controller.signal
     });
     if (!res.ok) {
@@ -62,14 +65,15 @@ async function fetchJsonDirect(fullUrl, timeoutMs) {
   }
 }
 
-async function capHttpGetJsonDirect(capHttp, fullUrl, timeoutMs, userAgent) {
+async function capHttpGetJsonDirect(capHttp, fullUrl, timeoutMs, userAgent, extraHeaders = null) {
   const res = await capHttp.get({
     url: fullUrl,
     connectTimeout: timeoutMs,
     readTimeout: timeoutMs,
     headers: {
       Accept: 'application/json, text/plain, */*',
-      'User-Agent': userAgent
+      'User-Agent': userAgent,
+      ...(extraHeaders || {})
     }
   });
 
@@ -127,14 +131,14 @@ export async function httpGetJson(url, { params = null, timeoutMs = 25000 } = {}
   return fetchJsonDirect(fullUrl, timeoutMs);
 }
 
-export async function httpGetPublicJson(url, { params = null, timeoutMs = 14000 } = {}) {
+export async function httpGetPublicJson(url, { params = null, headers = null, timeoutMs = 14000 } = {}) {
   const fullUrl = appendParams(url, params);
   try {
-    return await fetchJsonDirect(fullUrl, timeoutMs);
+    return await fetchJsonDirect(fullUrl, timeoutMs, headers);
   } catch (fetchErr) {
     const capHttp = getCapacitorHttp();
     if (!capHttp) throw fetchErr;
-    return capHttpGetJsonDirect(capHttp, fullUrl, timeoutMs, BROWSER_UA);
+    return capHttpGetJsonDirect(capHttp, fullUrl, timeoutMs, BROWSER_UA, headers);
   }
 }
 

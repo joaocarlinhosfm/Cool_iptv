@@ -17,6 +17,9 @@ const SUMMARY_LIVE_TTL_MS = 30 * 1000;
 const SUMMARY_STATIC_TTL_MS = 10 * 60 * 1000;
 const summaryCacheMap = new Map();
 const summaryInFlightMap = new Map();
+const MATCH_OBS_PREFIX = '__vorta_match_obs_v1__:';
+const MATCH_OBS_TTL_MS = 7 * 24 * 3600 * 1000;
+const matchObsMemoryMap = new Map();
 const stickyEventsByMatchId = new Map();
 const MAX_CONCURRENT_REQUESTS = 4;
 
@@ -65,6 +68,8 @@ const BUILTIN_TEAM_COLORS = {
 let cachedEvents = [];
 let lastFetchedAt = 0;
 let lastFetchedSlugsKey = '';
+let lastFetchedExtraAt = 0;
+let lastFetchedExtraSlugsKey = '';
 let inFlightPromise = null;
 let inFlightSlugsKey = '';
 let didPruneLegacy = false;
@@ -286,24 +291,32 @@ export async function getCachedEspnSchedule() {
  *  Fase 1: Hoje + Amanhã (notifica onPartialUpdate imediatamente)
  *  Fase 2: Dias +2 e +3 (funde no calendário e grava cache no IndexedDB)
  */
-export async function fetchEspnSchedule(slugs, { force = false, onPartialUpdate = null } = {}) {
+export async function fetchEspnSchedule(
+  slugs,
+  { force = false, includeExtraDays = false, onPartialUpdate = null } = {}
+) {
   const cleanSlugs = Array.from(new Set((slugs || []).filter(Boolean))).sort();
   if (cleanSlugs.length === 0) return [];
 
   const slugsKey = cleanSlugs.join(',');
   const now = Date.now();
-
-  if (
+  const baseFresh =
     !force &&
     !lastFetchFailed &&
     cachedEvents.length > 0 &&
     slugsKey === lastFetchedSlugsKey &&
-    now - lastFetchedAt < SCOREBOARD_TTL_MS
-  ) {
+    now - lastFetchedAt < SCOREBOARD_TTL_MS;
+  const extraFresh =
+    !includeExtraDays ||
+    (!force &&
+      slugsKey === lastFetchedExtraSlugsKey &&
+      now - lastFetchedExtraAt < SCOREBOARD_TTL_MS * 5);
+
+  if (baseFresh && extraFresh) {
     return cachedEvents;
   }
 
-  if (inFlightPromise && slugsKey === inFlightSlugsKey && !force) {
+  if (inFlightPromise && slugsKey === inFlightSlugsKey && !force && !includeExtraDays) {
     return inFlightPromise;
   }
 
@@ -315,44 +328,79 @@ export async function fetchEspnSchedule(slugs, { force = false, onPartialUpdate 
 
     for (let i = 0; i < cleanSlugs.length; i++) {
       const slug = cleanSlugs[i];
-      phase1Tasks.push({ slug, dateStr: dates[0] });
-      phase1Tasks.push({ slug, dateStr: dates[1] });
-      phase2Tasks.push({ slug, dateStr: dates[2] });
-      phase2Tasks.push({ slug, dateStr: dates[3] });
-      phase2Tasks.push({ slug, dateStr: dates[4] });
+      if (!baseFresh || force) {
+        phase1Tasks.push({ slug, dateStr: dates[0] });
+        phase1Tasks.push({ slug, dateStr: dates[1] });
+      }
+      if (includeExtraDays && (!extraFresh || force)) {
+        phase2Tasks.push({ slug, dateStr: dates[2] });
+        phase2Tasks.push({ slug, dateStr: dates[3] });
+        phase2Tasks.push({ slug, dateStr: dates[4] });
+      }
     }
 
     const parsed = [];
     const seenIds = new Set();
 
-    // Fase 1: Hoje + Amanhã (resposta rápida)
-    const settled1 = await runWithConcurrency(phase1Tasks, MAX_CONCURRENT_REQUESTS, ({ slug, dateStr }) =>
-      fetchSingleDaySlug(slug, dateStr)
-    );
-    const ok1 = parseSettledBatch(settled1, parsed, seenIds);
-
-    if (parsed.length > 0 && typeof onPartialUpdate === 'function') {
-      try {
-        onPartialUpdate([...parsed]);
-      } catch (err) { logWarn('sportsArtwork', err); }
+    // Preservar eventos já carregados se só estivermos a pedir dias extra sob demanda
+    if (phase1Tasks.length === 0 && cachedEvents.length > 0 && slugsKey === lastFetchedSlugsKey) {
+      for (let i = 0; i < cachedEvents.length; i++) {
+        const ev = cachedEvents[i];
+        if (ev && !seenIds.has(ev.id)) {
+          seenIds.add(ev.id);
+          parsed.push(ev);
+        }
+      }
     }
 
-    // Fase 2: Dias +2 e +3
-    const settled2 = await runWithConcurrency(phase2Tasks, MAX_CONCURRENT_REQUESTS, ({ slug, dateStr }) =>
-      fetchSingleDaySlug(slug, dateStr)
-    );
-    const ok2 = parseSettledBatch(settled2, parsed, seenIds);
+    let ok1 = 0;
+    if (phase1Tasks.length > 0) {
+      const settled1 = await runWithConcurrency(phase1Tasks, MAX_CONCURRENT_REQUESTS, ({ slug, dateStr }) =>
+        fetchSingleDaySlug(slug, dateStr)
+      );
+      ok1 = parseSettledBatch(settled1, parsed, seenIds);
 
+      if (parsed.length > 0 && typeof onPartialUpdate === 'function') {
+        try {
+          onPartialUpdate([...parsed]);
+        } catch (err) { logWarn('sportsArtwork', err); }
+      }
+    }
+
+    let ok2 = 0;
+    if (phase2Tasks.length > 0) {
+      const settled2 = await runWithConcurrency(phase2Tasks, MAX_CONCURRENT_REQUESTS, ({ slug, dateStr }) =>
+        fetchSingleDaySlug(slug, dateStr)
+      );
+      ok2 = parseSettledBatch(settled2, parsed, seenIds);
+      if (ok2 > 0) {
+        lastFetchedExtraAt = Date.now();
+        lastFetchedExtraSlugsKey = slugsKey;
+      }
+    } else if (cachedEvents.length > 0 && slugsKey === lastFetchedExtraSlugsKey && !force) {
+      // Manter eventos de dias extra previamente carregados ao refrescar apenas Hoje/Amanhã
+      for (let i = 0; i < cachedEvents.length; i++) {
+        const ev = cachedEvents[i];
+        if (ev && !seenIds.has(ev.id)) {
+          seenIds.add(ev.id);
+          parsed.push(ev);
+        }
+      }
+    }
+
+    const totalAttempted = phase1Tasks.length + phase2Tasks.length;
     const totalOk = ok1 + ok2;
-    lastFetchFailed = totalOk === 0;
+    lastFetchFailed = totalAttempted > 0 && totalOk === 0;
 
-    if (!lastFetchFailed) {
+    if (!lastFetchFailed && parsed.length > 0) {
       cachedEvents = parsed;
-      lastFetchedAt = Date.now();
-      lastFetchedSlugsKey = slugsKey;
+      if (phase1Tasks.length > 0) {
+        lastFetchedAt = Date.now();
+        lastFetchedSlugsKey = slugsKey;
+      }
       try {
         await putArtworkCacheBatch([
-          { key: SCHEDULE_CACHE_KEY, events: parsed, updatedAt: lastFetchedAt }
+          { key: SCHEDULE_CACHE_KEY, events: parsed, updatedAt: Date.now() }
         ]);
         if (!didPruneLegacy) {
           didPruneLegacy = true;
@@ -896,101 +944,596 @@ function mergeTimelineEventLists(lists, { teamNames = [], targetHomeGoals = null
   return merged;
 }
 
-function buildMatchMomentumSeries({ state, clock, events, commentary, homeStatsMap, awayStatsMap }) {
-  if (state === 'pre') return [];
+function oppositeSide(side) {
+  if (side === 'home') return 'away';
+  if (side === 'away') return 'home';
+  return 'neutral';
+}
 
-  const maxEvMin = (events || []).reduce((acc, e) => Math.max(acc, e.minute || 0), 0);
-  const currentMin = state === 'post' ? Math.max(90, maxEvMin) : Math.max(12, Math.min(105, Math.max(parseClockMinute(clock) || 30, maxEvMin)));
-  const totalMins = Math.max(90, currentMin);
-  const raw = new Float32Array(totalMins + 1);
+function normalizeLookupName(name) {
+  return String(name || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
-  const homePoss = parseFloat(homeStatsMap.possessionPct) || 50;
-  const awayPoss = parseFloat(awayStatsMap.possessionPct) || 50;
-  const possBias = Math.max(-24, Math.min(24, (homePoss - awayPoss) * 0.7));
+function escapeRegExpStr(s) {
+  return String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
 
-  const homeShots = parseFloat(homeStatsMap.totalShots) || 0;
-  const awayShots = parseFloat(awayStatsMap.totalShots) || 0;
-  const shotRatio = homeShots + awayShots > 0 ? ((homeShots - awayShots) / (homeShots + awayShots)) * 28 : 0;
+function buildRosterSideLookup(rosters, homeTeamId, awayTeamId) {
+  const byId = new Map();
+  const byFull = new Map();
+  const surnameSide = new Map();
+  const surnameNames = new Map();
 
-  // Expressive territorial rhythm seeded deterministically from possession & shot balance
-  for (let m = 1; m <= currentMin; m++) {
-    const wave =
-      Math.sin(m * 0.24) * 20 +
-      Math.cos(m * 0.14 + 0.7) * 15 +
-      Math.sin(m * 0.57) * 10;
-    raw[m] = possBias * 0.65 + shotRatio * 0.55 + wave;
+  if (!Array.isArray(rosters)) {
+    return { byId, byFull, bySurname: new Map() };
   }
 
-  // Weight real commentary / key events by minute
+  for (let r = 0; r < rosters.length; r++) {
+    const rObj = rosters[r];
+    if (!rObj || !Array.isArray(rObj.roster)) continue;
+    const tid = String(rObj?.team?.id || '');
+    const side =
+      rObj.homeAway === 'home' || (homeTeamId && tid === homeTeamId)
+        ? 'home'
+        : rObj.homeAway === 'away' || (awayTeamId && tid === awayTeamId)
+        ? 'away'
+        : '';
+    if (!side) continue;
+
+    for (let i = 0; i < rObj.roster.length; i++) {
+      const ath = rObj.roster[i]?.athlete || {};
+      const displayName = ath.displayName || ath.shortName || '';
+      const athId = String(ath.id || '');
+      if (athId) byId.set(athId, { side, name: displayName });
+
+      const candidates = [ath.displayName, ath.shortName].filter(Boolean);
+      for (let c = 0; c < candidates.length; c++) {
+        const norm = normalizeLookupName(candidates[c]);
+        if (norm.length >= 4) {
+          byFull.set(norm, { side, name: displayName || candidates[c] });
+        }
+        const parts = norm.split(' ').filter(Boolean);
+        const last = parts.length > 0 ? parts[parts.length - 1] : '';
+        if (last.length >= 4) {
+          const prev = surnameSide.get(last);
+          if (!prev) {
+            surnameSide.set(last, side);
+            surnameNames.set(last, displayName || candidates[c]);
+          } else if (prev !== side) {
+            // Apelido existe nas duas equipas -> marcar ambíguo para não atribuir mal
+            surnameSide.set(last, 'ambiguous');
+          }
+        }
+      }
+    }
+  }
+
+  const bySurname = new Map();
+  for (const [key, side] of surnameSide.entries()) {
+    if (side === 'home' || side === 'away') {
+      bySurname.set(key, { side, name: surnameNames.get(key) || '' });
+    }
+  }
+
+  return { byId, byFull, bySurname };
+}
+
+function findPlayerMatchInText(rawText, rosterLookup) {
+  if (!rosterLookup || !rawText) return null;
+  const normText = normalizeLookupName(rawText);
+  if (!normText) return null;
+
+  for (const [fullKey, info] of rosterLookup.byFull.entries()) {
+    if (normText.includes(fullKey)) {
+      const rx = new RegExp(`(?:^|\\s)${escapeRegExpStr(fullKey)}(?:$|\\s)`);
+      if (rx.test(normText)) return info;
+    }
+  }
+
+  for (const [surKey, info] of rosterLookup.bySurname.entries()) {
+    if (normText.includes(surKey)) {
+      const rx = new RegExp(`(?:^|\\s)${escapeRegExpStr(surKey)}(?:$|\\s)`);
+      if (rx.test(normText)) return info;
+    }
+  }
+  return null;
+}
+
+function resolveEventSide(rawTeamId, rawText, sideMeta, participants = null, rosterLookup = null) {
+  const { homeTeamId = '', awayTeamId = '', homeNames = [], awayNames = [] } = sideMeta || {};
+  const tid = String(rawTeamId || '').trim();
+  if (tid) {
+    if (awayTeamId && tid === awayTeamId) return 'away';
+    if (homeTeamId && tid === homeTeamId) return 'home';
+  }
+
+  if (rosterLookup && Array.isArray(participants) && participants.length > 0) {
+    for (let i = 0; i < participants.length; i++) {
+      const pid = String(participants[i]?.athlete?.id || participants[i]?.id || '');
+      if (pid && rosterLookup.byId.has(pid)) {
+        return rosterLookup.byId.get(pid).side;
+      }
+    }
+  }
+
+  const txt = String(rawText || '').toLowerCase();
+  if (txt) {
+    for (let i = 0; i < awayNames.length; i++) {
+      const n = awayNames[i];
+      if (n.length >= 3 && (txt.includes(`(${n})`) || txt.includes(`, ${n}.`) || txt.includes(`, ${n},`))) return 'away';
+    }
+    for (let i = 0; i < homeNames.length; i++) {
+      const n = homeNames[i];
+      if (n.length >= 3 && (txt.includes(`(${n})`) || txt.includes(`, ${n}.`) || txt.includes(`, ${n},`))) return 'home';
+    }
+  }
+
+  if (rosterLookup) {
+    const matched = findPlayerMatchInText(rawText, rosterLookup);
+    if (matched) return matched.side;
+  }
+
+  return 'neutral';
+}
+
+function parseStatNumber(val) {
+  const n = parseFloat(String(val ?? '0').replace('%', '').trim());
+  return Number.isFinite(n) ? n : 0;
+}
+
+function extractDeltaSnapshotStats(statsMap) {
+  const m = statsMap || {};
+  return {
+    shotsOnTarget: parseStatNumber(m.shotsOnTarget),
+    totalShots: parseStatNumber(m.totalShots),
+    wonCorners: parseStatNumber(m.wonCorners),
+    saves: parseStatNumber(m.saves),
+    offsides: parseStatNumber(m.offsides),
+    foulsCommitted: parseStatNumber(m.foulsCommitted)
+  };
+}
+
+/**
+ * Calcula deltas reais entre dois snapshots consecutivos do boxscore.
+ * - Primeira amostra (prevSnapshot nulo) serve apenas como baseline (zero deltas)
+ * - Intervalos > 3 minutos ou regressão de relógio reiniciam baseline sem inventar picos
+ * - Quedas negativas (correções do operador) são ignoradas com Math.max(0, ...)
+ * - Faltas cometidas e defesas do guarda-redes atribuem polaridade ofensiva ao adversário
+ */
+export function computeBoxscoreDelta(prevSnapshot, nextSnapshot) {
+  if (!nextSnapshot || typeof nextSnapshot.minute !== 'number' || nextSnapshot.minute < 1) {
+    return { nextSnapshot: prevSnapshot || null, deltaItems: [] };
+  }
+
+  if (!prevSnapshot || typeof prevSnapshot.minute !== 'number') {
+    return { nextSnapshot, deltaItems: [] };
+  }
+
+  const gap = nextSnapshot.minute - prevSnapshot.minute;
+  if (gap < 0 || gap > 3) {
+    return { nextSnapshot, deltaItems: [] };
+  }
+
+  const deltaItems = [];
+  const min = nextSnapshot.minute;
+
+  const hPrev = prevSnapshot.home || {};
+  const aPrev = prevSnapshot.away || {};
+  const hCurr = nextSnapshot.home || {};
+  const aCurr = nextSnapshot.away || {};
+
+  const dHomeOn = Math.max(0, (hCurr.shotsOnTarget || 0) - (hPrev.shotsOnTarget || 0));
+  const dAwayOn = Math.max(0, (aCurr.shotsOnTarget || 0) - (aPrev.shotsOnTarget || 0));
+
+  const sides = [
+    { side: 'home', opp: 'away', prev: hPrev, curr: hCurr, dOn: dHomeOn, oppDOn: dAwayOn },
+    { side: 'away', opp: 'home', prev: aPrev, curr: aCurr, dOn: dAwayOn, oppDOn: dHomeOn }
+  ];
+
+  for (let i = 0; i < sides.length; i++) {
+    const s = sides[i];
+    const dTotalShots = Math.max(0, (s.curr.totalShots || 0) - (s.prev.totalShots || 0));
+    const dOtherShots = Math.max(0, dTotalShots - s.dOn);
+    const dCorners = Math.max(0, (s.curr.wonCorners || 0) - (s.prev.wonCorners || 0));
+    const dSaves = Math.max(0, (s.curr.saves || 0) - (s.prev.saves || 0));
+    const dOffsides = Math.max(0, (s.curr.offsides || 0) - (s.prev.offsides || 0));
+    const dFouls = Math.max(0, (s.curr.foulsCommitted || 0) - (s.prev.foulsCommitted || 0));
+
+    if (s.dOn > 0) {
+      deltaItems.push({
+        minute: min,
+        side: s.side,
+        weight: Math.min(90, s.dOn * 45),
+        category: 'shot',
+        label: s.dOn === 1 ? '+1 remate enquadrado' : `+${s.dOn} remates enquadrados`
+      });
+    }
+    if (dOtherShots > 0) {
+      deltaItems.push({
+        minute: min,
+        side: s.side,
+        weight: Math.min(72, dOtherShots * 24),
+        category: 'shot',
+        label: dOtherShots === 1 ? '+1 remate' : `+${dOtherShots} remates`
+      });
+    }
+    if (dCorners > 0) {
+      deltaItems.push({
+        minute: min,
+        side: s.side,
+        weight: Math.min(56, dCorners * 28),
+        category: 'corner',
+        label: dCorners === 1 ? '+1 canto' : `+${dCorners} cantos`
+      });
+    }
+    // Defesa do guarda-redes de s.side indica remate perigoso de s.opp (só se shotsOnTarget de s.opp não subiu)
+    if (dSaves > 0 && s.oppDOn === 0) {
+      deltaItems.push({
+        minute: min,
+        side: s.opp,
+        weight: Math.min(60, dSaves * 20),
+        category: 'shot',
+        label: dSaves === 1 ? '+1 defesa do guarda-redes' : `+${dSaves} defesas do guarda-redes`
+      });
+    }
+    if (dOffsides > 0) {
+      deltaItems.push({
+        minute: min,
+        side: s.side,
+        weight: Math.min(24, dOffsides * 12),
+        category: 'offside',
+        label: dOffsides === 1 ? '+1 fora de jogo' : `+${dOffsides} foras de jogo`
+      });
+    }
+    // Falta cometida por s.side gera livre / impulso para s.opp
+    if (dFouls > 0) {
+      deltaItems.push({
+        minute: min,
+        side: s.opp,
+        weight: Math.min(24, dFouls * 10),
+        category: 'foul',
+        label: dFouls === 1 ? 'Falta sofrida' : `+${dFouls} faltas sofridas`
+      });
+    }
+  }
+
+  return { nextSnapshot, deltaItems };
+}
+
+function classifyCommentaryEntry(item, sideMeta, rosterLookup) {
+  const bodyText = String(item?.text || item?.shortText || '').trim();
+  const bodyLower = bodyText.toLowerCase();
+  const typeText = String(item?.play?.type?.text || item?.type?.text || '').toLowerCase();
+
+  if (
+    !bodyLower ||
+    typeText.includes('kickoff') ||
+    typeText.includes('halftime') ||
+    typeText.includes('full time') ||
+    bodyLower.startsWith('first half begins') ||
+    bodyLower.startsWith('second half begins') ||
+    bodyLower.startsWith('first half ends') ||
+    bodyLower.startsWith('second half ends') ||
+    bodyLower.startsWith('match ends') ||
+    bodyLower.startsWith('lineups are announced') ||
+    bodyLower.startsWith('delay in match') ||
+    bodyLower.startsWith('delay over')
+  ) {
+    return null;
+  }
+
+  const participants = Array.isArray(item?.play?.participants)
+    ? item.play.participants
+    : Array.isArray(item?.participants)
+    ? item.participants
+    : [];
+
+  let actorSide = item?.teamSide === 'home' || item?.teamSide === 'away' ? item.teamSide : '';
+  if (!actorSide) {
+    const resolved = resolveEventSide(
+      item?.play?.team?.id || item?.team?.id,
+      bodyText,
+      sideMeta,
+      participants,
+      rosterLookup
+    );
+    if (resolved === 'home' || resolved === 'away') actorSide = resolved;
+  }
+  if (!actorSide) return null;
+
+  let playerName =
+    participants[0]?.athlete?.shortName ||
+    participants[0]?.athlete?.displayName ||
+    '';
+  if (!playerName && rosterLookup) {
+    const found = findPlayerMatchInText(bodyText, rosterLookup);
+    if (found && found.name) playerName = found.name;
+  }
+  const suffix = playerName ? ` · ${playerName}` : '';
+
+  if (bodyLower.includes('own goal') || typeText.includes('own goal')) {
+    return { barSide: actorSide, weight: 95, category: 'goal', label: `Autogolo${suffix}` };
+  }
+  if (bodyLower.includes('goal!') || bodyLower.includes('converts the penalty') || typeText.includes('goal')) {
+    return { barSide: actorSide, weight: 95, category: 'goal', label: `Golo${suffix}` };
+  }
+  if (
+    bodyLower.includes('hits the bar') ||
+    bodyLower.includes('hits the right post') ||
+    bodyLower.includes('hits the left post') ||
+    bodyLower.includes('hits the post') ||
+    bodyLower.includes('crossbar')
+  ) {
+    return { barSide: actorSide, weight: 65, category: 'shot', label: `Bola aos ferros${suffix}` };
+  }
+  if (bodyLower.includes('penalty saved') || bodyLower.includes('missed penalty') || bodyLower.includes('penalty missed')) {
+    return { barSide: actorSide, weight: 65, category: 'shot', label: `Penálti falhado${suffix}` };
+  }
+  if (bodyLower.includes('attempt saved') || bodyLower.includes('saved in the')) {
+    return { barSide: actorSide, weight: 60, category: 'shot', label: `Remate defendido${suffix}` };
+  }
+  if (bodyLower.includes('attempt blocked')) {
+    return { barSide: actorSide, weight: 35, category: 'shot', label: `Remate bloqueado${suffix}` };
+  }
+  if (bodyLower.includes('attempt missed') || bodyLower.includes('shot') || typeText.includes('shot')) {
+    return { barSide: actorSide, weight: 32, category: 'shot', label: `Remate fora${suffix}` };
+  }
+  if (bodyLower.includes('corner') || typeText.includes('corner')) {
+    return { barSide: actorSide, weight: 28, category: 'corner', label: 'Canto ganho' };
+  }
+  if (bodyLower.includes('red card') || bodyLower.includes('second yellow') || typeText.includes('red card')) {
+    return { barSide: oppositeSide(actorSide), weight: 52, category: 'card', label: `Expulsão${suffix}` };
+  }
+  if (bodyLower.includes('yellow card') || typeText.includes('yellow card')) {
+    return { barSide: oppositeSide(actorSide), weight: 18, category: 'card', label: `Cartão amarelo${suffix}` };
+  }
+  if (bodyLower.startsWith('substitution') || typeText.includes('substitution')) {
+    return { barSide: actorSide, weight: 16, category: 'sub', label: `Substituição${suffix}` };
+  }
+  if (bodyLower.includes('wins a free kick') || bodyLower.includes('free kick in the attacking')) {
+    return { barSide: actorSide, weight: 18, category: 'setpiece', label: `Livre ofensivo${suffix}` };
+  }
+  if (bodyLower.includes('offside') || typeText.includes('offside')) {
+    return { barSide: actorSide, weight: 14, category: 'offside', label: `Fora de jogo${suffix}` };
+  }
+  if (bodyLower.includes('foul by') || bodyLower.includes('hand ball') || bodyLower.includes('handball') || typeText.includes('foul')) {
+    return { barSide: oppositeSide(actorSide), weight: 14, category: 'foul', label: 'Falta sofrida' };
+  }
+  if (bodyLower.includes('var decision') || typeText.includes('var')) {
+    return { barSide: actorSide, weight: 40, category: 'var', label: 'Revisão VAR' };
+  }
+
+  return null;
+}
+
+/**
+ * Constrói a série de atividade minuto a minuto estritamente a partir de 3 camadas reais:
+ *  1. Eventos confirmados (keyEvents + comp.details + stickyEvents em IndexedDB)
+ *  2. Relato estruturado (commentary com cruzamento de rosters)
+ *  3. Deltas reais do boxscore captados ao vivo e persistidos no IndexedDB
+ * Zero ondas sintéticas (Math.sin/Math.cos) em minutos vazios.
+ */
+export function buildMatchActivitySeries({
+  state,
+  clock,
+  events = [],
+  commentary = [],
+  minuteDeltas = {},
+  sideMeta = null,
+  rosterLookup = null
+}) {
+  if (state === 'pre') {
+    return { series: [], activeMinutes: [], hasRealData: false, totalActions: 0, liveDeltasCount: 0 };
+  }
+
+  const evList = Array.isArray(events) ? events : [];
   const commList = Array.isArray(commentary) ? commentary : [];
+  const deltaMap = minuteDeltas && typeof minuteDeltas === 'object' ? minuteDeltas : {};
+
+  let maxDataMin = evList.reduce((acc, e) => Math.max(acc, e?.minute || 0), 0);
+  for (const k of Object.keys(deltaMap)) {
+    const mNum = Number(k) || 0;
+    if (mNum > maxDataMin) maxDataMin = mNum;
+  }
+  for (let i = 0; i < commList.length; i++) {
+    const mNum = parseClockMinute(commList[i]?.time?.displayValue || commList[i]?.clock?.displayValue || '');
+    if (mNum > maxDataMin) maxDataMin = mNum;
+  }
+
+  const clockMin = parseClockMinute(clock);
+  const currentMin =
+    state === 'post'
+      ? Math.max(90, maxDataMin)
+      : Math.max(1, Math.min(120, Math.max(clockMin, maxDataMin)));
+  const totalMins = Math.max(90, currentMin);
+
+  const raw = new Float32Array(totalMins + 1);
+  const detailsByMin = new Map();
+  const coveredKeys = new Set();
+  let totalActions = 0;
+  let liveDeltasCount = 0;
+
+  function markCovered(min, side, category) {
+    coveredKeys.add(`${min}:${side}:${category}`);
+  }
+
+  function isCoveredNear(min, side, category) {
+    return (
+      coveredKeys.has(`${min}:${side}:${category}`) ||
+      coveredKeys.has(`${min - 1}:${side}:${category}`) ||
+      coveredKeys.has(`${min + 1}:${side}:${category}`)
+    );
+  }
+
+  function pushDetail(min, side, label, source) {
+    let arr = detailsByMin.get(min);
+    if (!arr) {
+      arr = [];
+      detailsByMin.set(min, arr);
+    }
+    if (!arr.some((d) => d.side === side && d.label === label)) {
+      if (arr.length < 5) arr.push({ side, label, source });
+    }
+  }
+
+  // Camada 1: Eventos confirmados da cronologia (golos, cartões, substituições, VAR)
+  for (let i = 0; i < evList.length; i++) {
+    const ev = evList[i];
+    if (!ev || (ev.side !== 'home' && ev.side !== 'away')) continue;
+    const min = Math.max(1, Math.min(totalMins, ev.minute || 0));
+    if (min < 1) continue;
+
+    let barSide = ev.side;
+    let weight = 28;
+    let category = 'info';
+    let label = ev.label || 'Lance';
+
+    if (ev.kind === 'goal' || ev.kind === 'penalty' || ev.kind === 'own-goal') {
+      weight = 96;
+      category = 'goal';
+      const goalLbl = ev.label || 'Golo';
+      label = `⚽ ${goalLbl}${ev.player && ev.player !== goalLbl ? ` · ${ev.player}` : ''}`;
+      markCovered(min, barSide, 'shot');
+    } else if (ev.kind === 'red') {
+      barSide = oppositeSide(ev.side);
+      weight = 52;
+      category = 'card';
+      label = `🟥 Expulsão${ev.player ? ` (${ev.player})` : ''}`;
+    } else if (ev.kind === 'yellow') {
+      barSide = oppositeSide(ev.side);
+      weight = 18;
+      category = 'card';
+      label = `🟨 Amarelo${ev.player ? ` (${ev.player})` : ''}`;
+    } else if (ev.kind === 'sub') {
+      weight = 16;
+      category = 'sub';
+      label = `⇄ ${ev.player || 'Substituição'}${ev.secondary ? ` (sai ${ev.secondary})` : ''}`;
+    } else if (ev.kind === 'var') {
+      weight = 40;
+      category = 'var';
+      label = `VAR${ev.player && ev.player !== 'VAR' ? ` · ${ev.player}` : ''}`;
+    }
+
+    const sign = barSide === 'home' ? 1 : -1;
+    raw[min] += sign * weight;
+    markCovered(min, barSide, category);
+    pushDetail(min, barSide, label, 'event');
+    totalActions += 1;
+  }
+
+  // Camada 2: Relato estruturado (commentary) com cruzamento de rosters
   for (let i = 0; i < commList.length; i++) {
     const item = commList[i];
     const min = parseClockMinute(item?.time?.displayValue || item?.clock?.displayValue || '');
-    if (min < 1 || min > currentMin) continue;
-    const txt = String(item?.text || '').toLowerCase();
-    const side = item?.teamSide === 'home' ? 1 : item?.teamSide === 'away' ? -1 : 0;
-    if (!side) continue;
+    if (min < 1 || min > totalMins) continue;
 
-    let weight = 14;
-    if (txt.includes('goal') || txt.includes('golo')) weight = 64;
-    else if (txt.includes('saved') || txt.includes('post') || txt.includes('crossbar') || txt.includes('attempt')) weight = 36;
-    else if (txt.includes('corner')) weight = 24;
-    else if (txt.includes('free kick') || txt.includes('foul')) weight = 16;
+    const parsed = classifyCommentaryEntry(item, sideMeta, rosterLookup);
+    if (!parsed) continue;
 
-    for (let d = -2; d <= 2; d++) {
-      const idx = min + d;
-      if (idx >= 1 && idx <= currentMin) {
-        const decay = d === 0 ? 1 : Math.abs(d) === 1 ? 0.52 : 0.22;
-        raw[idx] += side * weight * decay;
-      }
+    // Evitar dupla contagem de golos, cartões e substituições já trazidos pela Camada 1
+    if (['goal', 'card', 'sub'].includes(parsed.category) && isCoveredNear(min, parsed.barSide, parsed.category)) {
+      continue;
     }
+
+    const sign = parsed.barSide === 'home' ? 1 : -1;
+    raw[min] += sign * parsed.weight;
+    markCovered(min, parsed.barSide, parsed.category);
+    pushDetail(min, parsed.barSide, parsed.label, 'commentary');
+    totalActions += 1;
   }
 
-  // Sharp peaks for confirmed timeline events (goals, red cards, penalties)
-  for (let i = 0; i < events.length; i++) {
-    const ev = events[i];
-    const min = Math.max(1, Math.min(currentMin, ev.minute || 1));
-    const side = ev.side === 'home' ? 1 : -1;
-    let spike = 22;
-    if (ev.kind === 'goal' || ev.kind === 'penalty' || ev.kind === 'own-goal') spike = 82;
-    else if (ev.kind === 'red') spike = -46;
-    else if (ev.kind === 'yellow') spike = -14;
-    else if (ev.kind === 'sub') spike = 18;
+  // Camada 3: Deltas reais do boxscore captados ao vivo (IndexedDB)
+  const deltaMins = Object.keys(deltaMap)
+    .map((k) => Number(k))
+    .filter((m) => m >= 1 && m <= totalMins)
+    .sort((a, b) => a - b);
 
-    for (let d = -2; d <= 2; d++) {
-      const idx = min + d;
-      if (idx >= 1 && idx <= currentMin) {
-        const decay = d === 0 ? 1 : Math.abs(d) === 1 ? 0.55 : 0.22;
-        raw[idx] += side * spike * decay;
-      }
+  for (let i = 0; i < deltaMins.length; i++) {
+    const min = deltaMins[i];
+    const bucket = deltaMap[String(min)] || deltaMap[min];
+    const items = Array.isArray(bucket?.items) ? bucket.items : Array.isArray(bucket) ? bucket : [];
+    let addedInMin = false;
+
+    for (let j = 0; j < items.length; j++) {
+      const d = items[j];
+      if (!d || (d.side !== 'home' && d.side !== 'away')) continue;
+      if (isCoveredNear(min, d.side, d.category)) continue;
+
+      const sign = d.side === 'home' ? 1 : -1;
+      raw[min] += sign * (Number(d.weight) || 20);
+      markCovered(min, d.side, d.category);
+      pushDetail(min, d.side, d.label || 'Lance', 'delta');
+      totalActions += 1;
+      addedInMin = true;
     }
+
+    if (addedInMin) liveDeltasCount += 1;
   }
 
-  // Dynamic peak normalization so surges fill 85%-96% of the chart band cleanly
+  if (totalActions === 0) {
+    return { series: [], activeMinutes: [], hasRealData: false, totalActions: 0, liveDeltasCount: 0 };
+  }
+
   let maxAbs = 1;
-  for (let m = 1; m <= currentMin; m++) {
+  for (let m = 1; m <= totalMins; m++) {
     const a = Math.abs(raw[m]);
     if (a > maxAbs) maxAbs = a;
   }
-  const scale = maxAbs > 0 ? 94 / Math.max(maxAbs, 48) : 1;
+  const scale = 96 / Math.max(maxAbs, 60);
 
-  const out = [];
+  const series = [];
+  const activeMinutes = [];
   for (let m = 1; m <= totalMins; m++) {
-    if (m > currentMin) {
-      out.push({ minute: m, value: 0, played: false });
-      continue;
+    const v = raw[m];
+    const items = detailsByMin.get(m) || [];
+    if (v === 0 && items.length === 0) {
+      series.push({ minute: m, value: 0, played: m <= currentMin, dominantSide: '', items: [] });
+    } else {
+      const scaled = Math.round(Math.max(-96, Math.min(96, v * scale)));
+      const nonZero = scaled === 0 ? (v >= 0 ? 18 : -18) : scaled;
+      const dominantSide = nonZero >= 0 ? 'home' : 'away';
+      series.push({ minute: m, value: nonZero, played: true, dominantSide, items });
+      activeMinutes.push(m);
     }
-    const prev = raw[Math.max(1, m - 1)];
-    const cur = raw[m];
-    const next = raw[Math.min(currentMin, m + 1)];
-    const blended = (prev * 0.18 + cur * 0.64 + next * 0.18) * scale;
-    const clamped = Math.round(Math.max(-96, Math.min(96, blended)));
-    out.push({ minute: m, value: clamped, played: true });
   }
-  return out;
+
+  return { series, activeMinutes, hasRealData: true, totalActions, liveDeltasCount };
 }
 
-function normalizeMatchSummary(raw, leagueSlug, eventId) {
+async function loadMatchObservation(slug, eventId) {
+  const obsKey = `${MATCH_OBS_PREFIX}${slug}:${eventId}`;
+  if (matchObsMemoryMap.has(obsKey)) {
+    return matchObsMemoryMap.get(obsKey);
+  }
+  try {
+    const saved = await getArtworkCacheByKey(obsKey);
+    if (saved && Date.now() - (Number(saved.updatedAt) || 0) < MATCH_OBS_TTL_MS) {
+      matchObsMemoryMap.set(obsKey, saved);
+      return saved;
+    }
+  } catch (err) {
+    logWarn('sportsArtwork.loadObs', err);
+  }
+  return null;
+}
+
+async function persistMatchObservation(obsRecord) {
+  if (!obsRecord || !obsRecord.key) return;
+  matchObsMemoryMap.set(obsRecord.key, obsRecord);
+  try {
+    await putArtworkCacheBatch([obsRecord]);
+  } catch (err) {
+    logWarn('sportsArtwork.saveObs', err);
+  }
+}
+
+function normalizeMatchSummary(raw, leagueSlug, eventId, savedObs = null) {
   const header = raw?.header || {};
   const comp = header?.competitions?.[0] || {};
   const competitors = Array.isArray(comp?.competitors) ? comp.competitors : [];
@@ -1001,6 +1544,12 @@ function normalizeMatchSummary(raw, leagueSlug, eventId) {
   const awayTeamId = String(awayComp?.team?.id || awayComp?.id || '');
   const homeTeamLabel = homeComp?.team?.shortDisplayName || homeComp?.team?.displayName || '';
   const awayTeamLabel = awayComp?.team?.shortDisplayName || awayComp?.team?.displayName || '';
+  const sideMeta = {
+    homeTeamId,
+    awayTeamId,
+    homeNames: [homeTeamLabel, homeComp?.team?.displayName || ''].map((s) => s.trim().toLowerCase()).filter(Boolean),
+    awayNames: [awayTeamLabel, awayComp?.team?.displayName || ''].map((s) => s.trim().toLowerCase()).filter(Boolean)
+  };
 
   const statusType = comp?.status?.type || {};
   const state = statusType.state || 'pre';
@@ -1009,19 +1558,54 @@ function normalizeMatchSummary(raw, leagueSlug, eventId) {
   if (completed) clock = 'Final';
   else if (/\b(ht|half)\b/i.test(String(statusType.shortDetail || ''))) clock = 'Int.';
 
-  // 1. Timeline events: keyEvents FIRST (retains yellows, reds, subs, goals with scorers),
-  //    merged with comp.details + sticky live memory so events stay fixed throughout the match.
+  // 0. Parse Rosters first so athlete/name lookup enriches events and commentary
+  const rosters = Array.isArray(raw?.rosters) ? raw.rosters : [];
+  const rosterLookup = buildRosterSideLookup(rosters, homeTeamId, awayTeamId);
+
+  function parseRosterSide(sideName, targetTeamId) {
+    const rObj =
+      rosters.find((r) => r?.homeAway === sideName || String(r?.team?.id || '') === targetTeamId) || null;
+    if (!rObj || !Array.isArray(rObj.roster)) {
+      return { formation: '', starters: [], bench: [] };
+    }
+    const starters = [];
+    const bench = [];
+    for (let i = 0; i < rObj.roster.length; i++) {
+      const entry = rObj.roster[i];
+      const ath = entry?.athlete || {};
+      const playerObj = {
+        name: ath.displayName || ath.shortName || 'Jogador',
+        jersey: entry?.jersey ? String(entry.jersey) : '',
+        position: entry?.position?.abbreviation || '',
+        subbedIn: Boolean(entry?.subbedIn),
+        subbedOut: Boolean(entry?.subbedOut)
+      };
+      if (entry?.starter) starters.push(playerObj);
+      else bench.push(playerObj);
+    }
+    return {
+      formation: rObj.formation || '',
+      starters,
+      bench
+    };
+  }
+
+  const lineups = {
+    home: parseRosterSide('home', homeTeamId),
+    away: parseRosterSide('away', awayTeamId)
+  };
+
+  // 1. Timeline events: keyEvents FIRST, merged with comp.details + sticky memory (RAM & IndexedDB)
   const keyEventsParsed = [];
   if (Array.isArray(raw?.keyEvents)) {
     for (let i = 0; i < raw.keyEvents.length; i++) {
       const ke = raw.keyEvents[i];
       const { kind, label } = classifyDetailEvent(ke);
       if (kind === 'phase' || kind === 'info') continue;
-      const keTeamId = String(ke?.team?.id || '');
-      const side = keTeamId && keTeamId === awayTeamId ? 'away' : 'home';
+      const participants = Array.isArray(ke?.participants) ? ke.participants : [];
+      const side = resolveEventSide(ke?.team?.id, ke?.text || ke?.shortText || '', sideMeta, participants, rosterLookup);
       const displayClock = ke?.clock?.displayValue || '';
       const minute = parseClockMinute(displayClock);
-      const participants = Array.isArray(ke?.participants) ? ke.participants : [];
       const fromText = extractPlayersFromText(kind, ke?.text || ke?.shortText || '');
       const rawP1 = participants[0]?.athlete?.displayName || participants[0]?.athlete?.shortName || fromText.player || '';
       const rawP2 = participants[1]?.athlete?.displayName || participants[1]?.athlete?.shortName || fromText.secondary || '';
@@ -1046,11 +1630,10 @@ function normalizeMatchSummary(raw, leagueSlug, eventId) {
     const det = rawDetails[i];
     const { kind, label } = classifyDetailEvent(det);
     if (kind === 'phase' || kind === 'info') continue;
-    const detTeamId = String(det?.team?.id || '');
-    const side = detTeamId && detTeamId === awayTeamId ? 'away' : 'home';
+    const athletes = Array.isArray(det?.athletesInvolved) ? det.athletesInvolved : [];
+    const side = resolveEventSide(det?.team?.id, det?.text || '', sideMeta, athletes, rosterLookup);
     const displayClock = det?.clock?.displayValue || '';
     const minute = parseClockMinute(displayClock);
-    const athletes = Array.isArray(det?.athletesInvolved) ? det.athletesInvolved : [];
     const fromText = extractPlayersFromText(kind, det?.text || '');
     const rawP1 = athletes[0]?.displayName || athletes[0]?.shortName || fromText.player || '';
     const rawP2 = athletes[1]?.displayName || athletes[1]?.shortName || fromText.secondary || '';
@@ -1073,8 +1656,9 @@ function normalizeMatchSummary(raw, leagueSlug, eventId) {
   const teamNames = [homeTeamLabel, awayTeamLabel, homeComp?.team?.displayName || '', awayComp?.team?.displayName || ''].filter(Boolean);
 
   const stickyKey = `${leagueSlug}:${eventId}`;
-  const prevSticky = stickyEventsByMatchId.get(stickyKey) || [];
-  const events = mergeTimelineEventLists([keyEventsParsed, detailsParsed, prevSticky], {
+  const prevStickyRam = stickyEventsByMatchId.get(stickyKey) || [];
+  const prevStickyDb = Array.isArray(savedObs?.stickyEvents) ? savedObs.stickyEvents : [];
+  const events = mergeTimelineEventLists([keyEventsParsed, detailsParsed, prevStickyRam, prevStickyDb], {
     teamNames,
     targetHomeGoals: homeScoreNum,
     targetAwayGoals: awayScoreNum
@@ -1082,10 +1666,15 @@ function normalizeMatchSummary(raw, leagueSlug, eventId) {
   if (events.length > 0) {
     stickyEventsByMatchId.set(stickyKey, events);
   }
-  // Fill display fallback AFTER dedup (only if player truly missing everywhere)
+
   for (let i = 0; i < events.length; i++) {
     if (!events[i].player) {
-      events[i].player = (events[i].side === 'home' ? homeTeamLabel : awayTeamLabel) || events[i].label;
+      events[i].player =
+        events[i].side === 'home'
+          ? homeTeamLabel || events[i].label
+          : events[i].side === 'away'
+          ? awayTeamLabel || events[i].label
+          : events[i].label;
     }
   }
 
@@ -1095,9 +1684,15 @@ function normalizeMatchSummary(raw, leagueSlug, eventId) {
   for (let i = 0; i < events.length; i++) {
     const ev = events[i];
     if (ev.kind === 'goal' || ev.kind === 'penalty' || ev.kind === 'own-goal') {
-      if (ev.side === 'home') runHome += 1;
-      else runAway += 1;
-      ev.runningScore = `${runHome} - ${runAway}`;
+      if (ev.side === 'home') {
+        runHome += 1;
+        ev.runningScore = `${runHome} - ${runAway}`;
+      } else if (ev.side === 'away') {
+        runAway += 1;
+        ev.runningScore = `${runHome} - ${runAway}`;
+      } else {
+        ev.runningScore = '';
+      }
     } else {
       ev.runningScore = '';
     }
@@ -1146,42 +1741,61 @@ function normalizeMatchSummary(raw, leagueSlug, eventId) {
     };
   });
 
-  // 3. Lineups (Rosters)
-  const rosters = Array.isArray(raw?.rosters) ? raw.rosters : [];
-  function parseRosterSide(sideName, targetTeamId) {
-    const rObj =
-      rosters.find((r) => r?.homeAway === sideName || String(r?.team?.id || '') === targetTeamId) || null;
-    if (!rObj || !Array.isArray(rObj.roster)) {
-      return { formation: '', starters: [], bench: [] };
-    }
-    const starters = [];
-    const bench = [];
-    for (let i = 0; i < rObj.roster.length; i++) {
-      const entry = rObj.roster[i];
-      const ath = entry?.athlete || {};
-      const playerObj = {
-        name: ath.displayName || ath.shortName || 'Jogador',
-        jersey: entry?.jersey ? String(entry.jersey) : '',
-        position: entry?.position?.abbreviation || '',
-        subbedIn: Boolean(entry?.subbedIn),
-        subbedOut: Boolean(entry?.subbedOut)
+  // 2b. Live Boxscore Delta Tracking (persisted in IndexedDB)
+  const obsKey = `${MATCH_OBS_PREFIX}${leagueSlug}:${eventId}`;
+  const minuteDeltas = savedObs?.minuteDeltas && typeof savedObs.minuteDeltas === 'object'
+    ? { ...savedObs.minuteDeltas }
+    : {};
+  let lastSnapshot = savedObs?.lastSnapshot || null;
+  let obsChanged = events.length > prevStickyDb.length;
+
+  const hasBoxStats = Object.keys(homeStatsMap).length > 0 || Object.keys(awayStatsMap).length > 0;
+  if (state === 'in' && hasBoxStats) {
+    const curMin = parseClockMinute(clock);
+    if (curMin >= 1) {
+      const nextSnap = {
+        minute: curMin,
+        home: extractDeltaSnapshotStats(homeStatsMap),
+        away: extractDeltaSnapshotStats(awayStatsMap)
       };
-      if (entry?.starter) starters.push(playerObj);
-      else bench.push(playerObj);
+      const { nextSnapshot: resolvedSnap, deltaItems } = computeBoxscoreDelta(lastSnapshot, nextSnap);
+      lastSnapshot = resolvedSnap;
+      obsChanged = true;
+
+      if (deltaItems.length > 0) {
+        const mKey = String(curMin);
+        const existingBucket = Array.isArray(minuteDeltas[mKey]?.items)
+          ? [...minuteDeltas[mKey].items]
+          : [];
+        for (let i = 0; i < deltaItems.length; i++) {
+          existingBucket.push(deltaItems[i]);
+        }
+        minuteDeltas[mKey] = { items: existingBucket.slice(0, 8) };
+      }
     }
-    return {
-      formation: rObj.formation || '',
-      starters,
-      bench
-    };
   }
 
-  const lineups = {
-    home: parseRosterSide('home', homeTeamId),
-    away: parseRosterSide('away', awayTeamId)
-  };
+  const nextObs =
+    obsChanged || lastSnapshot || Object.keys(minuteDeltas).length > 0 || events.length > 0
+      ? {
+          key: obsKey,
+          updatedAt: Date.now(),
+          lastSnapshot,
+          minuteDeltas,
+          stickyEvents: events.map((e) => ({
+            minute: e.minute,
+            displayClock: e.displayClock,
+            side: e.side,
+            kind: e.kind,
+            label: e.label,
+            player: isGenericPlayerName(e.player, e.label, teamNames) ? '' : e.player,
+            secondary: e.secondary || '',
+            reason: e.reason || ''
+          }))
+        }
+      : null;
 
-  // 4. Venue, Officials, Form & Head-to-Head
+  // 3. Venue, Officials, Form & Head-to-Head
   const gameInfo = raw?.gameInfo || {};
   const venue = gameInfo?.venue?.fullName || comp?.venue?.fullName || '';
   const city = gameInfo?.venue?.address?.city || comp?.venue?.address?.city || '';
@@ -1193,7 +1807,7 @@ function normalizeMatchSummary(raw, leagueSlug, eventId) {
     const fObj = formList.find((f) => String(f?.team?.id || '') === targetTeamId) || formList[fallbackIdx] || null;
     const evs = Array.isArray(fObj?.events) ? fObj.events.slice(0, 5) : [];
     return evs.map((e) => ({
-      result: String(e?.gameResult || '').toUpperCase(), // W, D, L
+      result: String(e?.gameResult || '').toUpperCase(),
       score: e?.score || '',
       opponent: e?.opponent?.shortDisplayName || e?.opponent?.displayName || ''
     }));
@@ -1212,26 +1826,19 @@ function normalizeMatchSummary(raw, leagueSlug, eventId) {
     awayName: g?.awayTeam?.shortDisplayName || g?.awayTeam?.displayName || ''
   }));
 
-  // 5. Commentary tagged with home/away side for momentum curve
+  // 4. Activity Series (3 real layers: events + commentary/rosters + live IndexedDB deltas)
   const rawComm = Array.isArray(raw?.commentary) ? raw.commentary : [];
-  const taggedComm = rawComm.map((c) => {
-    const tid = String(c?.team?.id || '');
-    return {
-      ...c,
-      teamSide: tid && tid === homeTeamId ? 'home' : tid && tid === awayTeamId ? 'away' : ''
-    };
-  });
-
-  const momentum = buildMatchMomentumSeries({
+  const activity = buildMatchActivitySeries({
     state,
     clock,
     events,
-    commentary: taggedComm,
-    homeStatsMap,
-    awayStatsMap
+    commentary: rawComm,
+    minuteDeltas,
+    sideMeta,
+    rosterLookup
   });
 
-  return {
+  const summary = {
     eventId: String(eventId),
     leagueSlug: String(leagueSlug),
     state,
@@ -1244,13 +1851,15 @@ function normalizeMatchSummary(raw, leagueSlug, eventId) {
     attendance,
     referee,
     events,
-    momentum,
+    activity,
     stats,
     lineups,
     form,
     h2h,
     fetchedAt: Date.now()
   };
+
+  return { summary, nextObs, obsChanged };
 }
 
 export async function fetchMatchSummary(leagueSlug, eventId, { force = false } = {}) {
@@ -1275,22 +1884,30 @@ export async function fetchMatchSummary(leagueSlug, eventId, { force = false } =
   const path = `/apis/site/v2/sports/soccer/${encodeURIComponent(slug)}/summary`;
   const reqPromise = (async () => {
     try {
-      let data = null;
-      try {
-        data = await httpGetPublicJson(`https://site.api.espn.com${path}`, {
-          params: { event: id },
-          timeoutMs: 10000
-        });
-      } catch {
-        data = await httpGetPublicJson(`https://site.web.api.espn.com${path}`, {
-          params: { event: id },
-          timeoutMs: 10000
-        });
-      }
+      const [data, savedObs] = await Promise.all([
+        (async () => {
+          try {
+            return await httpGetPublicJson(`https://site.api.espn.com${path}`, {
+              params: { event: id },
+              timeoutMs: 10000
+            });
+          } catch {
+            return await httpGetPublicJson(`https://site.web.api.espn.com${path}`, {
+              params: { event: id },
+              timeoutMs: 10000
+            });
+          }
+        })(),
+        loadMatchObservation(slug, id)
+      ]);
+
       if (!data) return cached || null;
-      const normalized = normalizeMatchSummary(data, slug, id);
-      summaryCacheMap.set(cacheKey, normalized);
-      return normalized;
+      const { summary, nextObs, obsChanged } = normalizeMatchSummary(data, slug, id, savedObs);
+      summaryCacheMap.set(cacheKey, summary);
+      if (nextObs && obsChanged) {
+        persistMatchObservation(nextObs).catch(() => {});
+      }
+      return summary;
     } catch (err) {
       logWarn('sportsArtwork.summary', err);
       return cached || null;

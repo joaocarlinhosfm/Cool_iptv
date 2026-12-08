@@ -2,13 +2,14 @@
 <html lang="pt">
 <head>
   <meta charset="UTF-8" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self' capacitor: https: http: data: blob:; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http:; media-src 'self' blob: https: http:; connect-src 'self' https: http:; worker-src 'self' blob:;" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' capacitor: https: http: data: blob:; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http:; media-src 'self' blob: https: http:; connect-src 'self' https: http:; worker-src 'self' blob:; object-src 'none'; base-uri 'self';" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>VORTA</title>
   <link rel="icon" href="assets/vorta-icon.png" />
   <link rel="stylesheet" href="css/theme.css" />
   <link rel="stylesheet" href="css/layout.css" />
   <link rel="stylesheet" href="css/tv-focus.css" />
+  <link rel="stylesheet" href="css/cinema.css" />
 </head>
 <body>
   <!-- Fundo atmosférico estático (zero custo contínuo de GPU) -->
@@ -45,6 +46,18 @@
             <span id="rail-games-dot" class="rail-live-dot hidden"></span>
           </span>
           <span class="rail-label">Jogos</span>
+        </button>
+
+        <button type="button" class="rail-item" data-nav-tab="cinema" data-focusable="true">
+          <span class="rail-icon">
+            <svg class="rail-icon-outline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><line x1="7" y1="4.5" x2="7" y2="19.5"/><line x1="17" y1="4.5" x2="17" y2="19.5"/><line x1="2.5" y1="12" x2="21.5" y2="12"/>
+            </svg>
+            <svg class="rail-icon-filled" viewBox="0 0 24 24" fill="currentColor">
+              <rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/>
+            </svg>
+          </span>
+          <span class="rail-label">Cinema</span>
         </button>
 
         <button type="button" class="rail-item" data-nav-tab="channels" data-focusable="true">
@@ -112,6 +125,7 @@
       <nav id="header-nav-pills" class="header-nav-pills hidden" aria-label="Navegação principal">
         <button type="button" class="nav-pill-btn active" data-nav-tab="home" data-focusable="true">Início</button>
         <button type="button" class="nav-pill-btn" data-nav-tab="games" data-focusable="true">Jogos</button>
+        <button type="button" class="nav-pill-btn" data-nav-tab="cinema" data-focusable="true">Cinema</button>
         <button type="button" class="nav-pill-btn" data-nav-tab="channels" data-focusable="true">Canais</button>
         <button type="button" class="nav-pill-btn" data-nav-tab="profile" data-focusable="true">Perfil</button>
       </nav>
@@ -171,6 +185,16 @@
         </svg>
         <span>Jogos</span>
         <span id="dock-games-dot" class="dock-live-dot hidden"></span>
+      </button>
+
+      <button type="button" class="dock-tab-btn" data-nav-tab="cinema">
+        <svg class="dock-icon-outline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><line x1="7" y1="4.5" x2="7" y2="19.5"/><line x1="17" y1="4.5" x2="17" y2="19.5"/><line x1="2.5" y1="12" x2="21.5" y2="12"/>
+        </svg>
+        <svg class="dock-icon-filled" viewBox="0 0 24 24" fill="currentColor">
+          <rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/>
+        </svg>
+        <span>Cinema</span>
       </button>
 
       <button type="button" class="dock-tab-btn" data-nav-tab="channels">

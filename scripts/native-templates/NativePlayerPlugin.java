@@ -3,6 +3,10 @@ package com.vorta.tv;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
+import android.util.Base64;
 import android.content.pm.ActivityInfo;
 import android.app.UiModeManager;
 import android.content.pm.PackageInfo;
@@ -32,8 +36,14 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.security.KeyStore;
 import java.security.MessageDigest;
 import java.util.Locale;
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
 
 @CapacitorPlugin(name = "NativePlayer")
 public class NativePlayerPlugin extends Plugin {
@@ -62,14 +72,44 @@ public class NativePlayerPlugin extends Plugin {
         }
     }
 
-    private boolean isAllowedOtaUrl(String rawUrl) {
+    private static final String EXPECTED_OTA_REPO = "__VORTA_EXPECTED_OTA_REPO__";
+    private static final String KEYSTORE_ALIAS = "vorta_cred_aes_gcm_v1";
+    private static final String SECURE_PREFS_NAME = "vorta_secure_creds";
+
+    private static boolean isValidSha256Hex(String s) {
+        if (s == null || s.length() != 64) return false;
+        for (int i = 0; i < 64; i++) {
+            char c = s.charAt(i);
+            boolean hex = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
+            if (!hex) return false;
+        }
+        return true;
+    }
+
+    private boolean isAllowedOtaUrl(String rawUrl, boolean isInitialUrl) {
         try {
             URL u = new URL(rawUrl);
             if (!"https".equalsIgnoreCase(u.getProtocol())) return false;
             String host = u.getHost() != null ? u.getHost().toLowerCase(Locale.ROOT) : "";
-            return "github.com".equals(host)
-                || host.endsWith(".github.com")
-                || host.endsWith(".githubusercontent.com");
+            String path = u.getPath() != null ? u.getPath() : "";
+            String pinnedRepo = EXPECTED_OTA_REPO.trim().toLowerCase(Locale.ROOT);
+            boolean hasPinnedRepo = !pinnedRepo.isEmpty() && !pinnedRepo.contains("__vorta_expected_ota_repo__");
+
+            if ("github.com".equals(host)) {
+                if (hasPinnedRepo) {
+                    return path.toLowerCase(Locale.ROOT).startsWith("/" + pinnedRepo + "/releases/download/");
+                }
+                return path.toLowerCase(Locale.ROOT).contains("/releases/download/");
+            }
+
+            if (isInitialUrl) {
+                return false;
+            }
+
+            // Redirecionamentos assinados oficiais de assets das GitHub Releases
+            return "objects.githubusercontent.com".equals(host)
+                || "release-assets.githubusercontent.com".equals(host)
+                || "github-releases.githubusercontent.com".equals(host);
         } catch (Exception e) {
             return false;
         }
@@ -91,8 +131,12 @@ public class NativePlayerPlugin extends Plugin {
             call.reject("URL do APK em falta.");
             return;
         }
-        if (!isAllowedOtaUrl(apkUrl.trim())) {
-            call.reject("Origem OTA não autorizada (apenas HTTPS GitHub Releases).");
+        if (!isValidSha256Hex(expectedSha256)) {
+            call.reject("Assinatura SHA-256 obrigatória em falta ou inválida.");
+            return;
+        }
+        if (!isAllowedOtaUrl(apkUrl.trim(), true)) {
+            call.reject("Origem OTA não autorizada (repositório GitHub não correspondente).");
             return;
         }
 
@@ -131,7 +175,7 @@ public class NativePlayerPlugin extends Plugin {
                 String currentUrl = apkUrl.trim();
                 int redirects = 0;
                 while (redirects < 6) {
-                    if (!isAllowedOtaUrl(currentUrl)) {
+                    if (!isAllowedOtaUrl(currentUrl, redirects == 0)) {
                         call.reject("Redirecionamento OTA bloqueado para host não autorizado.");
                         return;
                     }
@@ -199,13 +243,11 @@ public class NativePlayerPlugin extends Plugin {
                 out.close();
                 out = null;
 
-                if (!expectedSha256.isEmpty()) {
-                    String actualSha256 = bytesToHex(digest.digest());
-                    if (!expectedSha256.equals(actualSha256)) {
-                        apkFile.delete();
-                        call.reject("Falha na verificação de integridade (SHA-256 inválido).");
-                        return;
-                    }
+                String actualSha256 = bytesToHex(digest.digest());
+                if (!expectedSha256.equals(actualSha256)) {
+                    apkFile.delete();
+                    call.reject("Falha na verificação de integridade (SHA-256 inválido).");
+                    return;
                 }
 
                 Uri apkUri = FileProvider.getUriForFile(
@@ -276,6 +318,9 @@ public class NativePlayerPlugin extends Plugin {
         ret.put("lastIndex", data.getIntExtra("lastIndex", 0));
         ret.put("lastChannelId", data.getStringExtra("lastChannelId"));
         ret.put("liveFormat", data.getStringExtra("liveFormat"));
+        ret.put("isVod", data.getBooleanExtra("isVod", false));
+        ret.put("positionMs", data.getLongExtra("positionMs", 0L));
+        ret.put("durationMs", data.getLongExtra("durationMs", 0L));
         String favJson = data.getStringExtra("favoriteChanges");
         try {
             ret.put("favoriteChanges", favJson != null ? new JSONArray(favJson) : new JSONArray());
@@ -289,9 +334,10 @@ public class NativePlayerPlugin extends Plugin {
     public void openExternal(PluginCall call) {
         String url = call.getString("url", "");
         String title = call.getString("title", "");
+        boolean isWeb = Boolean.TRUE.equals(call.getBoolean("isWeb", false));
 
         if (url == null || url.trim().isEmpty()) {
-            call.reject("URL do canal em falta.");
+            call.reject("URL em falta.");
             return;
         }
 
@@ -301,19 +347,31 @@ public class NativePlayerPlugin extends Plugin {
             return;
         }
 
+        String trimmedUrl = url.trim();
+        String lowerUrl = trimmedUrl.toLowerCase(Locale.ROOT);
+        boolean openAsWeb = isWeb
+            || lowerUrl.contains("youtube.com/")
+            || lowerUrl.contains("youtu.be/");
+
         try {
             Intent intent = new Intent(Intent.ACTION_VIEW);
-            intent.setDataAndType(Uri.parse(url), "video/*");
-            if (title != null && !title.isEmpty()) {
-                intent.putExtra("title", title);
+            if (openAsWeb) {
+                intent.setData(Uri.parse(trimmedUrl));
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                activity.startActivity(intent);
+            } else {
+                intent.setDataAndType(Uri.parse(trimmedUrl), "video/*");
+                if (title != null && !title.isEmpty()) {
+                    intent.putExtra("title", title);
+                }
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                Intent chooser = Intent.createChooser(intent, "Abrir canal com");
+                chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                activity.startActivity(chooser);
             }
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            Intent chooser = Intent.createChooser(intent, "Abrir canal com");
-            chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            activity.startActivity(chooser);
             call.resolve();
         } catch (Exception e) {
-            call.reject("Nenhum leitor externo disponível: " + e.getMessage());
+            call.reject("Nenhuma aplicação externa disponível: " + e.getMessage());
         }
     }
 
@@ -366,5 +424,112 @@ public class NativePlayerPlugin extends Plugin {
             }
             call.resolve();
         });
+    }
+
+    private SecretKey getOrCreateAesKey() throws Exception {
+        KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
+        ks.load(null);
+        if (ks.containsAlias(KEYSTORE_ALIAS)) {
+            return (SecretKey) ks.getKey(KEYSTORE_ALIAS, null);
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+            return null;
+        }
+        KeyGenerator kg = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
+        KeyGenParameterSpec spec = new KeyGenParameterSpec.Builder(
+            KEYSTORE_ALIAS,
+            KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT
+        )
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(256)
+            .build();
+        kg.init(spec);
+        return kg.generateKey();
+    }
+
+    @PluginMethod
+    public void setSecret(PluginCall call) {
+        final String key = call.getString("key", "").trim();
+        final String value = call.getString("value", "");
+        if (key.isEmpty()) {
+            call.reject("Chave de segredo em falta.");
+            return;
+        }
+        try {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+                JSObject ret = new JSObject();
+                ret.put("stored", false);
+                call.resolve(ret);
+                return;
+            }
+            SecretKey secretKey = getOrCreateAesKey();
+            if (secretKey == null) {
+                JSObject ret = new JSObject();
+                ret.put("stored", false);
+                call.resolve(ret);
+                return;
+            }
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.ENCRYPT_MODE, secretKey);
+            byte[] iv = cipher.getIV();
+            byte[] encrypted = cipher.doFinal(value.getBytes(StandardCharsets.UTF_8));
+            String payload = Base64.encodeToString(iv, Base64.NO_WRAP) + ":" + Base64.encodeToString(encrypted, Base64.NO_WRAP);
+
+            SharedPreferences prefs = getContext().getSharedPreferences(SECURE_PREFS_NAME, Context.MODE_PRIVATE);
+            prefs.edit().putString(key, payload).apply();
+
+            JSObject ret = new JSObject();
+            ret.put("stored", true);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("Erro ao encriptar credencial: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void getSecret(PluginCall call) {
+        final String key = call.getString("key", "").trim();
+        if (key.isEmpty()) {
+            JSObject ret = new JSObject();
+            ret.put("value", "");
+            call.resolve(ret);
+            return;
+        }
+        try {
+            SharedPreferences prefs = getContext().getSharedPreferences(SECURE_PREFS_NAME, Context.MODE_PRIVATE);
+            String payload = prefs.getString(key, "");
+            if (payload == null || payload.isEmpty() || !payload.contains(":") || Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+                JSObject ret = new JSObject();
+                ret.put("value", "");
+                call.resolve(ret);
+                return;
+            }
+            String[] parts = payload.split(":", 2);
+            byte[] iv = Base64.decode(parts[0], Base64.NO_WRAP);
+            byte[] encrypted = Base64.decode(parts[1], Base64.NO_WRAP);
+            SecretKey secretKey = getOrCreateAesKey();
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.DECRYPT_MODE, secretKey, new GCMParameterSpec(128, iv));
+            String plain = new String(cipher.doFinal(encrypted), StandardCharsets.UTF_8);
+
+            JSObject ret = new JSObject();
+            ret.put("value", plain);
+            call.resolve(ret);
+        } catch (Exception e) {
+            JSObject ret = new JSObject();
+            ret.put("value", "");
+            call.resolve(ret);
+        }
+    }
+
+    @PluginMethod
+    public void deleteSecret(PluginCall call) {
+        final String key = call.getString("key", "").trim();
+        if (!key.isEmpty()) {
+            SharedPreferences prefs = getContext().getSharedPreferences(SECURE_PREFS_NAME, Context.MODE_PRIVATE);
+            prefs.edit().remove(key).apply();
+        }
+        call.resolve();
     }
 }

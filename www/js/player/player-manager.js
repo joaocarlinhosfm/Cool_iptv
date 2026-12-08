@@ -239,10 +239,10 @@ export class PlayerManager {
     return false;
   }
 
-  static async openExternal(url, title = '') {
+  static async openExternal(url, title = '', { isWeb = false } = {}) {
     const plugin = window.Capacitor?.Plugins?.NativePlayer;
     if (plugin && typeof plugin.openExternal === 'function') {
-      await plugin.openExternal({ url, title });
+      await plugin.openExternal({ url, title, isWeb });
       return true;
     }
     window.open(url, '_blank', 'noopener');

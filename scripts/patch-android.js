@@ -123,12 +123,10 @@ const appVersionName = pkgJson.version || '2.7.0';
 const runNum = parseInt(process.env.GITHUB_RUN_NUMBER || '1', 10);
 const appVersionCode = 100 + (Number.isFinite(runNum) && runNum > 0 ? runNum : 1);
 
-const beforeVc = gradle;
+assertPatched(/versionCode\s+\d+/.test(gradle), 'versionCode não encontrado em android/app/build.gradle.');
 gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${appVersionCode}`);
-assertPatched(gradle !== beforeVc, 'versionCode não encontrado em android/app/build.gradle.');
-const beforeVn = gradle;
+assertPatched(/versionName\s+"[^"]*"/.test(gradle), 'versionName não encontrado em android/app/build.gradle.');
 gradle = gradle.replace(/versionName\s+"[^"]*"/, `versionName "${appVersionName}"`);
-assertPatched(gradle !== beforeVn, 'versionName não encontrado em android/app/build.gradle.');
 console.log(`Versão Android definida: ${appVersionName} (versionCode ${appVersionCode})`);
 
 // 3b. Assinatura fixa persistente (Release + Debug) sem passwords hardcoded
@@ -261,13 +259,31 @@ fs.copyFileSync(
   path.join(resValuesDir, 'ic_launcher_background.xml')
 );
 
+// Resolver repositório GitHub esperado para fixar a allowlist OTA no APK nativo
+let expectedOtaRepo = String(process.env.GITHUB_REPOSITORY || '').trim();
+if (!expectedOtaRepo) {
+  try {
+    const otaCfgSrc = fs.readFileSync(path.join(rootDir, 'www', 'js', 'core', 'ota-config.js'), 'utf8');
+    const mRepo = otaCfgSrc.match(/"?repo"?\s*:\s*['"]([^'"]+)['"]/);
+    if (mRepo && mRepo[1]) expectedOtaRepo = mRepo[1].trim();
+  } catch {}
+}
+
 for (const javaFile of [
   'PlayerSession.java',
   'ExoPlayerActivity.java',
   'NativePlayerPlugin.java',
   'MainActivity.java'
 ]) {
-  fs.copyFileSync(path.join(tplDir, javaFile), path.join(javaPkgDir, javaFile));
+  const dstPath = path.join(javaPkgDir, javaFile);
+  if (javaFile === 'NativePlayerPlugin.java') {
+    let javaSrc = fs.readFileSync(path.join(tplDir, javaFile), 'utf8');
+    const safeRepo = expectedOtaRepo.replace(/[^a-zA-Z0-9._/-]/g, '');
+    javaSrc = javaSrc.replace('__VORTA_EXPECTED_OTA_REPO__', safeRepo);
+    fs.writeFileSync(dstPath, javaSrc, 'utf8');
+  } else {
+    fs.copyFileSync(path.join(tplDir, javaFile), dstPath);
+  }
 }
 
 // 5. Copiar ícones VORTA e banner Android TV

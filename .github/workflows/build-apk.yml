@@ -3,7 +3,13 @@ name: Build VORTA APK
 on:
   push:
     branches: [ main ]
+    tags: [ 'v*' ]
   workflow_dispatch:
+    inputs:
+      publish_ota:
+        description: 'Publicar esta compilação na release OTA (latest)'
+        type: boolean
+        default: true
 
 concurrency:
   group: build-vorta-${{ github.ref }}
@@ -42,7 +48,12 @@ jobs:
             ${{ runner.os }}-gradle-
 
       - name: Instalar dependências
-        run: npm install
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
 
       - name: Executar testes unitários
         run: npm test
@@ -70,7 +81,7 @@ jobs:
             const versionCode = 100 + parseInt(process.env.GITHUB_RUN_NUMBER || "1", 10);
             const cfg = {
               repo: process.env.GITHUB_REPOSITORY || "",
-              versionName: pkg.version || "2.13.2",
+              versionName: pkg.version || "2.16.0",
               versionCode
             };
             fs.writeFileSync(
@@ -83,6 +94,7 @@ jobs:
       - name: Gerar e configurar projeto Android (VORTA + Media3 FFmpeg)
         env:
           VORTA_KEYSTORE_BASE64: ${{ secrets.VORTA_KEYSTORE_BASE64 }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
           GITHUB_RUN_NUMBER: ${{ github.run_number }}
         run: |
           if [ ! -d "android" ]; then
@@ -104,6 +116,10 @@ jobs:
           ./gradlew assembleRelease --no-daemon
 
       - name: Publicar Release OTA (latest com SHA-256)
+        if: >-
+          startsWith(github.ref, 'refs/tags/v') ||
+          (github.event_name == 'workflow_dispatch' && inputs.publish_ota != false) ||
+          contains(github.event.head_commit.message, '[ota]')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
@@ -119,7 +135,7 @@ jobs:
             const repo = process.env.GITHUB_REPOSITORY;
             const meta = {
               versionCode,
-              versionName: pkg.version || "2.13.2",
+              versionName: pkg.version || "2.16.0",
               apkUrl: `https://github.com/${repo}/releases/download/latest/vorta-latest.apk`,
               sha256: process.argv[2],
               notes: process.argv[1] || "Nova versão disponível."

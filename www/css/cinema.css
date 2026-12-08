@@ -1,0 +1,594 @@
+/* VORTA — Módulo Cinema & Séries (TMDB + Real-Debrid) */
+
+.cinema-panel {
+  position: relative;
+  flex: 1;
+  overflow-y: auto;
+  max-height: calc(100vh - 94px);
+  padding-bottom: calc(96px + env(safe-area-inset-bottom));
+}
+
+.app-shell.is-home-hero .cinema-panel {
+  max-height: 100vh;
+}
+
+body.tv-layout .cinema-panel {
+  max-height: 100vh !important;
+  padding-bottom: 42px !important;
+}
+
+.cin-addons-textarea {
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: rgba(4, 6, 10, 0.55);
+  border: 1px solid var(--glass-border);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.32);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+  resize: vertical;
+}
+
+.cin-setup-box {
+  min-height: 68vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.cin-setup-card {
+  max-width: 480px;
+  padding: 28px;
+  border-radius: var(--radius-xl);
+  background: var(--glass-card-surface);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-specular), var(--glass-shadow);
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+}
+
+.cin-hero {
+  position: relative;
+  min-height: 360px;
+  display: flex;
+  align-items: flex-end;
+  padding: 84px 20px 26px;
+  overflow: hidden;
+}
+
+.cin-hero-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+.cin-hero-bg img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 22%;
+}
+
+.cin-hero-vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(var(--bg-deep-rgb), 0.94) 0%, rgba(var(--bg-deep-rgb), 0.56) 55%, rgba(var(--bg-deep-rgb), 0.24) 100%),
+    linear-gradient(180deg, rgba(var(--bg-deep-rgb), 0.25) 0%, rgba(var(--bg-deep-rgb), 0.78) 72%, var(--bg-deep) 100%);
+}
+
+.cin-hero-content {
+  position: relative;
+  z-index: 1;
+  max-width: 620px;
+  display: grid;
+  gap: 10px;
+}
+
+.cin-hero-meta, .cin-detail-meta, .cin-detail-pills {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cin-rd-pill {
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  color: #04130d;
+  background: #10b981;
+}
+
+.cin-hero-title {
+  font-size: clamp(1.5rem, 3.2vw, 2.35rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.12;
+}
+
+.cin-hero-overview {
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.cin-hero-actions, .cin-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.cin-rails-body {
+  padding: 12px 18px 24px;
+  display: grid;
+  gap: 22px;
+}
+
+.cin-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cin-filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cin-search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 240px;
+  flex: 1;
+  max-width: 360px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: var(--radius-pill);
+  background: var(--glass-surface);
+  border: 1px solid var(--glass-border);
+}
+
+.cin-search-box svg {
+  width: 16px;
+  height: 16px;
+  color: var(--text-dim);
+  flex-shrink: 0;
+}
+
+.cin-search-box input {
+  width: 100%;
+  background: transparent;
+  border: none;
+  outline: none;
+  font-size: 0.86rem;
+}
+
+.cin-rail {
+  display: grid;
+  gap: 10px;
+}
+
+.cin-rail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.cin-rail-track {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 136px;
+  gap: 12px;
+  overflow-x: auto;
+  padding: 4px 2px 10px;
+  scroll-snap-type: x proximity;
+}
+
+.cin-search-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(134px, 1fr));
+  gap: 14px;
+}
+
+.cin-poster-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 6px;
+  scroll-snap-align: start;
+}
+
+.cin-poster-media {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--glass-card-surface);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+}
+
+.cin-poster-card:hover .cin-poster-media,
+.cin-poster-card:focus .cin-poster-media {
+  border-color: var(--focus-border);
+  transform: scale(var(--focus-card-scale));
+}
+
+.cin-poster-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.cin-poster-fallback {
+  width: 100%;
+  height: 100%;
+  padding: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.cin-poster-badges {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  right: 7px;
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  pointer-events: none;
+}
+
+.cin-rate-badge, .cin-type-badge {
+  font-size: 0.66rem;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(4, 6, 10, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.cin-rate-badge {
+  color: #facc15;
+}
+
+.cin-card-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.cin-card-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent), var(--accent-cyan));
+}
+
+.cin-poster-title {
+  font-size: 0.83rem;
+  font-weight: 600;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.cin-poster-sub {
+  font-size: 0.73rem;
+  color: var(--text-dim);
+}
+
+/* Overlay de Detalhes + Fontes Real-Debrid */
+.cinema-detail-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 145;
+  background: var(--bg-deep);
+  overflow-y: auto;
+}
+
+.cin-detail-shell {
+  position: relative;
+  min-height: 100%;
+  padding: 20px 20px calc(36px + env(safe-area-inset-bottom));
+  display: grid;
+  align-content: start;
+  gap: 18px;
+}
+
+.cin-detail-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.cin-detail-bg img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.34;
+}
+
+.cin-detail-vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(var(--bg-deep-rgb), 0.95) 0%, rgba(var(--bg-deep-rgb), 0.78) 54%, rgba(var(--bg-deep-rgb), 0.88) 100%),
+    linear-gradient(180deg, rgba(var(--bg-deep-rgb), 0.45) 0%, var(--bg-deep) 92%);
+}
+
+.cin-detail-topbar, .cin-detail-grid {
+  position: relative;
+  z-index: 1;
+}
+
+.cin-detail-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.cin-detail-grid {
+  display: grid;
+  gap: 22px;
+}
+
+.cin-detail-info {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+
+.cin-detail-title {
+  font-size: clamp(1.45rem, 3vw, 2.2rem);
+  font-weight: 800;
+  line-height: 1.14;
+}
+
+.cin-detail-overview {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+  max-width: 62ch;
+}
+
+.cin-seasons-bar, .cin-episodes-row, .cin-cast-row {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.cin-ep-pill {
+  padding: 7px 12px;
+  border-radius: var(--radius-md);
+  background: var(--glass-surface);
+  border: 1px solid var(--glass-border);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.cin-ep-pill.active {
+  background: var(--glass-surface-active);
+  border-color: var(--glass-border-hover);
+}
+
+.cin-cast-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px 4px 4px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--glass-border);
+  font-size: 0.76rem;
+  white-space: nowrap;
+}
+
+.cin-cast-chip img {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.cin-streams-panel {
+  padding: 16px;
+  border-radius: var(--radius-xl);
+  background: var(--glass-card-surface);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-specular), var(--glass-shadow);
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+
+.cin-streams-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cin-streams-head h3 {
+  font-size: 0.96rem;
+  font-weight: 700;
+}
+
+.cin-stream-filters {
+  display: flex;
+  gap: 6px;
+}
+
+.cin-streams-list {
+  display: grid;
+  gap: 9px;
+  max-height: 62vh;
+  overflow-y: auto;
+}
+
+.cin-stream-card {
+  width: 100%;
+  text-align: left;
+  padding: 12px;
+  border-radius: var(--radius-lg);
+  background: var(--glass-surface);
+  border: 1px solid var(--glass-border);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.cin-stream-card:hover, .cin-stream-card:focus {
+  background: var(--glass-surface-hover);
+  border-color: var(--focus-border);
+}
+
+.cin-rd-badge {
+  padding: 5px 8px;
+  border-radius: 7px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--text);
+  flex-shrink: 0;
+}
+
+.cin-rd-badge.is-cached {
+  background: #10b981;
+  color: #03140d;
+}
+
+.cin-stream-body {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.cin-stream-name {
+  font-size: 0.83rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cin-stream-meta {
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}
+
+.cin-stream-status {
+  font-size: 0.72rem;
+  color: #34d399;
+}
+
+.cin-empty-streams {
+  padding: 24px 12px;
+  text-align: center;
+  color: var(--text-secondary);
+  font-size: 0.84rem;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+}
+
+/* Ajuste para 5 botões no dock móvel */
+.mobile-bottom-dock {
+  grid-template-columns: repeat(5, 1fr) !important;
+}
+
+/* Desktop & Android TV (10-Foot UI) */
+@media (min-width: 860px) {
+  .cin-hero {
+    min-height: 410px;
+    padding: 96px 32px 28px;
+  }
+
+  .cin-rails-body {
+    padding: 14px 32px 36px;
+  }
+
+  .cin-rail-track {
+    grid-auto-columns: 162px;
+    gap: 16px;
+  }
+
+  .cin-detail-shell {
+    padding: 26px 36px 40px;
+  }
+
+  .cin-detail-grid {
+    grid-template-columns: 1.15fr 0.95fr;
+    align-items: start;
+    gap: 28px;
+  }
+}
+
+body.tv-layout .cin-hero,
+body.tv-layout .cin-rails-body {
+  padding-left: 54px;
+  padding-right: 54px;
+}
+
+body.tv-layout .cinema-detail-overlay {
+  left: 78px;
+}
+
+/* Compatibilidade com os 5 Temas VORTA */
+[data-theme="emerald"] .cin-stream-card {
+  border-left: 3px solid rgba(52, 211, 153, 0.34) !important;
+}
+
+[data-theme="cinema"] .cin-poster-media,
+[data-theme="cinema"] .cin-streams-panel,
+[data-theme="cinema"] .cin-stream-card {
+  border-radius: 8px !important;
+}
+
+[data-theme="amethyst"] .cin-poster-media,
+[data-theme="amethyst"] .cin-streams-panel {
+  border-radius: 24px !important;
+}
+
+[data-theme="graphite"] .cin-streams-panel {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+[data-theme="graphite"] .cin-poster-media,
+[data-theme="graphite"] .cin-streams-panel,
+[data-theme="graphite"] .cin-stream-card,
+[data-theme="graphite"] .cin-setup-card {
+  border-radius: 4px !important;
+}

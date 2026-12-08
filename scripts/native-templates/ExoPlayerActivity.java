@@ -37,6 +37,7 @@ import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
 import androidx.media3.common.Format;
 import androidx.media3.common.MediaItem;
+import androidx.media3.common.MimeTypes;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.common.TrackSelectionOverride;
@@ -152,6 +153,9 @@ public class ExoPlayerActivity extends AppCompatActivity {
     private boolean hasFfmpegDecoder = false;
     private boolean wasPlayingBeforePause = false;
     private boolean diagVisible = false;
+    private boolean isVodMode = false;
+    private long pendingStartPositionMs = 0L;
+    private boolean startPositionApplied = false;
     private HlsMediaSource.Factory hlsMediaSourceFactory;
     private DefaultMediaSourceFactory defaultMediaSourceFactory;
 
@@ -214,6 +218,56 @@ public class ExoPlayerActivity extends AppCompatActivity {
             }
         }
     };
+
+    private final Runnable vodProgressRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (isVodMode && player != null && osd.getVisibility() == View.VISIBLE && !isInPipModeSafe()) {
+                updateVodProgressUi();
+                handler.postDelayed(this, 1000L);
+            }
+        }
+    };
+
+    private static String formatDurationMs(long ms) {
+        if (ms <= 0L) return "00:00";
+        long totalSec = ms / 1000L;
+        long h = totalSec / 3600L;
+        long m = (totalSec % 3600L) / 60L;
+        long s = totalSec % 60L;
+        if (h > 0) return String.format(Locale.US, "%d:%02d:%02d", h, m, s);
+        return String.format(Locale.US, "%02d:%02d", m, s);
+    }
+
+    private void updateVodProgressUi() {
+        if (!isVodMode || player == null) return;
+        long pos = Math.max(0L, player.getCurrentPosition());
+        long rawDur = player.getDuration();
+        long dur = (rawDur > 0L && rawDur != C.TIME_UNSET) ? rawDur : 0L;
+        JSONObject item = getCurrentItem();
+        String subLine = item != null ? item.optString("vodMeta", "") : "";
+
+        epgBox.setVisibility(View.VISIBLE);
+        txtEpgNow.setText(formatDurationMs(pos) + (dur > 0L ? (" / " + formatDurationMs(dur)) : ""));
+        txtEpgNext.setText(subLine);
+        int pct = dur > 0L ? (int) Math.max(0, Math.min(100, (pos * 100L) / dur)) : 0;
+        epgProgress.setProgress(pct);
+    }
+
+    private void seekVodBy(long deltaMs) {
+        if (!isVodMode || player == null) return;
+        long cur = Math.max(0L, player.getCurrentPosition());
+        long rawDur = player.getDuration();
+        long target = cur + deltaMs;
+        if (rawDur > 0L && rawDur != C.TIME_UNSET) {
+            target = Math.max(0L, Math.min(rawDur - 1000L, target));
+        } else {
+            target = Math.max(0L, target);
+        }
+        player.seekTo(target);
+        showGlassToast((deltaMs > 0 ? "+" : "") + (deltaMs / 1000L) + "s · " + formatDurationMs(target));
+        updateVodProgressUi();
+    }
 
     private Runnable pendingZapRunnable = null;
     private Runnable pendingReconnectRunnable = null;
@@ -553,8 +607,22 @@ public class ExoPlayerActivity extends AppCompatActivity {
         }
 
         btnClose.setOnClickListener(v -> finishWithResult());
-        btnPrev.setOnClickListener(v -> zap(-1));
-        btnNext.setOnClickListener(v -> zap(1));
+        btnPrev.setOnClickListener(v -> {
+            if (isVodMode) {
+                seekVodBy(-15000L);
+                bumpOsdHide();
+            } else {
+                zap(-1);
+            }
+        });
+        btnNext.setOnClickListener(v -> {
+            if (isVodMode) {
+                seekVodBy(15000L);
+                bumpOsdHide();
+            } else {
+                zap(1);
+            }
+        });
         btnLast.setOnClickListener(v -> switchToPreviousChannel());
         btnPip.setOnClickListener(v -> enterPipMode());
         btnLiveGames.setOnClickListener(v -> {
@@ -604,6 +672,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
             if (toastPill != null) toastPill.setVisibility(View.GONE);
             handler.removeCallbacks(osdHideRunnable);
             handler.removeCallbacks(diagRefreshRunnable);
+        handler.removeCallbacks(vodProgressRunnable);
         handler.removeCallbacks(toastHideRunnable);
 
             Rational aspect = new Rational(16, 9);
@@ -646,6 +715,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
             statusBox.setVisibility(View.GONE);
             handler.removeCallbacks(osdHideRunnable);
             handler.removeCallbacks(diagRefreshRunnable);
+        handler.removeCallbacks(vodProgressRunnable);
         handler.removeCallbacks(toastHideRunnable);
         } else {
             applyImmersiveMode();
@@ -742,6 +812,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
     private void toggleDiagnosticsHud() {
         diagVisible = !diagVisible;
         handler.removeCallbacks(diagRefreshRunnable);
+        handler.removeCallbacks(vodProgressRunnable);
         handler.removeCallbacks(toastHideRunnable);
         if (diagVisible) {
             diagBox.setVisibility(View.VISIBLE);
@@ -912,18 +983,27 @@ public class ExoPlayerActivity extends AppCompatActivity {
         cancelPendingTimers();
 
         currentUrl = resolveUrlForItem(item);
+        isVodMode = item.optBoolean("isVod", false);
+        pendingStartPositionMs = item.optLong("startPositionMs", 0L);
+        startPositionApplied = false;
 
-        txtTitle.setText(item.optString("name", "Canal"));
-        txtLivePill.setVisibility(View.VISIBLE);
+        txtTitle.setText(item.optString("name", isVodMode ? "Vídeo" : "Canal"));
+        txtLivePill.setVisibility(isVodMode ? View.GONE : View.VISIBLE);
+        btnLiveGames.setVisibility(isVodMode ? View.GONE : (liveMatches.length() > 0 ? View.VISIBLE : View.GONE));
+        btnFav.setVisibility(isVodMode ? View.GONE : View.VISIBLE);
         updateSubtitleText();
-        updateEpgUi(item);
+        if (isVodMode) {
+            updateVodProgressUi();
+        } else {
+            updateEpgUi(item);
+        }
         updateFavButton(item);
 
         boolean multi = playlist.length() > 1;
-        btnPrev.setVisibility(multi ? View.VISIBLE : View.GONE);
-        btnNext.setVisibility(multi ? View.VISIBLE : View.GONE);
+        btnPrev.setVisibility((multi || isVodMode) ? View.VISIBLE : View.GONE);
+        btnNext.setVisibility((multi || isVodMode) ? View.VISIBLE : View.GONE);
         btnList.setVisibility(multi ? View.VISIBLE : View.GONE);
-        btnLast.setVisibility(previousIndex >= 0 && previousIndex != currentIndex ? View.VISIBLE : View.GONE);
+        btnLast.setVisibility(!isVodMode && previousIndex >= 0 && previousIndex != currentIndex ? View.VISIBLE : View.GONE);
 
         // Encerrar imediatamente o socket anterior antes de abrir o novo canal
         player.stop();
@@ -952,7 +1032,40 @@ public class ExoPlayerActivity extends AppCompatActivity {
 
     private void prepareAndPlayUrl(String url, Boolean forceHls) {
         if (player == null || url == null || url.trim().isEmpty()) return;
-        MediaItem mediaItem = new MediaItem.Builder().setUri(Uri.parse(url)).build();
+
+        MediaItem.Builder itemBuilder = new MediaItem.Builder().setUri(Uri.parse(url));
+        JSONObject curItem = getCurrentItem();
+        if (curItem != null) {
+            JSONArray subsArr = curItem.optJSONArray("subtitles");
+            if (subsArr != null && subsArr.length() > 0) {
+                List<MediaItem.SubtitleConfiguration> subConfigs = new ArrayList<>();
+                for (int i = 0; i < subsArr.length(); i++) {
+                    JSONObject s = subsArr.optJSONObject(i);
+                    if (s == null) continue;
+                    String sUrl = s.optString("url", "").trim();
+                    if (sUrl.isEmpty()) continue;
+                    String lowerSub = sUrl.toLowerCase(Locale.ROOT);
+                    String mime = lowerSub.contains(".vtt") ? MimeTypes.TEXT_VTT
+                        : (lowerSub.contains(".ass") || lowerSub.contains(".ssa")) ? MimeTypes.TEXT_SSA
+                        : MimeTypes.APPLICATION_SUBRIP;
+                    String lang = s.optString("langCode", "pt");
+                    String label = s.optString("label", "Português");
+
+                    MediaItem.SubtitleConfiguration cfg = new MediaItem.SubtitleConfiguration.Builder(Uri.parse(sUrl))
+                        .setMimeType(mime)
+                        .setLanguage(lang)
+                        .setLabel(label)
+                        .setSelectionFlags(i == 0 ? C.SELECTION_FLAG_DEFAULT : 0)
+                        .build();
+                    subConfigs.add(cfg);
+                }
+                if (!subConfigs.isEmpty()) {
+                    itemBuilder.setSubtitleConfigurations(subConfigs);
+                }
+            }
+        }
+
+        MediaItem mediaItem = itemBuilder.build();
         String lower = url.toLowerCase(Locale.ROOT);
         boolean isHls = forceHls != null
             ? forceHls
@@ -963,6 +1076,10 @@ public class ExoPlayerActivity extends AppCompatActivity {
             player.setMediaSource(hlsSource);
         } else {
             player.setMediaItem(mediaItem);
+        }
+        if (isVodMode && pendingStartPositionMs > 5000L && !startPositionApplied) {
+            player.seekTo(pendingStartPositionMs);
+            startPositionApplied = true;
         }
         player.prepare();
         player.play();
@@ -1017,6 +1134,13 @@ public class ExoPlayerActivity extends AppCompatActivity {
                 showLoading(nextHls ? "A tentar formato HLS..." : "A tentar formato direto...");
             }
             if (player != null) {
+                if (isVodMode) {
+                    long curPos = Math.max(0L, player.getCurrentPosition());
+                    if (curPos > 5000L) {
+                        pendingStartPositionMs = curPos;
+                        startPositionApplied = false;
+                    }
+                }
                 player.stop();
                 player.clearMediaItems();
             }
@@ -1032,6 +1156,13 @@ public class ExoPlayerActivity extends AppCompatActivity {
             }
 
             if (player != null) {
+                if (isVodMode) {
+                    long curPos = Math.max(0L, player.getCurrentPosition());
+                    if (curPos > 5000L) {
+                        pendingStartPositionMs = curPos;
+                        startPositionApplied = false;
+                    }
+                }
                 player.stop();
                 player.clearMediaItems();
             }
@@ -1112,6 +1243,13 @@ public class ExoPlayerActivity extends AppCompatActivity {
 
     private void updateSubtitleText() {
         String engine = hasFfmpegDecoder ? "Media3 + FFmpeg" : "Media3";
+        if (isVodMode) {
+            JSONObject cur = getCurrentItem();
+            String meta = cur != null ? cur.optString("vodMeta", "") : "";
+            String base = meta.isEmpty() ? ("Fonte " + (currentIndex + 1) + "/" + playlist.length()) : meta;
+            txtSubtitle.setText(!streamTechInfo.isEmpty() ? (base + "  ·  " + streamTechInfo) : (base + "  ·  " + engine));
+            return;
+        }
         String base = "Canal " + (currentIndex + 1) + "/" + playlist.length();
         if (!streamTechInfo.isEmpty()) {
             txtSubtitle.setText(base + "  ·  " + streamTechInfo);
@@ -1375,8 +1513,17 @@ public class ExoPlayerActivity extends AppCompatActivity {
                         : inflater.inflate(R.layout.item_drawer_channel, parent, false);
 
                     JSONObject obj = playlist != null ? playlist.optJSONObject(position) : null;
-                    String title = obj != null ? obj.optString("name", "Canal") : "Canal";
-                    String epg = obj != null ? obj.optString("epgNow", "") : "";
+                    boolean itemIsVod = obj != null && obj.optBoolean("isVod", false);
+                    String title;
+                    String epg;
+                    if (itemIsVod) {
+                        String meta = obj.optString("vodMeta", "").trim();
+                        title = meta.isEmpty() ? ("Fonte " + (position + 1)) : ("Fonte " + (position + 1) + " · " + meta);
+                        epg = obj.optString("filename", obj.optString("name", "")).trim();
+                    } else {
+                        title = obj != null ? obj.optString("name", "Canal") : "Canal";
+                        epg = obj != null ? obj.optString("epgNow", "") : "";
+                    }
                     boolean isCurrent = position == currentIndex;
 
                     TextView tvNum = row.findViewById(R.id.txt_drawer_num);
@@ -1470,7 +1617,13 @@ public class ExoPlayerActivity extends AppCompatActivity {
 
     private void showOsd(boolean autoHide) {
         if (isInPipModeSafe()) return;
-        updateEpgUi(getCurrentItem());
+        if (isVodMode) {
+            updateVodProgressUi();
+            handler.removeCallbacks(vodProgressRunnable);
+            handler.postDelayed(vodProgressRunnable, 1000L);
+        } else {
+            updateEpgUi(getCurrentItem());
+        }
         osd.animate().cancel();
         if (osd.getVisibility() != View.VISIBLE) {
             osd.setAlpha(0f);
@@ -1484,6 +1637,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
     }
 
     private void hideOsdAnimated() {
+        handler.removeCallbacks(vodProgressRunnable);
         if (osd.getVisibility() != View.VISIBLE) return;
         osd.animate().cancel();
         osd.animate().alpha(0f).setDuration(170L).withEndAction(() -> {
@@ -1515,6 +1669,27 @@ public class ExoPlayerActivity extends AppCompatActivity {
             }
 
             if (drawer.getVisibility() != View.VISIBLE) {
+                if (isVodMode) {
+                    boolean osdHiddenVod = osd.getVisibility() != View.VISIBLE;
+                    if (code == KeyEvent.KEYCODE_MEDIA_REWIND || (osdHiddenVod && code == KeyEvent.KEYCODE_DPAD_LEFT)) {
+                        seekVodBy(-15000L);
+                        return true;
+                    }
+                    if (code == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD || (osdHiddenVod && code == KeyEvent.KEYCODE_DPAD_RIGHT)) {
+                        seekVodBy(15000L);
+                        return true;
+                    }
+                    if (osdHiddenVod && (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN)) {
+                        showOsd(true);
+                        btnPlayPause.requestFocus();
+                        return true;
+                    }
+                    if (osd.getVisibility() == View.VISIBLE) {
+                        bumpOsdHide();
+                    }
+                    return super.dispatchKeyEvent(event);
+                }
+
                 // Atalho comando TV: Tecla 0 ou Last Channel alterna para o Último Canal
                 if (code == KeyEvent.KEYCODE_LAST_CHANNEL || code == KeyEvent.KEYCODE_0) {
                     if (previousIndex >= 0 && previousIndex != currentIndex) {
@@ -1649,7 +1824,13 @@ public class ExoPlayerActivity extends AppCompatActivity {
         Intent data = new Intent();
         data.putExtra("lastIndex", currentIndex);
         data.putExtra("lastChannelId", curItem != null ? curItem.optString("id", "") : "");
+        long posMs = player != null ? Math.max(0L, player.getCurrentPosition()) : 0L;
+        long rawDur = player != null ? player.getDuration() : C.TIME_UNSET;
+        long durMs = (rawDur > 0L && rawDur != C.TIME_UNSET) ? rawDur : 0L;
         data.putExtra("liveFormat", liveFormat);
+        data.putExtra("isVod", isVodMode);
+        data.putExtra("positionMs", posMs);
+        data.putExtra("durationMs", durMs);
         data.putExtra("favoriteChanges", favChanges.toString());
         setResult(RESULT_OK, data);
         finish();
@@ -1661,6 +1842,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
         handler.removeCallbacks(osdHideRunnable);
         handler.removeCallbacks(gestureHideRunnable);
         handler.removeCallbacks(diagRefreshRunnable);
+        handler.removeCallbacks(vodProgressRunnable);
         handler.removeCallbacks(toastHideRunnable);
         if (player != null) {
             player.stop();

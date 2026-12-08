@@ -201,7 +201,9 @@ const appContext = {
   isModalOpen: () =>
     !confirmModal.classList.contains('hidden') ||
     sportsModal.isOpen() ||
-    Boolean(document.querySelector('#add-source-modal:not(.hidden)')),
+    Boolean(document.querySelector('#add-source-modal:not(.hidden)')) ||
+    Boolean(document.querySelector('#ws-match-detail:not(.hidden)')) ||
+    Boolean(document.querySelector('#ws-cinema-detail:not(.hidden)')),
 
   setHeaderContext: (label) => {
     const hasLabel = Boolean(label);
@@ -221,7 +223,7 @@ const appContext = {
       b.classList.toggle('active', b.dataset.navTab === tab);
     });
     sidebarToggleBtn.classList.toggle('hidden', tab !== 'channels');
-    appShell.classList.toggle('is-home-hero', tab === 'home');
+    appShell.classList.toggle('is-home-hero', tab === 'home' || tab === 'cinema');
   },
 
   setLiveGamesIndicator: (hasLive) => {
@@ -357,6 +359,10 @@ async function bootstrap() {
         return;
       }
       if (sportsModal.close()) return;
+      if (viewController?.isCinemaDetailOpen && viewController.isCinemaDetailOpen()) {
+        viewController.closeCinemaDetail();
+        return;
+      }
       if (viewController?.isMatchDetailOpen && viewController.isMatchDetailOpen()) {
         viewController.closeMatchDetail();
         return;
@@ -409,5 +415,27 @@ async function bootstrap() {
     viewEl.innerHTML = `<div class="empty-state">Erro ao iniciar base de dados: ${err.message}</div>`;
   }
 }
+
+
+// Handler delegado global para fallback de imagens (elimina atributos inline onerror e unsafe-inline na CSP)
+document.addEventListener(
+  'error',
+  (event) => {
+    const img = event.target;
+    if (!img || img.tagName !== 'IMG') return;
+    const mode = img.dataset?.imgFallback;
+    if (!mode) return;
+    img.removeAttribute('data-img-fallback');
+    if (mode === 'next') {
+      img.style.display = 'none';
+      if (img.nextElementSibling) img.nextElementSibling.style.display = 'flex';
+    } else if (mode === 'remove') {
+      img.remove();
+    } else if (mode === 'stadium') {
+      img.src = 'assets/tv-stadium-bg.webp';
+    }
+  },
+  true
+);
 
 document.addEventListener('DOMContentLoaded', bootstrap);

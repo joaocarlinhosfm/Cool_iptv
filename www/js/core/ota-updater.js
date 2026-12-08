@@ -46,8 +46,14 @@ export async function checkForOtaUpdate() {
   });
 
   const remoteCode = Number(remote?.versionCode) || 0;
-  const apkUrl = String(remote?.apkUrl || `https://github.com/${repo}/releases/download/latest/vorta-latest.apk`);
-  const hasUpdate = remoteCode > installed.versionCode && Boolean(apkUrl);
+  const expectedPrefix = `https://github.com/${repo}/releases/download/`;
+  const rawApkUrl = String(remote?.apkUrl || `${expectedPrefix}latest/vorta-latest.apk`).trim();
+  const apkUrl = rawApkUrl.toLowerCase().startsWith(expectedPrefix.toLowerCase())
+    ? rawApkUrl
+    : `${expectedPrefix}latest/vorta-latest.apk`;
+  const sha256 = String(remote?.sha256 || '').trim().toLowerCase();
+  const hasValidSha = /^[0-9a-f]{64}$/.test(sha256);
+  const hasUpdate = remoteCode > installed.versionCode && Boolean(apkUrl) && hasValidSha;
 
   return {
     supported: true,
@@ -57,7 +63,7 @@ export async function checkForOtaUpdate() {
       versionCode: remoteCode,
       versionName: String(remote?.versionName || ''),
       notes: String(remote?.notes || 'Nova versão disponível com melhorias e correções.'),
-      sha256: String(remote?.sha256 || '').trim().toLowerCase(),
+      sha256,
       apkUrl
     }
   };
@@ -69,6 +75,11 @@ export async function downloadAndInstallOta(remote, { setLoading, toast }) {
     if (remote?.apkUrl) {
       window.open(remote.apkUrl, '_blank');
     }
+    return;
+  }
+
+  if (!/^[0-9a-f]{64}$/.test(String(remote?.sha256 || ''))) {
+    toast('Atualização bloqueada: assinatura SHA-256 em falta.');
     return;
   }
 

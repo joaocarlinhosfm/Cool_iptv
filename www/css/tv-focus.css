@@ -25,6 +25,7 @@ body.tv-mode select:focus {
 body.tv-mode .home-ch-card:focus,
 body.tv-mode .match-glass-card:focus,
 body.tv-mode .ch-card:focus,
+body.tv-mode .cin-poster-card:focus,
 body.tv-mode .theme-option-card:focus {
   transform: scale(var(--focus-card-scale, 1.035)) translateZ(0);
   backface-visibility: hidden;

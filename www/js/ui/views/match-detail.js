@@ -5,6 +5,8 @@ import { fetchMatchSummary, getCachedStadiumPhoto, hexToRgba } from '../../provi
 const PLAY_SVG = `<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
 const BACK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>`;
 const REFRESH_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>`;
+const BALL_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><polygon points="12 7.2 15.8 10 14.3 14.4 9.7 14.4 8.2 10" fill="currentColor" stroke="none"/><line x1="12" y1="7.2" x2="12" y2="2.8"/><line x1="15.8" y1="10" x2="20.4" y2="8.5"/><line x1="14.3" y1="14.4" x2="17.8" y2="19"/><line x1="9.7" y1="14.4" x2="6.2" y2="19"/><line x1="8.2" y1="10" x2="3.6" y2="8.5"/></svg>`;
+const SUB_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9h12m0 0-3.2-3.2M17 9l-3.2 3.2" stroke="#22c55e"/><path d="M19 15H7m0 0 3.2-3.2M7 15l3.2 3.2" stroke="#ef4444"/></svg>`;
 
 function teamInitials(name) {
   const words = String(name || '')
@@ -22,8 +24,7 @@ function buildCrestHtml(badgeUrl, teamName) {
   if (badgeUrl) {
     return `
       <div class="mc-hero-crest">
-        <img decoding="async" src="${escapeHtml(badgeUrl)}" alt="${escapeHtml(teamName)}" loading="lazy" referrerpolicy="no-referrer"
-             onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
+        <img decoding="async" src="${escapeHtml(badgeUrl)}" alt="${escapeHtml(teamName)}" loading="lazy" referrerpolicy="no-referrer" data-img-fallback="next" />
         <span class="crest-fallback" style="display:none">${initials}</span>
       </div>
     `;
@@ -31,16 +32,12 @@ function buildCrestHtml(badgeUrl, teamName) {
   return `<div class="mc-hero-crest"><span class="crest-fallback">${initials}</span></div>`;
 }
 
-const BALL_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><polygon points="12 7.2 15.8 10 14.3 14.4 9.7 14.4 8.2 10" fill="currentColor" stroke="none"/><line x1="12" y1="7.2" x2="12" y2="2.8"/><line x1="15.8" y1="10" x2="20.4" y2="8.5"/><line x1="14.3" y1="14.4" x2="17.8" y2="19"/><line x1="9.7" y1="14.4" x2="6.2" y2="19"/><line x1="8.2" y1="10" x2="3.6" y2="8.5"/></svg>`;
-const SUB_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9h12m0 0-3.2-3.2M17 9l-3.2 3.2" stroke="#22c55e"/><path d="M19 15H7m0 0 3.2-3.2M7 15l3.2 3.2" stroke="#ef4444"/></svg>`;
-
 function buildSmallCrestHtml(badgeUrl, teamName) {
   const initials = escapeHtml(teamInitials(teamName));
   if (badgeUrl) {
     return `
       <span class="mc-mom-crest">
-        <img decoding="async" src="${escapeHtml(badgeUrl)}" alt="${escapeHtml(teamName)}" loading="lazy" referrerpolicy="no-referrer"
-             onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
+        <img decoding="async" src="${escapeHtml(badgeUrl)}" alt="${escapeHtml(teamName)}" loading="lazy" referrerpolicy="no-referrer" data-img-fallback="next" />
         <span class="crest-fallback" style="display:none">${initials}</span>
       </span>
     `;
@@ -48,7 +45,51 @@ function buildSmallCrestHtml(badgeUrl, teamName) {
   return `<span class="mc-mom-crest"><span class="crest-fallback">${initials}</span></span>`;
 }
 
-function buildMomentumSvgHtml(summary, match) {
+function resolveSelectedMinute(activity, requestedMin) {
+  const activeMins = Array.isArray(activity?.activeMinutes) ? activity.activeMinutes : [];
+  if (activeMins.length === 0) return null;
+  if (requestedMin && activeMins.includes(requestedMin)) return requestedMin;
+  return activeMins[activeMins.length - 1];
+}
+
+function buildInspectorReadoutInnerHtml(activity, selectedMin, match) {
+  const activeMins = Array.isArray(activity?.activeMinutes) ? activity.activeMinutes : [];
+  const chosenMin = resolveSelectedMinute(activity, selectedMin);
+  if (!chosenMin) return '';
+
+  const art = match.artwork || {};
+  const homeColor = art.homeColor || '#22C55E';
+  const awayColor = art.awayColor || '#60A5FA';
+  const homeName = art.homeName || match.homeTeam || 'Casa';
+  const awayName = art.awayName || match.awayTeam || 'Fora';
+
+  const pt = (activity.series || []).find((p) => p.minute === chosenMin) || null;
+  const items = Array.isArray(pt?.items) ? pt.items : [];
+  const domSide = pt?.dominantSide || (items[0]?.side || 'home');
+  const domColor = domSide === 'away' ? awayColor : homeColor;
+  const domTeam = domSide === 'away' ? awayName : homeName;
+  const posIdx = activeMins.indexOf(chosenMin);
+
+  const tagsHtml = items
+    .map((it) => {
+      const c = it.side === 'away' ? awayColor : homeColor;
+      return `<span class="mc-mom-readout-tag" style="--tag-dot:${escapeHtml(c)}">${escapeHtml(it.label)}</span>`;
+    })
+    .join('');
+
+  return `
+    <div class="mc-mom-readout-head">
+      <span class="mc-mom-readout-min">${chosenMin}'</span>
+      <span class="mc-mom-readout-team">
+        <i style="background:${escapeHtml(domColor)}"></i>${escapeHtml(domTeam)}
+      </span>
+      <span class="mc-mom-nav-pos">${posIdx + 1}/${activeMins.length}</span>
+    </div>
+    <div class="mc-mom-readout-tags">${tagsHtml}</div>
+  `;
+}
+
+function buildActivityBarsHtml(summary, match, selectedMin = null) {
   const art = match.artwork || {};
   const homeColor = art.homeColor || '#22C55E';
   const awayColor = art.awayColor || '#60A5FA';
@@ -68,21 +109,38 @@ function buildMomentumSvgHtml(summary, match) {
     </div>
   `;
 
-  if (!summary || summary.state === 'pre' || !Array.isArray(summary.momentum) || summary.momentum.length === 0) {
+  if (!summary || summary.state === 'pre') {
     return `
       <div class="mc-card mc-momentum-card">
         <div class="mc-card-head">
-          <h4>Pressão do Jogo</h4>
+          <h4>Atividade do Jogo</h4>
           <span class="subtle-tag">Pré-Jogo</span>
         </div>
         <div class="mc-momentum-empty">
-          O gráfico de pressão minuto a minuto fica disponível assim que o jogo começar.
+          A linha de atividade por minuto fica disponível assim que existam lances registados no jogo.
         </div>
       </div>
     `;
   }
 
-  const series = summary.momentum;
+  const activity = summary.activity || { series: [], activeMinutes: [], hasRealData: false, totalActions: 0, liveDeltasCount: 0 };
+  if (!activity.hasRealData || !Array.isArray(activity.series) || activity.series.length === 0) {
+    return `
+      <div class="mc-card mc-momentum-card">
+        <div class="mc-card-head mc-mom-head">
+          <h4>Atividade do Jogo</h4>
+          <span class="subtle-tag">Sem lances</span>
+        </div>
+        <div class="mc-momentum-empty">
+          Sem eventos ou lances minuto a minuto disponíveis para esta partida.
+        </div>
+      </div>
+    `;
+  }
+
+  const series = activity.series;
+  const activeMins = Array.isArray(activity.activeMinutes) ? activity.activeMinutes : [];
+  const chosenMin = resolveSelectedMinute(activity, selectedMin);
   const maxMin = Math.max(90, series.length);
   const w = 640;
   const h = 132;
@@ -92,23 +150,29 @@ function buildMomentumSvgHtml(summary, match) {
   const usableW = w - padX * 2;
   const stepX = usableW / maxMin;
   const barW = Math.max(3.6, stepX * 0.72);
+  const hitW = Math.max(stepX, 7);
+
+  const selGuideSvg = chosenMin
+    ? `<rect id="mc-mom-sel-band" class="mc-mom-sel-band" x="${(padX + (chosenMin - 1) * stepX - 1).toFixed(1)}" y="0" width="${(barW + 2).toFixed(1)}" height="${h}" rx="2" />`
+    : '';
 
   const barsSvg = series
     .map((pt, idx) => {
       if (!pt.played || pt.value === 0) return '';
       const x = (padX + idx * stepX).toFixed(1);
-      const mag = Math.max(4, Math.round((Math.abs(pt.value) / 100) * maxBarH));
-      if (pt.value > 0) {
-        const y = midY - mag;
-        return `<rect x="${x}" y="${y}" width="${barW.toFixed(1)}" height="${mag}" rx="1.6" fill="${escapeHtml(homeColor)}" opacity="0.92" />`;
-      }
-      return `<rect x="${x}" y="${midY}" width="${barW.toFixed(1)}" height="${mag}" rx="1.6" fill="${escapeHtml(awayColor)}" opacity="0.92" />`;
+      const mag = Math.max(6, Math.round((Math.abs(pt.value) / 100) * maxBarH));
+      const isSel = pt.minute === chosenMin;
+      const barColor = pt.value > 0 ? homeColor : awayColor;
+      const y = pt.value > 0 ? midY - mag : midY;
+      const hitX = Math.max(0, padX + idx * stepX - (hitW - barW) / 2).toFixed(1);
+      return `<rect class="mc-mom-bar${isSel ? ' is-selected' : ''}" data-bar-min="${pt.minute}" x="${x}" y="${y}" width="${barW.toFixed(1)}" height="${mag}" rx="1.6" fill="${escapeHtml(barColor)}" />` +
+        `<rect class="mc-mom-hit" data-act-min="${pt.minute}" x="${hitX}" y="0" width="${hitW.toFixed(1)}" height="${h}" fill="transparent" />`;
     })
     .join('');
 
   const halfPct = ((45 / maxMin) * 100).toFixed(2);
   const keyEvents = (summary.events || []).filter(
-    (ev) => ['goal', 'penalty', 'own-goal', 'red'].includes(ev.kind) && ev.minute > 0
+    (ev) => ['goal', 'penalty', 'own-goal', 'red'].includes(ev.kind) && ev.minute > 0 && (ev.side === 'home' || ev.side === 'away')
   );
 
   function renderRailMarkers(targetSide) {
@@ -121,17 +185,19 @@ function buildMomentumSvgHtml(summary, match) {
         const isRed = ev.kind === 'red';
         const title = `${ev.displayClock || `${ev.minute}'`} ${ev.player || ev.label}`;
         if (isRed) {
-          return `<span class="mc-mom-marker is-red" style="left:${pct}%" title="${escapeHtml(title)}"><span class="mc-card-rect is-red"></span></span>`;
+          return `<span class="mc-mom-marker is-red" data-act-min="${ev.minute}" style="left:${pct}%" title="${escapeHtml(title)}"><span class="mc-card-rect is-red"></span></span>`;
         }
-        return `<span class="mc-mom-marker is-goal" style="left:${pct}%;color:${escapeHtml(markerColor)};border-color:${escapeHtml(markerColor)};" title="${escapeHtml(title)}">${BALL_SVG}</span>`;
+        return `<span class="mc-mom-marker is-goal" data-act-min="${ev.minute}" style="left:${pct}%;color:${escapeHtml(markerColor)};border-color:${escapeHtml(markerColor)};" title="${escapeHtml(title)}">${BALL_SVG}</span>`;
       })
       .join('');
   }
 
+  const deltaLabel = activity.liveDeltasCount > 0 ? ` · ${activity.liveDeltasCount}m ao vivo` : '';
+
   return `
     <div class="mc-card mc-momentum-card">
       <div class="mc-card-head mc-mom-head">
-        <h4>Pressão do Jogo</h4>
+        <h4>Atividade do Jogo</h4>
         ${headerLegendHtml}
       </div>
 
@@ -142,7 +208,8 @@ function buildMomentumSvgHtml(summary, match) {
           <div class="mc-mom-band is-home" style="background:${escapeHtml(hexToRgba(homeColor, 0.12))}"></div>
           <div class="mc-mom-band is-away" style="background:${escapeHtml(hexToRgba(awayColor, 0.12))}"></div>
           <div class="mc-mom-half-line" style="left:${halfPct}%"></div>
-          <svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" class="mc-mom-svg" role="img" aria-label="Gráfico de pressão do jogo">
+          <svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" class="mc-mom-svg" data-max-min="${maxMin}" role="img" aria-label="Linha temporal de atividade real do jogo">
+            ${selGuideSvg}
             ${barsSvg}
             <line x1="0" y1="${midY}" x2="${w}" y2="${midY}" stroke="rgba(255,255,255,0.24)" stroke-width="1.2" />
           </svg>
@@ -150,11 +217,29 @@ function buildMomentumSvgHtml(summary, match) {
 
         <div class="mc-mom-axis" aria-hidden="true">
           <span>1'</span>
-          <span>INT</span>
+          <span>INT · ${activity.totalActions} lances${deltaLabel}</span>
           <span>${maxMin}'</span>
         </div>
 
         <div class="mc-mom-rail is-bottom">${renderRailMarkers('away')}</div>
+
+        ${
+          chosenMin
+            ? `<div class="mc-mom-inspector" id="mc-mom-inspector">
+                 <div class="mc-mom-readout" id="mc-mom-readout">
+                   ${buildInspectorReadoutInnerHtml(activity, chosenMin, match)}
+                 </div>
+                 ${
+                   activeMins.length > 1
+                     ? `<div class="mc-mom-nav">
+                          <button type="button" class="mc-mom-nav-btn" data-act-nav="prev" data-focusable="true" aria-label="Lance anterior">◀</button>
+                          <button type="button" class="mc-mom-nav-btn" data-act-nav="next" data-focusable="true" aria-label="Lance seguinte">▶</button>
+                        </div>`
+                     : ''
+                 }
+               </div>`
+            : ''
+        }
       </div>
     </div>
   `;
@@ -179,13 +264,13 @@ function buildEventIconHtml(kind) {
   return '';
 }
 
-function buildTimelineTabHtml(summary, match) {
-  const momentumHtml = buildMomentumSvgHtml(summary, match);
+function buildTimelineTabHtml(summary, match, selectedMin = null) {
+  const activityHtml = buildActivityBarsHtml(summary, match, selectedMin);
   const eventsAsc = summary?.events || [];
 
   if (eventsAsc.length === 0) {
     return `
-      ${momentumHtml}
+      ${activityHtml}
       <div class="mc-card">
         <div class="mc-empty-note">
           ${summary?.state === 'pre' ? 'A cronologia de golos, cartões e substituições aparecerá aqui durante o jogo.' : 'Sem eventos detalhados registados para esta partida.'}
@@ -194,7 +279,6 @@ function buildTimelineTabHtml(summary, match) {
     `;
   }
 
-  // Most recent events at the top (descending order)
   const eventsDesc = eventsAsc.slice().reverse();
   const hasSecondHalf = eventsDesc.some((e) => e.minute > 45);
   const hasFirstHalf = eventsDesc.some((e) => e.minute <= 45);
@@ -214,7 +298,6 @@ function buildTimelineTabHtml(summary, match) {
       chunks.push(`<div class="mc-tl-divider"><span>Intervalo</span></div>`);
     }
 
-    const isHome = ev.side === 'home';
     const isGoal = ev.kind === 'goal' || ev.kind === 'penalty' || ev.kind === 'own-goal';
     const iconHtml = buildEventIconHtml(ev.kind);
     const minStr = ev.displayClock || `${ev.minute}'`;
@@ -237,7 +320,7 @@ function buildTimelineTabHtml(summary, match) {
 
     const primaryText = ev.player || ev.label;
 
-    if (isHome) {
+    if (ev.side === 'home') {
       chunks.push(`
         <div class="mc-tl-item is-home${isGoal ? ' is-goal-row' : ''}">
           <span class="mc-tl-min">${escapeHtml(minStr)}</span>
@@ -247,7 +330,7 @@ function buildTimelineTabHtml(summary, match) {
           ${subText ? `<span class="mc-tl-secondary">${escapeHtml(subText)}</span>` : ''}
         </div>
       `);
-    } else {
+    } else if (ev.side === 'away') {
       chunks.push(`
         <div class="mc-tl-item is-away${isGoal ? ' is-goal-row' : ''}">
           ${subText ? `<span class="mc-tl-secondary">${escapeHtml(subText)}</span>` : ''}
@@ -257,11 +340,20 @@ function buildTimelineTabHtml(summary, match) {
           <span class="mc-tl-min">${escapeHtml(minStr)}</span>
         </div>
       `);
+    } else {
+      chunks.push(`
+        <div class="mc-tl-item is-neutral${isGoal ? ' is-goal-row' : ''}">
+          <span class="mc-tl-min">${escapeHtml(minStr)}</span>
+          ${iconHtml}
+          <span class="mc-tl-primary">${escapeHtml(primaryText)}</span>
+          ${subText ? `<span class="mc-tl-secondary">${escapeHtml(subText)}</span>` : ''}
+        </div>
+      `);
     }
   }
 
   return `
-    ${momentumHtml}
+    ${activityHtml}
     <div class="mc-card">
       <div class="mc-card-head">
         <h4>Momentos do Jogo</h4>
@@ -505,6 +597,8 @@ export function createMatchDetailController(hostEl, { onWatchChannel }) {
   let isLoadingSummary = false;
   let livePollTimer = null;
   let openToken = 0;
+  let openerEl = null;
+  let selectedActivityMinute = null;
 
   function stopPolling() {
     if (livePollTimer) {
@@ -521,59 +615,85 @@ export function createMatchDetailController(hostEl, { onWatchChannel }) {
     overlayEl.innerHTML = '';
     activeMatch = null;
     activeSummary = null;
+    selectedActivityMinute = null;
+    const toFocus = openerEl;
+    openerEl = null;
+    if (toFocus && toFocus.isConnected && !toFocus.closest('.hidden')) {
+      toFocus.focus({ preventScroll: true });
+    }
     return true;
   }
 
-  function render() {
-    if (!activeMatch) return;
-    const m = activeMatch;
+  function getLiveScoreView(m) {
     const art = m.artwork || {};
+    if (activeSummary?.state && activeSummary.state !== 'pre') {
+      return {
+        home: activeSummary.homeScore || art.liveScore?.home || '0',
+        away: activeSummary.awayScore || art.liveScore?.away || '0',
+        state: activeSummary.state,
+        clock: activeSummary.clock || art.liveScore?.clock || ''
+      };
+    }
+    return art.liveScore || null;
+  }
+
+  function buildScoreSlotHtml(m) {
     const nowTs = Date.now();
     const timeInfo = formatMatchCountdown(m.startTs, m.endTs, nowTs);
-    const liveScore = activeSummary?.state && activeSummary.state !== 'pre'
-      ? {
-          home: activeSummary.homeScore || art.liveScore?.home || '0',
-          away: activeSummary.awayScore || art.liveScore?.away || '0',
-          state: activeSummary.state,
-          clock: activeSummary.clock || art.liveScore?.clock || ''
-        }
-      : art.liveScore;
-
-    const isLiveNow = Boolean(m.isNow || liveScore?.state === 'in');
-    const isFinished = Boolean(m.isFinished || liveScore?.state === 'post');
-    const homeGlow = hexToRgba(art.homeColor, 0.34);
-    const awayGlow = hexToRgba(art.awayColor, 0.34);
-    const stadiumUrl = getCachedStadiumPhoto(art.homeName || m.homeTeam, m.venueName) || 'assets/tv-stadium-bg.webp';
+    const liveScore = getLiveScoreView(m);
+    const isLiveNow = Boolean((activeSummary ? activeSummary.state === 'in' : m.isNow) || liveScore?.state === 'in');
+    const isFinished = Boolean((activeSummary ? activeSummary.completed || activeSummary.state === 'post' : m.isFinished) || liveScore?.state === 'post');
     const dStart = new Date(m.startTs);
     const kickoffTime = `${String(dStart.getHours()).padStart(2, '0')}:${String(dStart.getMinutes()).padStart(2, '0')}`;
 
-    const sourcesList = (m.sources || []).slice(0, 5);
-    const safeSrcIdx = Math.min(selectedSourceIdx, Math.max(0, sourcesList.length - 1));
-    const chosenCh = sourcesList[safeSrcIdx] || null;
+    if (liveScore) {
+      return `
+        <div class="mc-score-val">${escapeHtml(liveScore.home)} <span>:</span> ${escapeHtml(liveScore.away)}</div>
+        <span class="${isLiveNow ? 'match-live-chip' : 'subtle-tag'}">
+          ${isLiveNow ? '<span class="live-dot"></span>' : ''}${escapeHtml(liveScore.clock || (isFinished ? 'Final' : timeInfo.label))}
+        </span>
+      `;
+    }
+    return `
+      <div class="mc-score-val is-time">${escapeHtml(kickoffTime)}</div>
+      <span class="match-schedule-chip">${escapeHtml(timeInfo.label)}</span>
+    `;
+  }
 
-    let bodyHtml = '';
+  function buildBodyHtml(m) {
     if (isLoadingSummary && !activeSummary) {
-      bodyHtml = `
+      return `
         <div class="mc-card mc-loading-box">
           <div class="spinner-ring"></div>
           <span>A carregar estatísticas, eventos e onzes...</span>
         </div>
       `;
-    } else if (activeTab === 'stats') {
-      bodyHtml = buildStatsTabHtml(activeSummary, m);
-    } else if (activeTab === 'lineups') {
-      bodyHtml = buildLineupsTabHtml(activeSummary, m);
-    } else if (activeTab === 'info') {
-      bodyHtml = buildInfoTabHtml(activeSummary, m);
-    } else {
-      bodyHtml = buildTimelineTabHtml(activeSummary, m);
     }
+    if (activeTab === 'stats') return buildStatsTabHtml(activeSummary, m);
+    if (activeTab === 'lineups') return buildLineupsTabHtml(activeSummary, m);
+    if (activeTab === 'info') return buildInfoTabHtml(activeSummary, m);
+    return buildTimelineTabHtml(activeSummary, m, selectedActivityMinute);
+  }
+
+  function mountShell() {
+    if (!activeMatch) return;
+    const m = activeMatch;
+    const art = m.artwork || {};
+    const liveScore = getLiveScoreView(m);
+    const isLiveNow = Boolean(m.isNow || liveScore?.state === 'in');
+    const homeGlow = hexToRgba(art.homeColor, 0.34);
+    const awayGlow = hexToRgba(art.awayColor, 0.34);
+    const stadiumUrl = getCachedStadiumPhoto(art.homeName || m.homeTeam, m.venueName) || 'assets/tv-stadium-bg.webp';
+
+    const sourcesList = (m.sources || []).slice(0, 5);
+    const safeSrcIdx = Math.min(selectedSourceIdx, Math.max(0, sourcesList.length - 1));
+    const chosenCh = sourcesList[safeSrcIdx] || null;
 
     overlayEl.innerHTML = `
       <div class="mc-shell">
         <header class="mc-hero" style="--home-glow:${homeGlow};--away-glow:${awayGlow};">
           <div class="mc-hero-bg" aria-hidden="true">
-            <img decoding="async" src="${escapeHtml(stadiumUrl)}" alt="" onerror="this.src='assets/tv-stadium-bg.webp';this.onerror=null;" />
+            <img decoding="async" src="${escapeHtml(stadiumUrl)}" alt="" data-img-fallback="stadium" />
             <div class="mc-hero-vignette"></div>
           </div>
 
@@ -582,7 +702,7 @@ export function createMatchDetailController(hostEl, { onWatchChannel }) {
               ${BACK_SVG}<span>Jogos</span>
             </button>
             <span class="subtle-tag">${escapeHtml(m.leagueName || 'Futebol')}</span>
-            <button type="button" class="icon-glass-btn ${isLoadingSummary ? 'is-syncing' : ''}" data-mc-action="refresh" data-focusable="true" title="Atualizar dados">
+            <button type="button" id="mc-refresh-btn" class="icon-glass-btn ${isLoadingSummary ? 'is-syncing' : ''}" data-mc-action="refresh" data-focusable="true" title="Atualizar dados">
               ${REFRESH_SVG}
             </button>
           </div>
@@ -594,16 +714,8 @@ export function createMatchDetailController(hostEl, { onWatchChannel }) {
               ${m.homeRedCards > 0 ? `<span class="mc-red-pill">🟥 ${m.homeRedCards}</span>` : ''}
             </div>
 
-            <div class="mc-score-col">
-              ${
-                liveScore
-                  ? `<div class="mc-score-val">${escapeHtml(liveScore.home)} <span>:</span> ${escapeHtml(liveScore.away)}</div>
-                     <span class="${isLiveNow ? 'match-live-chip' : 'subtle-tag'}">
-                       ${isLiveNow ? '<span class="live-dot"></span>' : ''}${escapeHtml(liveScore.clock || (isFinished ? 'Final' : timeInfo.label))}
-                     </span>`
-                  : `<div class="mc-score-val is-time">${escapeHtml(kickoffTime)}</div>
-                     <span class="match-schedule-chip">${escapeHtml(timeInfo.label)}</span>`
-              }
+            <div class="mc-score-col" id="mc-score-slot">
+              ${buildScoreSlotHtml(m)}
             </div>
 
             <div class="mc-team-col">
@@ -617,7 +729,7 @@ export function createMatchDetailController(hostEl, { onWatchChannel }) {
             chosenCh
               ? `<div class="mc-stream-bar">
                    <div class="mc-stream-info">
-                     <span class="mc-stream-ch">${escapeHtml(chosenCh.name)}</span>
+                     <span class="mc-stream-ch" id="mc-stream-ch">${escapeHtml(chosenCh.name)}</span>
                      ${
                        sourcesList.length > 1
                          ? `<div class="mc-stream-pills">
@@ -632,7 +744,7 @@ export function createMatchDetailController(hostEl, { onWatchChannel }) {
                      }
                    </div>
                    <button type="button" class="pill-primary-btn mc-watch-cta" data-mc-action="watch" data-focusable="true">
-                     ${PLAY_SVG}<span>${isLiveNow ? 'Ver em Direto' : 'Abrir Canal'}</span>
+                     ${PLAY_SVG}<span id="mc-watch-label">${isLiveNow ? 'Ver em Direto' : 'Abrir Canal'}</span>
                    </button>
                  </div>`
               : ''
@@ -646,28 +758,89 @@ export function createMatchDetailController(hostEl, { onWatchChannel }) {
           <button type="button" class="mc-tab-btn ${activeTab === 'info' ? 'active' : ''}" data-mc-tab="info" data-focusable="true">Info</button>
         </nav>
 
-        <div class="mc-body">
-          ${bodyHtml}
+        <div class="mc-body" id="mc-body">
+          ${buildBodyHtml(m)}
         </div>
       </div>
     `;
   }
 
+  /**
+   * Atualização incremental in-place: mantém cabeçalho, botões e separadores no DOM
+   * para nunca destruir o foco D-Pad na Android TV nem perder o scroll.
+   */
+  function patchDynamicRegions() {
+    if (!activeMatch) return;
+    const m = activeMatch;
+    const scoreSlot = overlayEl.querySelector('#mc-score-slot');
+    if (scoreSlot) {
+      scoreSlot.innerHTML = buildScoreSlotHtml(m);
+    }
+
+    const refreshBtn = overlayEl.querySelector('#mc-refresh-btn');
+    if (refreshBtn) {
+      refreshBtn.classList.toggle('is-syncing', Boolean(isLoadingSummary));
+    }
+
+    const liveScore = getLiveScoreView(m);
+    const isLiveNow = Boolean((activeSummary ? activeSummary.state === 'in' : m.isNow) || liveScore?.state === 'in');
+    const watchLbl = overlayEl.querySelector('#mc-watch-label');
+    if (watchLbl) {
+      watchLbl.textContent = isLiveNow ? 'Ver em Direto' : 'Abrir Canal';
+    }
+
+    overlayEl.querySelectorAll('[data-mc-tab]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.mcTab === activeTab);
+    });
+
+    const sourcesList = (m.sources || []).slice(0, 5);
+    const safeSrcIdx = Math.min(selectedSourceIdx, Math.max(0, sourcesList.length - 1));
+    const chosenCh = sourcesList[safeSrcIdx] || null;
+    const chLbl = overlayEl.querySelector('#mc-stream-ch');
+    if (chLbl && chosenCh) {
+      chLbl.textContent = chosenCh.name;
+    }
+    overlayEl.querySelectorAll('[data-mc-src]').forEach((btn) => {
+      btn.classList.toggle('active', Number(btn.dataset.mcSrc) === safeSrcIdx);
+    });
+
+    const bodyEl = overlayEl.querySelector('#mc-body');
+    if (bodyEl) {
+      const focusedNav =
+        document.activeElement && bodyEl.contains(document.activeElement)
+          ? document.activeElement.dataset?.actNav || ''
+          : '';
+      if (activeSummary?.activity) {
+        selectedActivityMinute = resolveSelectedMinute(activeSummary.activity, selectedActivityMinute);
+      }
+      bodyEl.innerHTML = buildBodyHtml(m);
+      if (focusedNav) {
+        const nextBtn = bodyEl.querySelector(`[data-act-nav="${focusedNav}"]`);
+        if (nextBtn) nextBtn.focus({ preventScroll: true });
+      }
+    }
+  }
+
   async function loadSummary(force = false) {
     if (!activeMatch || !activeMatch.leagueSlug || String(activeMatch.id).startsWith('custom:')) {
       isLoadingSummary = false;
-      render();
+      patchDynamicRegions();
       return;
     }
     const token = openToken;
     isLoadingSummary = true;
-    render();
+    patchDynamicRegions();
 
     const data = await fetchMatchSummary(activeMatch.leagueSlug, activeMatch.id, { force });
     if (token !== openToken) return;
     isLoadingSummary = false;
-    if (data) activeSummary = data;
-    render();
+    if (data) {
+      activeSummary = data;
+      if (data.state === 'post' || data.completed) {
+        stopPolling();
+      }
+    }
+    patchDynamicRegions();
   }
 
   overlayEl.addEventListener('click', (event) => {
@@ -686,42 +859,107 @@ export function createMatchDetailController(hostEl, { onWatchChannel }) {
     const tabBtn = event.target.closest('[data-mc-tab]');
     if (tabBtn) {
       activeTab = tabBtn.dataset.mcTab;
-      render();
+      patchDynamicRegions();
       return;
     }
 
     const srcBtn = event.target.closest('[data-mc-src]');
     if (srcBtn) {
       selectedSourceIdx = Number(srcBtn.dataset.mcSrc) || 0;
-      render();
+      patchDynamicRegions();
+      return;
+    }
+
+    const navBtn = event.target.closest('[data-act-nav]');
+    if (navBtn && activeSummary?.activity?.activeMinutes?.length) {
+      const mins = activeSummary.activity.activeMinutes;
+      const cur = resolveSelectedMinute(activeSummary.activity, selectedActivityMinute);
+      const curIdx = Math.max(0, mins.indexOf(cur));
+      const delta = navBtn.dataset.actNav === 'prev' ? -1 : 1;
+      const nextIdx = (curIdx + delta + mins.length) % mins.length;
+      updateActivitySelection(mins[nextIdx]);
+      return;
+    }
+
+    const barTarget = event.target.closest('[data-act-min]');
+    if (barTarget && activeSummary?.activity) {
+      const minVal = Number(barTarget.dataset.actMin) || 0;
+      if (minVal > 0) updateActivitySelection(minVal);
     }
   });
+
+  function updateActivitySelection(nextMin) {
+    if (!activeMatch || !activeSummary?.activity) return;
+    const chosen = resolveSelectedMinute(activeSummary.activity, nextMin);
+    if (!chosen) return;
+    selectedActivityMinute = chosen;
+
+    const readoutEl = overlayEl.querySelector('#mc-mom-readout');
+    if (readoutEl) {
+      readoutEl.innerHTML = buildInspectorReadoutInnerHtml(activeSummary.activity, chosen, activeMatch);
+    }
+
+    const svgEl = overlayEl.querySelector('.mc-mom-svg');
+    if (svgEl) {
+      const maxMin = Number(svgEl.dataset.maxMin) || 90;
+      const padX = 8;
+      const stepX = (640 - padX * 2) / maxMin;
+      const selBand = svgEl.querySelector('#mc-mom-sel-band');
+      if (selBand) {
+        selBand.setAttribute('x', (padX + (chosen - 1) * stepX - 1).toFixed(1));
+      }
+      svgEl.querySelectorAll('[data-bar-min]').forEach((rect) => {
+        rect.classList.toggle('is-selected', Number(rect.dataset.barMin) === chosen);
+      });
+    }
+  }
 
   return {
     async open(match, initialSourceIdx = 0) {
       if (!match) return;
+      openerEl = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
       openToken += 1;
+      const token = openToken;
       stopPolling();
       activeMatch = match;
       activeSummary = null;
+      selectedActivityMinute = null;
       activeTab = 'summary';
       selectedSourceIdx = initialSourceIdx;
       overlayEl.classList.remove('hidden');
-      render();
+      overlayEl.scrollTop = 0;
+      mountShell();
+
+      // Focar elemento inicial para D-Pad na Android TV
+      const initialFocus =
+        overlayEl.querySelector('.mc-watch-cta') ||
+        overlayEl.querySelector('.mc-tab-btn.active') ||
+        overlayEl.querySelector('.mc-back-btn');
+      if (initialFocus) initialFocus.focus({ preventScroll: true });
 
       await loadSummary(false);
 
-      if (match.isNow || match.artwork?.liveScore?.state === 'in') {
+      // Validar se o overlay ainda está aberto para o mesmo jogo antes de criar o polling
+      if (token !== openToken || overlayEl.classList.contains('hidden')) return;
+
+      const isStillLive = activeSummary
+        ? activeSummary.state === 'in' && !activeSummary.completed
+        : Boolean(match.isNow || match.artwork?.liveScore?.state === 'in');
+
+      if (isStillLive) {
         livePollTimer = setInterval(() => {
-          if (!overlayEl.classList.contains('hidden')) {
-            loadSummary(true);
+          if (token !== openToken || overlayEl.classList.contains('hidden')) {
+            stopPolling();
+            return;
           }
+          loadSummary(true);
         }, 30000);
       }
     },
     close,
     isOpen: () => !overlayEl.classList.contains('hidden'),
     destroy: () => {
+      openToken += 1;
       stopPolling();
       overlayEl.remove();
     }

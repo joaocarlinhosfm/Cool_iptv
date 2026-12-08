@@ -1,8 +1,8 @@
 {
   "name": "vorta-tv",
-  "version": "2.13.2",
+  "version": "2.16.0",
   "private": true,
-  "description": "VORTA - TV em Direto (v2.13.2: Corrige golos duplicados/fantasma na cronologia e regressa ao grafico de barras na Pressao do Jogo com emblemas no topo)",
+  "description": "VORTA - TV em Direto & Cinema (v2.16.0: Modulo Cinema & Series com catalogo TMDB, streams Real-Debrid, legendas PT e player VOD Media3)",
   "scripts": {
     "test": "node --test tests/core.test.mjs",
     "android:prepare": "npx cap add android && npx cap sync android && node scripts/patch-android.js",

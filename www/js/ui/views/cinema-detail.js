@@ -1,0 +1,502 @@
+import { escapeHtml } from '../../core/utils.js';
+import { getCinemaStates, saveCinemaProgress, toggleCinemaWatchlist } from '../../core/db.js';
+import { CinemaEngine } from '../../providers/cinema-engine.js';
+import { PlayerManager } from '../../player/player-manager.js';
+
+const PLAY_SVG = `<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
+const BACK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>`;
+
+export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChanged, toast }) {
+  const overlayEl = document.createElement('section');
+  overlayEl.id = 'ws-cinema-detail';
+  overlayEl.className = 'cinema-detail-overlay hidden';
+  overlayEl.setAttribute('aria-label', 'Detalhes Cinema');
+  hostEl.appendChild(overlayEl);
+
+  let activeProfile = null;
+  let engine = null;
+  let baseItem = null;
+  let details = null;
+  let savedState = null;
+  let selectedSeason = 1;
+  let episodes = [];
+  let selectedEpisode = 1;
+  let streams = [];
+  let subtitles = [];
+  let streamFilter = 'all';
+  let isLoadingDetails = false;
+  let isLoadingStreams = false;
+  let openToken = 0;
+  let openerEl = null;
+
+  function close() {
+    if (overlayEl.classList.contains('hidden')) return false;
+    openToken += 1;
+    overlayEl.classList.add('hidden');
+    overlayEl.innerHTML = '';
+    details = null;
+    streams = [];
+    episodes = [];
+    const toFocus = openerEl;
+    openerEl = null;
+    if (toFocus && toFocus.isConnected && !toFocus.closest('.hidden')) {
+      toFocus.focus({ preventScroll: true });
+    }
+    return true;
+  }
+
+  function getResumeLabel(info) {
+    if (!info || !savedState || !(savedState.positionMs > 15000)) return '';
+    const isSeries = info.type === 'series';
+    if (isSeries && (savedState.season !== selectedSeason || savedState.episode !== selectedEpisode)) {
+      return '';
+    }
+    const mins = Math.max(1, Math.floor(savedState.positionMs / 60000));
+    return `Retomar (${mins}m)`;
+  }
+
+  function captureFocusSelector() {
+    const active = document.activeElement;
+    if (!active || !overlayEl.contains(active)) return '';
+    if (active.dataset.cdAction) return `[data-cd-action="${active.dataset.cdAction}"]`;
+    if (active.dataset.cdSeason) return `[data-cd-season="${active.dataset.cdSeason}"]`;
+    if (active.dataset.cdEp) return `[data-cd-ep="${active.dataset.cdEp}"]`;
+    if (active.dataset.cdSfilter) return `[data-cd-sfilter="${active.dataset.cdSfilter}"]`;
+    return '';
+  }
+
+  function restoreFocusSelector(selector) {
+    const target =
+      (selector ? overlayEl.querySelector(selector) : null) ||
+      overlayEl.querySelector('.cin-play-best-btn') ||
+      overlayEl.querySelector('[data-cd-action="close"]');
+    if (target) target.focus({ preventScroll: true });
+  }
+
+  function getFilteredStreams() {
+    if (streamFilter === '4k') return streams.filter((s) => s.resolution === '4K');
+    if (streamFilter === '1080p') return streams.filter((s) => s.resolution === '1080p');
+    if (streamFilter === 'pt') return streams.filter((s) => s.hasPT);
+    return streams;
+  }
+
+  function renderEpisodesRowHtml() {
+    return episodes
+      .map(
+        (ep) => `
+        <button type="button" class="cin-ep-pill ${ep.number === selectedEpisode ? 'active' : ''}" data-cd-ep="${ep.number}" data-focusable="true">
+          <strong>E${ep.number}</strong> · ${escapeHtml(ep.name)}
+        </button>
+      `
+      )
+      .join('');
+  }
+
+  function renderStreamsListHtml() {
+    if (!engine?.hasAddons()) {
+      return `
+        <div class="cin-empty-streams">
+          Nenhum addon Real-Debrid configurado. Adiciona o URL do teu addon (Torrentio, Comet ou AIOStreams) em <strong>Perfil</strong>.
+        </div>
+      `;
+    }
+    if (isLoadingDetails) {
+      return `<div class="cin-empty-streams">A obter metadados IMDb...</div>`;
+    }
+    if (details && !details.imdbId) {
+      return `<div class="cin-empty-streams">Título sem ID IMDb na TMDB — sem fontes Real-Debrid disponíveis.</div>`;
+    }
+    if (isLoadingStreams) {
+      return `
+        <div class="cin-empty-streams">
+          <div class="spinner"></div>
+          <span>A procurar fontes em cache Real-Debrid...</span>
+        </div>
+      `;
+    }
+    const list = getFilteredStreams();
+    if (list.length === 0) {
+      return `<div class="cin-empty-streams">Nenhuma fonte encontrada para este filtro.</div>`;
+    }
+
+    return list
+      .map((st, idx) => {
+        const metaParts = [st.resolution, st.hdr, st.audio, st.sizeLabel, st.hasPT ? 'PT' : ''].filter(Boolean);
+        return `
+          <button type="button" class="cin-stream-card" data-cd-stream="${idx}" data-focusable="true">
+            <span class="cin-rd-badge ${st.cached ? 'is-cached' : ''}">${st.cached ? 'RD+' : 'RD'}</span>
+            <div class="cin-stream-body">
+              <div class="cin-stream-name">${escapeHtml(st.filename)}</div>
+              <div class="cin-stream-meta">${escapeHtml(metaParts.join(' · '))}</div>
+              <div class="cin-stream-status">${st.cached ? 'Instantâneo (Em Cache)' : 'Disponível via Real-Debrid'}</div>
+            </div>
+          </button>
+        `;
+      })
+      .join('');
+  }
+
+  function mountShell({ preserveFocus = false } = {}) {
+    const info = details || baseItem;
+    if (!info) return;
+
+    const focusSel = preserveFocus ? captureFocusSelector() : '';
+    const inWatchlist = Boolean(savedState?.inWatchlist);
+    const resumeLabel = getResumeLabel(info);
+
+    const seasonsHtml =
+      info.type === 'series' && details?.seasons?.length
+        ? `
+          <div class="cin-seasons-bar">
+            ${details.seasons
+              .map(
+                (s) => `
+                <button type="button" class="filter-chip ${s.number === selectedSeason ? 'active' : ''}" data-cd-season="${s.number}" data-focusable="true">
+                  T${s.number}
+                </button>
+              `
+              )
+              .join('')}
+          </div>
+          <div class="cin-episodes-row" id="cd-episodes-row">
+            ${renderEpisodesRowHtml()}
+          </div>
+        `
+        : '';
+
+    const castHtml =
+      details?.cast?.length
+        ? `
+          <div class="cin-cast-row">
+            ${details.cast
+              .slice(0, 6)
+              .map(
+                (c) => `
+                <div class="cin-cast-chip">
+                  ${
+                    c.photo
+                      ? `<img decoding="async" src="${escapeHtml(c.photo)}" alt="" loading="lazy" data-img-fallback="remove" />`
+                      : ''
+                  }
+                  <span>${escapeHtml(c.name)}</span>
+                </div>
+              `
+              )
+              .join('')}
+          </div>
+        `
+        : '';
+
+    overlayEl.innerHTML = `
+      <div class="cin-detail-shell">
+        <div class="cin-detail-bg" aria-hidden="true">
+          ${
+            info.backdrop || info.poster
+              ? `<img decoding="async" src="${escapeHtml(info.backdrop || info.poster)}" alt="" data-img-fallback="remove" />`
+              : ''
+          }
+          <div class="cin-detail-vignette"></div>
+        </div>
+
+        <div class="cin-detail-topbar">
+          <button type="button" class="mc-back-btn" data-cd-action="close" data-focusable="true">
+            ${BACK_SVG}<span>Cinema</span>
+          </button>
+          <span class="subtle-tag">${info.type === 'series' ? 'Série' : 'Filme'}</span>
+        </div>
+
+        <div class="cin-detail-grid">
+          <div class="cin-detail-info">
+            <h1 class="cin-detail-title">${escapeHtml(info.title)}</h1>
+            <div class="cin-detail-meta">
+              ${info.year ? `<span>${escapeHtml(info.year)}</span>` : ''}
+              ${details?.runtime ? `<span>· ${details.runtime} min</span>` : ''}
+              ${info.rating ? `<span>· ★ ${escapeHtml(info.rating)}</span>` : ''}
+              ${details?.genres?.length ? `<span>· ${escapeHtml(details.genres.slice(0, 3).join(', '))}</span>` : ''}
+            </div>
+
+            <div class="cin-detail-pills">
+              <span class="subtle-tag" id="cd-subs-badge">
+                ${subtitles.length > 0 ? `Legendas: ${subtitles.length} PT disponíveis` : 'Legendas: Automáticas PT'}
+              </span>
+              <span class="cin-rd-pill ${resumeLabel ? '' : 'hidden'}" id="cd-resume-pill">${escapeHtml(resumeLabel)}</span>
+            </div>
+
+            ${info.overview ? `<p class="cin-detail-overview">${escapeHtml(info.overview)}</p>` : ''}
+
+            <div class="cin-detail-actions">
+              <button type="button" class="pill-primary-btn cin-play-best-btn" data-cd-action="play-best" data-focusable="true">
+                ${PLAY_SVG}<span id="cd-play-best-label">${escapeHtml(resumeLabel || 'Reproduzir Melhor Fonte')}</span>
+              </button>
+              <button type="button" class="pill-glass-btn" id="cd-watchlist-btn" data-cd-action="watchlist" data-focusable="true">
+                ${inWatchlist ? '✓ Na Lista' : '+ Minha Lista'}
+              </button>
+              ${
+                details?.trailerUrl
+                  ? `<button type="button" class="pill-glass-btn" data-cd-action="trailer" data-focusable="true">Trailer</button>`
+                  : ''
+              }
+            </div>
+
+            ${seasonsHtml}
+            ${castHtml}
+          </div>
+
+          <aside class="cin-streams-panel" aria-label="Fontes Real-Debrid">
+            <div class="cin-streams-head">
+              <h3>Fontes Real-Debrid (RD+)</h3>
+              <div class="cin-stream-filters">
+                <button type="button" class="source-pill ${streamFilter === 'all' ? 'active' : ''}" data-cd-sfilter="all" data-focusable="true">Todas</button>
+                <button type="button" class="source-pill ${streamFilter === '4k' ? 'active' : ''}" data-cd-sfilter="4k" data-focusable="true">4K</button>
+                <button type="button" class="source-pill ${streamFilter === '1080p' ? 'active' : ''}" data-cd-sfilter="1080p" data-focusable="true">1080p</button>
+                <button type="button" class="source-pill ${streamFilter === 'pt' ? 'active' : ''}" data-cd-sfilter="pt" data-focusable="true">PT</button>
+              </div>
+            </div>
+            <div class="cin-streams-list" id="cd-streams-list">
+              ${renderStreamsListHtml()}
+            </div>
+          </aside>
+        </div>
+      </div>
+    `;
+
+    if (preserveFocus) {
+      restoreFocusSelector(focusSel);
+    }
+  }
+
+  function patchWatchlistAndResume() {
+    const info = details || baseItem;
+    if (!info) return;
+    const inWatchlist = Boolean(savedState?.inWatchlist);
+    const resumeLabel = getResumeLabel(info);
+
+    const wlBtn = overlayEl.querySelector('#cd-watchlist-btn');
+    if (wlBtn) wlBtn.textContent = inWatchlist ? '✓ Na Lista' : '+ Minha Lista';
+
+    const playLbl = overlayEl.querySelector('#cd-play-best-label');
+    if (playLbl) playLbl.textContent = resumeLabel || 'Reproduzir Melhor Fonte';
+
+    const resumePill = overlayEl.querySelector('#cd-resume-pill');
+    if (resumePill) {
+      resumePill.textContent = resumeLabel;
+      resumePill.classList.toggle('hidden', !resumeLabel);
+    }
+  }
+
+  function patchEpisodesRegion() {
+    overlayEl.querySelectorAll('[data-cd-season]').forEach((b) => {
+      b.classList.toggle('active', Number(b.dataset.cdSeason) === selectedSeason);
+    });
+    const epRow = overlayEl.querySelector('#cd-episodes-row');
+    if (epRow) {
+      epRow.innerHTML = renderEpisodesRowHtml();
+    }
+    patchWatchlistAndResume();
+  }
+
+  function patchStreamsRegion() {
+    const listEl = overlayEl.querySelector('#cd-streams-list');
+    if (listEl) listEl.innerHTML = renderStreamsListHtml();
+    const subsEl = overlayEl.querySelector('#cd-subs-badge');
+    if (subsEl) {
+      subsEl.textContent = subtitles.length > 0 ? `Legendas: ${subtitles.length} PT disponíveis` : 'Legendas: Automáticas PT';
+    }
+    overlayEl.querySelectorAll('[data-cd-sfilter]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.cdSfilter === streamFilter);
+    });
+  }
+
+  async function loadStreamsForCurrentSelection() {
+    if (!engine) return;
+    if (!details?.imdbId) {
+      isLoadingStreams = false;
+      streams = [];
+      subtitles = [];
+      patchStreamsRegion();
+      return;
+    }
+    const token = openToken;
+    isLoadingStreams = true;
+    streams = [];
+    subtitles = [];
+    patchStreamsRegion();
+
+    const isSeries = details.type === 'series';
+    const [foundStreams, foundSubs] = await Promise.all([
+      engine.getStreams(details.type, details.imdbId, isSeries ? selectedSeason : null, isSeries ? selectedEpisode : null),
+      engine.getSubtitlesPT(details.type, details.imdbId, isSeries ? selectedSeason : null, isSeries ? selectedEpisode : null)
+    ]);
+
+    if (token !== openToken) return;
+    isLoadingStreams = false;
+    streams = foundStreams;
+    subtitles = foundSubs;
+    patchStreamsRegion();
+  }
+
+  async function selectSeason(seasonNum) {
+    if (!details || details.type !== 'series') return;
+    const token = openToken;
+    selectedSeason = seasonNum;
+    selectedEpisode = 1;
+    episodes = await engine.getSeasonEpisodes(details.tmdbId, seasonNum);
+    if (token !== openToken) return;
+    patchEpisodesRegion();
+    await loadStreamsForCurrentSelection();
+  }
+
+  function launchStream(chosenStream, listForPlayer) {
+    if (!chosenStream || !activeProfile) return;
+    const info = details || baseItem;
+    const isSeries = info.type === 'series';
+    const sameEpisodeResume =
+      savedState &&
+      savedState.positionMs > 15000 &&
+      (!isSeries || (savedState.season === selectedSeason && savedState.episode === selectedEpisode));
+
+    const startPositionMs = sameEpisodeResume ? savedState.positionMs : 0;
+    const startIdx = Math.max(0, listForPlayer.findIndex((s) => s.url === chosenStream.url));
+
+    onPlayVod?.({
+      profile: activeProfile,
+      item: info,
+      season: isSeries ? selectedSeason : null,
+      episode: isSeries ? selectedEpisode : null,
+      streams: listForPlayer,
+      selectedStreamIdx: startIdx,
+      subtitles,
+      startPositionMs,
+      onProgress: async ({ positionMs, durationMs }) => {
+        if (positionMs > 10000) {
+          await saveCinemaProgress(activeProfile.id, info, {
+            season: isSeries ? selectedSeason : null,
+            episode: isSeries ? selectedEpisode : null,
+            positionMs,
+            durationMs
+          });
+          const allStates = await getCinemaStates(activeProfile.id);
+          savedState = allStates.find((s) => s.type === info.type && s.tmdbId === info.tmdbId) || savedState;
+          onStatesChanged?.();
+          if (!overlayEl.classList.contains('hidden')) patchWatchlistAndResume();
+        }
+      }
+    });
+  }
+
+  overlayEl.addEventListener('click', async (event) => {
+    const actBtn = event.target.closest('[data-cd-action]');
+    if (actBtn) {
+      const act = actBtn.dataset.cdAction;
+      if (act === 'close') close();
+      else if (act === 'play-best') {
+        const list = getFilteredStreams();
+        const best = list[0] || streams[0];
+        if (best) launchStream(best, list.length ? list : streams);
+        else toast?.('Nenhuma fonte Real-Debrid disponível.');
+      } else if (act === 'watchlist' && activeProfile) {
+        const info = details || baseItem;
+        const added = await toggleCinemaWatchlist(activeProfile.id, info);
+        const allStates = await getCinemaStates(activeProfile.id);
+        savedState = allStates.find((s) => s.type === info.type && s.tmdbId === info.tmdbId) || null;
+        patchWatchlistAndResume();
+        onStatesChanged?.();
+        toast?.(added ? 'Adicionado à Minha Lista' : 'Removido da Minha Lista');
+      } else if (act === 'trailer' && details?.trailerUrl) {
+        PlayerManager.openExternal(details.trailerUrl, `${details.title} - Trailer`, { isWeb: true });
+      }
+      return;
+    }
+
+    const sfilterBtn = event.target.closest('[data-cd-sfilter]');
+    if (sfilterBtn) {
+      streamFilter = sfilterBtn.dataset.cdSfilter;
+      patchStreamsRegion();
+      return;
+    }
+
+    const seasonBtn = event.target.closest('[data-cd-season]');
+    if (seasonBtn) {
+      await selectSeason(Number(seasonBtn.dataset.cdSeason));
+      return;
+    }
+
+    const epBtn = event.target.closest('[data-cd-ep]');
+    if (epBtn) {
+      selectedEpisode = Number(epBtn.dataset.cdEp);
+      overlayEl.querySelectorAll('[data-cd-ep]').forEach((b) => {
+        b.classList.toggle('active', Number(b.dataset.cdEp) === selectedEpisode);
+      });
+      patchWatchlistAndResume();
+      await loadStreamsForCurrentSelection();
+      return;
+    }
+
+    const streamBtn = event.target.closest('[data-cd-stream]');
+    if (streamBtn) {
+      const list = getFilteredStreams();
+      const chosen = list[Number(streamBtn.dataset.cdStream)];
+      if (chosen) launchStream(chosen, list);
+    }
+  });
+
+  return {
+    async open(profile, item, existingState = null) {
+      if (!profile || !item) return;
+      openerEl = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
+      openToken += 1;
+      const token = openToken;
+
+      activeProfile = profile;
+      engine = new CinemaEngine(profile);
+      baseItem = item;
+      details = null;
+      savedState = existingState;
+      selectedSeason = existingState?.season || 1;
+      selectedEpisode = existingState?.episode || 1;
+      episodes = [];
+      streams = [];
+      subtitles = [];
+      streamFilter = 'all';
+      isLoadingDetails = true;
+      isLoadingStreams = false;
+
+      overlayEl.classList.remove('hidden');
+      overlayEl.scrollTop = 0;
+      mountShell();
+
+      overlayEl.querySelector('.cin-play-best-btn')?.focus({ preventScroll: true });
+
+      try {
+        const fetched = await engine.getDetails(item.type, item.tmdbId);
+        if (token !== openToken) return;
+        details = fetched;
+        isLoadingDetails = false;
+
+        if (fetched.type === 'series' && fetched.seasons?.length) {
+          if (!fetched.seasons.some((s) => s.number === selectedSeason)) {
+            selectedSeason = fetched.seasons[0].number;
+            selectedEpisode = 1;
+          }
+          episodes = await engine.getSeasonEpisodes(fetched.tmdbId, selectedSeason);
+          if (token !== openToken) return;
+        }
+
+        mountShell({ preserveFocus: true });
+        await loadStreamsForCurrentSelection();
+      } catch (err) {
+        if (token === openToken) {
+          isLoadingDetails = false;
+          toast?.(`Erro ao carregar detalhes: ${err.message || err}`);
+          patchStreamsRegion();
+        }
+      }
+    },
+    close,
+    isOpen: () => !overlayEl.classList.contains('hidden'),
+    destroy: () => {
+      openToken += 1;
+      overlayEl.remove();
+    }
+  };
+}

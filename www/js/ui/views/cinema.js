@@ -1,0 +1,376 @@
+import { escapeHtml } from '../../core/utils.js';
+import { getCinemaStates, toggleCinemaWatchlist } from '../../core/db.js';
+import { CinemaEngine } from '../../providers/cinema-engine.js';
+
+const PLAY_SVG = `<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
+const SEARCH_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><line x1="16" y1="16" x2="20.5" y2="20.5"/></svg>`;
+const PLUS_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`;
+const CHECK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+
+export function createCinemaController(panelEl, { onOpenDetail, onOpenProfileSettings, toast }) {
+  let activeProfile = null;
+  let engine = null;
+  let catalog = { configured: false, hero: [], rows: [] };
+  let userStates = [];
+  let activeFilter = 'all';
+  let searchQuery = '';
+  let searchResults = [];
+  let isLoading = false;
+  let searchTimer = null;
+  let loadToken = 0;
+  let shellMode = ''; // '' | 'setup' | 'catalog'
+
+  function buildWatchlistSet() {
+    const set = new Set();
+    for (const st of userStates) {
+      if (st.inWatchlist) set.add(`${st.type}:${st.tmdbId}`);
+    }
+    return set;
+  }
+
+  function buildContinueItems() {
+    return userStates
+      .filter((st) => !st.completed && st.positionMs > 15000 && st.snapshot)
+      .sort((a, b) => (b.lastWatchedTs || 0) - (a.lastWatchedTs || 0))
+      .slice(0, 15)
+      .map((st) => ({
+        ...st.snapshot,
+        progressPct: st.progressPct || 0,
+        resumeSeason: st.season || null,
+        resumeEpisode: st.episode || null
+      }));
+  }
+
+  function buildWatchlistItems() {
+    return userStates
+      .filter((st) => st.inWatchlist && st.snapshot)
+      .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
+      .map((st) => st.snapshot);
+  }
+
+  function renderPosterCard(item, { showProgress = false } = {}) {
+    const badgeType = item.type === 'series' ? 'SÉRIE' : 'FILME';
+    const epTag =
+      showProgress && item.resumeSeason && item.resumeEpisode
+        ? `T${item.resumeSeason}:E${item.resumeEpisode}`
+        : item.year;
+
+    return `
+      <button type="button" class="cin-poster-card" data-cin-open="${item.type}:${item.tmdbId}" data-focusable="true">
+        <div class="cin-poster-media">
+          ${
+            item.poster
+              ? `<img decoding="async" src="${escapeHtml(item.poster)}" alt="${escapeHtml(item.title)}" loading="lazy" data-img-fallback="next" />
+                 <div class="cin-poster-fallback" style="display:none">${escapeHtml(item.title)}</div>`
+              : `<div class="cin-poster-fallback">${escapeHtml(item.title)}</div>`
+          }
+          <div class="cin-poster-badges">
+            ${item.rating ? `<span class="cin-rate-badge">★ ${escapeHtml(item.rating)}</span>` : ''}
+            <span class="cin-type-badge">${badgeType}</span>
+          </div>
+          ${
+            showProgress && item.progressPct > 0
+              ? `<div class="cin-card-progress"><div class="cin-card-progress-fill" style="width:${item.progressPct}%"></div></div>`
+              : ''
+          }
+        </div>
+        <div class="cin-poster-title">${escapeHtml(item.title)}</div>
+        ${epTag ? `<div class="cin-poster-sub">${escapeHtml(epTag)}</div>` : ''}
+      </button>
+    `;
+  }
+
+  function renderRail(title, items, opts = {}) {
+    if (!items || items.length === 0) return '';
+    return `
+      <section class="cin-rail">
+        <div class="cin-rail-head">
+          <h3 class="home-rail-title">${escapeHtml(title)}</h3>
+          <span class="subtle-tag">${items.length}</span>
+        </div>
+        <div class="cin-rail-track">
+          ${items.map((it) => renderPosterCard(it, opts)).join('')}
+        </div>
+      </section>
+    `;
+  }
+
+  function mountCatalogShell() {
+    if (shellMode === 'catalog' && panelEl.querySelector('#cin-search-input')) return;
+    shellMode = 'catalog';
+
+    panelEl.innerHTML = `
+      <div class="cin-stage">
+        <div id="cin-hero-slot"></div>
+
+        <div class="cin-rails-body">
+          <div class="cin-toolbar">
+            <div class="cin-filter-pills">
+              <button type="button" class="filter-chip active" data-cin-filter="all" data-focusable="true">Destaque</button>
+              <button type="button" class="filter-chip" data-cin-filter="movie" data-focusable="true">Filmes</button>
+              <button type="button" class="filter-chip" data-cin-filter="series" data-focusable="true">Séries</button>
+              <button type="button" class="filter-chip" data-cin-filter="watchlist" data-focusable="true">Minha Lista</button>
+            </div>
+
+            <div class="cin-search-box">
+              ${SEARCH_SVG}
+              <input id="cin-search-input" type="search" value="${escapeHtml(searchQuery)}" placeholder="Pesquisar filmes ou séries..." autocomplete="off" data-focusable="true" />
+              <button id="cin-search-clear" type="button" class="mobile-ch-clear-btn ${searchQuery ? '' : 'hidden'}" aria-label="Limpar">&times;</button>
+            </div>
+          </div>
+
+          <div id="cin-body-slot"></div>
+        </div>
+      </div>
+    `;
+
+    const inputEl = panelEl.querySelector('#cin-search-input');
+    const clearBtn = panelEl.querySelector('#cin-search-clear');
+    if (inputEl) {
+      inputEl.addEventListener('input', () => {
+        clearBtn?.classList.toggle('hidden', !inputEl.value);
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => runSearch(inputEl.value), 260);
+      });
+    }
+    if (clearBtn) {
+      clearBtn.addEventListener('click', () => {
+        clearTimeout(searchTimer);
+        if (inputEl) inputEl.value = '';
+        runSearch('');
+        inputEl?.focus();
+      });
+    }
+  }
+
+  function patchContent() {
+    if (!activeProfile) return;
+
+    if (!engine?.hasTmdb()) {
+      if (shellMode !== 'setup') {
+        shellMode = 'setup';
+        panelEl.innerHTML = `
+          <div class="cin-setup-box">
+            <div class="cin-setup-card">
+              <span class="subtle-tag">Cinema & Séries · Real-Debrid</span>
+              <h2>Configura o teu Catálogo e Real-Debrid</h2>
+              <p class="muted-sm">Adiciona o teu <strong>TMDB Read Access Token</strong> (gratuito) e o URL do teu addon Stremio configurado com <strong>Real-Debrid</strong> (ex.: Torrentio, Comet ou AIOStreams) nas definições do Perfil.</p>
+              <button type="button" class="pill-primary-btn" data-cin-action="setup" data-focusable="true">
+                Configurar no Perfil
+              </button>
+            </div>
+          </div>
+        `;
+      }
+      return;
+    }
+
+    mountCatalogShell();
+
+    const watchlistSet = buildWatchlistSet();
+    const heroItem = catalog.hero?.[0] || null;
+    const inList = heroItem ? watchlistSet.has(`${heroItem.type}:${heroItem.tmdbId}`) : false;
+    const continueItems = buildContinueItems();
+    const watchlistItems = buildWatchlistItems();
+    const trimmedQuery = searchQuery.trim();
+
+    const heroSlot = panelEl.querySelector('#cin-hero-slot');
+    if (heroSlot) {
+      heroSlot.innerHTML =
+        heroItem && !trimmedQuery
+          ? `
+          <header class="cin-hero">
+            <div class="cin-hero-bg" aria-hidden="true">
+              <img decoding="async" src="${escapeHtml(heroItem.backdrop || heroItem.poster)}" alt="" data-img-fallback="remove" />
+              <div class="cin-hero-vignette"></div>
+            </div>
+            <div class="cin-hero-content">
+              <div class="cin-hero-meta">
+                <span class="cin-rd-pill">REAL-DEBRID</span>
+                ${heroItem.rating ? `<span class="subtle-tag">★ ${escapeHtml(heroItem.rating)}</span>` : ''}
+                ${heroItem.year ? `<span class="subtle-tag">${escapeHtml(heroItem.year)}</span>` : ''}
+                <span class="subtle-tag">${heroItem.type === 'series' ? 'Série' : 'Filme'}</span>
+              </div>
+              <h1 class="cin-hero-title">${escapeHtml(heroItem.title)}</h1>
+              ${heroItem.overview ? `<p class="cin-hero-overview">${escapeHtml(heroItem.overview)}</p>` : ''}
+              <div class="cin-hero-actions">
+                <button type="button" class="pill-primary-btn" data-cin-open="${heroItem.type}:${heroItem.tmdbId}" data-focusable="true">
+                  ${PLAY_SVG}<span>Ver Fontes RD+</span>
+                </button>
+                <button type="button" class="pill-glass-btn" data-cin-watchlist="${heroItem.type}:${heroItem.tmdbId}" data-focusable="true">
+                  ${inList ? CHECK_SVG : PLUS_SVG}<span>${inList ? 'Na Minha Lista' : 'Minha Lista'}</span>
+                </button>
+              </div>
+            </div>
+          </header>
+        `
+          : '';
+    }
+
+    panelEl.querySelectorAll('[data-cin-filter]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.cinFilter === activeFilter && !trimmedQuery);
+    });
+
+    const inputEl = panelEl.querySelector('#cin-search-input');
+    if (inputEl && document.activeElement !== inputEl && inputEl.value !== searchQuery) {
+      inputEl.value = searchQuery;
+    }
+    const clearBtn = panelEl.querySelector('#cin-search-clear');
+    if (clearBtn) {
+      clearBtn.classList.toggle('hidden', !searchQuery);
+    }
+
+    let bodyContent = '';
+    if (isLoading && (!catalog.rows || catalog.rows.length === 0)) {
+      bodyContent = `<div class="empty-state">A carregar catálogo de cinema e séries...</div>`;
+    } else if (trimmedQuery) {
+      bodyContent = searchResults.length
+        ? `
+          <div class="cin-rail-head" style="padding:0 4px 12px;">
+            <h3 class="home-rail-title">Resultados para "${escapeHtml(trimmedQuery)}"</h3>
+            <span class="subtle-tag">${searchResults.length}</span>
+          </div>
+          <div class="cin-search-grid">
+            ${searchResults.map((it) => renderPosterCard(it)).join('')}
+          </div>
+        `
+        : `<div class="empty-state">Sem resultados para "${escapeHtml(trimmedQuery)}".</div>`;
+    } else if (activeFilter === 'watchlist') {
+      bodyContent = watchlistItems.length
+        ? `<div class="cin-search-grid">${watchlistItems.map((it) => renderPosterCard(it)).join('')}</div>`
+        : `<div class="empty-state">A tua lista está vazia. Adiciona filmes ou séries para os encontrares aqui.</div>`;
+    } else {
+      const filteredRows = (catalog.rows || [])
+        .map((row) => ({
+          ...row,
+          items:
+            activeFilter === 'all'
+              ? row.items
+              : row.items.filter((it) => it.type === activeFilter)
+        }))
+        .filter((r) => r.items.length > 0);
+
+      bodyContent = `
+        ${activeFilter === 'all' ? renderRail('Continuar a Ver', continueItems, { showProgress: true }) : ''}
+        ${filteredRows.map((r) => renderRail(r.title, r.items)).join('')}
+        ${activeFilter === 'all' ? renderRail('A Minha Lista', watchlistItems) : ''}
+      `;
+    }
+
+    const bodySlot = panelEl.querySelector('#cin-body-slot');
+    if (bodySlot) {
+      bodySlot.innerHTML = bodyContent;
+    }
+  }
+
+  function findItemByKey(key) {
+    const [type, idStr] = String(key || '').split(':');
+    const tmdbId = Number(idStr);
+    const allPools = [
+      ...(catalog.hero || []),
+      ...((catalog.rows || []).flatMap((r) => r.items)),
+      ...searchResults,
+      ...buildContinueItems(),
+      ...buildWatchlistItems()
+    ];
+    return allPools.find((i) => i.type === type && i.tmdbId === tmdbId) || { type, tmdbId, title: '' };
+  }
+
+  async function runSearch(q) {
+    searchQuery = String(q || '');
+    if (!searchQuery.trim()) {
+      searchResults = [];
+      patchContent();
+      return;
+    }
+    const token = ++loadToken;
+    try {
+      const f = activeFilter === 'movie' || activeFilter === 'series' ? activeFilter : 'all';
+      const found = await engine.searchCatalog(searchQuery, f);
+      if (token !== loadToken) return;
+      searchResults = found;
+      patchContent();
+    } catch (err) {
+      toast?.(`Erro na pesquisa: ${err.message || err}`);
+    }
+  }
+
+  panelEl.addEventListener('click', async (event) => {
+    const setupBtn = event.target.closest('[data-cin-action="setup"]');
+    if (setupBtn) {
+      onOpenProfileSettings?.();
+      return;
+    }
+
+    const filterBtn = event.target.closest('[data-cin-filter]');
+    if (filterBtn) {
+      activeFilter = filterBtn.dataset.cinFilter;
+      if (searchQuery) {
+        clearTimeout(searchTimer);
+        searchQuery = '';
+        searchResults = [];
+      }
+      patchContent();
+      return;
+    }
+
+    const wlBtn = event.target.closest('[data-cin-watchlist]');
+    if (wlBtn && activeProfile) {
+      const item = findItemByKey(wlBtn.dataset.cinWatchlist);
+      const added = await toggleCinemaWatchlist(activeProfile.id, item);
+      userStates = await getCinemaStates(activeProfile.id);
+      patchContent();
+      toast?.(added ? 'Adicionado à Minha Lista' : 'Removido da Minha Lista');
+      return;
+    }
+
+    const openBtn = event.target.closest('[data-cin-open]');
+    if (openBtn) {
+      const item = findItemByKey(openBtn.dataset.cinOpen);
+      const savedState = userStates.find((s) => s.type === item.type && s.tmdbId === item.tmdbId) || null;
+      onOpenDetail?.(item, savedState);
+    }
+  });
+
+  return {
+    async load(profile, { force = false } = {}) {
+      activeProfile = profile;
+      engine = new CinemaEngine(profile);
+      const token = ++loadToken;
+
+      userStates = await getCinemaStates(profile.id);
+      if (!engine.hasTmdb()) {
+        patchContent();
+        return;
+      }
+
+      isLoading = true;
+      patchContent();
+
+      try {
+        const res = await engine.getHomeCatalog({ force });
+        if (token !== loadToken) return;
+        catalog = res;
+      } catch (err) {
+        if (token === loadToken) {
+          toast?.(`Erro TMDB: ${err.message || err}`);
+        }
+      } finally {
+        if (token === loadToken) {
+          isLoading = false;
+          patchContent();
+        }
+      }
+    },
+    async refreshUserStates() {
+      if (!activeProfile) return;
+      userStates = await getCinemaStates(activeProfile.id);
+      patchContent();
+    },
+    search: (q) => runSearch(q),
+    destroy: () => {
+      loadToken += 1;
+      clearTimeout(searchTimer);
+    }
+  };
+}

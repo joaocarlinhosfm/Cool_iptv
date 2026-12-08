@@ -97,7 +97,7 @@ class FocusManager {
 
   getVisibleFocusables(root = document) {
     const nodes = root.querySelectorAll(
-      '[data-focusable="true"], button:not([disabled]), input:not([disabled]), select:not([disabled])'
+      '[data-focusable="true"], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled])'
     );
     const vw = window.innerWidth;
     const vh = window.innerHeight;
@@ -126,6 +126,8 @@ class FocusManager {
       document.querySelector('#sports-modal:not(.hidden)') ||
       document.querySelector('#add-source-modal:not(.hidden)') ||
       document.querySelector('#player-overlay:not(.hidden)') ||
+      document.querySelector('#ws-match-detail:not(.hidden)') ||
+      document.querySelector('#ws-cinema-detail:not(.hidden)') ||
       document;
 
     const candidates = this.getVisibleFocusables(modalRoot);

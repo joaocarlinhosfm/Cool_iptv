@@ -38,7 +38,7 @@ function buildMiniCrestHtml(badgeUrl, teamName, cls = 'a1-mini-crest') {
     return `
       <span class="${cls}">
         <img decoding="async" src="${escapeHtml(badgeUrl)}" alt="${escapeHtml(teamName)}" loading="lazy" referrerpolicy="no-referrer"
-             onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
+             data-img-fallback="next" />
         <span class="crest-fallback" style="display:none">${initials}</span>
       </span>
     `;
@@ -66,27 +66,129 @@ const FEATURED_CHANNEL_PATTERNS = [
   /\bporto\s*canal\b/i
 ];
 
-// Curadoria de categorias prioritárias estilo Netflix (Portugal / Desporto / Entretenimento)
+// Filtro rigoroso de conteúdo adulto (normaliza acentos e sem \b quebrado após '+')
+const ADULT_CONTENT_RX =
+  /(?:^|[\s|:_\-[(\/])(?:xxx|adulto?s?|adults?|erotic[ao]?s?|porn\w*|playboy|hustler|dorcel|brazzers|penthouse|venus|redlight|private|vivid|bangbros|naughty|onlyfans|xvideos|xhamster|sexy?|hot\s*tv|maiores\s*de\s*18|for\s+adults)(?:$|[\s|:_\-\])\/])|(?:^|[^\d])18\+(?:$|[^\d])|\+18(?:$|[^\d])/i;
+
+export function isAdultText(raw) {
+  const normalized = String(raw || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+  if (!normalized) return false;
+  return ADULT_CONTENT_RX.test(normalized);
+}
+
+const REGION_PREFIX_RX = /^(PT|POR|PORTUGAL|BR|BRA|BRASIL|BRAZIL|ES|ESP|SPAIN|UK|GB|US|USA|FR|FRA|DE|GER|IT|ITA|AR|TR|PL|NL|RO|GR|AL|RU)(?:\s*[:|\-\s]|$)/i;
+
+function normalizeRegionCode(rawPrefix) {
+  const p = String(rawPrefix || '').toUpperCase();
+  if (p === 'POR' || p === 'PORTUGAL') return 'PT';
+  if (p === 'BRA' || p === 'BRASIL' || p === 'BRAZIL') return 'BR';
+  if (p === 'ESP' || p === 'SPAIN') return 'ES';
+  if (p === 'GB') return 'UK';
+  if (p === 'USA') return 'US';
+  if (p === 'FRA') return 'FR';
+  if (p === 'GER') return 'DE';
+  if (p === 'ITA') return 'IT';
+  return p;
+}
+
+function extractRegionPrefix(name) {
+  const m = String(name || '').trim().match(REGION_PREFIX_RX);
+  return m ? normalizeRegionCode(m[1]) : '';
+}
+
+/**
+ * Deteta automaticamente o prefixo regional dominante da lista IPTV do utilizador.
+ * Se a lista for mista internacional e contiver a língua do navegador (ex.: pt-PT -> PT),
+ * dá preferência à língua do utilizador sem penalizar listas de outros países.
+ */
+export function detectDominantRegion(categories = [], allChannels = []) {
+  const counts = new Map();
+  let totalTagged = 0;
+
+  for (let i = 0; i < categories.length; i++) {
+    const code = extractRegionPrefix(categories[i]?.name);
+    if (!code) continue;
+    counts.set(code, (counts.get(code) || 0) + 3);
+    totalTagged += 3;
+  }
+
+  const sampleLimit = Math.min(allChannels.length, 600);
+  for (let i = 0; i < sampleLimit; i++) {
+    const code = extractRegionPrefix(allChannels[i]?.name);
+    if (!code) continue;
+    counts.set(code, (counts.get(code) || 0) + 1);
+    totalTagged += 1;
+  }
+
+  if (totalTagged === 0) return '';
+
+  // Se o idioma do dispositivo estiver bem representado na lista, priorizá-lo em listas multi-país
+  const navLang = typeof navigator !== 'undefined' ? String(navigator.language || '').toLowerCase() : '';
+  const langRegion = navLang.startsWith('pt-br')
+    ? 'BR'
+    : navLang.startsWith('pt')
+    ? 'PT'
+    : navLang.startsWith('es')
+    ? 'ES'
+    : navLang.startsWith('fr')
+    ? 'FR'
+    : navLang.startsWith('de')
+    ? 'DE'
+    : navLang.startsWith('it')
+    ? 'IT'
+    : navLang.startsWith('en-gb')
+    ? 'UK'
+    : navLang.startsWith('en')
+    ? 'US'
+    : '';
+
+  let topCode = '';
+  let topCount = 0;
+  for (const [code, cnt] of counts.entries()) {
+    if (cnt > topCount) {
+      topCount = cnt;
+      topCode = code;
+    }
+  }
+
+  if (langRegion && counts.has(langRegion)) {
+    const langShare = counts.get(langRegion) / totalTagged;
+    if (langShare >= 0.08 && counts.size >= 3) {
+      return langRegion;
+    }
+  }
+
+  return topCode;
+}
+
+// Curadoria de categorias prioritárias estilo Netflix (adaptada à região dominante da lista)
 const CATEGORY_CURATION_RULES = [
-  { rx: /\b(?:desporto|sports?|futebol|football|sport\s*tv|dazn|eleven)\b/i, bonus: 140 },
-  { rx: /\b(?:generalistas?|nacionais|portugal|pt\s*[:|\-]|abertos|tdt)\b/i, bonus: 125 },
-  { rx: /\b(?:cinema|filmes|movies?|séries|series|entretenimento|entertainment)\b/i, bonus: 105 },
-  { rx: /\b(?:notícias|noticias|news|informação|informacao)\b/i, bonus: 90 },
-  { rx: /\b(?:infantil|kids|crianças|desenhos)\b/i, bonus: 75 },
-  { rx: /\b(?:documentários|documentarios|discovery|nat\s*geo|história|historia)\b/i, bonus: 70 }
+  { rx: /\b(?:desporto|deportes|sports?|futebol|futbol|football|sport\s*tv|dazn|eleven|espn)\b/i, bonus: 140 },
+  { rx: /\b(?:generalistas?|nacionais|nacionales|abertos|abiertos|tdt|freeview|national)\b/i, bonus: 125 },
+  { rx: /\b(?:cinema|filmes|peliculas|movies?|series?|entretenimento|entretenimiento|entertainment)\b/i, bonus: 105 },
+  { rx: /\b(?:noticias|news|informacao|informacion)\b/i, bonus: 90 },
+  { rx: /\b(?:infantil|kids|criancas|ninos|desenhos|cartoons)\b/i, bonus: 75 },
+  { rx: /\b(?:documentarios|documentales|documentary|discovery|nat\s*geo|historia|history)\b/i, bonus: 70 }
 ];
 
-function scoreCategoryForHome(cat) {
+export function scoreCategoryForHome(cat, dominantRegion = '') {
   const name = String(cat?.name || '').trim();
   if (!name) return -999;
-  const u = name.toUpperCase();
-  if (/\b(XXX|ADULT|18\+|EROTIC)\b/.test(u)) return -999;
-  let score = 0;
-  if (/^(?:PT|POR|PORTUGAL)\b/i.test(name)) score += 95;
-  else if (/^(?:UK|US|FR|DE|ES|IT|BR|AR|TR|PL|NL|RO|GR|AL|RU)\s*[:|\-\s]/i.test(name)) score -= 85;
+  if (isAdultText(name)) return -999;
 
+  let score = 0;
+  const catRegion = extractRegionPrefix(name);
+  if (dominantRegion && catRegion) {
+    if (catRegion === dominantRegion) score += 95;
+    else score -= 65;
+  }
+
+  const normName = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   for (let i = 0; i < CATEGORY_CURATION_RULES.length; i++) {
-    if (CATEGORY_CURATION_RULES[i].rx.test(name)) {
+    if (CATEGORY_CURATION_RULES[i].rx.test(normName)) {
       score += CATEGORY_CURATION_RULES[i].bonus;
       break;
     }
@@ -94,16 +196,18 @@ function scoreCategoryForHome(cat) {
   return score;
 }
 
-function buildCuratedCategoryRails(categories, allChannels, maxRails = 4, perRailLimit = 12) {
+function buildCuratedCategoryRails(categories, allChannels, maxRails = 4, perRailLimit = 12, dominantRegion = '') {
   if (!Array.isArray(categories) || categories.length === 0 || !Array.isArray(allChannels) || allChannels.length === 0) {
     return [];
   }
 
-  // Agrupa canais por categoryId numa única passagem O(N)
+  const region = dominantRegion || detectDominantRegion(categories, allChannels);
+
+  // Agrupa canais não-adultos por categoryId numa única passagem O(N)
   const channelsByCat = new Map();
   for (let i = 0; i < allChannels.length; i++) {
     const ch = allChannels[i];
-    if (!ch || !ch.categoryId) continue;
+    if (!ch || !ch.categoryId || isAdultText(ch.name)) continue;
     let arr = channelsByCat.get(ch.categoryId);
     if (!arr) {
       arr = [];
@@ -119,7 +223,7 @@ function buildCuratedCategoryRails(categories, allChannels, maxRails = 4, perRai
     const cat = categories[i];
     const items = channelsByCat.get(cat.id);
     if (!items || items.length < 2) continue;
-    const score = scoreCategoryForHome(cat);
+    const score = scoreCategoryForHome(cat, region);
     if (score < -500) continue;
     candidates.push({ cat, items, score, idx: i });
   }
@@ -145,11 +249,15 @@ function buildCuratedCategoryRails(categories, allChannels, maxRails = 4, perRai
   return rails;
 }
 
-function scoreFeaturedCandidate(ch) {
+function scoreFeaturedCandidate(ch, dominantRegion = '') {
   const name = String(ch?.name || '');
+  if (isAdultText(name)) return -9999;
   let s = 0;
-  if (/^(?:PT|POR|PORTUGAL)\b/i.test(name)) s += 120;
-  else if (/^(?:UK|US|FR|DE|ES|IT|BR|AR|TR|PL|NL)\s*[:|\-\s]/i.test(name)) s -= 150;
+  const chRegion = extractRegionPrefix(name);
+  if (dominantRegion && chRegion) {
+    if (chRegion === dominantRegion) s += 120;
+    else s -= 110;
+  }
   const u = name.toUpperCase();
   if (/\b(4K|UHD)\b/.test(u)) s += 40;
   else if (/\b(FHD|1080)\b/.test(u)) s += 30;
@@ -158,38 +266,44 @@ function scoreFeaturedCandidate(ch) {
   return s;
 }
 
-function pickFeaturedChannels(allChannels) {
+function pickFeaturedChannels(allChannels, dominantRegion = '') {
   if (!Array.isArray(allChannels) || allChannels.length === 0) return [];
   const picked = [];
   const seenIds = new Set();
 
-  for (let p = 0; p < FEATURED_CHANNEL_PATTERNS.length; p++) {
-    const rx = FEATURED_CHANNEL_PATTERNS[p];
-    let best = null;
-    let bestScore = -999;
-    for (let i = 0; i < allChannels.length; i++) {
-      const ch = allChannels[i];
-      if (!ch || seenIds.has(ch.id) || !rx.test(ch.name || '')) continue;
-      const sc = scoreFeaturedCandidate(ch);
-      if (sc > bestScore) {
-        bestScore = sc;
-        best = ch;
+  if (!dominantRegion || dominantRegion === 'PT') {
+    for (let p = 0; p < FEATURED_CHANNEL_PATTERNS.length; p++) {
+      const rx = FEATURED_CHANNEL_PATTERNS[p];
+      let best = null;
+      let bestScore = -999;
+      for (let i = 0; i < allChannels.length; i++) {
+        const ch = allChannels[i];
+        if (!ch || seenIds.has(ch.id) || isAdultText(ch.name) || !rx.test(ch.name || '')) continue;
+        const sc = scoreFeaturedCandidate(ch, dominantRegion);
+        if (sc > bestScore) {
+          bestScore = sc;
+          best = ch;
+        }
       }
+      if (best) {
+        seenIds.add(best.id);
+        picked.push(best);
+      }
+      if (picked.length >= 12) break;
     }
-    if (best) {
-      seenIds.add(best.id);
-      picked.push(best);
-    }
-    if (picked.length >= 12) break;
   }
 
   if (picked.length < 12) {
-    for (let i = 0; i < allChannels.length && picked.length < 12; i++) {
+    const pool = [];
+    for (let i = 0; i < allChannels.length && pool.length < 250; i++) {
       const ch = allChannels[i];
-      if (ch && !seenIds.has(ch.id)) {
-        seenIds.add(ch.id);
-        picked.push(ch);
-      }
+      if (!ch || seenIds.has(ch.id) || isAdultText(ch.name)) continue;
+      pool.push({ ch, sc: scoreFeaturedCandidate(ch, dominantRegion), idx: i });
+    }
+    pool.sort((a, b) => b.sc - a.sc || a.idx - b.idx);
+    for (let i = 0; i < pool.length && picked.length < 12; i++) {
+      seenIds.add(pool[i].ch.id);
+      picked.push(pool[i].ch);
     }
   }
   return picked;
@@ -224,7 +338,7 @@ function buildA1ChannelCardHtml(ch, idx, railKey, epg, isPlaying) {
         ${
           ch.logo
             ? `<img decoding="async" src="${escapeHtml(ch.logo)}" alt="${escapeHtml(cleanName)}" loading="lazy" referrerpolicy="no-referrer"
-                    onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
+                    data-img-fallback="next" />
                <span class="home-ch-fallback" style="display:none">${initials}</span>`
             : `<span class="home-ch-fallback">${initials}</span>`
         }
@@ -303,7 +417,8 @@ export function renderHomeView(containerEl, {
   const isTvLayout = document.body.classList.contains('tv-layout');
 
   const recents = (recentChannels || []).slice(0, 12);
-  const featured = pickFeaturedChannels(allChannels);
+  const dominantRegion = detectDominantRegion(categories, allChannels);
+  const featured = pickFeaturedChannels(allChannels, dominantRegion);
   const favorites = (favoriteChannels || []).slice(0, 12);
   const heroMatches = pickHeroMatches(matches, nowTs);
   const todayMatches = pickTodayMatches(matches, nowTs);
@@ -407,7 +522,7 @@ export function renderHomeView(containerEl, {
           return `
             <article class="fb-hero-slide tv-hero-slide${isLiveNow ? ' is-live' : ''}" data-hero-slide="${idx}" data-league-theme="${escapeHtml(leagueTheme)}" style="--home-glow:${homeGlow};--away-glow:${awayGlow};">
               <div class="fb-hero-backdrop" aria-hidden="true">
-                <img decoding="async" class="fb-hero-stadium tv-hero-stadium" src="${escapeHtml(stadiumUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.src='assets/tv-stadium-bg.webp';this.onerror=null;" />
+                <img decoding="async" class="fb-hero-stadium tv-hero-stadium" src="${escapeHtml(stadiumUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-img-fallback="stadium" />
                 <div class="fb-hero-beams"></div>
                 <div class="fb-hero-vignette tv-hero-vignette"></div>
                 <div class="tv-hero-watermark">VORTA</div>
@@ -477,7 +592,7 @@ export function renderHomeView(containerEl, {
         return `
           <article class="fb-hero-slide a1-hero-slide${isLiveNow ? ' is-live' : ''}" data-hero-slide="${idx}" data-league-theme="${escapeHtml(leagueTheme)}" style="--home-glow:${homeGlow};--away-glow:${awayGlow};">
             <div class="fb-hero-backdrop" aria-hidden="true">
-              <img decoding="async" class="fb-hero-stadium" src="${escapeHtml(stadiumUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.src='assets/tv-stadium-bg.webp';this.onerror=null;" />
+              <img decoding="async" class="fb-hero-stadium" src="${escapeHtml(stadiumUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-img-fallback="stadium" />
               <div class="fb-hero-beams"></div>
               <div class="fb-hero-pattern"></div>
               <div class="fb-hero-vignette a1-hero-vignette"></div>

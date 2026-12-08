@@ -35,7 +35,7 @@ function buildBadgeHtml(badgeUrl, teamName, sizeClass = 'team-crest') {
     return `
       <div class="${sizeClass}">
         <img decoding="async" src="${escapeHtml(badgeUrl)}" alt="${escapeHtml(teamName)}" loading="lazy" referrerpolicy="no-referrer"
-             onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
+             data-img-fallback="next" />
         <span class="crest-fallback" style="display:none">${initials}</span>
       </div>
     `;
@@ -372,12 +372,12 @@ export function renderMatchesSection(containerEl, {
             ${
               hasMatchup
                 ? `<div class="match-poster-bg" aria-hidden="true">
-                     <img decoding="async" class="match-poster-stadium" src="${escapeHtml(stadiumUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.src='assets/tv-stadium-bg.webp';this.onerror=null;" />
+                     <img decoding="async" class="match-poster-stadium" src="${escapeHtml(stadiumUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-img-fallback="stadium" />
                      <div class="match-poster-glow"></div>
                      <div class="match-poster-scrim"></div>
                    </div>`
                 : art.epgIcon
-                ? `<img decoding="async" class="match-bg-poster" src="${escapeHtml(art.epgIcon)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" />`
+                ? `<img decoding="async" class="match-bg-poster" src="${escapeHtml(art.epgIcon)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-img-fallback="remove" />`
                 : ''
             }
 
@@ -434,7 +434,7 @@ export function renderMatchesSection(containerEl, {
                      <div class="match-ch-logo" data-ch-logo="${idx}">
                        ${
                          primary.logo
-                           ? `<img decoding="async" src="${escapeHtml(primary.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" />`
+                           ? `<img decoding="async" src="${escapeHtml(primary.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-img-fallback="remove" />`
                            : escapeHtml((primary.name || 'TV').slice(0, 2).toUpperCase())
                        }
                      </div>
@@ -548,7 +548,7 @@ export function renderMatchesSection(containerEl, {
         const logoEl = card?.querySelector(`[data-ch-logo="${mIdx}"]`);
         if (logoEl) {
           logoEl.innerHTML = chosen.logo
-            ? `<img decoding="async" src="${escapeHtml(chosen.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" />`
+            ? `<img decoding="async" src="${escapeHtml(chosen.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-img-fallback="remove" />`
             : escapeHtml((chosen.name || 'TV').slice(0, 2).toUpperCase());
         }
         return;

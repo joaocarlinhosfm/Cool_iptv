@@ -5006,6 +5006,7 @@ body.tv-layout .match-center-overlay {
 
 .mc-mom-marker {
   position: absolute;
+  cursor: pointer;
   top: 50%;
   transform: translate(-50%, -50%);
   width: 22px;
@@ -5085,6 +5086,127 @@ body.tv-layout .mc-mom-bars-box {
   color: rgba(148, 163, 184, 0.72);
 }
 
+.mc-mom-bar {
+  opacity: 0.84;
+  transition: opacity 0.14s ease;
+}
+
+.mc-mom-bar.is-selected {
+  opacity: 1;
+  stroke: rgba(255, 255, 255, 0.85);
+  stroke-width: 0.9;
+}
+
+.mc-mom-sel-band {
+  fill: rgba(255, 255, 255, 0.12);
+}
+
+.mc-mom-hit {
+  cursor: pointer;
+}
+
+.mc-mom-inspector {
+  margin-top: 4px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: rgba(var(--bg-deep-rgb), 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.mc-mom-readout {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+}
+
+.mc-mom-readout-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mc-mom-readout-min {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(var(--accent-rgb), 0.28);
+  border: 1px solid rgba(var(--accent-cyan-rgb), 0.48);
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.mc-mom-readout-team {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.mc-mom-readout-team i {
+  width: 8px;
+  height: 8px;
+  border-radius: 3px;
+  display: inline-block;
+}
+
+.mc-mom-nav-pos {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.mc-mom-readout-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mc-mom-readout-tag {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.055);
+  border-left: 2.5px solid var(--tag-dot, var(--accent-cyan));
+}
+
+.mc-mom-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.mc-mom-nav-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid var(--glass-border);
+  color: #f8fafc;
+  font-size: 0.72rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mc-mom-nav-btn:hover {
+  background: rgba(var(--accent-rgb), 0.24);
+  border-color: var(--glass-border-hover);
+}
+
 /* Momentos do Jogo / Cronologia Editorial (mais recentes no topo) */
 .mc-tl-list {
   display: flex;
@@ -5129,6 +5251,11 @@ body.tv-layout .mc-mom-bars-box {
 .mc-tl-item.is-away {
   justify-content: flex-end;
   text-align: right;
+}
+
+.mc-tl-item.is-neutral {
+  justify-content: center;
+  text-align: center;
 }
 
 .mc-tl-item.is-goal-row {

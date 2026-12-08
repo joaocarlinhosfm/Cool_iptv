@@ -4,7 +4,7 @@
  */
 
 const DB_NAME = 'vorta_db';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 
 let dbPromise = null;
 
@@ -46,6 +46,11 @@ export function openDatabase() {
       if (!db.objectStoreNames.contains('artwork_cache')) {
         db.createObjectStore('artwork_cache', { keyPath: 'key' });
       }
+
+      if (!db.objectStoreNames.contains('cinema_state')) {
+        const store = db.createObjectStore('cinema_state', { keyPath: 'id' });
+        store.createIndex('by_profile', 'profileId', { unique: false });
+      }
     };
 
     request.onsuccess = () => resolve(request.result);
@@ -81,10 +86,106 @@ export async function bulkPut(storeName, records) {
   await txDone(tx);
 }
 
+
+function getNativeSecretBridge() {
+  const np = typeof window !== 'undefined' ? window.Capacitor?.Plugins?.NativePlayer : null;
+  if (np && typeof np.setSecret === 'function' && typeof np.getSecret === 'function') {
+    return np;
+  }
+  return null;
+}
+
+function secretKeyForProfile(profileId) {
+  return `profile_cred_${profileId}`;
+}
+
+async function sealProfileForStorage(profile) {
+  if (!profile || !profile.id) return profile;
+  const bridge = getNativeSecretBridge();
+  if (!bridge) return profile;
+
+  const hasPass = Boolean(profile.password);
+  const hasSensitiveEpg = typeof profile.epgUrl === 'string' && /password=/i.test(profile.epgUrl);
+  const hasTmdb = Boolean(profile.tmdbToken);
+  const hasRdAddons = Array.isArray(profile.rdAddons) && profile.rdAddons.length > 0;
+  if (!hasPass && !hasSensitiveEpg && !hasTmdb && !hasRdAddons) {
+    if (profile.hasSecureCreds && typeof bridge.deleteSecret === 'function') {
+      try {
+        await bridge.deleteSecret({ key: secretKeyForProfile(profile.id) });
+      } catch {}
+      return { ...profile, hasSecureCreds: false };
+    }
+    return profile;
+  }
+
+  try {
+    const payload = JSON.stringify({
+      password: profile.password || '',
+      epgUrl: hasSensitiveEpg ? profile.epgUrl : '',
+      tmdbToken: profile.tmdbToken || '',
+      rdAddons: hasRdAddons ? profile.rdAddons : []
+    });
+    const res = await bridge.setSecret({ key: secretKeyForProfile(profile.id), value: payload });
+    if (res?.stored) {
+      const sanitized = { ...profile, hasSecureCreds: true };
+      if (hasPass) sanitized.password = '';
+      if (hasSensitiveEpg) sanitized.epgUrl = '';
+      if (hasTmdb) sanitized.tmdbToken = '';
+      if (hasRdAddons) sanitized.rdAddons = [];
+      return sanitized;
+    }
+  } catch {
+    // Fallback seguro caso o dispositivo não suporte KeyStore
+  }
+  return profile;
+}
+
+async function hydrateProfileFromKeystore(profile) {
+  if (!profile || !profile.id) return profile;
+  const bridge = getNativeSecretBridge();
+  if (!bridge) return profile;
+
+  // Migração automática: se ainda houver segredos em texto simples no IndexedDB em Android, mover para KeyStore
+  const hasLegacyPlain =
+    Boolean(profile.password) ||
+    (typeof profile.epgUrl === 'string' && /password=/i.test(profile.epgUrl)) ||
+    Boolean(profile.tmdbToken) ||
+    (Array.isArray(profile.rdAddons) && profile.rdAddons.length > 0);
+  if (hasLegacyPlain) {
+    const sealed = await sealProfileForStorage(profile);
+    if (sealed.hasSecureCreds && sealed !== profile) {
+      try {
+        const db = await openDatabase();
+        const tx = db.transaction('profiles', 'readwrite');
+        tx.objectStore('profiles').put(sealed);
+        await txDone(tx);
+      } catch {}
+    }
+    return profile;
+  }
+
+  if (!profile.hasSecureCreds) return profile;
+  try {
+    const res = await bridge.getSecret({ key: secretKeyForProfile(profile.id) });
+    if (res?.value) {
+      const parsed = JSON.parse(res.value);
+      return {
+        ...profile,
+        password: parsed.password || profile.password || '',
+        epgUrl: parsed.epgUrl || profile.epgUrl || '',
+        tmdbToken: parsed.tmdbToken || profile.tmdbToken || '',
+        rdAddons: Array.isArray(parsed.rdAddons) ? parsed.rdAddons : (profile.rdAddons || [])
+      };
+    }
+  } catch {}
+  return profile;
+}
+
 export async function saveProfile(profile) {
+  const toStore = await sealProfileForStorage(profile);
   const db = await openDatabase();
   const tx = db.transaction('profiles', 'readwrite');
-  tx.objectStore('profiles').put(profile);
+  tx.objectStore('profiles').put(toStore);
   await txDone(tx);
   return profile;
 }
@@ -95,9 +196,9 @@ export async function saveProfile(profile) {
  */
 export async function patchProfile(profileId, patch = {}, fallbackProfile = null) {
   const db = await openDatabase();
-  const tx = db.transaction('profiles', 'readwrite');
-  const store = tx.objectStore('profiles');
-  const fresh = (await reqToPromise(store.get(profileId))) || fallbackProfile || { id: profileId };
+  const readTx = db.transaction('profiles', 'readonly');
+  const rawFresh = (await reqToPromise(readTx.objectStore('profiles').get(profileId))) || fallbackProfile || { id: profileId };
+  const fresh = await hydrateProfileFromKeystore(rawFresh);
 
   const mergedPrefs =
     patch.preferences || fresh.preferences
@@ -112,8 +213,10 @@ export async function patchProfile(profileId, patch = {}, fallbackProfile = null
     updated.preferences = mergedPrefs;
   }
 
-  store.put(updated);
-  await txDone(tx);
+  const toStore = await sealProfileForStorage(updated);
+  const writeTx = db.transaction('profiles', 'readwrite');
+  writeTx.objectStore('profiles').put(toStore);
+  await txDone(writeTx);
   return updated;
 }
 
@@ -152,8 +255,9 @@ export async function pruneProfileRecordsNotInSet(storeName, profileId, validIds
 export async function getProfiles() {
   const db = await openDatabase();
   const tx = db.transaction('profiles', 'readonly');
-  const list = await reqToPromise(tx.objectStore('profiles').getAll());
-  return list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  const rawList = await reqToPromise(tx.objectStore('profiles').getAll());
+  const hydrated = await Promise.all(rawList.map((p) => hydrateProfileFromKeystore(p)));
+  return hydrated.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 }
 
 /**
@@ -203,6 +307,12 @@ export async function deleteProfile(profileId) {
   await deleteByIndex('channels', 'by_profile', range);
   await deleteByIndex('epg', 'by_profile', range);
   await deleteByIndex('user_state', 'by_profile', range);
+  await deleteByIndex('cinema_state', 'by_profile', range);
+
+  const bridge = getNativeSecretBridge();
+  if (bridge && typeof bridge.deleteSecret === 'function') {
+    try { await bridge.deleteSecret({ key: secretKeyForProfile(profileId) }); } catch {}
+  }
 
   const db = await openDatabase();
   const tx = db.transaction('profiles', 'readwrite');
@@ -391,16 +501,111 @@ export async function putArtworkCacheBatch(records) {
   await bulkPut('artwork_cache', records);
 }
 
+const MATCH_OBS_KEY_PREFIX = '__vorta_match_obs_v1__:';
+const MATCH_OBS_TTL_MS = 7 * 24 * 3600 * 1000;
+const CINEMA_CACHE_KEY_PREFIX = '__vorta_cinema_cache_v1__:';
+const CINEMA_CACHE_TTL_MS = 24 * 3600 * 1000;
+
 export async function pruneLegacyArtworkCache(keepKey) {
   const db = await openDatabase();
   const readTx = db.transaction('artwork_cache', 'readonly');
-  const keys = await reqToPromise(readTx.objectStore('artwork_cache').getAllKeys());
+  const readStore = readTx.objectStore('artwork_cache');
+  const keys = await reqToPromise(readStore.getAllKeys());
   if (!keys || keys.length <= 1) return;
+
+  const now = Date.now();
+  const expiredObsKeys = new Set();
+  for (let i = 0; i < keys.length; i++) {
+    const k = String(keys[i] || '');
+    if (k.startsWith(MATCH_OBS_KEY_PREFIX)) {
+      const rec = await reqToPromise(readStore.get(k));
+      if (!rec || now - (Number(rec.updatedAt) || 0) > MATCH_OBS_TTL_MS) {
+        expiredObsKeys.add(k);
+      }
+    } else if (k.startsWith(CINEMA_CACHE_KEY_PREFIX)) {
+      const rec = await reqToPromise(readStore.get(k));
+      if (!rec || now - (Number(rec.updatedAt) || 0) > CINEMA_CACHE_TTL_MS) {
+        expiredObsKeys.add(k);
+      }
+    }
+  }
 
   const tx = db.transaction('artwork_cache', 'readwrite');
   const store = tx.objectStore('artwork_cache');
   for (let i = 0; i < keys.length; i++) {
-    if (keys[i] !== keepKey && keys[i] !== '__vorta_stadiums_v2__') store.delete(keys[i]);
+    const k = String(keys[i] || '');
+    if (k === keepKey || k === '__vorta_stadiums_v2__') continue;
+    if (k.startsWith(MATCH_OBS_KEY_PREFIX) || k.startsWith(CINEMA_CACHE_KEY_PREFIX)) {
+      if (expiredObsKeys.has(k)) store.delete(k);
+    } else {
+      store.delete(k);
+    }
   }
+  await txDone(tx);
+}
+
+/* Estado Cinema & Séries (Continuar a Ver + Minha Lista) */
+
+function cinemaStateKey(profileId, type, tmdbId) {
+  return `${profileId}::${type}::${tmdbId}`;
+}
+
+export async function getCinemaStates(profileId) {
+  const db = await openDatabase();
+  const tx = db.transaction('cinema_state', 'readonly');
+  return reqToPromise(tx.objectStore('cinema_state').index('by_profile').getAll(IDBKeyRange.only(profileId)));
+}
+
+export async function toggleCinemaWatchlist(profileId, item) {
+  const db = await openDatabase();
+  const key = cinemaStateKey(profileId, item.type, item.tmdbId);
+  const tx = db.transaction('cinema_state', 'readwrite');
+  const store = tx.objectStore('cinema_state');
+  const existing = await reqToPromise(store.get(key));
+  const inWatchlist = !(existing && existing.inWatchlist);
+
+  store.put({
+    ...(existing || {}),
+    id: key,
+    profileId,
+    type: item.type,
+    tmdbId: item.tmdbId,
+    imdbId: item.imdbId || existing?.imdbId || null,
+    inWatchlist,
+    updatedAt: Date.now(),
+    snapshot: item
+  });
+  await txDone(tx);
+  return inWatchlist;
+}
+
+export async function saveCinemaProgress(profileId, item, { season = null, episode = null, positionMs = 0, durationMs = 0 } = {}) {
+  const db = await openDatabase();
+  const key = cinemaStateKey(profileId, item.type, item.tmdbId);
+  const tx = db.transaction('cinema_state', 'readwrite');
+  const store = tx.objectStore('cinema_state');
+  const existing = await reqToPromise(store.get(key));
+
+  const pct = durationMs > 0 ? Math.min(100, Math.round((positionMs * 100) / durationMs)) : 0;
+  const completed = pct >= 92;
+
+  store.put({
+    ...(existing || {}),
+    id: key,
+    profileId,
+    type: item.type,
+    tmdbId: item.tmdbId,
+    imdbId: item.imdbId || existing?.imdbId || null,
+    inWatchlist: Boolean(existing?.inWatchlist),
+    season,
+    episode,
+    positionMs: completed ? 0 : positionMs,
+    durationMs,
+    progressPct: completed ? 100 : pct,
+    completed,
+    lastWatchedTs: Date.now(),
+    updatedAt: Date.now(),
+    snapshot: item
+  });
   await txDone(tx);
 }
