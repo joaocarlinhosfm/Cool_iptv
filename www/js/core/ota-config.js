@@ -1,6 +1,6 @@
 // Gerado automaticamente pelo GitHub Actions durante a compilação
 export const OTA_CONFIG = {
   repo: '',
-  versionName: '2.13.1',
+  versionName: '2.13.2',
   versionCode: 100
 };

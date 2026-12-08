@@ -788,10 +788,14 @@ function extractPlayersFromText(kind, text) {
   return { player: '', secondary: '', reason: '' };
 }
 
-function isGenericPlayerName(name, label) {
+function isGenericPlayerName(name, label, teamNames = []) {
   const n = String(name || '').trim().toLowerCase();
   if (!n) return true;
   if (n === String(label || '').trim().toLowerCase()) return true;
+  for (let i = 0; i < teamNames.length; i++) {
+    const tn = String(teamNames[i] || '').trim().toLowerCase();
+    if (tn && n === tn) return true;
+  }
   return ['golo', 'goal', 'penálti', 'penalty', 'autogolo', 'own goal', 'cartão amarelo', 'cartão vermelho', 'substituição', 'var', 'lance'].includes(n);
 }
 
@@ -808,53 +812,77 @@ function kindGroupOf(kind) {
   return kind;
 }
 
-function scoreEventRichness(ev) {
+function scoreEventRichness(ev, teamNames = []) {
   let s = 0;
-  if (ev.player && !isGenericPlayerName(ev.player, ev.label)) s += 5;
+  if (ev.player && !isGenericPlayerName(ev.player, ev.label, teamNames)) s += 5;
   if (ev.secondary) s += 3;
   if (ev.reason) s += 2;
   if (ev.displayClock && ev.displayClock.includes('+')) s += 1;
   return s;
 }
 
-function mergeTimelineEventLists(lists) {
+function mergeTimelineEventLists(lists, { teamNames = [], targetHomeGoals = null, targetAwayGoals = null } = {}) {
   const merged = [];
   let seqCounter = 0;
 
   for (let l = 0; l < lists.length; l++) {
     const arr = lists[l];
     if (!Array.isArray(arr)) continue;
+    const matchedMergedIdxInPass = new Set();
+
     for (let i = 0; i < arr.length; i++) {
       const ev = arr[i];
       if (!ev || ev.kind === 'phase' || ev.kind === 'info') continue;
       const grp = kindGroupOf(ev.kind);
-      const pKey = isGenericPlayerName(ev.player, ev.label) ? '' : normalizePlayerKey(ev.player);
+      const hasNamed = Boolean(ev.player) && !isGenericPlayerName(ev.player, ev.label, teamNames);
+      const pKey = hasNamed ? normalizePlayerKey(ev.player) : '';
 
       let matchIdx = -1;
       for (let j = 0; j < merged.length; j++) {
+        if (matchedMergedIdxInPass.has(j)) continue;
         const cur = merged[j];
         if (cur.side !== ev.side || kindGroupOf(cur.kind) !== grp) continue;
-        const minDiff = Math.abs((cur.minute || 0) - (ev.minute || 0));
-        if (minDiff > 1) continue;
 
-        const curKey = isGenericPlayerName(cur.player, cur.label) ? '' : normalizePlayerKey(cur.player);
-        // Same player (or one side lacks player name at same minute)
-        if ((pKey && curKey && (pKey === curKey || pKey.includes(curKey) || curKey.includes(pKey))) || (minDiff === 0 && (!pKey || !curKey))) {
-          matchIdx = j;
-          break;
+        const minDiff = Math.abs((cur.minute || 0) - (ev.minute || 0));
+        const curHasNamed = Boolean(cur.player) && !isGenericPlayerName(cur.player, cur.label, teamNames);
+        const curKey = curHasNamed ? normalizePlayerKey(cur.player) : '';
+
+        if (minDiff <= 1) {
+          // Match if same player, OR if either side lacks a real player name (e.g. unnamed comp.details goal)
+          if (
+            (pKey && curKey && (pKey === curKey || pKey.includes(curKey) || curKey.includes(pKey))) ||
+            !pKey ||
+            !curKey
+          ) {
+            matchIdx = j;
+            break;
+          }
         }
       }
 
       if (matchIdx === -1) {
+        // Guardrail: never add an unnamed fallback goal from secondary lists if we already have all goals for that side
+        if (grp === 'goal' && !hasNamed && l > 0) {
+          const targetGoals = ev.side === 'home' ? targetHomeGoals : targetAwayGoals;
+          if (typeof targetGoals === 'number' && !Number.isNaN(targetGoals)) {
+            const currentSideGoals = merged.filter((m) => m.side === ev.side && kindGroupOf(m.kind) === 'goal').length;
+            if (currentSideGoals >= targetGoals) continue;
+          }
+        }
+        const newIdx = merged.length;
         merged.push({ ...ev, _seq: seqCounter++ });
+        matchedMergedIdxInPass.add(newIdx);
       } else {
+        matchedMergedIdxInPass.add(matchIdx);
         const prev = merged[matchIdx];
-        const nextRicher = scoreEventRichness(ev) > scoreEventRichness(prev);
+        const nextRicher = scoreEventRichness(ev, teamNames) > scoreEventRichness(prev, teamNames);
         const primary = nextRicher ? ev : prev;
         const fallback = nextRicher ? prev : ev;
+        const primaryNamed = Boolean(primary.player) && !isGenericPlayerName(primary.player, primary.label, teamNames);
+        const fallbackNamed = Boolean(fallback.player) && !isGenericPlayerName(fallback.player, fallback.label, teamNames);
         merged[matchIdx] = {
           ...primary,
-          player: !isGenericPlayerName(primary.player, primary.label) ? primary.player : fallback.player,
+          player: primaryNamed ? primary.player : fallbackNamed ? fallback.player : '',
           secondary: primary.secondary || fallback.secondary || '',
           reason: primary.reason || fallback.reason || '',
           displayClock: primary.displayClock || fallback.displayClock,
@@ -1005,7 +1033,7 @@ function normalizeMatchSummary(raw, leagueSlug, eventId) {
         side,
         kind,
         label,
-        player: rawP1 || (side === 'home' ? homeTeamLabel : awayTeamLabel) || label,
+        player: rawP1,
         secondary: rawP2,
         reason
       });
@@ -1034,17 +1062,31 @@ function normalizeMatchSummary(raw, leagueSlug, eventId) {
       side,
       kind,
       label,
-      player: rawP1 || (side === 'home' ? homeTeamLabel : awayTeamLabel) || label,
+      player: rawP1,
       secondary: rawP2,
       reason
     });
   }
 
+  const homeScoreNum = homeComp?.score != null && homeComp.score !== '' ? Number(homeComp.score) : null;
+  const awayScoreNum = awayComp?.score != null && awayComp.score !== '' ? Number(awayComp.score) : null;
+  const teamNames = [homeTeamLabel, awayTeamLabel, homeComp?.team?.displayName || '', awayComp?.team?.displayName || ''].filter(Boolean);
+
   const stickyKey = `${leagueSlug}:${eventId}`;
   const prevSticky = stickyEventsByMatchId.get(stickyKey) || [];
-  const events = mergeTimelineEventLists([keyEventsParsed, detailsParsed, prevSticky]);
+  const events = mergeTimelineEventLists([keyEventsParsed, detailsParsed, prevSticky], {
+    teamNames,
+    targetHomeGoals: homeScoreNum,
+    targetAwayGoals: awayScoreNum
+  });
   if (events.length > 0) {
     stickyEventsByMatchId.set(stickyKey, events);
+  }
+  // Fill display fallback AFTER dedup (only if player truly missing everywhere)
+  for (let i = 0; i < events.length; i++) {
+    if (!events[i].player) {
+      events[i].player = (events[i].side === 'home' ? homeTeamLabel : awayTeamLabel) || events[i].label;
+    }
   }
 
   // Compute sequential running score on goals (chronological order)

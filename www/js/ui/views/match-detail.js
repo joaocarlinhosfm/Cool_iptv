@@ -53,6 +53,21 @@ function buildMomentumSvgHtml(summary, match) {
   const homeColor = art.homeColor || '#22C55E';
   const awayColor = art.awayColor || '#60A5FA';
 
+  const headerLegendHtml = `
+    <div class="mc-momentum-legend">
+      <span class="mc-mom-legend-item">
+        ${buildSmallCrestHtml(art.homeBadge, art.homeName || match.homeTeam)}
+        <i style="background:${escapeHtml(homeColor)}"></i>
+        <span>${escapeHtml(art.homeName || 'Casa')}</span>
+      </span>
+      <span class="mc-mom-legend-item">
+        ${buildSmallCrestHtml(art.awayBadge, art.awayName || match.awayTeam)}
+        <i style="background:${escapeHtml(awayColor)}"></i>
+        <span>${escapeHtml(art.awayName || 'Fora')}</span>
+      </span>
+    </div>
+  `;
+
   if (!summary || summary.state === 'pre' || !Array.isArray(summary.momentum) || summary.momentum.length === 0) {
     return `
       <div class="mc-card mc-momentum-card">
@@ -69,38 +84,27 @@ function buildMomentumSvgHtml(summary, match) {
 
   const series = summary.momentum;
   const maxMin = Math.max(90, series.length);
-  const w = 600;
-  const h = 140;
-  const midY = 70;
-  const maxAmp = 66;
-  const stepX = w / Math.max(1, maxMin - 1);
+  const w = 640;
+  const h = 132;
+  const midY = 66;
+  const maxBarH = 60;
+  const padX = 8;
+  const usableW = w - padX * 2;
+  const stepX = usableW / maxMin;
+  const barW = Math.max(3.6, stepX * 0.72);
 
-  // Build continuous sharp mountain-peak polygons above (home) and below (away) midline
-  let playedEndX = 0;
-  const homePts = [`0,${midY}`];
-  const awayPts = [`0,${midY}`];
-
-  for (let i = 0; i < series.length; i++) {
-    const pt = series[i];
-    if (!pt.played) break;
-    const x = (i * stepX).toFixed(1);
-    playedEndX = x;
-    const val = pt.value || 0;
-    if (val > 0) {
-      const yH = (midY - Math.max(2, (val / 100) * maxAmp)).toFixed(1);
-      homePts.push(`${x},${yH}`);
-      awayPts.push(`${x},${midY}`);
-    } else if (val < 0) {
-      const yA = (midY + Math.max(2, (Math.abs(val) / 100) * maxAmp)).toFixed(1);
-      homePts.push(`${x},${midY}`);
-      awayPts.push(`${x},${yA}`);
-    } else {
-      homePts.push(`${x},${midY}`);
-      awayPts.push(`${x},${midY}`);
-    }
-  }
-  homePts.push(`${playedEndX},${midY}`);
-  awayPts.push(`${playedEndX},${midY}`);
+  const barsSvg = series
+    .map((pt, idx) => {
+      if (!pt.played || pt.value === 0) return '';
+      const x = (padX + idx * stepX).toFixed(1);
+      const mag = Math.max(4, Math.round((Math.abs(pt.value) / 100) * maxBarH));
+      if (pt.value > 0) {
+        const y = midY - mag;
+        return `<rect x="${x}" y="${y}" width="${barW.toFixed(1)}" height="${mag}" rx="1.6" fill="${escapeHtml(homeColor)}" opacity="0.92" />`;
+      }
+      return `<rect x="${x}" y="${midY}" width="${barW.toFixed(1)}" height="${mag}" rx="1.6" fill="${escapeHtml(awayColor)}" opacity="0.92" />`;
+    })
+    .join('');
 
   const halfPct = ((45 / maxMin) * 100).toFixed(2);
   const keyEvents = (summary.events || []).filter(
@@ -126,36 +130,31 @@ function buildMomentumSvgHtml(summary, match) {
 
   return `
     <div class="mc-card mc-momentum-card">
-      <div class="mc-card-head">
+      <div class="mc-card-head mc-mom-head">
         <h4>Pressão do Jogo</h4>
-        <div class="mc-momentum-legend">
-          <span><i style="background:${escapeHtml(homeColor)}"></i>${escapeHtml(art.homeName || 'Casa')}</span>
-          <span><i style="background:${escapeHtml(awayColor)}"></i>${escapeHtml(art.awayName || 'Fora')}</span>
-        </div>
+        ${headerLegendHtml}
       </div>
 
-      <div class="mc-mom-stage">
-        <div class="mc-mom-crests" aria-hidden="true">
-          ${buildSmallCrestHtml(art.homeBadge, art.homeName || match.homeTeam)}
-          ${buildSmallCrestHtml(art.awayBadge, art.awayName || match.awayTeam)}
+      <div class="mc-mom-chart-col">
+        <div class="mc-mom-rail is-top">${renderRailMarkers('home')}</div>
+
+        <div class="mc-mom-bars-box">
+          <div class="mc-mom-band is-home" style="background:${escapeHtml(hexToRgba(homeColor, 0.12))}"></div>
+          <div class="mc-mom-band is-away" style="background:${escapeHtml(hexToRgba(awayColor, 0.12))}"></div>
+          <div class="mc-mom-half-line" style="left:${halfPct}%"></div>
+          <svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" class="mc-mom-svg" role="img" aria-label="Gráfico de pressão do jogo">
+            ${barsSvg}
+            <line x1="0" y1="${midY}" x2="${w}" y2="${midY}" stroke="rgba(255,255,255,0.24)" stroke-width="1.2" />
+          </svg>
         </div>
 
-        <div class="mc-mom-chart-col">
-          <div class="mc-mom-rail is-top">${renderRailMarkers('home')}</div>
-
-          <div class="mc-mom-wave-box">
-            <div class="mc-mom-band is-home" style="background:${escapeHtml(hexToRgba(homeColor, 0.22))}"></div>
-            <div class="mc-mom-band is-away" style="background:${escapeHtml(hexToRgba(awayColor, 0.22))}"></div>
-            <div class="mc-mom-half-line" style="left:${halfPct}%"></div>
-            <svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" class="mc-mom-svg" role="img" aria-label="Gráfico de pressão do jogo">
-              <polygon points="${homePts.join(' ')}" fill="${escapeHtml(homeColor)}" opacity="0.92" />
-              <polygon points="${awayPts.join(' ')}" fill="${escapeHtml(awayColor)}" opacity="0.92" />
-              <line x1="0" y1="${midY}" x2="${w}" y2="${midY}" stroke="rgba(255,255,255,0.28)" stroke-width="1.2" />
-            </svg>
-          </div>
-
-          <div class="mc-mom-rail is-bottom">${renderRailMarkers('away')}</div>
+        <div class="mc-mom-axis" aria-hidden="true">
+          <span>1'</span>
+          <span>INT</span>
+          <span>${maxMin}'</span>
         </div>
+
+        <div class="mc-mom-rail is-bottom">${renderRailMarkers('away')}</div>
       </div>
     </div>
   `;
