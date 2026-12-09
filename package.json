@@ -1,8 +1,8 @@
 {
   "name": "vorta-tv",
-  "version": "2.20.0",
+  "version": "2.22.0",
   "private": true,
-  "description": "VORTA - TV em Direto & Cinema (v2.20.0: Fase 1 Redesign Minimalista Unificado — Claro/Escuro/Auto, Inter offline, topo TV, Boas-Vindas, Formularios Split e Perfil com sub-ecras)",
+  "description": "VORTA - TV em Direto & Cinema (v2.22.0: Redesenho completo de todos os menus, barras, seletores e botoes com 5 primitivos unificados)",
   "scripts": {
     "test": "node --test tests/core.test.mjs",
     "android:prepare": "npx cap add android && npx cap sync android && node scripts/patch-android.js",

@@ -1,21 +1,47 @@
-/* VORTA v2.20.0 · Componentes do Sistema Minimalista */
+/* VORTA v2.22.0 · Sistema Unificado de Botões, Menus e Controlos de Seleção */
 
+/* ----------------------------------------------------------------------------
+   1. OS 5 PRIMITIVOS DE BOTÃO (.btn-primary, .btn-secondary, .btn-ghost, .btn-danger, .icon-btn)
+   ---------------------------------------------------------------------------- */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   min-height: var(--ctl-h);
-  padding: 0 22px;
+  padding: 0 20px;
   border-radius: var(--r-md);
-  font-size: calc(var(--fs-body) + 1px);
+  font-size: var(--fs-body);
   font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.btn svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+
+.btn-block {
+  width: 100%;
+}
+
+.btn-compact {
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: var(--fs-small);
 }
 
 .btn-primary {
   background: var(--accent);
   color: var(--accent-ink);
-  width: 100%;
+  border: 1px solid var(--accent);
+}
+
+.btn-primary:hover {
+  opacity: 0.92;
 }
 
 .btn-secondary {
@@ -23,7 +49,40 @@
   border: 1px solid var(--line-strong);
   color: var(--text);
   font-weight: 500;
-  font-size: var(--fs-body);
+}
+
+.btn-secondary:hover {
+  background: var(--surface-2);
+  border-color: var(--text-2);
+}
+
+.btn-secondary.is-over-media {
+  background: rgba(20, 20, 22, 0.84);
+  border-color: rgba(255, 255, 255, 0.24);
+  color: #f2f2f3;
+}
+
+.btn-ghost {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-2);
+  font-weight: 500;
+}
+
+.btn-ghost:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.btn-danger {
+  background: var(--danger);
+  border: 1px solid var(--danger);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.btn-danger:hover {
+  opacity: 0.92;
 }
 
 .btn-back {
@@ -33,15 +92,278 @@
   gap: 6px;
   color: var(--text-2);
   font-size: var(--fs-body);
-  padding: 0 6px 0 0;
+  font-weight: 500;
+  padding: 0 10px 0 2px;
   border-radius: var(--r-sm);
 }
 
-.btn-back .icon {
-  width: 18px;
-  height: 18px;
+.btn-back:hover {
+  color: var(--text);
+  background: var(--surface-2);
 }
 
+.btn-back svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+/* Botões só de ícone (1:1 >= 44px mobile / 48px TV) */
+.icon-btn {
+  width: var(--tap);
+  height: var(--tap);
+  display: inline-grid;
+  place-items: center;
+  border-radius: var(--r-sm);
+  color: var(--text-2);
+  background: transparent;
+  border: 1px solid transparent;
+  flex: none;
+}
+
+.icon-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
+.icon-btn:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.icon-btn.is-surface {
+  background: var(--surface);
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
+.icon-btn.is-surface:hover {
+  background: var(--surface-2);
+}
+
+.icon-btn.is-over-media {
+  background: rgba(20, 20, 22, 0.82);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #f2f2f3;
+}
+
+.icon-btn.is-active,
+.icon-btn.is-fav {
+  color: var(--fav);
+  border-color: var(--fav);
+}
+
+.icon-btn.is-visible {
+  color: var(--accent-text);
+}
+
+.icon-btn.is-danger {
+  color: var(--danger);
+}
+
+.icon-btn.is-danger:hover {
+  border-color: var(--danger);
+}
+
+/* ----------------------------------------------------------------------------
+   2. CONTROLOS DE SELEÇÃO: SEGMENTADO, SEPARADORES SUBLINHADOS E MULTI-ESCOLHA
+   ---------------------------------------------------------------------------- */
+.theme-fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--r-md);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.segmented::-webkit-scrollbar {
+  display: none;
+}
+
+.segmented-full {
+  display: flex;
+  width: 100%;
+}
+
+.segmented-btn {
+  flex: 1 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: calc(var(--r-md) - 4px);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.segmented-btn:hover {
+  color: var(--text);
+}
+
+.segmented-btn[aria-checked="true"],
+.segmented-btn.active {
+  background: var(--invert-bg);
+  color: var(--invert-ink);
+}
+
+/* Barra de separadores sublinhados (Dias em Jogos, Centro de Jogo, Temporadas Cinema) */
+.tabs-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+  scrollbar-width: none;
+}
+
+.tabs-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.tabs-strip-equal {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.tab-item {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border-bottom: 2.5px solid transparent;
+  margin-bottom: -1px;
+  font-size: var(--fs-small);
+  font-weight: 500;
+  color: var(--text-2);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.tab-item:hover {
+  color: var(--text);
+}
+
+.tab-item[aria-selected="true"],
+.tab-item.active {
+  color: var(--text);
+  font-weight: 600;
+  border-bottom-color: var(--accent);
+}
+
+/* Seleção multi-escolha (#sports-modal, sugestões de pesquisa e episódios) */
+.choice-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  font-size: var(--fs-small);
+  font-weight: 500;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.choice-item:hover {
+  color: var(--text);
+  border-color: var(--text-2);
+}
+
+.choice-item[aria-pressed="true"],
+.choice-item.active {
+  background: var(--invert-bg);
+  border-color: var(--invert-bg);
+  color: var(--invert-ink);
+  font-weight: 600;
+}
+
+/* ----------------------------------------------------------------------------
+   3. MENU VERTICAL UNIFICADO (Categorias Canais + Gaveta do Leitor Web)
+   ---------------------------------------------------------------------------- */
+.menu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px;
+}
+
+.menu-item {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 14px;
+  border-radius: var(--r-sm);
+  border-left: 3px solid transparent;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--fs-small);
+  font-weight: 500;
+  color: var(--text-2);
+  text-align: left;
+}
+
+.menu-item svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  opacity: 0.8;
+}
+
+.menu-item span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.menu-item:hover {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.menu-item.active,
+.menu-item[aria-current="true"] {
+  background: var(--surface);
+  border-left-color: var(--accent);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.menu-item.active svg,
+.menu-item[aria-current="true"] svg {
+  color: var(--accent-text);
+  opacity: 1;
+}
+
+.menu-divider {
+  height: 1px;
+  margin: 8px 6px;
+  background: var(--line);
+}
+
+/* ----------------------------------------------------------------------------
+   4. CAMPOS DE FORMULÁRIO E STEPPER
+   ---------------------------------------------------------------------------- */
 .form {
   display: flex;
   flex-direction: column;
@@ -64,8 +386,9 @@
 .field-box {
   display: flex;
   align-items: center;
+  gap: 8px;
   min-height: var(--ctl-h);
-  padding: 0 16px;
+  padding: 0 14px;
   border-radius: var(--r-md);
   background: var(--surface);
   border: 1px solid var(--line-strong);
@@ -79,7 +402,7 @@
 .field-box input {
   flex: 1;
   min-width: 0;
-  height: var(--ctl-h);
+  height: calc(var(--ctl-h) - 2px);
   background: none;
   border: 0;
   outline: 0;
@@ -107,24 +430,8 @@
   opacity: 0.85;
 }
 
-.icon-btn {
-  width: var(--tap);
-  height: var(--tap);
-  margin-right: -12px;
-  display: grid;
-  place-items: center;
-  color: var(--text-2);
-  border-radius: var(--r-sm);
-  flex: none;
-}
-
-.icon-btn .icon {
-  width: 20px;
-  height: 20px;
-}
-
-.icon-btn.is-visible {
-  color: var(--accent-text);
+.field-box .icon-btn {
+  margin-right: -8px;
 }
 
 .dropzone {
@@ -154,7 +461,7 @@
 }
 
 .dropzone-title {
-  font-size: calc(var(--fs-body) + 1px);
+  font-size: var(--fs-body);
   font-weight: 600;
   color: var(--text);
 }
@@ -164,6 +471,35 @@
   color: var(--text-2);
 }
 
+.stepper-inline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: var(--ctl-h);
+  padding: 4px 8px;
+  border-radius: var(--r-md);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+}
+
+.stepper-inline-val {
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.subview-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+/* ----------------------------------------------------------------------------
+   5. CARTÕES, LINHAS, MÉTODOS E PERFIS
+   ---------------------------------------------------------------------------- */
 .card {
   background: var(--surface);
   border: 1px solid var(--line);
@@ -216,7 +552,6 @@
   min-height: var(--tap);
   padding: 0 16px;
   font-size: var(--fs-small);
-  white-space: nowrap;
 }
 
 .row {
@@ -225,16 +560,20 @@
   align-items: center;
   gap: 12px;
   min-height: 58px;
-  padding: 0 4px;
+  padding: 0 6px;
   border-bottom: 1px solid var(--line);
   font-size: var(--fs-body);
   font-weight: 500;
   color: var(--text);
 }
 
+.row:hover {
+  background: var(--surface);
+}
+
 .row-value {
   margin-left: auto;
-  font-size: calc(var(--fs-body) - 1px);
+  font-size: var(--fs-small);
   font-weight: 400;
   color: var(--text-2);
   text-align: right;
@@ -244,78 +583,6 @@
   width: 18px;
   height: 18px;
   color: var(--text-2);
-}
-
-.theme-fieldset {
-  border: 0;
-  padding: 0;
-  margin: 0;
-}
-
-.segmented {
-  display: flex;
-  gap: 4px;
-  padding: 4px;
-  border-radius: var(--r-md);
-  background: var(--surface);
-  border: 1px solid var(--line);
-}
-
-.segmented-btn {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  padding: 0 10px;
-  border-radius: 10px;
-  font-size: var(--fs-body);
-  font-weight: 600;
-  color: var(--text-2);
-}
-
-.segmented-btn[aria-checked="true"] {
-  background: var(--invert-bg);
-  color: var(--invert-ink);
-}
-
-.stepper-inline {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: var(--ctl-h);
-  padding: 6px 10px;
-  border-radius: var(--r-md);
-  background: var(--surface);
-  border: 1px solid var(--line-strong);
-}
-
-.stepper-inline-btn {
-  width: var(--tap);
-  height: var(--tap);
-  border-radius: var(--r-sm);
-  background: var(--surface-2);
-  color: var(--text);
-  font-size: 20px;
-  font-weight: 700;
-  display: grid;
-  place-items: center;
-  flex: none;
-}
-
-.stepper-inline-val {
-  font-size: var(--fs-body);
-  font-weight: 600;
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
-}
-
-.subview-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin-top: 6px;
 }
 
 .methods {
@@ -361,7 +628,7 @@
 }
 
 .method-title {
-  font-size: calc(var(--fs-body) + 1px);
+  font-size: var(--fs-body);
   font-weight: 600;
   color: var(--text);
 }
@@ -373,7 +640,7 @@
 }
 
 .badge {
-  font-size: calc(var(--fs-small) - 2px);
+  font-size: var(--fs-small);
   font-weight: 600;
   color: var(--accent-text);
 }
@@ -412,24 +679,13 @@
 .profile-item-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   flex: none;
 }
 
-.profile-item-icon-btn {
-  width: var(--tap);
-  height: var(--tap);
-  border-radius: var(--r-sm);
-  background: var(--surface-2);
-  color: var(--text-2);
-  display: grid;
-  place-items: center;
-}
-
-.profile-item-icon-btn.is-danger {
-  color: var(--danger);
-}
-
+/* ----------------------------------------------------------------------------
+   6. NAVEGAÇÃO PRINCIPAL (#app-nav: barra inferior mobile / barra topo TV)
+   ---------------------------------------------------------------------------- */
 .nav {
   position: fixed;
   left: 0;
@@ -437,7 +693,7 @@
   bottom: 0;
   z-index: 60;
   display: flex;
-  padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+  padding: 4px 8px calc(6px + env(safe-area-inset-bottom, 0px));
   background: var(--bg);
   border-top: 1px solid var(--line);
 }
@@ -462,7 +718,7 @@
   align-items: center;
   justify-content: center;
   gap: 4px;
-  min-height: 56px;
+  min-height: 54px;
   border-radius: var(--r-sm);
   font-size: var(--fs-nav);
   font-weight: 500;
@@ -494,4 +750,31 @@
   height: 7px;
   border-radius: 50%;
   background: var(--accent);
+}
+
+/* Metadados tipográficos diretos (substituem badges/etiquetas decorativas) */
+.meta-line {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: var(--fs-small);
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.meta-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--accent-text);
+}
+
+.section-count {
+  font-size: var(--fs-small);
+  font-weight: 500;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
 }

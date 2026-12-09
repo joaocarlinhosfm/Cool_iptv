@@ -1,4 +1,4 @@
-/* VORTA v2.20.0 · Base minimalista, tipografia e foco visível */
+/* VORTA v2.22.0 · Base minimalista, tipografia Inter única e foco visível */
 *, *::before, *::after {
   box-sizing: border-box;
 }
@@ -14,7 +14,7 @@ body {
   min-height: 100dvh;
   background: var(--bg);
   color: var(--text);
-  font: 400 var(--fs-body) / 1.4 var(--font);
+  font: 400 var(--fs-body) / 1.45 var(--font);
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
   overflow-x: hidden;
@@ -53,27 +53,28 @@ ul {
 }
 
 .muted-sm {
-  font-size: 0.84rem;
+  font-size: var(--fs-small);
   color: var(--text-2);
 }
 
-.mono-dim {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.8rem;
+.tabular-num {
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-small);
+  font-weight: 600;
   color: var(--text-2);
 }
 
 .screen {
   flex: 1;
   width: 100%;
-  padding: calc(36px + env(safe-area-inset-top, 0px)) var(--pad-x) 36px;
+  padding: calc(32px + env(safe-area-inset-top, 0px)) var(--pad-x) 36px;
 }
 
 .title {
   font-size: var(--fs-title);
-  line-height: 1.2;
+  line-height: 1.16;
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
   color: var(--text);
 }
 
@@ -81,22 +82,23 @@ ul {
   font-size: var(--fs-body);
   line-height: 1.5;
   color: var(--text-2);
+  max-width: 62ch;
 }
 
 .section-label {
   font-size: var(--fs-small);
   font-weight: 600;
   color: var(--text-2);
-  margin: 0 0 8px;
+  margin: 0 0 10px;
 }
 
 .icon {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   flex: none;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.7;
+  stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -134,9 +136,17 @@ ul {
   outline-offset: 3px;
 }
 
+@keyframes vorta-spin {
+  to { transform: rotate(360deg); }
+}
+
+.is-syncing svg {
+  animation: vorta-spin 0.9s linear infinite;
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  .btn, .row, .method, .field-box {
-    transition: background-color 0.15s, border-color 0.15s;
+  .btn, .icon-btn, .row, .method, .field-box, .menu-item, .tab-item, .segmented-btn, .choice-item, .nav {
+    transition: background-color var(--dur) var(--ease), border-color var(--dur) var(--ease), color var(--dur) var(--ease), opacity var(--dur) var(--ease);
   }
 }
 

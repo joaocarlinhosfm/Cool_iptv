@@ -175,7 +175,7 @@ function pickMatchChannel({ title = 'Escolher Canal', subtitle = 'Este jogo dá 
         const label = opt.label || ch.name || `Canal ${idx + 1}`;
         const initials = escapeHtml(label.slice(0, 2).toUpperCase());
         return `
-          <button type="button" class="match-channel-option" data-pick-ch-idx="${idx}" data-focusable="true">
+          <button type="button" class="row match-channel-option" data-pick-ch-idx="${idx}" data-focusable="true">
             <span class="match-channel-opt-logo">
               ${
                 ch.logo
@@ -188,6 +188,7 @@ function pickMatchChannel({ title = 'Escolher Canal', subtitle = 'Este jogo dá 
               <strong>${escapeHtml(label)}</strong>
               <span>Melhor qualidade automática</span>
             </span>
+            <svg class="icon icon-chev" aria-hidden="true"><use href="#i-chev"/></svg>
           </button>
         `;
       })
@@ -300,6 +301,11 @@ const appContext = {
     sidebarToggleBtn.classList.toggle('hidden', tab !== 'channels');
     appShell.classList.toggle('is-home-hero', tab === 'home' || tab === 'cinema');
     document.body.classList.toggle('in-profile-tab', tab === 'profile');
+    appNav.classList.remove('is-scrolled');
+  },
+
+  setNavScrolled: (scrolled) => {
+    appNav.classList.toggle('is-scrolled', Boolean(scrolled));
   },
 
   setLiveGamesIndicator: (hasLive) => {

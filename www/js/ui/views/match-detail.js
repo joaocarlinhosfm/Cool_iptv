@@ -232,8 +232,8 @@ function buildActivityBarsHtml(summary, match, selectedMin = null) {
                  ${
                    activeMins.length > 1
                      ? `<div class="mc-mom-nav">
-                          <button type="button" class="mc-mom-nav-btn" data-act-nav="prev" data-focusable="true" aria-label="Lance anterior">◀</button>
-                          <button type="button" class="mc-mom-nav-btn" data-act-nav="next" data-focusable="true" aria-label="Lance seguinte">▶</button>
+                          <button type="button" class="icon-btn is-surface" data-act-nav="prev" data-focusable="true" aria-label="Lance anterior"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button>
+                          <button type="button" class="icon-btn is-surface" data-act-nav="next" data-focusable="true" aria-label="Lance seguinte"><svg class="icon" aria-hidden="true"><use href="#i-chev"/></svg></button>
                         </div>`
                      : ''
                  }
@@ -707,11 +707,11 @@ export function createMatchDetailController(hostEl, { onWatchMatch }) {
           </div>
 
           <div class="mc-hero-top">
-            <button type="button" class="mc-back-btn" data-mc-action="close" data-focusable="true">
+            <button type="button" class="btn-back" data-mc-action="close" data-focusable="true">
               ${BACK_SVG}<span>Jogos</span>
             </button>
-            <span class="subtle-tag">${escapeHtml(m.leagueName || 'Futebol')}</span>
-            <button type="button" id="mc-refresh-btn" class="icon-glass-btn ${isLoadingSummary ? 'is-syncing' : ''}" data-mc-action="refresh" data-focusable="true" title="Atualizar dados">
+            <span class="meta-line">${escapeHtml(m.leagueName || 'Futebol')}</span>
+            <button type="button" id="mc-refresh-btn" class="icon-btn is-surface ${isLoadingSummary ? 'is-syncing' : ''}" data-mc-action="refresh" data-focusable="true" aria-label="Atualizar dados" title="Atualizar dados">
               ${REFRESH_SVG}
             </button>
           </div>
@@ -740,7 +740,7 @@ export function createMatchDetailController(hostEl, { onWatchMatch }) {
                    <div class="mc-stream-info">
                      <span class="mc-stream-ch" id="mc-stream-ch">${escapeHtml(channelLabel)}</span>
                    </div>
-                   <button type="button" class="pill-primary-btn mc-watch-cta" data-mc-action="watch" data-focusable="true">
+                   <button type="button" class="btn btn-primary btn-compact mc-watch-cta" data-mc-action="watch" data-focusable="true">
                      ${PLAY_SVG}<span id="mc-watch-label">${isLiveNow ? 'Ver em Direto' : 'Abrir Canal'}</span>
                    </button>
                  </div>`
@@ -748,11 +748,11 @@ export function createMatchDetailController(hostEl, { onWatchMatch }) {
           }
         </header>
 
-        <nav class="mc-tabs" role="tablist">
-          <button type="button" class="mc-tab-btn ${activeTab === 'summary' ? 'active' : ''}" data-mc-tab="summary" data-focusable="true">Resumo</button>
-          <button type="button" class="mc-tab-btn ${activeTab === 'stats' ? 'active' : ''}" data-mc-tab="stats" data-focusable="true">Estatísticas</button>
-          <button type="button" class="mc-tab-btn ${activeTab === 'lineups' ? 'active' : ''}" data-mc-tab="lineups" data-focusable="true">Onzes</button>
-          <button type="button" class="mc-tab-btn ${activeTab === 'info' ? 'active' : ''}" data-mc-tab="info" data-focusable="true">Info</button>
+        <nav class="tabs-strip tabs-strip-equal" role="tablist" aria-label="Secções do jogo">
+          <button type="button" class="tab-item ${activeTab === 'summary' ? 'active' : ''}" role="tab" aria-selected="${activeTab === 'summary' ? 'true' : 'false'}" data-mc-tab="summary" data-focusable="true">Resumo</button>
+          <button type="button" class="tab-item ${activeTab === 'stats' ? 'active' : ''}" role="tab" aria-selected="${activeTab === 'stats' ? 'true' : 'false'}" data-mc-tab="stats" data-focusable="true">Estatísticas</button>
+          <button type="button" class="tab-item ${activeTab === 'lineups' ? 'active' : ''}" role="tab" aria-selected="${activeTab === 'lineups' ? 'true' : 'false'}" data-mc-tab="lineups" data-focusable="true">Onzes</button>
+          <button type="button" class="tab-item ${activeTab === 'info' ? 'active' : ''}" role="tab" aria-selected="${activeTab === 'info' ? 'true' : 'false'}" data-mc-tab="info" data-focusable="true">Info</button>
         </nav>
 
         <div class="mc-body" id="mc-body">
@@ -787,7 +787,9 @@ export function createMatchDetailController(hostEl, { onWatchMatch }) {
     }
 
     overlayEl.querySelectorAll('[data-mc-tab]').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.mcTab === activeTab);
+      const sel = btn.dataset.mcTab === activeTab;
+      btn.classList.toggle('active', sel);
+      btn.setAttribute('aria-selected', sel ? 'true' : 'false');
     });
 
 
@@ -912,8 +914,8 @@ export function createMatchDetailController(hostEl, { onWatchMatch }) {
       // Focar elemento inicial para D-Pad na Android TV
       const initialFocus =
         overlayEl.querySelector('.mc-watch-cta') ||
-        overlayEl.querySelector('.mc-tab-btn.active') ||
-        overlayEl.querySelector('.mc-back-btn');
+        overlayEl.querySelector('.tab-item.active') ||
+        overlayEl.querySelector('.btn-back');
       if (initialFocus) initialFocus.focus({ preventScroll: true });
 
       await loadSummary(false);

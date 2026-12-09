@@ -102,7 +102,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
       <div id="sidebar-backdrop" class="sidebar-backdrop hidden"></div>
 
       <aside id="tv-sidebar" class="tv-sidebar hidden" aria-label="Categorias">
-        <div id="ws-cat-list" class="tv-sidebar-list"></div>
+        <div id="ws-cat-list" class="menu-list tv-sidebar-list"></div>
       </aside>
 
       <section class="tv-stage">
@@ -112,15 +112,24 @@ export async function renderWorkspaceView(container, profile, ctx) {
         <div id="tv-ch-header" class="tv-ch-header hidden"></div>
         <div id="mobile-ch-hero" class="mobile-ch-hero hidden"></div>
         <div id="mobile-ch-toolbar" class="mobile-ch-toolbar hidden">
-          <div class="mobile-ch-search-box">
-            ${SEARCH_SVG}
-            <input id="mobile-ch-search-input" type="search" placeholder="Canal ou programa" autocomplete="off" />
-            <button id="mobile-ch-search-clear" type="button" class="mobile-ch-clear-btn hidden" aria-label="Limpar">&times;</button>
+          <div class="mobile-ch-toolbar-row">
+            <div class="field-box mobile-ch-search-box">
+              ${SEARCH_SVG}
+              <input id="mobile-ch-search-input" type="search" placeholder="Canal ou programa" autocomplete="off" />
+              <button id="mobile-ch-search-clear" type="button" class="icon-btn hidden" aria-label="Limpar">
+                <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+              </button>
+            </div>
+            <button id="mobile-ch-filter-btn" type="button" class="btn btn-secondary btn-compact">
+              ${FILTER_SVG}
+              <span id="mobile-ch-filter-label">Categorias</span>
+            </button>
           </div>
-          <button id="mobile-ch-filter-btn" type="button" class="mobile-ch-filter-pill">
-            ${FILTER_SVG}
-            <span id="mobile-ch-filter-label">Todos</span>
-          </button>
+          <div id="mobile-ch-scope" class="segmented segmented-full" role="radiogroup" aria-label="Vista de canais">
+            <button type="button" class="segmented-btn active" role="radio" aria-checked="true" data-ch-scope="cat">Categoria</button>
+            <button type="button" class="segmented-btn" role="radio" aria-checked="false" data-ch-scope="__favs__">Favoritos</button>
+            <button type="button" class="segmented-btn" role="radio" aria-checked="false" data-ch-scope="__recent__">Recentes</button>
+          </div>
         </div>
         <div id="ws-vview-viewport" class="vview-viewport hidden"></div>
         <aside id="tv-channel-detail" class="tv-channel-detail hidden" aria-label="Detalhes do canal"></aside>
@@ -158,6 +167,15 @@ export async function renderWorkspaceView(container, profile, ctx) {
   const mobileSearchClear = container.querySelector('#mobile-ch-search-clear');
   const mobileFilterBtn = container.querySelector('#mobile-ch-filter-btn');
   const mobileFilterLabel = container.querySelector('#mobile-ch-filter-label');
+  const mobileScopeSeg = container.querySelector('#mobile-ch-scope');
+
+  const bindHeroNavScroll = (panelEl, tabKey) => {
+    panelEl.addEventListener('scroll', () => {
+      if (activeTab === tabKey) ctx.setNavScrolled?.(panelEl.scrollTop > 16);
+    }, { passive: true });
+  };
+  bindHeroNavScroll(homePanelEl, 'home');
+  bindHeroNavScroll(cinemaPanelEl, 'cinema');
   const viewportEl = container.querySelector('#ws-vview-viewport');
   const tvDetailEl = container.querySelector('#tv-channel-detail');
   const searchPanelEl = container.querySelector('#ws-search-panel');
@@ -255,8 +273,8 @@ export async function renderWorkspaceView(container, profile, ctx) {
         <div class="mch-stage-bg" aria-hidden="true"></div>
 
         <div class="mch-stage-top">
-          <span class="mch-live-badge"><span class="live-dot"></span>EM DIRETO</span>
-          <button type="button" class="mch-hero-fav${isFav ? ' active' : ''}" data-mch-fav="true" aria-label="Favorito">
+          <span class="meta-live"><span class="live-dot"></span>Em direto</span>
+          <button type="button" class="icon-btn is-surface${isFav ? ' is-active' : ''}" data-mch-fav="true" aria-label="Favorito">
             ${isFav ? STAR_SVG : STAR_OUTLINE_SVG}
           </button>
         </div>
@@ -271,8 +289,8 @@ export async function renderWorkspaceView(container, profile, ctx) {
                 : `<span class="mch-logo-fallback">${initials}</span>`
             }
           </div>
-          <button type="button" class="mch-play-pill">
-            ${PLAY_SVG}<span>Ver em Direto</span>
+          <button type="button" class="btn btn-primary btn-compact">
+            ${PLAY_SVG}<span>Ver em direto</span>
           </button>
         </div>
 
@@ -332,6 +350,19 @@ export async function renderWorkspaceView(container, profile, ctx) {
 
   mobileFilterBtn.addEventListener('click', () => {
     setSidebarCollapsed(!sidebarCollapsed);
+  });
+
+  mobileScopeSeg?.addEventListener('click', (event) => {
+    const btn = event.target.closest('[data-ch-scope]');
+    if (!btn) return;
+    const scope = btn.dataset.chScope;
+    if (scope === '__favs__' || scope === '__recent__') {
+      openSpecialCategory(scope);
+    } else if (activeCategoryObj) {
+      openCategory(activeCategoryObj);
+    } else if (allCategories[0]) {
+      openCategory(allCategories[0]);
+    }
   });
 
   mobileHeroEl.addEventListener('click', async (event) => {
@@ -435,10 +466,10 @@ export async function renderWorkspaceView(container, profile, ctx) {
     tvChHeaderEl.innerHTML = `
       <div class="tv-ch-header-left">
         <h2 class="tv-ch-header-title">${escapeHtml(title)}</h2>
-        <span class="tv-ch-count-pill">${escapeHtml(countLabel)}</span>
+        <span class="section-count">${escapeHtml(countLabel)}</span>
       </div>
       <div class="tv-ch-header-hints">
-        <button type="button" id="btn-tv-open-search" class="btn btn-secondary tv-ch-search-btn" data-focusable="true">Pesquisar</button>
+        <button type="button" id="btn-tv-open-search" class="btn btn-secondary btn-compact" data-focusable="true">Pesquisar</button>
         <span><strong>◀</strong> Categorias</span>
         <span><strong>OK</strong> Abrir canal</span>
       </div>
@@ -923,7 +954,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
 
     const active = document.activeElement;
 
-    if (active && active.classList.contains('cat-btn') && event.key === 'ArrowRight') {
+    if (active && active.classList.contains('menu-item') && event.key === 'ArrowRight') {
       if (currentChannels.length > 0) {
         event.preventDefault();
         vview.scrollToItemIndex(0, { focus: true });
@@ -955,7 +986,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
       event.preventDefault();
       if (sidebarCollapsed) setSidebarCollapsed(false);
       setTimeout(() => {
-        const activeCatBtn = catListEl.querySelector('.cat-btn.active') || catListEl.querySelector('.cat-btn');
+        const activeCatBtn = catListEl.querySelector('.menu-item.active') || catListEl.querySelector('.menu-item');
         if (activeCatBtn) activeCatBtn.focus();
       }, 40);
       return true;
@@ -1089,10 +1120,18 @@ export async function renderWorkspaceView(container, profile, ctx) {
       typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
         ? CSS.escape(key)
         : String(key).replace(/["\\]/g, '\\$&');
-    const target = catListEl.querySelector(`.cat-btn[data-cat-key="${safeKey}"]`);
+    const target = catListEl.querySelector(`.menu-item[data-cat-key="${safeKey}"]`);
     if (target) {
       target.classList.add('active');
       activeCatBtnEl = target;
+    }
+    if (mobileScopeSeg) {
+      const scopeVal = key === '__favs__' || key === '__recent__' ? key : 'cat';
+      mobileScopeSeg.querySelectorAll('[data-ch-scope]').forEach((b) => {
+        const on = b.dataset.chScope === scopeVal;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-checked', on ? 'true' : 'false');
+      });
     }
   }
 
@@ -1192,6 +1231,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
     if (tab === 'home') {
       ctx.setHeaderContext('');
       paintHome();
+      ctx.setNavScrolled?.(homePanelEl.scrollTop > 16);
       recomputeMatches();
       if (isTvLayout && !destroyed && activeTab === 'home') {
         focusManager.restoreTabFocus('home', '#ws-home-panel [data-focusable="true"], #ws-home-panel [data-focus-group="true"]');
@@ -1207,6 +1247,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
     } else if (tab === 'cinema') {
       ctx.setHeaderContext('');
       await cinemaCtrl.load(activeProfile);
+      ctx.setNavScrolled?.(cinemaPanelEl.scrollTop > 16);
       if (isTvLayout && !destroyed && activeTab === 'cinema') {
         focusManager.restoreTabFocus('cinema', '#ws-cinema-panel [data-focus-group="true"], #ws-cinema-panel [data-focusable="true"]');
       }
@@ -1240,19 +1281,19 @@ export async function renderWorkspaceView(container, profile, ctx) {
 
   function renderCategoriesSidebar() {
     const specialHtml = `
-      <button type="button" class="cat-btn" data-cat-key="__favs__" data-focusable="true">
+      <button type="button" class="menu-item" data-cat-key="__favs__" data-focusable="true">
         ${STAR_OUTLINE_SVG}<span>Favoritos</span>
       </button>
-      <button type="button" class="cat-btn" data-cat-key="__recent__" data-focusable="true">
+      <button type="button" class="menu-item" data-cat-key="__recent__" data-focusable="true">
         ${CLOCK_SVG}<span>Recentes</span>
       </button>
-      <div class="cat-divider"></div>
+      <div class="menu-divider"></div>
     `;
 
     const catsHtml = allCategories
       .map(
         (cat) => `
-          <button type="button" class="cat-btn" data-cat-key="${escapeHtml(cat.id)}" data-focusable="true">
+          <button type="button" class="menu-item" data-cat-key="${escapeHtml(cat.id)}" data-focusable="true">
             <span>${escapeHtml(cat.name)}</span>
           </button>
         `
@@ -1263,7 +1304,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
 
     const catById = new Map(allCategories.map((c) => [c.id, c]));
     catListEl.onclick = (event) => {
-      const btn = event.target.closest('.cat-btn[data-cat-key]');
+      const btn = event.target.closest('.menu-item[data-cat-key]');
       if (!btn) return;
       const key = btn.dataset.catKey;
       if (key === '__favs__' || key === '__recent__') {
@@ -1281,7 +1322,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
     onToggleSidebar: () => {
       setSidebarCollapsed(!sidebarCollapsed);
       if (!sidebarCollapsed) {
-        const activeBtn = catListEl.querySelector('.cat-btn.active') || catListEl.querySelector('.cat-btn');
+        const activeBtn = catListEl.querySelector('.menu-item.active') || catListEl.querySelector('.menu-item');
         if (activeBtn) activeBtn.focus();
       }
     },

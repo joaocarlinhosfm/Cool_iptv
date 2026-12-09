@@ -81,7 +81,7 @@ jobs:
             const versionCode = 100 + parseInt(process.env.GITHUB_RUN_NUMBER || "1", 10);
             const cfg = {
               repo: process.env.GITHUB_REPOSITORY || "",
-              versionName: pkg.version || "2.20.0",
+              versionName: pkg.version || "2.22.0",
               versionCode
             };
             fs.writeFileSync(
@@ -135,7 +135,7 @@ jobs:
             const repo = process.env.GITHUB_REPOSITORY;
             const meta = {
               versionCode,
-              versionName: pkg.version || "2.20.0",
+              versionName: pkg.version || "2.22.0",
               apkUrl: `https://github.com/${repo}/releases/download/latest/vorta-latest.apk`,
               sha256: process.argv[2],
               notes: process.argv[1] || "Nova versão disponível."

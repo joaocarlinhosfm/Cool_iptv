@@ -377,12 +377,12 @@ export async function renderProfilesView(container, ctx) {
             <div class="profile-item-actions">
               ${
                 p.type !== 'm3u_file'
-                  ? `<button type="button" class="profile-item-icon-btn" data-action="sync" data-focusable="true" aria-label="Sincronizar" title="Sincronizar">
+                  ? `<button type="button" class="icon-btn is-surface" data-action="sync" data-focusable="true" aria-label="Sincronizar" title="Sincronizar">
                        <svg class="icon" aria-hidden="true"><use href="#i-sync"/></svg>
                      </button>`
                   : ''
               }
-              <button type="button" class="profile-item-icon-btn is-danger" data-action="delete" data-focusable="true" aria-label="Eliminar" title="Eliminar">
+              <button type="button" class="icon-btn is-surface is-danger" data-action="delete" data-focusable="true" aria-label="Eliminar" title="Eliminar">
                 <svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg>
               </button>
             </div>

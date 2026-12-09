@@ -129,12 +129,6 @@ body.tv-layout .cinema-panel {
   gap: 12px;
 }
 
-.cin-filter-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
 .cin-search-box {
   position: relative;
   display: flex;
@@ -372,20 +366,6 @@ body.tv-layout .cinema-panel {
   padding-bottom: 4px;
 }
 
-.cin-ep-pill {
-  padding: 7px 12px;
-  border-radius: var(--radius-md);
-  background: var(--glass-surface);
-  border: 1px solid var(--glass-border);
-  font-size: 0.8rem;
-  white-space: nowrap;
-}
-
-.cin-ep-pill.active {
-  background: var(--glass-surface-active);
-  border-color: var(--glass-border-hover);
-}
-
 .cin-cast-chip {
   display: inline-flex;
   align-items: center;
@@ -409,8 +389,6 @@ body.tv-layout .cinema-panel {
   padding: 16px;
   border-radius: var(--radius-xl);
   background: var(--glass-card-surface);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-specular), var(--glass-shadow);
   display: grid;
@@ -429,11 +407,6 @@ body.tv-layout .cinema-panel {
 .cin-streams-head h3 {
   font-size: 0.96rem;
   font-weight: 700;
-}
-
-.cin-stream-filters {
-  display: flex;
-  gap: 6px;
 }
 
 .cin-streams-list {
@@ -548,8 +521,6 @@ body.tv-layout .cinema-detail-overlay {
 }
 
 body.tv-layout .cin-streams-panel {
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
   background: rgba(var(--surface-glass-rgb), 0.94);
 }
 
@@ -558,10 +529,7 @@ body.tv-layout .cin-rate-badge, body.tv-layout .cin-type-badge, body.tv-layout .
 }
 
 @media (pointer: coarse) {
-  .cin-ep-pill {
-    min-height: 44px;
-    padding: 10px 14px;
-  }
+  
 
   .cin-stream-card {
     min-height: 60px;
@@ -569,3 +537,79 @@ body.tv-layout .cin-rate-badge, body.tv-layout .cin-type-badge, body.tv-layout .
 }
 
 /* Compatibilidade com os 5 Temas VORTA */
+
+/* Fase 2 Minimalista: unificação Cinema & Séries (Claro + Escuro + 0 blur + 0 sombras) */
+.cin-hero {
+  background: #0a0a0b;
+  color: #f2f2f3;
+}
+
+.cin-hero-vignette {
+  background:
+    linear-gradient(90deg, rgba(10, 10, 11, 0.92) 0%, rgba(10, 10, 11, 0.56) 55%, rgba(10, 10, 11, 0.24) 100%),
+    linear-gradient(180deg, rgba(10, 10, 11, 0.2) 0%, rgba(10, 10, 11, 0.82) 80%, #0a0a0b 100%);
+}
+
+.cin-hero-title {
+  color: #f2f2f3;
+}
+
+.cin-hero-overview {
+  color: rgba(242, 242, 243, 0.82);
+}
+
+.cin-hero .subtle-tag {
+  background: rgba(20, 20, 22, 0.82);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #f2f2f3;
+}
+
+.cin-rd-pill, .cin-rd-badge.is-cached {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.cin-poster-media, .cin-streams-panel, .cin-stream-card, .cin-setup-card, .cin-search-box, .cin-cast-chip {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+
+.cin-streams-panel, .cin-setup-card {
+  border-radius: var(--r-xl);
+}
+
+.cin-poster-media, .cin-stream-card, .cin-search-box {
+  border-radius: var(--r-md);
+}
+
+.cin-detail-bg img {
+  opacity: 0.14;
+}
+
+.cin-detail-vignette {
+  background: linear-gradient(180deg, rgba(var(--bg-deep-rgb), 0.72) 0%, var(--bg) 78%);
+}
+
+.cin-rate-badge, .cin-type-badge {
+  background: rgba(10, 10, 11, 0.84);
+  color: #f2f2f3;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+/* VORTA v2.22.0 · Episódios limpos e pesquisa alinhada com .field-box */
+.cin-ep-item {
+  flex: none;
+  gap: 8px;
+}
+
+.cin-search-box {
+  min-height: 48px;
+  min-width: 240px;
+  flex: 1;
+  max-width: 360px;
+}
+
+.cin-search-box input {
+  height: 46px;
+}

@@ -264,7 +264,7 @@ export function renderMatchesSection(containerEl, {
     .map((d) => {
       const isDayActive = activeDayObj.key === d.key && filter !== 'live';
       return `
-        <button type="button" class="matches-day-pill ${isDayActive ? 'active' : ''}" data-mday="${d.key}" data-focusable="true">
+        <button type="button" class="tab-item ${isDayActive ? 'active' : ''}" role="tab" aria-selected="${isDayActive ? 'true' : 'false'}" data-mday="${d.key}" data-focusable="true">
           ${escapeHtml(d.label)}
         </button>
       `;
@@ -275,29 +275,29 @@ export function renderMatchesSection(containerEl, {
 
   containerEl.innerHTML = `
     <div class="matches-view">
-      <div class="matches-day-strip" role="tablist">
+      <div class="tabs-strip" role="tablist" aria-label="Dias">
         ${dayPillsHtml}
       </div>
 
       <div class="matches-toolbar">
-        <div class="matches-filter-pills">
-          <button type="button" class="filter-chip ${filter === 'all' ? 'active' : ''}" data-mfilter="all" data-focusable="true">
+        <div class="segmented" role="radiogroup" aria-label="Filtro de jogos">
+          <button type="button" class="segmented-btn ${filter === 'all' ? 'active' : ''}" role="radio" aria-checked="${filter === 'all' ? 'true' : 'false'}" data-mfilter="all" data-focusable="true">
             Todos (${dayFiltered.length})
           </button>
-          <button type="button" class="filter-chip ${filter === 'live' ? 'active' : ''}" data-mfilter="live" data-focusable="true">
-            <span class="live-dot"></span>A Dar (${liveCount})
+          <button type="button" class="segmented-btn ${filter === 'live' ? 'active' : ''}" role="radio" aria-checked="${filter === 'live' ? 'true' : 'false'}" data-mfilter="live" data-focusable="true">
+            <span class="live-dot"></span>A dar (${liveCount})
           </button>
-          <button type="button" class="filter-chip ${filter === 'teams' ? 'active' : ''}" data-mfilter="teams" data-focusable="true">
-            As Minhas Equipas
+          <button type="button" class="segmented-btn ${filter === 'teams' ? 'active' : ''}" role="radio" aria-checked="${filter === 'teams' ? 'true' : 'false'}" data-mfilter="teams" data-focusable="true">
+            As minhas equipas
           </button>
         </div>
 
         <div class="matches-toolbar-right">
-          <button type="button" class="icon-glass-btn ${isLoadingGames ? 'is-syncing' : ''}" data-matches-action="refresh" data-focusable="true" title="Atualizar Jogos e Resultados">
+          <button type="button" class="icon-btn is-surface ${isLoadingGames ? 'is-syncing' : ''}" data-matches-action="refresh" data-focusable="true" aria-label="Atualizar jogos" title="Atualizar jogos e resultados">
             ${REFRESH_SVG}
           </button>
-          <button type="button" class="pill-glass-btn" data-matches-action="prefs" data-focusable="true">
-            ${TUNE_SVG}<span>Equipas e Ligas</span>
+          <button type="button" class="btn btn-secondary btn-compact" data-matches-action="prefs" data-focusable="true">
+            ${TUNE_SVG}<span>Equipas e ligas</span>
           </button>
         </div>
       </div>
@@ -313,7 +313,7 @@ export function renderMatchesSection(containerEl, {
       <div class="matches-empty-glass">
         <h3>Escolhe as tuas equipas e ligas</h3>
         <p class="muted-sm">A VORTA obtém o calendário oficial de jogos, estatísticas em direto, emblemas e liga-os aos canais da tua lista IPTV.</p>
-        <button type="button" class="pill-primary-btn" data-matches-action="prefs" data-focusable="true">
+        <button type="button" class="btn btn-primary" data-matches-action="prefs" data-focusable="true">
           ${TUNE_SVG}<span>Configurar O Meu Futebol</span>
         </button>
       </div>
@@ -356,9 +356,9 @@ export function renderMatchesSection(containerEl, {
         <div class="matches-empty-btns">
           ${
             (matches || []).length > 0 && activeDayObj.key !== 'all'
-              ? `<button type="button" class="pill-primary-btn" data-mday="all" data-focusable="true">Ver Todos os Dias</button>`
-              : `<button type="button" class="pill-glass-btn" data-matches-action="refresh" data-focusable="true">${fetchFailed ? 'Tentar Novamente' : 'Atualizar'}</button>
-                 <button type="button" class="pill-primary-btn" data-matches-action="prefs" data-focusable="true">Editar Equipas e Ligas</button>`
+              ? `<button type="button" class="btn btn-primary" data-mday="all" data-focusable="true">Ver todos os dias</button>`
+              : `<button type="button" class="btn btn-secondary" data-matches-action="refresh" data-focusable="true">${fetchFailed ? 'Tentar novamente' : 'Atualizar'}</button>
+                 <button type="button" class="btn btn-primary" data-matches-action="prefs" data-focusable="true">Editar equipas e ligas</button>`
           }
         </div>
       </div>
@@ -412,9 +412,7 @@ export function renderMatchesSection(containerEl, {
 
         const channelOriginTag =
           m.matchMode === 'epg'
-            ? '<span class="channel-mode-tag is-confirmed">EPG</span>'
-            : m.matchMode === 'rights'
-            ? '<span class="channel-mode-tag">Canais da Liga</span>'
+            ? '<span class="match-ch-origin is-confirmed">EPG</span>'
             : '';
 
         const hasGroupActions = Boolean(primary || canOpenDetail);
@@ -437,10 +435,10 @@ export function renderMatchesSection(containerEl, {
               <div class="match-time-wrap">
                 ${
                   isLiveNow
-                    ? `<span class="match-live-chip"><span class="live-dot"></span>A DAR</span>`
+                    ? `<span class="meta-live"><span class="live-dot"></span>Em direto</span>`
                     : isFinished
-                    ? `<span class="subtle-tag">TERMINADO</span>`
-                    : `<span class="match-schedule-chip">${escapeHtml(timeInfo.label)}</span>`
+                    ? `<span class="meta-line">Terminado</span>`
+                    : `<span class="meta-line">${escapeHtml(timeInfo.label)}</span>`
                 }
               </div>
               ${
@@ -501,20 +499,20 @@ export function renderMatchesSection(containerEl, {
                    <div class="match-card-footer match-dual-footer">
                      ${
                        canOpenDetail
-                         ? `<button type="button" class="pill-glass-btn match-stats-btn" data-detail-idx="${idx}" data-focusable="true">
+                         ? `<button type="button" class="btn btn-secondary btn-compact match-stats-btn" data-detail-idx="${idx}" data-focusable="true">
                               ${STATS_SVG}<span>Estatísticas</span>
                             </button>`
                          : ''
                      }
-                     <button type="button" class="pill-primary-btn match-watch-btn" data-watch-idx="${idx}" data-focusable="true" data-group-default="true">
-                       ${PLAY_SVG}<span>${isLiveNow ? 'Ver Jogo' : 'Abrir Canal'}</span>
+                     <button type="button" class="btn btn-primary btn-compact match-watch-btn" data-watch-idx="${idx}" data-focusable="true" data-group-default="true">
+                       ${PLAY_SVG}<span>${isLiveNow ? 'Ver jogo' : 'Abrir canal'}</span>
                      </button>
                    </div>`
                 : `${
                     canOpenDetail
                       ? `<div class="match-card-footer">
-                           <button type="button" class="pill-glass-btn match-watch-btn" data-detail-idx="${idx}" data-focusable="true" data-group-default="true">
-                             ${STATS_SVG}<span>Ver Centro de Jogo</span>
+                           <button type="button" class="btn btn-secondary btn-compact btn-block" data-detail-idx="${idx}" data-focusable="true" data-group-default="true">
+                             ${STATS_SVG}<span>Ver centro de jogo</span>
                            </button>
                          </div>`
                       : `<div class="match-no-channel">Canal não encontrado na tua lista IPTV</div>`
@@ -630,26 +628,26 @@ export function createSportsPrefsModal(modalEl) {
       (l) => !q || normalizeText(l.name).includes(q) || l.aliases.some((a) => normalizeText(a).includes(q))
     );
     leaguesWrap.innerHTML = visibleLeagues
-      .map(
-        (l) =>
-          `<button type="button" class="select-chip ${draft.leagues.has(l.id) ? 'active' : ''}" data-league-id="${l.id}" data-focusable="true">${escapeHtml(l.name)}</button>`
-      )
+      .map((l) => {
+        const sel = draft.leagues.has(l.id);
+        return `<button type="button" class="choice-item ${sel ? 'active' : ''}" aria-pressed="${sel ? 'true' : 'false'}" data-league-id="${l.id}" data-focusable="true">${escapeHtml(l.name)}</button>`;
+      })
       .join('');
 
     const visibleTeams = TEAM_CATALOG.filter(
       (t) => !q || normalizeText(t.name).includes(q) || t.aliases.some((a) => normalizeText(a).includes(q))
     );
     teamsWrap.innerHTML = visibleTeams
-      .map(
-        (t) =>
-          `<button type="button" class="select-chip ${draft.teams.has(t.id) ? 'active' : ''}" data-team-id="${t.id}" data-focusable="true">${escapeHtml(t.name)}</button>`
-      )
+      .map((t) => {
+        const sel = draft.teams.has(t.id);
+        return `<button type="button" class="choice-item ${sel ? 'active' : ''}" aria-pressed="${sel ? 'true' : 'false'}" data-team-id="${t.id}" data-focusable="true">${escapeHtml(t.name)}</button>`;
+      })
       .join('');
 
     customList.innerHTML = draft.customTerms
       .map(
         (term, idx) =>
-          `<button type="button" class="select-chip active" data-remove-custom="${idx}" data-focusable="true">${escapeHtml(term)} &times;</button>`
+          `<button type="button" class="choice-item active" aria-pressed="true" data-remove-custom="${idx}" data-focusable="true">${escapeHtml(term)} &times;</button>`
       )
       .join('');
   }
@@ -660,7 +658,9 @@ export function createSportsPrefsModal(modalEl) {
     const id = btn.dataset.leagueId;
     if (draft.leagues.has(id)) draft.leagues.delete(id);
     else draft.leagues.add(id);
-    btn.classList.toggle('active', draft.leagues.has(id));
+    const on = draft.leagues.has(id);
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
   });
 
   teamsWrap.addEventListener('click', (event) => {
@@ -669,7 +669,9 @@ export function createSportsPrefsModal(modalEl) {
     const id = btn.dataset.teamId;
     if (draft.teams.has(id)) draft.teams.delete(id);
     else draft.teams.add(id);
-    btn.classList.toggle('active', draft.teams.has(id));
+    const on = draft.teams.has(id);
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
   });
 
   customList.addEventListener('click', (event) => {

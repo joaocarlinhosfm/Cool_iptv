@@ -9,7 +9,7 @@ import { buildMatchActivitySeries, computeBoxscoreDelta } from '../www/js/provid
 import { normalizeAddonUrls, parseRdStream } from '../www/js/providers/cinema-engine.js';
 import { isElementInsideOtherFocusGroup, resolveSpatialCandidate } from '../www/js/core/focus.js';
 import { sortMatchesForDisplay } from '../www/js/ui/views/matches.js';
-import { canonicalChannelIdentityKey, formatCleanChannelDisplayName, groupMatchSourcesByChannel } from '../www/js/providers/sports-matcher.js';
+import { buildMatchesFromEspn, canonicalChannelIdentityKey, formatCleanChannelDisplayName, groupMatchSourcesByChannel } from '../www/js/providers/sports-matcher.js';
 
 function loadWorkerFunctions(filePath, fnNames) {
   const src = fs.readFileSync(filePath, 'utf8');
@@ -337,4 +337,152 @@ test('Web Workers M3U e EPG abrem IndexedDB na versão ativa sem DB_VERSION desf
   assert.match(epgSrc, /indexedDB\.open\(\s*DB_NAME\s*\)/);
   assert.equal(/\bDB_VERSION\b/.test(m3uSrc), false);
   assert.equal(/\bDB_VERSION\b/.test(epgSrc), false);
+});
+
+test('sports-matcher bloqueia antevisoes/pos-jogo em direto, exclui canais estrangeiros/noticias e devolve 1 canal no fallback', () => {
+  const nowTs = Date.now();
+  const kickoff = nowTs + 3600 * 1000;
+  const channels = [
+    { id: 'pt_sp1_hd', name: 'PT: Sport TV 1 HD', tvgKey: 'sporttv1.pt' },
+    { id: 'pt_sp1_fh', name: 'PT: Sport TV 1 FH', tvgKey: 'sporttv1.pt' },
+    { id: 'pt_sp2_fh', name: 'PT: Sport TV 2 FH', tvgKey: 'sporttv2.pt' },
+    { id: 'pt_spp', name: 'PT: Sport TV + FHD', tvgKey: 'sporttvplus.pt' },
+    { id: 'pt_tvi', name: 'PT: TVI FHD', tvgKey: 'tvi.pt' },
+    { id: 'pt_btv', name: 'PT: BTV FHD', tvgKey: 'btv.pt' },
+    { id: 'uk_tnt', name: 'UK: TNT Sports 1 4K', tvgKey: 'tnt1.uk' }
+  ];
+
+  // Caso 1: EPG com jogo na Sport TV 1, Antevisão (Direto) na Sport TV +, jogo estrangeiro na TNT UK e jogo 1-equipa na Sport TV 2
+  const epgMap = new Map([
+    ['sporttv1.pt', [{ startTs: kickoff, endTs: kickoff + 115 * 60000, title: 'Liga Portugal: Sporting CP x FC Porto (Direto)', desc: '' }]],
+    ['sporttvplus.pt', [{ startTs: kickoff - 15 * 60000, endTs: kickoff + 15 * 60000, title: 'Antevisão: Sporting CP x FC Porto (Direto)', desc: '' }]],
+    ['sporttv2.pt', [{ startTs: kickoff + 10 * 60000, endTs: kickoff + 60 * 60000, title: 'Especial Sporting CP', desc: '' }]],
+    ['tnt1.uk', [{ startTs: kickoff, endTs: kickoff + 115 * 60000, title: 'Sporting CP vs FC Porto (Live)', desc: '' }]]
+  ]);
+
+  const ev1 = {
+    id: 'ev_scp_fcp',
+    leagueSlug: 'por.1',
+    leagueName: 'Liga Portugal',
+    homeName: 'Sporting CP',
+    homeFull: 'Sporting CP',
+    awayName: 'FC Porto',
+    awayFull: 'FC Porto',
+    startTs: kickoff,
+    state: 'pre',
+    completed: false
+  };
+
+  // Caso 2: Jogo sem EPG (fallback por direitos) -> deve devolver APENAS 1 canal (BTV para Benfica em casa; Sport TV 1 para outros)
+  const evBenficaHome = {
+    id: 'ev_slb_scb',
+    leagueSlug: 'por.1',
+    leagueName: 'Liga Portugal',
+    homeName: 'SL Benfica',
+    homeFull: 'SL Benfica',
+    awayName: 'SC Braga',
+    awayFull: 'SC Braga',
+    startTs: kickoff + 3 * 3600 * 1000,
+    state: 'pre',
+    completed: false
+  };
+
+  const evOtherNoEpg = {
+    id: 'ev_vsc_fam',
+    leagueSlug: 'por.1',
+    leagueName: 'Liga Portugal',
+    homeName: 'Vitória SC',
+    homeFull: 'Vitória SC',
+    awayName: 'FC Famalicão',
+    awayFull: 'FC Famalicão',
+    startTs: kickoff + 5 * 3600 * 1000,
+    state: 'pre',
+    completed: false
+  };
+
+  // Caso 3: Simulcast real em 2 canais PT (Sport TV 1 + TVI) -> deve manter exatamente 2 canais distintos
+  const kickoffSim = kickoff + 24 * 3600 * 1000;
+  epgMap.get('sporttv1.pt').push({ startTs: kickoffSim, endTs: kickoffSim + 115 * 60000, title: 'Taça de Portugal: FC Porto x SL Benfica (Direto)', desc: '' });
+  epgMap.set('tvi.pt', [{ startTs: kickoffSim, endTs: kickoffSim + 115 * 60000, title: 'Futebol: FC Porto x SL Benfica (Direto)', desc: '' }]);
+
+  const evSimulcast = {
+    id: 'ev_sim',
+    leagueSlug: 'por.taca.portugal',
+    leagueName: 'Taça de Portugal',
+    homeName: 'FC Porto',
+    homeFull: 'FC Porto',
+    awayName: 'SL Benfica',
+    awayFull: 'SL Benfica',
+    startTs: kickoffSim,
+    state: 'pre',
+    completed: false
+  };
+
+  const matches = buildMatchesFromEspn({
+    espnEvents: [ev1, evBenficaHome, evOtherNoEpg, evSimulcast],
+    epgMap,
+    channels,
+    favoritesSet: new Set(),
+    sportsPrefs: { leagues: ['liga_portugal', 'taca_portugal'], teams: [], customTerms: [] },
+    nowTs
+  });
+
+  const m1 = matches.find((m) => m.id === 'ev_scp_fcp');
+  assert.equal(m1.matchMode, 'epg');
+  assert.equal(m1.channelOptions.length, 1);
+  assert.equal(m1.channelOptions[0].label, 'Sport TV 1');
+  assert.equal(m1.channelOptions[0].best.id, 'pt_sp1_fh');
+
+  const mBenfica = matches.find((m) => m.id === 'ev_slb_scb');
+  assert.equal(mBenfica.matchMode, 'rights');
+  assert.equal(mBenfica.channelOptions.length, 1);
+  assert.equal(mBenfica.channelOptions[0].label, 'BTV');
+
+  const mOther = matches.find((m) => m.id === 'ev_vsc_fam');
+  assert.equal(mOther.matchMode, 'rights');
+  assert.equal(mOther.channelOptions.length, 1);
+  assert.equal(mOther.channelOptions[0].label, 'Sport TV 1');
+
+  const mSim = matches.find((m) => m.id === 'ev_sim');
+  assert.equal(mSim.matchMode, 'epg');
+  assert.equal(mSim.channelOptions.length, 2);
+});
+
+test('Design System v2.22.0: zero classes legadas de botoes/pilulas e zero transition: all no CSS', () => {
+  const wwwDir = new URL('../www/', import.meta.url);
+  const bannedClasses = [
+    'pill-primary-btn',
+    'pill-glass-btn',
+    'pill-danger-btn',
+    'icon-glass-btn',
+    'filter-chip',
+    'select-chip',
+    'matches-day-pill',
+    'source-pill',
+    'a1-white-cta',
+    'tv-hero-nav-btn',
+    'cat-btn'
+  ];
+  const checkFiles = [
+    'index.html',
+    'js/ui/views/home.js',
+    'js/ui/views/matches.js',
+    'js/ui/views/match-detail.js',
+    'js/ui/views/workspace.js',
+    'js/ui/views/cinema.js',
+    'js/ui/views/cinema-detail.js',
+    'js/ui/views/search-tab.js'
+  ];
+  for (const rel of checkFiles) {
+    const src = fs.readFileSync(new URL(rel, wwwDir), 'utf8');
+    for (const cls of bannedClasses) {
+      assert.equal(src.includes(cls), false, `Classe legada ${cls} encontrada em ${rel}`);
+    }
+  }
+  const cssFiles = ['tokens.css', 'base.css', 'components.css', 'screens.css', 'theme.css', 'layout.css', 'tv-focus.css', 'cinema.css'];
+  for (const cf of cssFiles) {
+    const css = fs.readFileSync(new URL(`css/${cf}`, wwwDir), 'utf8');
+    assert.equal(/backdrop-filter\s*:/i.test(css), false, `backdrop-filter encontrado em ${cf}`);
+    assert.equal(/transition\s*:[^;]*\ball\b/i.test(css), false, `transition: all encontrado em ${cf}`);
+  }
 });

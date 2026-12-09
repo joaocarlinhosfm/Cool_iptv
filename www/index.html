@@ -29,18 +29,20 @@
     <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></symbol>
     <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
     <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h11M4 17h14"/></symbol>
     <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
     <symbol id="i-sync" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></symbol>
     <symbol id="i-trash" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   </defs></svg>
 
   <div id="app-shell" class="app-shell">
     <header class="glass-header">
       <div class="header-left">
-        <button id="btn-sidebar-toggle" class="icon-glass-btn hidden" type="button" data-focusable="true" aria-label="Categorias" title="Categorias">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-            <line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="15" y2="12"/><line x1="4" y1="17" x2="18" y2="17"/>
-          </svg>
+        <button id="btn-sidebar-toggle" class="icon-btn is-surface hidden" type="button" data-focusable="true" aria-label="Categorias" title="Categorias">
+          <svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg>
         </button>
 
         <div class="brand-lockup">
@@ -53,18 +55,16 @@
       </div>
 
       <div class="header-right">
-        <button id="btn-search-toggle" class="icon-glass-btn mobile-search-trigger hidden" type="button" data-focusable="true" aria-label="Pesquisar" title="Pesquisar">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-            <circle cx="11" cy="11" r="6.5"/><line x1="16" y1="16" x2="20.5" y2="20.5"/>
-          </svg>
+        <button id="btn-search-toggle" class="icon-btn is-surface mobile-search-trigger hidden" type="button" data-focusable="true" aria-label="Pesquisar" title="Pesquisar">
+          <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
         </button>
 
-        <div id="header-search-wrap" class="glass-search hidden">
-          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-            <circle cx="11" cy="11" r="6.5"/><line x1="16" y1="16" x2="20.5" y2="20.5"/>
-          </svg>
+        <div id="header-search-wrap" class="field-box glass-search hidden">
+          <svg class="icon search-icon" aria-hidden="true"><use href="#i-search"/></svg>
           <input id="ws-search" type="search" placeholder="Pesquisar canais..." autocomplete="off" />
-          <button id="btn-search-close" class="search-clear-btn" type="button" aria-label="Fechar pesquisa">&times;</button>
+          <button id="btn-search-close" class="icon-btn" type="button" aria-label="Fechar pesquisa">
+            <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+          </button>
         </div>
       </div>
     </header>
@@ -100,6 +100,7 @@
     </nav>
   </div>
 
+  <!-- Fallback Web Player (no Android APK corre Media3 + FFmpeg) -->
   <div id="player-overlay" class="player-overlay hidden" role="dialog" aria-modal="true">
     <video id="video-element" class="video-surface fit-contain" playsinline webkit-playsinline autoplay></video>
 
@@ -108,9 +109,9 @@
         <div id="player-spinner" class="spinner"></div>
         <p id="player-status-text">A sintonizar...</p>
         <div id="player-error-actions" class="player-error-actions hidden">
-          <button id="btn-err-retry" class="pill-primary-btn" type="button" data-focusable="true">Tentar</button>
-          <button id="btn-err-format" class="pill-glass-btn hidden" type="button" data-focusable="true">HLS / TS</button>
-          <button id="btn-err-external" class="pill-glass-btn" type="button" data-focusable="true">VLC</button>
+          <button id="btn-err-retry" class="btn btn-primary btn-compact" type="button" data-focusable="true">Tentar</button>
+          <button id="btn-err-format" class="btn btn-secondary btn-compact hidden" type="button" data-focusable="true">HLS / TS</button>
+          <button id="btn-err-external" class="btn btn-ghost btn-compact" type="button" data-focusable="true">VLC</button>
         </div>
       </div>
     </div>
@@ -118,18 +119,18 @@
     <aside id="player-drawer" class="player-drawer hidden">
       <div class="drawer-head">
         <h3>Canais</h3>
-        <button id="btn-drawer-close" type="button" class="icon-glass-btn" data-focusable="true" aria-label="Fechar">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+        <button id="btn-drawer-close" type="button" class="icon-btn" data-focusable="true" aria-label="Fechar">
+          <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
         </button>
       </div>
-      <div id="player-drawer-list" class="drawer-list"></div>
+      <div id="player-drawer-list" class="menu-list drawer-list"></div>
     </aside>
 
     <div id="player-osd" class="player-osd">
       <div class="osd-top">
         <div class="osd-channel-meta">
-          <button id="btn-player-close" type="button" class="icon-glass-btn" data-focusable="true" aria-label="Fechar">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="15 18 9 12 15 6"/></svg>
+          <button id="btn-player-close" type="button" class="icon-btn is-over-media" data-focusable="true" aria-label="Fechar">
+            <svg class="icon" aria-hidden="true"><use href="#i-back"/></svg>
           </button>
           <div class="osd-titles">
             <div class="osd-title-row">
@@ -140,8 +141,8 @@
           </div>
         </div>
         <div class="osd-badges">
-          <span id="osd-engine-badge" class="subtle-tag">Web</span>
-          <button id="btn-player-fav" type="button" class="icon-glass-btn" data-focusable="true" title="Favorito">&#9734;</button>
+          <span id="osd-engine-badge" class="meta-line">Web</span>
+          <button id="btn-player-fav" type="button" class="icon-btn is-over-media" data-focusable="true" title="Favorito" aria-label="Favorito">&#9734;</button>
         </div>
       </div>
 
@@ -159,15 +160,19 @@
 
           <div class="osd-controls">
             <div class="osd-group">
-              <button id="btn-ch-prev" type="button" class="icon-glass-btn" data-focusable="true">&lsaquo;</button>
-              <button id="btn-play-pause" type="button" class="pill-glass-btn" data-focusable="true">Pausa</button>
-              <button id="btn-ch-next" type="button" class="icon-glass-btn" data-focusable="true">&rsaquo;</button>
+              <button id="btn-ch-prev" type="button" class="icon-btn is-over-media" data-focusable="true" aria-label="Canal anterior">
+                <svg class="icon" aria-hidden="true"><use href="#i-back"/></svg>
+              </button>
+              <button id="btn-play-pause" type="button" class="btn btn-primary btn-compact" data-focusable="true">Pausa</button>
+              <button id="btn-ch-next" type="button" class="icon-btn is-over-media" data-focusable="true" aria-label="Canal seguinte">
+                <svg class="icon" aria-hidden="true"><use href="#i-chev"/></svg>
+              </button>
             </div>
             <div class="osd-group">
-              <button id="btn-drawer-open" type="button" class="pill-glass-btn" data-focusable="true">Canais</button>
-              <button id="btn-aspect" type="button" class="pill-glass-btn" data-focusable="true">Original</button>
-              <button id="btn-format-toggle" type="button" class="pill-glass-btn hidden" data-focusable="true">HLS</button>
-              <button id="btn-external" type="button" class="pill-glass-btn" data-focusable="true">VLC</button>
+              <button id="btn-drawer-open" type="button" class="btn btn-ghost btn-compact" data-focusable="true">Canais</button>
+              <button id="btn-aspect" type="button" class="btn btn-ghost btn-compact" data-focusable="true">Original</button>
+              <button id="btn-format-toggle" type="button" class="btn btn-ghost btn-compact hidden" data-focusable="true">HLS</button>
+              <button id="btn-external" type="button" class="btn btn-ghost btn-compact" data-focusable="true">VLC</button>
             </div>
           </div>
         </div>
@@ -187,7 +192,7 @@
       <div class="progress-track">
         <div id="loading-bar" class="progress-fill" style="width: 0%"></div>
       </div>
-      <div id="loading-percent" class="mono-dim">0%</div>
+      <div id="loading-percent" class="tabular-num">0%</div>
     </div>
   </div>
 
@@ -195,32 +200,37 @@
     <div class="glass-modal sports-modal-card">
       <div class="modal-header">
         <h3>O Meu Futebol</h3>
-        <button id="btn-sports-close" type="button" class="icon-glass-btn" data-focusable="true" aria-label="Fechar">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+        <button id="btn-sports-close" type="button" class="icon-btn" data-focusable="true" aria-label="Fechar">
+          <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
         </button>
       </div>
 
-      <div class="glass-field">
+      <div class="field-box">
+        <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
         <input id="sports-filter-input" type="search" placeholder="Filtrar ligas ou equipas..." autocomplete="off" />
       </div>
 
       <div class="sports-scroll-area">
-        <div class="sports-group-label">Ligas e Competições</div>
+        <div class="sports-group-label">Ligas e competições</div>
         <div id="sports-leagues-chips" class="chips-wrap"></div>
 
         <div class="sports-group-label">Equipas</div>
         <div id="sports-teams-chips" class="chips-wrap"></div>
 
-        <div class="sports-group-label">Adicionar equipa ou modalidade livre</div>
+        <div class="sports-group-label">Adicionar equipa ou modalidade</div>
         <div class="custom-term-row">
-          <input id="sports-custom-input" type="text" placeholder="Ex.: Formula 1, MotoGP, Farense..." />
-          <button id="btn-sports-add-custom" type="button" class="pill-glass-btn" data-focusable="true">+</button>
+          <div class="field-box" style="flex:1">
+            <input id="sports-custom-input" type="text" placeholder="Ex.: Formula 1, MotoGP, Farense..." />
+          </div>
+          <button id="btn-sports-add-custom" type="button" class="icon-btn is-surface" data-focusable="true" aria-label="Adicionar">
+            <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>
+          </button>
         </div>
         <div id="sports-custom-chips" class="chips-wrap"></div>
       </div>
 
       <div class="modal-footer">
-        <button id="btn-sports-save" type="button" class="pill-primary-btn" data-focusable="true">Guardar Preferências</button>
+        <button id="btn-sports-save" type="button" class="btn btn-primary btn-block" data-focusable="true">Guardar preferências</button>
       </div>
     </div>
   </div>
@@ -229,18 +239,16 @@
     <div class="glass-modal match-channel-modal-card">
       <div class="modal-header">
         <div>
-          <h3 id="match-channel-title">Escolher Canal</h3>
+          <h3 id="match-channel-title">Escolher canal</h3>
           <p id="match-channel-subtitle" class="muted-sm"></p>
         </div>
-        <button id="btn-match-channel-close" type="button" class="icon-glass-btn" data-focusable="true" aria-label="Fechar">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-            <line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/>
-          </svg>
+        <button id="btn-match-channel-close" type="button" class="icon-btn" data-focusable="true" aria-label="Fechar">
+          <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
         </button>
       </div>
       <div id="match-channel-list" class="match-channel-list"></div>
       <div class="modal-footer">
-        <button id="btn-match-channel-cancel" type="button" class="pill-glass-btn" data-focusable="true">Cancelar</button>
+        <button id="btn-match-channel-cancel" type="button" class="btn btn-ghost btn-compact" data-focusable="true">Cancelar</button>
       </div>
     </div>
   </div>
@@ -252,8 +260,8 @@
       </div>
       <p id="confirm-message" class="muted-sm"></p>
       <div class="modal-footer">
-        <button id="btn-confirm-cancel" type="button" class="pill-glass-btn" data-focusable="true">Cancelar</button>
-        <button id="btn-confirm-ok" type="button" class="pill-danger-btn" data-focusable="true">Eliminar</button>
+        <button id="btn-confirm-cancel" type="button" class="btn btn-ghost btn-compact" data-focusable="true">Cancelar</button>
+        <button id="btn-confirm-ok" type="button" class="btn btn-danger btn-compact" data-focusable="true">Eliminar</button>
       </div>
     </div>
   </div>

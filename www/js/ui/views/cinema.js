@@ -86,7 +86,7 @@ export function createCinemaController(panelEl, { onOpenDetail, onOpenProfileSet
       <section class="cin-rail">
         <div class="cin-rail-head">
           <h3 class="home-rail-title">${escapeHtml(title)}</h3>
-          <span class="subtle-tag">${items.length}</span>
+          <span class="section-count">${items.length}</span>
         </div>
         <div class="cin-rail-track">
           ${items.map((it) => renderPosterCard(it, opts)).join('')}
@@ -105,17 +105,19 @@ export function createCinemaController(panelEl, { onOpenDetail, onOpenProfileSet
 
         <div class="cin-rails-body">
           <div class="cin-toolbar">
-            <div class="cin-filter-pills" tabindex="0" data-focus-group="true">
-              <button type="button" class="filter-chip active" data-cin-filter="all" data-focusable="true" data-group-default="true">Destaque</button>
-              <button type="button" class="filter-chip" data-cin-filter="movie" data-focusable="true">Filmes</button>
-              <button type="button" class="filter-chip" data-cin-filter="series" data-focusable="true">Séries</button>
-              <button type="button" class="filter-chip" data-cin-filter="watchlist" data-focusable="true">Minha Lista</button>
+            <div class="segmented" role="radiogroup" aria-label="Filtro de cinema" tabindex="0" data-focus-group="true">
+              <button type="button" class="segmented-btn active" role="radio" aria-checked="true" data-cin-filter="all" data-focusable="true" data-group-default="true">Destaque</button>
+              <button type="button" class="segmented-btn" role="radio" aria-checked="false" data-cin-filter="movie" data-focusable="true">Filmes</button>
+              <button type="button" class="segmented-btn" role="radio" aria-checked="false" data-cin-filter="series" data-focusable="true">Séries</button>
+              <button type="button" class="segmented-btn" role="radio" aria-checked="false" data-cin-filter="watchlist" data-focusable="true">Minha lista</button>
             </div>
 
-            <div class="cin-search-box">
+            <div class="field-box cin-search-box">
               ${SEARCH_SVG}
               <input id="cin-search-input" type="search" value="${escapeHtml(searchQuery)}" placeholder="Pesquisar filmes ou séries..." autocomplete="off" data-focusable="true" />
-              <button id="cin-search-clear" type="button" class="mobile-ch-clear-btn ${searchQuery ? '' : 'hidden'}" data-tv-skip="true" aria-label="Limpar">&times;</button>
+              <button id="cin-search-clear" type="button" class="icon-btn ${searchQuery ? '' : 'hidden'}" data-tv-skip="true" aria-label="Limpar">
+                <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+              </button>
             </div>
           </div>
 
@@ -152,10 +154,10 @@ export function createCinemaController(panelEl, { onOpenDetail, onOpenProfileSet
         panelEl.innerHTML = `
           <div class="cin-setup-box">
             <div class="cin-setup-card">
-              <span class="subtle-tag">Cinema & Séries · Real-Debrid</span>
+              <span class="meta-line">Cinema e Séries · Real-Debrid</span>
               <h2>Configura o teu Catálogo e Real-Debrid</h2>
               <p class="muted-sm">Adiciona o teu <strong>TMDB Read Access Token</strong> (gratuito) e o URL do teu addon Stremio configurado com <strong>Real-Debrid</strong> (ex.: Torrentio, Comet ou AIOStreams) nas definições do Perfil.</p>
-              <button type="button" class="pill-primary-btn" data-cin-action="setup" data-focusable="true">
+              <button type="button" class="btn btn-primary" data-cin-action="setup" data-focusable="true">
                 Configurar no Perfil
               </button>
             </div>
@@ -186,19 +188,19 @@ export function createCinemaController(panelEl, { onOpenDetail, onOpenProfileSet
             </div>
             <div class="cin-hero-content">
               <div class="cin-hero-meta">
-                <span class="cin-rd-pill">REAL-DEBRID</span>
-                ${heroItem.rating ? `<span class="subtle-tag">★ ${escapeHtml(heroItem.rating)}</span>` : ''}
-                ${heroItem.year ? `<span class="subtle-tag">${escapeHtml(heroItem.year)}</span>` : ''}
-                <span class="subtle-tag">${heroItem.type === 'series' ? 'Série' : 'Filme'}</span>
+                <span class="meta-live">Real-Debrid</span>
+                ${heroItem.rating ? `<span>· ★ ${escapeHtml(heroItem.rating)}</span>` : ''}
+                ${heroItem.year ? `<span>· ${escapeHtml(heroItem.year)}</span>` : ''}
+                <span>· ${heroItem.type === 'series' ? 'Série' : 'Filme'}</span>
               </div>
               <h1 class="cin-hero-title">${escapeHtml(heroItem.title)}</h1>
               ${heroItem.overview ? `<p class="cin-hero-overview">${escapeHtml(heroItem.overview)}</p>` : ''}
               <div class="cin-hero-actions">
-                <button type="button" class="pill-primary-btn" data-cin-open="${heroItem.type}:${heroItem.tmdbId}" data-focusable="true" data-group-default="true">
-                  ${PLAY_SVG}<span>Ver Fontes RD+</span>
+                <button type="button" class="btn btn-primary" data-cin-open="${heroItem.type}:${heroItem.tmdbId}" data-focusable="true" data-group-default="true">
+                  ${PLAY_SVG}<span>Ver fontes RD+</span>
                 </button>
-                <button type="button" class="pill-glass-btn" data-cin-watchlist="${heroItem.type}:${heroItem.tmdbId}" data-focusable="true">
-                  ${inList ? CHECK_SVG : PLUS_SVG}<span>${inList ? 'Na Minha Lista' : 'Minha Lista'}</span>
+                <button type="button" class="btn btn-secondary is-over-media" data-cin-watchlist="${heroItem.type}:${heroItem.tmdbId}" data-focusable="true">
+                  ${inList ? CHECK_SVG : PLUS_SVG}<span>${inList ? 'Na minha lista' : 'Minha lista'}</span>
                 </button>
               </div>
             </div>
@@ -210,6 +212,7 @@ export function createCinemaController(panelEl, { onOpenDetail, onOpenProfileSet
     panelEl.querySelectorAll('[data-cin-filter]').forEach((btn) => {
       const isAct = btn.dataset.cinFilter === activeFilter && !trimmedQuery;
       btn.classList.toggle('active', isAct);
+      btn.setAttribute('aria-checked', isAct ? 'true' : 'false');
       if (isAct) btn.setAttribute('data-group-default', 'true');
       else btn.removeAttribute('data-group-default');
     });
@@ -231,7 +234,7 @@ export function createCinemaController(panelEl, { onOpenDetail, onOpenProfileSet
         ? `
           <div class="cin-rail-head" style="padding:0 4px 12px;">
             <h3 class="home-rail-title">Resultados para "${escapeHtml(trimmedQuery)}"</h3>
-            <span class="subtle-tag">${searchResults.length}</span>
+            <span class="section-count">${searchResults.length}</span>
           </div>
           <div class="cin-search-grid">
             ${searchResults.map((it) => renderPosterCard(it)).join('')}

@@ -1,4 +1,4 @@
-/* VORTA v2.20.0 · Tokens de design minimalistas (Escuro, Claro e Automático) + Inter offline */
+/* VORTA v2.22.0 · Tokens de design minimalistas (Escuro, Claro e Automático) + Inter offline */
 
 @font-face {
   font-family: 'Inter';
@@ -23,7 +23,7 @@
   --surface: #141416;
   --surface-2: #1e1e22;
   --line: #1e1e22;
-  --line-strong: #26262a;
+  --line-strong: #2b2b30;
   --text: #f2f2f3;
   --text-2: #9a9aa2;
   --accent: #3ddc97;
@@ -33,23 +33,28 @@
   --invert-bg: #f2f2f3;
   --invert-ink: #0a0a0b;
 
-  --r-sm: 12px;
-  --r-md: 14px;
-  --r-lg: 20px;
-  --r-xl: 24px;
+  --r-sm: 10px;
+  --r-md: 12px;
+  --r-lg: 18px;
+  --r-xl: 22px;
+
+  /* Disciplina tipográfica: 3 degraus de corpo (>= 13px) + Display/H1 */
   --fs-title: 28px;
-  --fs-section: 17px;
+  --fs-section: 18px;
   --fs-body: 15px;
   --fs-small: 13px;
-  --fs-nav: 11px;
-  --ctl-h: 52px;
-  --tap: 48px;
-  --pad-x: 24px;
-  --gap: 20px;
+  --fs-nav: 12px;
+
+  --ctl-h: 48px;
+  --tap: 44px;
+  --pad-x: 20px;
+  --gap: 18px;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur: 170ms;
   --font: 'Inter', system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   color-scheme: dark;
 
-  /* Ponte de compatibilidade para ecrãs da Fase 2 (Início, Jogos, Canais, Cinema) */
+  /* Variáveis de compatibilidade para estilos estruturais existentes */
   --bg-deep: var(--bg);
   --bg-deep-rgb: 10, 10, 11;
   --surface-glass-rgb: 20, 20, 22;
@@ -81,18 +86,18 @@
   --radius-xl: var(--r-xl);
   --radius-lg: var(--r-md);
   --radius-md: var(--r-md);
-  --radius-pill: 14px;
+  --radius-pill: var(--r-md);
 }
 
 @media (prefers-color-scheme: light) {
   :root:not([data-theme]) {
     --bg: #fafafa;
     --surface: #ffffff;
-    --surface-2: #e6e6ea;
-    --line: #e6e6ea;
-    --line-strong: #d4d4da;
+    --surface-2: #ececf0;
+    --line: #e4e4e8;
+    --line-strong: #d0d0d8;
     --text: #111113;
-    --text-2: #62626b;
+    --text-2: #5b5b64;
     --accent-text: #0a7a4b;
     --focus: #111113;
     --invert-bg: #111113;
@@ -110,7 +115,7 @@
     --surface: #141416;
     --surface-2: #1e1e22;
     --line: #1e1e22;
-    --line-strong: #26262a;
+    --line-strong: #2b2b30;
     --text: #f2f2f3;
     --text-2: #9a9aa2;
     --accent-text: #3ddc97;
@@ -129,11 +134,11 @@
 :root[data-theme="light"] {
   --bg: #fafafa;
   --surface: #ffffff;
-  --surface-2: #e6e6ea;
-  --line: #e6e6ea;
-  --line-strong: #d4d4da;
+  --surface-2: #ececf0;
+  --line: #e4e4e8;
+  --line-strong: #d0d0d8;
   --text: #111113;
-  --text-2: #62626b;
+  --text-2: #5b5b64;
   --accent-text: #0a7a4b;
   --focus: #111113;
   --invert-bg: #111113;
@@ -150,17 +155,18 @@
   color-scheme: dark;
 }
 
+/* Android TV / Ecrã largo (>= 900px) */
 @media (min-width: 900px) {
   :root {
-    --fs-title: 44px;
-    --fs-section: 24px;
-    --fs-body: 22px;
-    --fs-small: 20px;
-    --ctl-h: 64px;
-    --tap: 56px;
-    --pad-x: 72px;
+    --fs-title: 40px;
+    --fs-section: 22px;
+    --fs-body: 18px;
+    --fs-small: 15px;
+    --ctl-h: 56px;
+    --tap: 48px;
+    --pad-x: 56px;
     --gap: 20px;
-    --r-md: 16px;
-    --r-lg: 24px;
+    --r-md: 14px;
+    --r-lg: 20px;
   }
 }

@@ -221,8 +221,13 @@ export const TEAM_CATALOG = [
 const REPLAY_EXCLUDE_TERMS = [
   'resumo', 'resumos', 'compacto', 'repeticao', 'replay', 'melhores momentos',
   'highlights', 'magazine', 'documentario', 'historia do', 'classicos',
-  'memorias', 'retro', 'flashback', 'antevisao', 'pos-jogo', 'pos jogo',
-  'debate', 'tertulia', 'jornada em revista', 'noticiario', 'noticias'
+  'memorias', 'retro', 'flashback', 'antevisao', 'pre-jogo', 'pre jogo',
+  'pos-jogo', 'pos jogo', 'rescaldo', 'emissao especial', 'juizo final',
+  'relato', 'debate', 'tertulia', 'jornada em revista', 'noticiario',
+  'noticias', 'especial informacao', 'liga d ouro', 'grande area',
+  'trio d ataque', 'futebol total', 'dia seguinte', 'prolongamento',
+  'tempo extra', 'zona mista', 'banca desportiva', 'agora sport',
+  'jornal de desporto', 'conferencia de imprensa', 'treino', 'apresentacao'
 ];
 
 const NON_FOOTBALL_SPORTS = [
@@ -235,6 +240,7 @@ const NON_FOOTBALL_SPORTS = [
 
 const LIVE_HINT_REGEX = /(?:\(direto\)|\bdireto\b|\bao vivo\b|\(live\)|\blive\b|\bem direto\b)/i;
 const SPORTS_CHANNEL_HINT_REGEX = /\b(sport\s*tv|sporttv|dazn|eleven|btv|benfica\s*tv|canal\s*11|porto\s*canal|sporting\s*tv|rtp\s*1|sic|tvi|eurosport|espn|sky\s*sports|tnt\s*sports|bein|movistar)\b/i;
+const NEWS_TALK_CHANNEL_REGEX = /(?:sport\s*\.?\s*tv\s*(?:\+|plus)|sporttv\s*(?:\+|plus)|\b(?:cmtv|cnn|sic\s*noticias|rtp\s*3|tvi\s*24|a\s*bola\s*tv)\b)/i;
 
 export function normalizeText(str) {
   return String(str || '')
@@ -773,7 +779,7 @@ function buildSortedEpgEntries(epgMap, channelIndex, shiftMs, minTime, maxTime) 
       const combinedNorm = rawDesc ? normalizeText(combinedRaw) : titleNorm;
 
       const isLiveMarked = LIVE_HINT_REGEX.test(combinedRaw);
-      const isReplay = !isLiveMarked && Boolean(REPLAY_EXCLUDE_RX && REPLAY_EXCLUDE_RX.test(titleNorm));
+      const isReplay = Boolean(REPLAY_EXCLUDE_RX && REPLAY_EXCLUDE_RX.test(titleNorm));
       const isNonFootball = Boolean(NON_FOOTBALL_RX && NON_FOOTBALL_RX.test(combinedNorm));
 
       entries.push({
@@ -815,8 +821,8 @@ function lowerBoundByStart(entries, targetTs) {
 function findExactEpgChannelsForEvent(ev, sortedEpg, channelIndex) {
   if (!sortedEpg || sortedEpg.length === 0 || !ev.startTs) return [];
 
-  const minStart = ev.startTs - 75 * 60000;
-  const maxStart = ev.startTs + 75 * 60000;
+  const minStart = ev.startTs - 30 * 60000;
+  const maxStart = ev.startTs + 30 * 60000;
   const startIdx = lowerBoundByStart(sortedEpg, minStart);
   const candidates = [];
 
@@ -829,29 +835,47 @@ function findExactEpgChannelsForEvent(ev, sortedEpg, channelIndex) {
     const hasAway = textMentionsTeam(item.combinedNorm, ev.awayName, ev.awayFull);
     if (!hasHome && !hasAway) continue;
 
+    const exactBoth = Boolean(hasHome && hasAway);
     const timeDeltaMin = Math.abs(item.pStart - ev.startTs) / 60000;
-    if (!(hasHome && hasAway)) {
-      if (!item.isSportsChannel || timeDeltaMin > 35) continue;
+    if (!exactBoth) {
+      if (!item.isSportsChannel || timeDeltaMin > 20) continue;
     }
 
-    const matchConfidence = (hasHome && hasAway ? 200 : 80) + (item.isLiveMarked ? 30 : 0) - timeDeltaMin;
+    const matchConfidence = (exactBoth ? 200 : 80) + (item.isLiveMarked ? 30 : 0) - timeDeltaMin;
     const chs = item.resolvedChannels;
     for (let j = 0; j < chs.length; j++) {
       const ch = chs[j];
+      const isNews = NEWS_TALK_CHANNEL_REGEX.test(ch.name || '');
+      if (!exactBoth && isNews) continue;
       candidates.push({
         ch,
+        exactBoth,
+        isNews,
+        isPt: isPortugueseChannelName(ch.name),
         rank: matchConfidence * 10 + channelIndex.getScore(ch.id)
       });
     }
   }
 
   if (candidates.length === 0) return [];
-  candidates.sort((a, b) => b.rank - a.rank);
+
+  let filtered = candidates;
+  if (filtered.some((c) => c.exactBoth)) {
+    filtered = filtered.filter((c) => c.exactBoth);
+  }
+  if (filtered.some((c) => !c.isNews)) {
+    filtered = filtered.filter((c) => !c.isNews);
+  }
+  if (filtered.some((c) => c.isPt)) {
+    filtered = filtered.filter((c) => c.isPt);
+  }
+
+  filtered.sort((a, b) => b.rank - a.rank);
 
   const unique = [];
   const seen = new Set();
-  for (let i = 0; i < candidates.length; i++) {
-    const ch = candidates[i].ch;
+  for (let i = 0; i < filtered.length; i++) {
+    const ch = filtered[i].ch;
     if (!seen.has(ch.id)) {
       seen.add(ch.id);
       unique.push(ch);
@@ -868,7 +892,10 @@ function findRightsFallbackChannels(ev, league, channelIndex) {
   const homeKey = canonicalTeamKey(ev.homeFull || ev.homeName);
 
   if (league?.id === 'liga_portugal' && homeKey === 'benfica') {
-    slots.push(COMPILED_BTV_SLOT);
+    const bestBtv = channelIndex.findBestForCompiledSlot(COMPILED_BTV_SLOT);
+    if (bestBtv) {
+      return [{ ...bestBtv, _slotLabel: COMPILED_BTV_SLOT.label }];
+    }
   }
 
   if (league?._compiledSlots) {
@@ -877,22 +904,15 @@ function findRightsFallbackChannels(ev, league, channelIndex) {
     slots.push(...DEFAULT_FALLBACK_SLOTS);
   }
 
-  const found = [];
-  const seenIds = new Set();
   for (let i = 0; i < slots.length; i++) {
     const slot = slots[i];
     const best = channelIndex.findBestForCompiledSlot(slot);
-    if (best && !seenIds.has(best.id)) {
-      seenIds.add(best.id);
-      found.push({
-        ...best,
-        _slotLabel: slot.label
-      });
+    if (best) {
+      return [{ ...best, _slotLabel: slot.label }];
     }
-    if (found.length >= 5) break;
   }
 
-  return found;
+  return [];
 }
 
 export function formatMatchCountdown(startTs, endTs, nowTs = Date.now()) {

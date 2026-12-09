@@ -1,4 +1,4 @@
-/* Foco 10-Foot UI unificado (VORTA v2.20.0): anel sólido 3px sem sombras nem blur */
+/* Foco 10-Foot UI unificado (VORTA v2.22.0): anel sólido 3px sem sombras nem blur */
 
 body.tv-mode [data-focusable="true"]:focus,
 body.tv-mode [data-focus-group="true"]:focus,
@@ -26,12 +26,11 @@ body.tv-mode [data-focus-group="true"] {
   position: relative;
 }
 
-body.tv-mode .cin-filter-pills[data-focus-group="true"]:focus {
+body.tv-mode .segmented[data-focus-group="true"]:focus {
   border-radius: var(--r-md);
-  padding: 4px 6px;
 }
 
-body.tv-mode [data-focus-group="true"]:not([data-focus-direct="true"]):not(.cin-filter-pills):focus::after {
+body.tv-mode [data-focus-group="true"]:not([data-focus-direct="true"]):not(.segmented):focus::after {
   content: "OK · Entrar";
   position: absolute;
   top: 8px;
@@ -39,9 +38,9 @@ body.tv-mode [data-focus-group="true"]:not([data-focus-direct="true"]):not(.cin-
   transform: translateX(-50%);
   padding: 3px 12px;
   border-radius: 999px;
-  font-size: 0.72rem;
+  font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
   color: var(--invert-ink);
   background: var(--invert-bg);
   pointer-events: none;
@@ -56,7 +55,7 @@ body.tv-mode [data-focus-group="true"].is-focus-group-active {
   z-index: 9;
 }
 
-body.tv-mode [data-focus-group="true"].is-focus-group-active:not(.cin-filter-pills)::after {
+body.tv-mode [data-focus-group="true"].is-focus-group-active:not(.segmented)::after {
   content: "Voltar · Sair";
   position: absolute;
   top: 8px;
@@ -64,9 +63,9 @@ body.tv-mode [data-focus-group="true"].is-focus-group-active:not(.cin-filter-pil
   transform: translateX(-50%);
   padding: 3px 12px;
   border-radius: 999px;
-  font-size: 0.72rem;
+  font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
   color: var(--accent-ink);
   background: var(--accent);
   pointer-events: none;
@@ -75,6 +74,7 @@ body.tv-mode [data-focus-group="true"].is-focus-group-active:not(.cin-filter-pil
 }
 
 body.tv-mode .ch-list-row:focus,
-body.tv-mode .cat-btn:focus {
+body.tv-mode .menu-item:focus {
   background: var(--surface-2) !important;
+  color: var(--text) !important;
 }

@@ -234,9 +234,9 @@ export function renderProfileTab(containerEl, {
             <div class="field">
               <span class="field-label">Ajuste de fuso horário</span>
               <div class="stepper-inline">
-                <button id="pt-shift-dec" type="button" class="stepper-inline-btn" data-focusable="true" aria-label="Diminuir hora">&minus;</button>
+                <button id="pt-shift-dec" type="button" class="icon-btn is-surface" data-focusable="true" aria-label="Diminuir hora">&minus;</button>
                 <span id="pt-shift-label" class="stepper-inline-val">${escapeHtml(formatShiftLabel(draftShift))}</span>
-                <button id="pt-shift-inc" type="button" class="stepper-inline-btn" data-focusable="true" aria-label="Aumentar hora">+</button>
+                <button id="pt-shift-inc" type="button" class="icon-btn is-surface" data-focusable="true" aria-label="Aumentar hora">+</button>
               </div>
             </div>
             <div class="subview-actions">

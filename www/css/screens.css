@@ -1,4 +1,4 @@
-/* VORTA v2.20.0 · Composição dos Ecrãs Minimalistas (Mobile + Android TV) */
+/* VORTA v2.22.0 · Composição dos Ecrãs Minimalistas (Mobile + Android TV) */
 
 .profile {
   display: flex;
@@ -26,9 +26,9 @@
 
 .brand {
   display: inline-block;
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: 0.24em;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.22em;
   color: var(--text);
 }
 
@@ -54,7 +54,6 @@
 
 .split-aside .lead {
   margin-top: 8px;
-  font-size: calc(var(--fs-body) - 1px);
 }
 
 .split-aside .hint {
@@ -93,42 +92,67 @@ body.in-profile-tab .main-content {
     padding: 0 !important;
   }
 
+  /* Barra superior compacta de 1 linha na Android TV / Desktop */
   .nav {
     order: -1;
     position: sticky;
     top: 0;
     bottom: auto;
     align-items: center;
-    gap: 56px;
-    height: 88px;
+    gap: 44px;
+    height: 76px;
     padding: 0 var(--pad-x);
     background: var(--bg);
     border-top: 0;
     border-bottom: 1px solid var(--line);
   }
 
+  /* Em páginas com Hero (Início e Cinema), a barra funde sem borda em y = 0 e separa ao fazer scroll */
+  .app-shell.is-home-hero .nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    background: linear-gradient(180deg, rgba(10, 10, 11, 0.72) 0%, rgba(10, 10, 11, 0) 100%);
+    border-bottom-color: transparent;
+  }
+
+  .app-shell.is-home-hero .nav:not(.is-scrolled) .nav-brand,
+  .app-shell.is-home-hero .nav:not(.is-scrolled) .nav-tab[aria-current="page"],
+  .app-shell.is-home-hero .nav:not(.is-scrolled) .nav-clock {
+    color: #f2f2f3;
+  }
+
+  .app-shell.is-home-hero .nav:not(.is-scrolled) .nav-tab {
+    color: rgba(242, 242, 243, 0.72);
+  }
+
+  .app-shell.is-home-hero .nav.is-scrolled {
+    background: var(--bg);
+    border-bottom-color: var(--line);
+  }
+
   .nav-brand {
     display: block;
-    font-size: 18px;
-    font-weight: 700;
-    letter-spacing: 0.24em;
+    font-size: 21px;
+    font-weight: 800;
+    letter-spacing: 0.22em;
     color: var(--text);
   }
 
   .nav-links {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 4px;
   }
 
   .nav-tab {
     flex: none;
     flex-direction: row;
-    min-height: 56px;
-    padding: 0 22px;
+    min-height: 48px;
+    padding: 0 18px;
     border-radius: 0;
-    border-bottom: 3px solid transparent;
-    font-size: 22px;
+    border-bottom: 2.5px solid transparent;
+    font-size: 18px;
     font-weight: 500;
   }
 
@@ -153,7 +177,7 @@ body.in-profile-tab .main-content {
   .nav-clock:not(.hidden) {
     display: block;
     margin-left: auto;
-    font-size: 18px;
+    font-size: 16px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     color: var(--text-2);
@@ -166,8 +190,8 @@ body.in-profile-tab .main-content {
 
   .profile {
     display: grid;
-    grid-template-columns: 400px 1fr;
-    column-gap: 64px;
+    grid-template-columns: 380px 1fr;
+    column-gap: 56px;
     align-items: start;
     padding-bottom: 56px;
   }
@@ -177,9 +201,9 @@ body.in-profile-tab .main-content {
   }
 
   .account {
-    padding: 28px;
+    padding: 24px;
     flex-wrap: wrap;
-    gap: 20px;
+    gap: 18px;
   }
 
   .account .btn {
@@ -189,31 +213,37 @@ body.in-profile-tab .main-content {
   }
 
   .avatar {
-    width: 72px;
-    height: 72px;
-    font-size: 30px;
+    width: 68px;
+    height: 68px;
+    font-size: 28px;
   }
 
   .segmented-btn {
-    min-height: 56px;
-    font-size: 20px;
+    min-height: 48px;
+    font-size: 16px;
+  }
+
+  .tab-item {
+    min-height: 48px;
+    padding: 0 18px;
+    font-size: 16px;
   }
 
   .row {
-    min-height: 76px;
-    padding: 0 24px;
+    min-height: 68px;
+    padding: 0 20px;
     border-bottom: 0;
     border-radius: var(--r-md);
-    font-size: 24px;
-  }
-
-  .row-value {
     font-size: 20px;
   }
 
+  .row-value {
+    font-size: 16px;
+  }
+
   .row .icon-chev {
-    width: 26px;
-    height: 26px;
+    width: 22px;
+    height: 22px;
   }
 
   .row:focus,
@@ -224,64 +254,64 @@ body.in-profile-tab .main-content {
 
   .welcome {
     display: grid;
-    grid-template-columns: 520px 1fr;
-    column-gap: 96px;
+    grid-template-columns: 480px 1fr;
+    column-gap: 72px;
     align-items: center;
-    min-height: calc(100vh - 80px);
+    min-height: calc(100vh - 76px);
     padding-top: 0;
   }
 
   .brand {
-    font-size: 20px;
+    font-size: 21px;
   }
 
   .welcome .title {
-    font-size: 48px;
-    line-height: 1.17;
-    margin-top: 32px;
+    font-size: 44px;
+    line-height: 1.15;
+    margin-top: 28px;
   }
 
   .welcome .lead {
-    font-size: 22px;
+    font-size: 19px;
     line-height: 1.45;
-    margin-top: 16px;
+    margin-top: 14px;
   }
 
   .methods {
-    gap: 16px;
+    gap: 14px;
   }
 
   .method {
-    min-height: 120px;
-    padding: 20px 24px;
-    gap: 20px;
+    min-height: 108px;
+    padding: 18px 22px;
+    gap: 18px;
     border-radius: var(--r-xl);
   }
 
   .method-icon {
-    width: 60px;
-    height: 60px;
+    width: 54px;
+    height: 54px;
     border-radius: var(--r-md);
   }
 
   .method-title {
-    font-size: 24px;
+    font-size: 21px;
   }
 
   .method-desc {
-    font-size: 19px;
+    font-size: 16px;
   }
 
   .method .icon-chev {
-    width: 26px;
-    height: 26px;
+    width: 22px;
+    height: 22px;
   }
 
   .split {
     display: grid;
-    grid-template-columns: 420px 1fr;
-    column-gap: 96px;
-    min-height: calc(100vh - 144px);
+    grid-template-columns: 400px 1fr;
+    column-gap: 72px;
+    min-height: calc(100vh - 132px);
     padding-bottom: 48px;
   }
 
@@ -295,15 +325,15 @@ body.in-profile-tab .main-content {
   }
 
   .split-aside .lead {
-    font-size: 22px;
+    font-size: 18px;
     line-height: 1.45;
-    margin-top: 16px;
+    margin-top: 14px;
   }
 
   .split-aside .hint {
     display: block;
     margin-top: auto;
-    font-size: 18px;
+    font-size: 15px;
     color: var(--text-2);
   }
 
@@ -311,21 +341,16 @@ body.in-profile-tab .main-content {
     align-self: center;
   }
 
-  .btn-primary {
-    font-size: 22px;
-    margin-top: 8px;
-  }
-
   .dropzone {
-    min-height: 150px;
+    min-height: 148px;
   }
 
   .dropzone-title {
-    font-size: 24px;
+    font-size: 20px;
   }
 
   .profile-item-card {
-    padding: 20px 24px;
+    padding: 18px 22px;
     border-radius: var(--r-xl);
   }
 

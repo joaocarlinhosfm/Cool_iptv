@@ -513,7 +513,7 @@ export class PlayerOverlay {
       const ch = this.playlist[i];
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `drawer-item${i === this.currentIndex ? ' active' : ''}`;
+      btn.className = `menu-item${i === this.currentIndex ? ' active' : ''}`;
       btn.dataset.focusable = 'true';
       btn.textContent = `${i + 1}. ${ch.name}`;
       btn.addEventListener('click', () => {
@@ -523,7 +523,7 @@ export class PlayerOverlay {
       this.els.drawerList.appendChild(btn);
     }
 
-    const activeBtn = this.els.drawerList.querySelector('.drawer-item.active') || this.els.drawerList.firstElementChild;
+    const activeBtn = this.els.drawerList.querySelector('.menu-item.active') || this.els.drawerList.firstElementChild;
     if (activeBtn) {
       activeBtn.focus();
       activeBtn.scrollIntoView({ block: 'center' });

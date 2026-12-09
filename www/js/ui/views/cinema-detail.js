@@ -84,7 +84,7 @@ export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChange
     return episodes
       .map(
         (ep) => `
-        <button type="button" class="cin-ep-pill ${ep.number === selectedEpisode ? 'active' : ''}" data-cd-ep="${ep.number}" data-focusable="true">
+        <button type="button" class="choice-item cin-ep-item ${ep.number === selectedEpisode ? 'active' : ''}" aria-pressed="${ep.number === selectedEpisode ? 'true' : 'false'}" data-cd-ep="${ep.number}" data-focusable="true">
           <strong>E${ep.number}</strong> · ${escapeHtml(ep.name)}
         </button>
       `
@@ -147,11 +147,11 @@ export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChange
     const seasonsHtml =
       info.type === 'series' && details?.seasons?.length
         ? `
-          <div class="cin-seasons-bar">
+          <div class="tabs-strip cin-seasons-bar" role="tablist" aria-label="Temporadas">
             ${details.seasons
               .map(
                 (s) => `
-                <button type="button" class="filter-chip ${s.number === selectedSeason ? 'active' : ''}" data-cd-season="${s.number}" data-focusable="true">
+                <button type="button" class="tab-item ${s.number === selectedSeason ? 'active' : ''}" role="tab" aria-selected="${s.number === selectedSeason ? 'true' : 'false'}" data-cd-season="${s.number}" data-focusable="true">
                   T${s.number}
                 </button>
               `
@@ -199,10 +199,10 @@ export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChange
         </div>
 
         <div class="cin-detail-topbar">
-          <button type="button" class="mc-back-btn" data-cd-action="close" data-focusable="true">
+          <button type="button" class="btn-back" data-cd-action="close" data-focusable="true">
             ${BACK_SVG}<span>Cinema</span>
           </button>
-          <span class="subtle-tag">${info.type === 'series' ? 'Série' : 'Filme'}</span>
+          <span class="meta-line">${info.type === 'series' ? 'Série' : 'Filme'}</span>
         </div>
 
         <div class="cin-detail-grid">
@@ -216,7 +216,7 @@ export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChange
             </div>
 
             <div class="cin-detail-pills">
-              <span class="subtle-tag" id="cd-subs-badge">
+              <span class="meta-line" id="cd-subs-badge">
                 ${subtitles.length > 0 ? `Legendas: ${subtitles.length} PT disponíveis` : 'Legendas: Automáticas PT'}
               </span>
               <span class="cin-rd-pill ${resumeLabel ? '' : 'hidden'}" id="cd-resume-pill">${escapeHtml(resumeLabel)}</span>
@@ -225,15 +225,15 @@ export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChange
             ${info.overview ? `<p class="cin-detail-overview">${escapeHtml(info.overview)}</p>` : ''}
 
             <div class="cin-detail-actions">
-              <button type="button" class="pill-primary-btn cin-play-best-btn" data-cd-action="play-best" data-focusable="true">
-                ${PLAY_SVG}<span id="cd-play-best-label">${escapeHtml(resumeLabel || 'Reproduzir Melhor Fonte')}</span>
+              <button type="button" class="btn btn-primary" data-cd-action="play-best" data-focusable="true">
+                ${PLAY_SVG}<span id="cd-play-best-label">${escapeHtml(resumeLabel || 'Reproduzir melhor fonte')}</span>
               </button>
-              <button type="button" class="pill-glass-btn" id="cd-watchlist-btn" data-cd-action="watchlist" data-focusable="true">
-                ${inWatchlist ? '✓ Na Lista' : '+ Minha Lista'}
+              <button type="button" class="btn btn-secondary" id="cd-watchlist-btn" data-cd-action="watchlist" data-focusable="true">
+                ${inWatchlist ? '✓ Na lista' : '+ Minha lista'}
               </button>
               ${
                 details?.trailerUrl
-                  ? `<button type="button" class="pill-glass-btn" data-cd-action="trailer" data-focusable="true">Trailer</button>`
+                  ? `<button type="button" class="btn btn-ghost" data-cd-action="trailer" data-focusable="true">Trailer</button>`
                   : ''
               }
             </div>
@@ -245,11 +245,11 @@ export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChange
           <aside class="cin-streams-panel" aria-label="Fontes Real-Debrid">
             <div class="cin-streams-head">
               <h3>Fontes Real-Debrid (RD+)</h3>
-              <div class="cin-stream-filters">
-                <button type="button" class="source-pill ${streamFilter === 'all' ? 'active' : ''}" data-cd-sfilter="all" data-focusable="true">Todas</button>
-                <button type="button" class="source-pill ${streamFilter === '4k' ? 'active' : ''}" data-cd-sfilter="4k" data-focusable="true">4K</button>
-                <button type="button" class="source-pill ${streamFilter === '1080p' ? 'active' : ''}" data-cd-sfilter="1080p" data-focusable="true">1080p</button>
-                <button type="button" class="source-pill ${streamFilter === 'pt' ? 'active' : ''}" data-cd-sfilter="pt" data-focusable="true">PT</button>
+              <div class="segmented" role="radiogroup" aria-label="Filtrar fontes">
+                <button type="button" class="segmented-btn ${streamFilter === 'all' ? 'active' : ''}" role="radio" aria-checked="${streamFilter === 'all' ? 'true' : 'false'}" data-cd-sfilter="all" data-focusable="true">Todas</button>
+                <button type="button" class="segmented-btn ${streamFilter === '4k' ? 'active' : ''}" role="radio" aria-checked="${streamFilter === '4k' ? 'true' : 'false'}" data-cd-sfilter="4k" data-focusable="true">4K</button>
+                <button type="button" class="segmented-btn ${streamFilter === '1080p' ? 'active' : ''}" role="radio" aria-checked="${streamFilter === '1080p' ? 'true' : 'false'}" data-cd-sfilter="1080p" data-focusable="true">1080p</button>
+                <button type="button" class="segmented-btn ${streamFilter === 'pt' ? 'active' : ''}" role="radio" aria-checked="${streamFilter === 'pt' ? 'true' : 'false'}" data-cd-sfilter="pt" data-focusable="true">PT</button>
               </div>
             </div>
             <div class="cin-streams-list" id="cd-streams-list">
@@ -286,7 +286,9 @@ export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChange
 
   function patchEpisodesRegion() {
     overlayEl.querySelectorAll('[data-cd-season]').forEach((b) => {
-      b.classList.toggle('active', Number(b.dataset.cdSeason) === selectedSeason);
+      const sel = Number(b.dataset.cdSeason) === selectedSeason;
+      b.classList.toggle('active', sel);
+      b.setAttribute('aria-selected', sel ? 'true' : 'false');
     });
     const epRow = overlayEl.querySelector('#cd-episodes-row');
     if (epRow) {
@@ -303,7 +305,9 @@ export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChange
       subsEl.textContent = subtitles.length > 0 ? `Legendas: ${subtitles.length} PT disponíveis` : 'Legendas: Automáticas PT';
     }
     overlayEl.querySelectorAll('[data-cd-sfilter]').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.cdSfilter === streamFilter);
+      const sel = btn.dataset.cdSfilter === streamFilter;
+      btn.classList.toggle('active', sel);
+      btn.setAttribute('aria-checked', sel ? 'true' : 'false');
     });
   }
 
@@ -425,7 +429,9 @@ export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChange
     if (epBtn) {
       selectedEpisode = Number(epBtn.dataset.cdEp);
       overlayEl.querySelectorAll('[data-cd-ep]').forEach((b) => {
-        b.classList.toggle('active', Number(b.dataset.cdEp) === selectedEpisode);
+        const sel = Number(b.dataset.cdEp) === selectedEpisode;
+        b.classList.toggle('active', sel);
+        b.setAttribute('aria-pressed', sel ? 'true' : 'false');
       });
       patchWatchlistAndResume();
       await loadStreamsForCurrentSelection();

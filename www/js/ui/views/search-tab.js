@@ -36,19 +36,17 @@ export function renderSearchTab(containerEl, {
   containerEl.innerHTML = `
     <div class="tv-search-stage">
       <div class="tv-search-header">
-        <div class="tv-search-input-wrap">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-            <circle cx="11" cy="11" r="6.5"/><line x1="16" y1="16" x2="20.5" y2="20.5"/>
-          </svg>
+        <div class="field-box tv-search-input-wrap">
+          <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
           <input id="tv-search-input" type="search" value="${escapeHtml(currentQuery)}" placeholder="Pesquisar canais de TV, desporto, cinema..." autocomplete="off" data-focusable="true" />
-          <button id="tv-search-clear" type="button" class="pill-glass-btn ${currentQuery ? '' : 'hidden'}" data-focusable="true">Limpar</button>
+          <button id="tv-search-clear" type="button" class="btn btn-ghost btn-compact ${currentQuery ? '' : 'hidden'}" data-focusable="true">Limpar</button>
         </div>
 
         <div class="tv-search-chips" id="tv-search-chips">
-          ${QUICK_TERMS.map(
-            (term) =>
-              `<button type="button" class="tv-suggest-chip${currentQuery.toLowerCase() === term.toLowerCase() ? ' active' : ''}" data-suggest="${escapeHtml(term)}" data-focusable="true">${escapeHtml(term)}</button>`
-          ).join('')}
+          ${QUICK_TERMS.map((term) => {
+            const on = currentQuery.toLowerCase() === term.toLowerCase();
+            return `<button type="button" class="choice-item${on ? ' active' : ''}" aria-pressed="${on ? 'true' : 'false'}" data-suggest="${escapeHtml(term)}" data-focusable="true">${escapeHtml(term)}</button>`;
+          }).join('')}
         </div>
       </div>
 
@@ -68,7 +66,9 @@ export function renderSearchTab(containerEl, {
     clearBtn.classList.toggle('hidden', !currentQuery);
 
     chipsEl.querySelectorAll('[data-suggest]').forEach((b) => {
-      b.classList.toggle('active', b.dataset.suggest.toLowerCase() === currentQuery.toLowerCase());
+      const on = b.dataset.suggest.toLowerCase() === currentQuery.toLowerCase();
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
 
     if (!currentQuery) {
