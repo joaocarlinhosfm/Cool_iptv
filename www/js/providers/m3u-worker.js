@@ -7,14 +7,13 @@
  */
 
 const DB_NAME = 'vorta_db';
-const DB_VERSION = 2;
 
 const NON_LIVE_URL_REGEX = /(?:\/movie\/|\/series\/|\.(?:mp4|mkv|avi|mov|m4v|webm)(?:\?.*)?$)/i;
 const SERIES_EP_REGEX = /(?:\bS\d{1,2}\s*E\d{1,2}\b|\bT\d{1,2}\s*E\d{1,2}\b)/i;
 
 function openWorkerDb() {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    const req = indexedDB.open(DB_NAME);
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error || new Error('Worker M3U não conseguiu abrir IndexedDB.'));
   });

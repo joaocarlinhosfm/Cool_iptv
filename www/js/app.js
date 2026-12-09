@@ -23,18 +23,13 @@ const glassHeader = document.querySelector('.glass-header');
 const sidebarToggleBtn = document.getElementById('btn-sidebar-toggle');
 const headerDivider = document.getElementById('header-divider');
 const headerContext = document.getElementById('header-context');
-const tvNavRail = document.getElementById('tv-nav-rail');
-const railGamesDot = document.getElementById('rail-games-dot');
+const appNav = document.getElementById('app-nav');
+const navGamesDot = document.getElementById('nav-games-dot');
 const tvClockEl = document.getElementById('tv-clock');
-const headerNavPills = document.getElementById('header-nav-pills');
-const mobileBottomDock = document.getElementById('mobile-bottom-dock');
-const dockGamesDot = document.getElementById('dock-games-dot');
 const btnSearchToggle = document.getElementById('btn-search-toggle');
 const btnSearchClose = document.getElementById('btn-search-close');
 const searchWrap = document.getElementById('header-search-wrap');
 const searchInput = document.getElementById('ws-search');
-const btnBackTv = document.getElementById('btn-back-tv');
-const btnOpenAddSource = document.getElementById('btn-open-add-source');
 
 const overlayEl = document.getElementById('loading-overlay');
 const loadingTitleEl = document.getElementById('loading-title');
@@ -60,7 +55,6 @@ let currentView = 'profiles';
 let lastActiveProfile = null;
 let viewController = null;
 let workspaceHandlers = null;
-let addSourceHandler = null;
 let searchDebounce = null;
 let toastTimer = null;
 let lastBackPressTs = 0;
@@ -227,9 +221,7 @@ function handleNavClick(event) {
   glassHeader.classList.remove('search-expanded');
   workspaceHandlers?.onSelectTab?.(tab);
 }
-tvNavRail.addEventListener('click', handleNavClick);
-headerNavPills.addEventListener('click', handleNavClick);
-mobileBottomDock.addEventListener('click', handleNavClick);
+appNav.addEventListener('click', handleNavClick);
 
 searchInput.addEventListener('input', () => {
   clearTimeout(searchDebounce);
@@ -238,10 +230,7 @@ searchInput.addEventListener('input', () => {
   }, 180);
 });
 
-btnBackTv.addEventListener('click', () => {
-  if (lastActiveProfile) appContext.openProfile(lastActiveProfile);
-});
-btnOpenAddSource.addEventListener('click', () => addSourceHandler?.());
+
 
 
 async function runOtaCheck({ silent = true } = {}) {
@@ -291,7 +280,6 @@ const appContext = {
     !confirmModal.classList.contains('hidden') ||
     !matchChannelModal.classList.contains('hidden') ||
     sportsModal.isOpen() ||
-    Boolean(document.querySelector('#add-source-modal:not(.hidden)')) ||
     Boolean(document.querySelector('#ws-match-detail:not(.hidden)')) ||
     Boolean(document.querySelector('#ws-cinema-detail:not(.hidden)')),
 
@@ -303,63 +291,54 @@ const appContext = {
   },
 
   setActiveNavTab: (tab) => {
-    const syncNavGroup = (rootEl) => {
-      rootEl.querySelectorAll('[data-nav-tab]').forEach((b) => {
-        const isCurrent = b.dataset.navTab === tab;
-        b.classList.toggle('active', isCurrent);
-        if (isCurrent) b.setAttribute('aria-current', 'page');
-        else b.removeAttribute('aria-current');
-      });
-    };
-    syncNavGroup(tvNavRail);
-    syncNavGroup(headerNavPills);
-    syncNavGroup(mobileBottomDock);
+    appNav.querySelectorAll('[data-nav-tab]').forEach((b) => {
+      const isCurrent = b.dataset.navTab === tab || (tab === 'search' && b.dataset.navTab === 'channels');
+      b.classList.toggle('active', isCurrent);
+      if (isCurrent) b.setAttribute('aria-current', 'page');
+      else b.removeAttribute('aria-current');
+    });
     sidebarToggleBtn.classList.toggle('hidden', tab !== 'channels');
     appShell.classList.toggle('is-home-hero', tab === 'home' || tab === 'cinema');
+    document.body.classList.toggle('in-profile-tab', tab === 'profile');
   },
 
   setLiveGamesIndicator: (hasLive) => {
-    dockGamesDot.classList.toggle('hidden', !hasLive);
-    railGamesDot.classList.toggle('hidden', !hasLive);
+    navGamesDot.classList.toggle('hidden', !hasLive);
   },
 
   openSportsPrefs: (currentPrefs, onSave) => {
     sportsModal.open(currentPrefs, onSave);
   },
 
-  setAddSourceHandler: (fn) => {
-    addSourceHandler = fn;
-    btnOpenAddSource.classList.toggle('hidden', !fn);
+  hasLastProfile: () => Boolean(lastActiveProfile),
+
+  returnToLastProfile: () => {
+    if (lastActiveProfile) appContext.openProfile(lastActiveProfile);
   },
 
   bindWorkspaceHeader: (handlers) => {
     workspaceHandlers = handlers;
     searchInput.value = '';
-    tvNavRail.classList.remove('hidden');
+    appNav.classList.remove('hidden');
     tvClockEl.classList.remove('hidden');
     document.body.classList.remove('in-profiles-view');
-    headerNavPills.classList.remove('hidden');
-    mobileBottomDock.classList.remove('hidden');
     document.body.classList.add('has-bottom-dock');
     btnSearchToggle.classList.remove('hidden');
     searchWrap.classList.remove('hidden');
-    btnBackTv.classList.add('hidden');
-    btnOpenAddSource.classList.add('hidden');
     appContext.setActiveNavTab(handlers.initialTab || 'home');
   },
 
   unbindWorkspaceHeader: () => {
     workspaceHandlers = null;
     appShell.classList.remove('is-home-hero');
+    document.body.classList.remove('in-profile-tab');
     glassHeader.classList.remove('search-expanded');
-    tvNavRail.classList.add('hidden');
+    appNav.classList.add('hidden');
     tvClockEl.classList.add('hidden');
     document.body.classList.add('in-profiles-view');
     sidebarToggleBtn.classList.add('hidden');
-    headerNavPills.classList.add('hidden');
-    mobileBottomDock.classList.add('hidden');
     document.body.classList.remove('has-bottom-dock');
-    dockGamesDot.classList.add('hidden');
+    navGamesDot.classList.add('hidden');
     btnSearchToggle.classList.add('hidden');
     searchWrap.classList.add('hidden');
   },
@@ -370,7 +349,6 @@ const appContext = {
     }
     if (lastActiveProfile && lastActiveProfile.id === deletedId) {
       lastActiveProfile = null;
-      btnBackTv.classList.add('hidden');
     }
   },
 
@@ -394,7 +372,6 @@ const appContext = {
 
     currentView = 'profiles';
     appContext.unbindWorkspaceHeader();
-    btnBackTv.classList.toggle('hidden', !lastActiveProfile);
 
     viewController = await renderProfilesView(viewEl, appContext);
   }
@@ -449,6 +426,14 @@ async function bootstrap() {
         event.preventDefault();
         return true;
       }
+      if (viewController?.closeProfileSubView && viewController.closeProfileSubView()) {
+        event.preventDefault();
+        return true;
+      }
+      if (currentView === 'profiles' && viewController?.closeModal && viewController.closeModal()) {
+        event.preventDefault();
+        return true;
+      }
     }
     return false;
   });
@@ -472,6 +457,7 @@ async function bootstrap() {
         viewController.closeMatchDetail();
         return;
       }
+      if (viewController?.closeProfileSubView && viewController.closeProfileSubView()) return;
       if (viewController?.closeModal && viewController.closeModal()) return;
       if (appContext.player.handleBackAction()) return;
       if (focusManager.exitFocusGroup({ restoreFocus: true })) return;

@@ -54,15 +54,17 @@ test('computeStableChannelHash resiste a rotação de tokens no URL', () => {
   assert.notEqual(u1, u3);
 });
 
-test('VORTA_THEMES expõe os 6 temas (incl. minimal) e normalizeThemeId valida entradas inválidas', () => {
-  assert.equal(VORTA_THEMES.length, 6);
+test('VORTA_THEMES expõe os 3 modos minimalistas (auto, light, dark) e migra temas legados para dark', () => {
+  assert.equal(VORTA_THEMES.length, 3);
   assert.deepEqual(
     VORTA_THEMES.map((t) => t.id),
-    ['obsidian', 'emerald', 'cinema', 'amethyst', 'graphite', 'minimal']
+    ['auto', 'light', 'dark']
   );
-  assert.equal(normalizeThemeId('cinema'), 'cinema');
-  assert.equal(normalizeThemeId('GRAPHITE'), 'graphite');
-  assert.equal(normalizeThemeId('MINIMAL'), 'minimal');
+  assert.equal(normalizeThemeId('auto'), 'auto');
+  assert.equal(normalizeThemeId('LIGHT'), 'light');
+  assert.equal(normalizeThemeId('dark'), 'dark');
+  assert.equal(normalizeThemeId('obsidian'), 'dark');
+  assert.equal(normalizeThemeId('minimal'), 'dark');
   assert.equal(normalizeThemeId('desconhecido'), DEFAULT_THEME_ID);
   assert.equal(normalizeThemeId(null), DEFAULT_THEME_ID);
 });
@@ -248,18 +250,18 @@ test('Grupos de foco D-Pad bloqueiam filhos no nível exterior e liberam quando 
 });
 
 test('resolveSpatialCandidate salta diretamente de quadro em quadro na direção das setas', () => {
-  const c1 = { el: 'card1', rect: { left: 100, top: 100, width: 300, height: 220 }, inRail: false };
-  const c2 = { el: 'card2', rect: { left: 430, top: 100, width: 300, height: 220 }, inRail: false };
-  const c3 = { el: 'card3', rect: { left: 100, top: 350, width: 300, height: 220 }, inRail: false };
-  const rail = { el: 'rail', rect: { left: 0, top: 100, width: 70, height: 60 }, inRail: true };
+  const c1 = { el: 'card1', rect: { left: 100, top: 140, width: 300, height: 220 }, inTopNav: false };
+  const c2 = { el: 'card2', rect: { left: 430, top: 140, width: 300, height: 220 }, inTopNav: false };
+  const c3 = { el: 'card3', rect: { left: 100, top: 390, width: 300, height: 220 }, inTopNav: false };
+  const nav1 = { el: 'nav1', rect: { left: 100, top: 16, width: 100, height: 56 }, inTopNav: true };
 
-  assert.equal(resolveSpatialCandidate([rail, c1, c2, c3], c1, 'ArrowRight'), 'card2');
-  assert.equal(resolveSpatialCandidate([rail, c1, c2, c3], c1, 'ArrowDown'), 'card3');
-  assert.equal(resolveSpatialCandidate([rail, c1, c2, c3], c2, 'ArrowLeft'), 'card1');
-  assert.equal(resolveSpatialCandidate([rail, c1, c2, c3], c3, 'ArrowUp'), 'card1');
-  // Saindo do rail para a direita ignora itens do próprio rail
-  const rail2 = { el: 'rail2', rect: { left: 10, top: 180, width: 70, height: 60 }, inRail: true };
-  assert.equal(resolveSpatialCandidate([rail, rail2, c1], rail, 'ArrowRight', { inRail: true }), 'card1');
+  assert.equal(resolveSpatialCandidate([nav1, c1, c2, c3], c1, 'ArrowRight'), 'card2');
+  assert.equal(resolveSpatialCandidate([nav1, c1, c2, c3], c1, 'ArrowDown'), 'card3');
+  assert.equal(resolveSpatialCandidate([nav1, c1, c2, c3], c2, 'ArrowLeft'), 'card1');
+  assert.equal(resolveSpatialCandidate([nav1, c1, c2, c3], c3, 'ArrowUp'), 'card1');
+  // Saindo da barra superior para baixo ignora outros itens da própria barra
+  const nav2 = { el: 'nav2', rect: { left: 220, top: 30, width: 100, height: 56 }, inTopNav: true };
+  assert.equal(resolveSpatialCandidate([nav1, nav2, c1], nav1, 'ArrowDown', { inTopNav: true }), 'card1');
 });
 
 test('sortMatchesForDisplay mantém ordem determinística (Ao Vivo -> Agendados -> Terminados) antes do patch', () => {
@@ -326,4 +328,13 @@ test('groupMatchSourcesByChannel trata SPORT TV 1 e SPORT TV 1 FH como o mesmo c
   assert.notEqual(canonicalChannelIdentityKey('PT: Sport TV 1 FHD'), canonicalChannelIdentityKey('PT: Sport TV + FHD'));
   assert.equal(canonicalChannelIdentityKey('PT: Eleven Sports 1 FH'), canonicalChannelIdentityKey('PT: DAZN 1 4K'));
   assert.equal(formatCleanChannelDisplayName({ name: 'PT: Sport.TV 1 FH' }), 'Sport TV 1');
+});
+
+test('Web Workers M3U e EPG abrem IndexedDB na versão ativa sem DB_VERSION desfasada', () => {
+  const m3uSrc = fs.readFileSync(new URL('../www/js/providers/m3u-worker.js', import.meta.url), 'utf8');
+  const epgSrc = fs.readFileSync(new URL('../www/js/providers/epg-worker.js', import.meta.url), 'utf8');
+  assert.match(m3uSrc, /indexedDB\.open\(\s*DB_NAME\s*\)/);
+  assert.match(epgSrc, /indexedDB\.open\(\s*DB_NAME\s*\)/);
+  assert.equal(/\bDB_VERSION\b/.test(m3uSrc), false);
+  assert.equal(/\bDB_VERSION\b/.test(epgSrc), false);
 });

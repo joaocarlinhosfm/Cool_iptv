@@ -5,11 +5,10 @@
  */
 
 const DB_NAME = 'vorta_db';
-const DB_VERSION = 2;
 
 function openWorkerDb() {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    const req = indexedDB.open(DB_NAME);
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error || new Error('Worker não conseguiu abrir IndexedDB.'));
   });

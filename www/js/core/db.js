@@ -1,5 +1,5 @@
 /**
- * Base de dados local IndexedDB (vorta_db v2) — 100% TV em Direto + EPG XMLTV
+ * Base de dados local IndexedDB (vorta_db v3) — 100% TV em Direto + EPG XMLTV
  * Otimizado: limpeza rápida por getAllKeys()/clear(), leitura O(1) de cache e descarte de EPG expirado.
  */
 

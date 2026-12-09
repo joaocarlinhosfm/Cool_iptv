@@ -1,0 +1,335 @@
+/* VORTA v2.20.0 · Composição dos Ecrãs Minimalistas (Mobile + Android TV) */
+
+.profile {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+}
+
+.profile-side {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.profile .title {
+  margin-bottom: -8px;
+}
+
+.welcome {
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+  padding-top: calc(32px + env(safe-area-inset-top, 0px));
+}
+
+.brand {
+  display: inline-block;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  color: var(--text);
+}
+
+.welcome .title {
+  font-size: 30px;
+  margin-top: 24px;
+}
+
+.welcome .lead {
+  margin-top: 12px;
+}
+
+.split {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+}
+
+.split-aside .title {
+  margin-top: 12px;
+}
+
+.split-aside .lead {
+  margin-top: 8px;
+  font-size: calc(var(--fs-body) - 1px);
+}
+
+.split-aside .hint {
+  display: none;
+}
+
+body.in-profiles-view .glass-header,
+body.in-profile-tab .glass-header {
+  display: none !important;
+}
+
+body.in-profiles-view .app-shell,
+body.in-profile-tab .app-shell {
+  padding: 0 !important;
+  gap: 0 !important;
+}
+
+body.in-profiles-view .main-content,
+body.in-profile-tab .main-content {
+  max-width: 100% !important;
+  padding: 0 !important;
+}
+
+@media (min-width: 900px) {
+  .glass-header {
+    display: none !important;
+  }
+
+  .app-shell {
+    padding: 0 !important;
+    gap: 0 !important;
+  }
+
+  .main-content {
+    max-width: 100% !important;
+    padding: 0 !important;
+  }
+
+  .nav {
+    order: -1;
+    position: sticky;
+    top: 0;
+    bottom: auto;
+    align-items: center;
+    gap: 56px;
+    height: 88px;
+    padding: 0 var(--pad-x);
+    background: var(--bg);
+    border-top: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .nav-brand {
+    display: block;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 0.24em;
+    color: var(--text);
+  }
+
+  .nav-links {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .nav-tab {
+    flex: none;
+    flex-direction: row;
+    min-height: 56px;
+    padding: 0 22px;
+    border-radius: 0;
+    border-bottom: 3px solid transparent;
+    font-size: 22px;
+    font-weight: 500;
+  }
+
+  .nav-tab::after {
+    display: none;
+  }
+
+  .nav-tab[aria-current="page"] {
+    font-weight: 600;
+    border-bottom-color: var(--accent);
+  }
+
+  .nav .icon {
+    display: none;
+  }
+
+  .nav-dot {
+    position: static;
+    margin-left: 4px;
+  }
+
+  .nav-clock:not(.hidden) {
+    display: block;
+    margin-left: auto;
+    font-size: 18px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-2);
+  }
+
+  .screen {
+    padding-top: 28px;
+    padding-bottom: 56px;
+  }
+
+  .profile {
+    display: grid;
+    grid-template-columns: 400px 1fr;
+    column-gap: 64px;
+    align-items: start;
+    padding-bottom: 56px;
+  }
+
+  .profile .title {
+    display: none;
+  }
+
+  .account {
+    padding: 28px;
+    flex-wrap: wrap;
+    gap: 20px;
+  }
+
+  .account .btn {
+    flex: 1 1 100%;
+    min-height: var(--tap);
+    font-size: var(--fs-small);
+  }
+
+  .avatar {
+    width: 72px;
+    height: 72px;
+    font-size: 30px;
+  }
+
+  .segmented-btn {
+    min-height: 56px;
+    font-size: 20px;
+  }
+
+  .row {
+    min-height: 76px;
+    padding: 0 24px;
+    border-bottom: 0;
+    border-radius: var(--r-md);
+    font-size: 24px;
+  }
+
+  .row-value {
+    font-size: 20px;
+  }
+
+  .row .icon-chev {
+    width: 26px;
+    height: 26px;
+  }
+
+  .row:focus,
+  .row:focus-visible,
+  .row.is-focused {
+    background: var(--surface);
+  }
+
+  .welcome {
+    display: grid;
+    grid-template-columns: 520px 1fr;
+    column-gap: 96px;
+    align-items: center;
+    min-height: calc(100vh - 80px);
+    padding-top: 0;
+  }
+
+  .brand {
+    font-size: 20px;
+  }
+
+  .welcome .title {
+    font-size: 48px;
+    line-height: 1.17;
+    margin-top: 32px;
+  }
+
+  .welcome .lead {
+    font-size: 22px;
+    line-height: 1.45;
+    margin-top: 16px;
+  }
+
+  .methods {
+    gap: 16px;
+  }
+
+  .method {
+    min-height: 120px;
+    padding: 20px 24px;
+    gap: 20px;
+    border-radius: var(--r-xl);
+  }
+
+  .method-icon {
+    width: 60px;
+    height: 60px;
+    border-radius: var(--r-md);
+  }
+
+  .method-title {
+    font-size: 24px;
+  }
+
+  .method-desc {
+    font-size: 19px;
+  }
+
+  .method .icon-chev {
+    width: 26px;
+    height: 26px;
+  }
+
+  .split {
+    display: grid;
+    grid-template-columns: 420px 1fr;
+    column-gap: 96px;
+    min-height: calc(100vh - 144px);
+    padding-bottom: 48px;
+  }
+
+  .split-aside {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .split-aside .title {
+    margin-top: 16px;
+  }
+
+  .split-aside .lead {
+    font-size: 22px;
+    line-height: 1.45;
+    margin-top: 16px;
+  }
+
+  .split-aside .hint {
+    display: block;
+    margin-top: auto;
+    font-size: 18px;
+    color: var(--text-2);
+  }
+
+  .split-main {
+    align-self: center;
+  }
+
+  .btn-primary {
+    font-size: 22px;
+    margin-top: 8px;
+  }
+
+  .dropzone {
+    min-height: 150px;
+  }
+
+  .dropzone-title {
+    font-size: 24px;
+  }
+
+  .profile-item-card {
+    padding: 20px 24px;
+    border-radius: var(--r-xl);
+  }
+
+  .subview-actions {
+    flex-direction: row;
+  }
+}

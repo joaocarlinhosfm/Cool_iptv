@@ -1,14 +1,9 @@
-import { escapeHtml } from '../../core/utils.js';
 /**
- * Ecrã de Boas-Vindas & Seletor de Perfis VORTA (v2.10.0 — Liquid Obsidian Glass)
- * - Primeira entrada (0 perfis): Palco cinematográfico com estádio 1080p fundido em #04060A,
- *   3 cartões de ligação direta (Xtream Codes, Lista M3U Link, Ficheiro Local) e formulário contextual.
- * - Com perfis guardados: Seletor de perfis estilo streaming com avatares em vidro translúcido,
- *   estado da conta, cartão "+ Adicionar Lista" e ações rápidas (Sincronizar / Eliminar).
- * - Dual UI: Vertical ergonómico no Telemóvel e Split-Screen 16:9 10-Foot UI na Android TV.
+ * Ecrã de Configuração Inicial, Perfis Guardados e Formulários (VORTA v2.20.0 — Minimalista)
  */
 
 import { deleteProfile, getProfiles, saveProfile } from '../../core/db.js';
+import { escapeHtml } from '../../core/utils.js';
 import { authenticateXtream, syncXtreamLiveCategories } from '../../providers/xtream-adapter.js';
 import { importM3uFromFile, importM3uFromUrl } from '../../providers/m3u-importer.js';
 
@@ -16,505 +11,379 @@ function createId(prefix) {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 }
 
-function formatDate(ts) {
-  if (!ts) return '';
-  return `Válida até ${new Date(ts).toLocaleDateString('pt-PT')}`;
+function formatDate(isoStr) {
+  if (!isoStr) return '';
+  try {
+    return new Date(isoStr).toLocaleDateString('pt-PT');
+  } catch {
+    return '';
+  }
 }
 
-function getProfileInitials(name) {
-  const words = String(name || 'TV')
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
-  if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
-  return String(name || 'TV').slice(0, 2).toUpperCase();
+function getProfileInitial(name) {
+  const clean = String(name || 'V').trim();
+  return (clean[0] || 'V').toUpperCase();
 }
 
-const XTREAM_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`;
-const LINK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>`;
-const FOLDER_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>`;
-const BACK_ARROW_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>`;
-const EYE_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`;
-const PLUS_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`;
-
-function buildWelcomeBrandColumnHtml() {
+function buildWelcomePickerHtml({ showBackToProfiles = false } = {}) {
   return `
-    <div class="welcome-brand-col">
-      <div class="welcome-stadium-bg" aria-hidden="true">
-        <img decoding="async" src="assets/tv-stadium-bg.webp" alt="" />
-        <div class="welcome-stadium-vignette"></div>
-      </div>
-
-      <div class="welcome-brand-content">
-        <div class="welcome-logo-lockup">
-          <img decoding="async" src="assets/vorta-logo.webp" alt="VORTA" class="welcome-logo-img" />
-          <span class="welcome-wordmark">VORTA</span>
-        </div>
-
-        <h1 class="welcome-headline">Televisão em direto e futebol num só lugar.</h1>
-        <p class="welcome-sub">
-          Leitor nativo Media3 com aceleração FFmpeg, guia EPG instantâneo e interface desenhada para telemóvel e Android TV.
-        </p>
-
-        <div class="welcome-pills-row">
-          <span class="welcome-feature-pill"><span class="live-dot"></span>Media3 + FFmpeg</span>
-          <span class="welcome-feature-pill">EPG XMLTV</span>
-          <span class="welcome-feature-pill">100% Local</span>
-        </div>
-      </div>
-    </div>
-  `;
-}
-
-function buildSourcePickerAndFormsHtml({ showBackButton = true } = {}) {
-  return `
-    <div class="welcome-flow-box">
-      <!-- Passo 1: 3 Cartões de Ligação Direta -->
-      <div id="source-method-picker" class="source-method-picker">
-        <div class="welcome-step-head">
-          <h2>Como queres ligar a tua TV?</h2>
-          <p>Escolhe o formato da tua lista. Os teus dados ficam guardados apenas neste dispositivo.</p>
-        </div>
-
-        <div class="source-method-list">
-          <button type="button" class="source-method-card is-recommended" data-pick-method="xtream" data-focusable="true">
-            <span class="source-method-icon is-cobalt">${XTREAM_SVG}</span>
-            <span class="source-method-body">
-              <span class="source-method-title-row">
-                <strong>Xtream Codes</strong>
-                <span class="source-rec-badge">Recomendado</span>
-              </span>
-              <span class="source-method-desc">Servidor, utilizador e palavra-passe com EPG automático.</span>
-            </span>
-          </button>
-
-          <button type="button" class="source-method-card" data-pick-method="m3u_url" data-focusable="true">
-            <span class="source-method-icon is-cyan">${LINK_SVG}</span>
-            <span class="source-method-body">
-              <span class="source-method-title-row">
-                <strong>Lista M3U (Link)</strong>
-              </span>
-              <span class="source-method-desc">Cola um URL remoto .m3u ou .m3u8 com guia EPG opcional.</span>
-            </span>
-          </button>
-
-          <button type="button" class="source-method-card" data-pick-method="m3u_file" data-focusable="true">
-            <span class="source-method-icon is-emerald">${FOLDER_SVG}</span>
-            <span class="source-method-body">
-              <span class="source-method-title-row">
-                <strong>Ficheiro Local (.m3u)</strong>
-              </span>
-              <span class="source-method-desc">Importa a partir do telemóvel, armazenamento interno ou pen USB.</span>
-            </span>
-          </button>
-        </div>
-      </div>
-
-      <!-- Passo 2: Formulário Contextual -->
-      <div id="source-contextual-form" class="source-contextual-form hidden">
+    <div class="screen welcome">
+      <div>
         ${
-          showBackButton
-            ? `<button type="button" id="btn-source-back" class="source-back-btn" data-focusable="true">
-                 ${BACK_ARROW_SVG}<span>Escolher outro método</span>
-               </button>`
+          showBackToProfiles
+            ? `<button type="button" id="btn-welcome-back" class="btn-back" data-focusable="true" style="margin-bottom:16px">
+                 <svg class="icon" aria-hidden="true"><use href="#i-back"/></svg>Voltar aos perfis
+               </button><br>`
             : ''
         }
-
-        <!-- Form Xtream -->
-        <form id="form-xtream" class="form-stack hidden">
-          <div class="welcome-form-title">
-            <h3>Ligar Conta Xtream Codes</h3>
-            <p>O guia EPG XMLTV é configurado automaticamente.</p>
-          </div>
-          <div class="glass-field">
-            <label for="xt-name">Nome do perfil</label>
-            <input id="xt-name" type="text" placeholder="Ex.: Sala Principal" required />
-          </div>
-          <div class="glass-field">
-            <label for="xt-server">URL do Servidor</label>
-            <input id="xt-server" type="url" placeholder="http://servidor:8080" autocapitalize="off" autocorrect="off" spellcheck="false" required />
-          </div>
-          <div class="glass-field">
-            <label for="xt-user">Utilizador</label>
-            <input id="xt-user" type="text" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" required />
-          </div>
-          <div class="glass-field">
-            <label for="xt-pass">Palavra-passe</label>
-            <div class="glass-pass-wrap">
-              <input id="xt-pass" type="password" autocomplete="current-password" required />
-              <button type="button" id="btn-toggle-xt-pass" class="glass-pass-eye" aria-label="Mostrar palavra-passe">
-                ${EYE_SVG}
-              </button>
-            </div>
-          </div>
-          <button type="submit" class="pill-primary-btn welcome-submit-btn" data-focusable="true">
-            Entrar na TV
-          </button>
-        </form>
-
-        <!-- Form M3U (Link ou Ficheiro) -->
-        <form id="form-m3u" class="form-stack hidden">
-          <div class="welcome-form-title">
-            <h3 id="m3u-form-heading">Importar Lista M3U</h3>
-            <p id="m3u-form-sub">Apenas canais de TV em direto são importados.</p>
-          </div>
-
-          <div class="glass-field">
-            <label for="m3u-name">Nome do perfil</label>
-            <input id="m3u-name" type="text" placeholder="Ex.: Canais Portugal" required />
-          </div>
-
-          <div id="m3u-url-wrap" class="glass-field">
-            <label for="m3u-url">Link da lista (.m3u / .m3u8)</label>
-            <input id="m3u-url" type="url" placeholder="http://exemplo.com/lista.m3u" autocapitalize="off" autocorrect="off" spellcheck="false" />
-          </div>
-
-          <div id="m3u-file-wrap" class="glass-field hidden">
-            <label>Ficheiro local (.m3u ou .m3u8)</label>
-            <label for="m3u-file" class="file-dropzone" data-focusable="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
-              </svg>
-              <span id="m3u-file-label" class="dropzone-title">Tocar para escolher ficheiro</span>
-              <span id="m3u-file-sub" class="dropzone-sub">Suporta .m3u e .m3u8</span>
-              <input id="m3u-file" class="sr-only-input" type="file" accept=".m3u,.m3u8,text/plain,audio/x-mpegurl" />
-            </label>
-          </div>
-
-          <div class="glass-field">
-            <label for="m3u-epg">Guia EPG XMLTV (opcional)</label>
-            <input id="m3u-epg" type="url" placeholder="http://exemplo.com/epg.xml" autocapitalize="off" autocorrect="off" spellcheck="false" />
-          </div>
-
-          <button type="submit" class="pill-primary-btn welcome-submit-btn" data-focusable="true">
-            Importar e Abrir TV
-          </button>
-        </form>
+        <span class="brand">VORTA</span>
+        <h1 class="title">Televisão em direto e futebol num só lugar.</h1>
+        <p class="lead">Liga a tua lista para começar. Tudo fica guardado apenas no teu dispositivo.</p>
       </div>
+      <section aria-labelledby="como">
+        <h2 class="section-label" id="como">Como queres ligar a tua TV?</h2>
+        <div class="methods">
+          <button type="button" class="method is-recommended" data-pick-method="xtream" data-focusable="true">
+            <span class="method-icon"><svg class="icon" aria-hidden="true"><use href="#i-server"/></svg></span>
+            <span class="method-body">
+              <span class="method-title">Xtream Codes</span>
+              <span class="badge">Recomendado</span>
+              <span class="method-desc">Servidor, utilizador e palavra-passe, com EPG automático.</span>
+            </span>
+            <svg class="icon icon-chev" aria-hidden="true"><use href="#i-chev"/></svg>
+          </button>
+
+          <button type="button" class="method" data-pick-method="m3u_url" data-focusable="true">
+            <span class="method-icon"><svg class="icon" aria-hidden="true"><use href="#i-link"/></svg></span>
+            <span class="method-body">
+              <span class="method-title">Link M3U</span>
+              <span class="method-desc">Cola um URL .m3u ou .m3u8, com guia EPG opcional.</span>
+            </span>
+            <svg class="icon icon-chev" aria-hidden="true"><use href="#i-chev"/></svg>
+          </button>
+
+          <button type="button" class="method" data-pick-method="m3u_file" data-focusable="true">
+            <span class="method-icon"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg></span>
+            <span class="method-body">
+              <span class="method-title">Ficheiro local</span>
+              <span class="method-desc">Importa do telemóvel, da memória interna ou de uma pen USB.</span>
+            </span>
+            <svg class="icon icon-chev" aria-hidden="true"><use href="#i-chev"/></svg>
+          </button>
+        </div>
+      </section>
     </div>
   `;
 }
 
-function wireSourcePickerAndForms(scopeEl, ctx, { onDone, onStepChange } = {}) {
-  const pickerEl = scopeEl.querySelector('#source-method-picker');
-  const formWrapEl = scopeEl.querySelector('#source-contextual-form');
-  const backBtn = scopeEl.querySelector('#btn-source-back');
-  const formXtream = scopeEl.querySelector('#form-xtream');
-  const formM3u = scopeEl.querySelector('#form-m3u');
-  const urlWrap = scopeEl.querySelector('#m3u-url-wrap');
-  const fileWrap = scopeEl.querySelector('#m3u-file-wrap');
-  const m3uHeading = scopeEl.querySelector('#m3u-form-heading');
-  const m3uSub = scopeEl.querySelector('#m3u-form-sub');
-  const fileInputEl = scopeEl.querySelector('#m3u-file');
-  const fileLabelEl = scopeEl.querySelector('#m3u-file-label');
-  const fileSubEl = scopeEl.querySelector('#m3u-file-sub');
-  const passInput = scopeEl.querySelector('#xt-pass');
-  const togglePassBtn = scopeEl.querySelector('#btn-toggle-xt-pass');
+function buildXtreamFormHtml() {
+  return `
+    <div class="screen split">
+      <div class="split-aside">
+        <button type="button" id="btn-source-back" class="btn-back" data-focusable="true">
+          <svg class="icon" aria-hidden="true"><use href="#i-back"/></svg>Voltar
+        </button>
+        <h1 class="title">Ligar conta Xtream Codes</h1>
+        <p class="lead">Os dados ficam cifrados neste dispositivo. O guia EPG XMLTV é configurado automaticamente.</p>
+        <p class="hint">OK para editar · Voltar para sair</p>
+      </div>
 
-  let selectedM3uMode = 'url';
-  let inFormStep = false;
+      <form class="form split-main" id="form-xtream">
+        <div class="field">
+          <label for="xt-name">Nome do perfil</label>
+          <div class="field-box">
+            <input id="xt-name" name="xt-name" type="text" placeholder="Ex.: Sala Principal" required data-focusable="true" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="xt-server">URL do servidor</label>
+          <div class="field-box">
+            <input id="xt-server" name="xt-server" type="url" placeholder="http://servidor:8080" autocapitalize="off" autocorrect="off" spellcheck="false" required data-focusable="true" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="xt-user">Utilizador</label>
+          <div class="field-box">
+            <input id="xt-user" name="xt-user" type="text" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" required data-focusable="true" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="xt-pass">Palavra-passe</label>
+          <div class="field-box">
+            <input id="xt-pass" name="xt-pass" type="password" autocomplete="current-password" required data-focusable="true" />
+            <button class="icon-btn" type="button" id="btn-toggle-xt-pass" aria-label="Mostrar palavra-passe" data-focusable="true">
+              <svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg>
+            </button>
+          </div>
+        </div>
+        <button class="btn btn-primary" type="submit" data-focusable="true">Ligar</button>
+      </form>
+    </div>
+  `;
+}
 
-  function showPicker() {
-    inFormStep = false;
-    formWrapEl.classList.add('hidden');
-    pickerEl.classList.remove('hidden');
-    onStepChange?.(false);
-    const firstCard = pickerEl.querySelector('[data-pick-method]');
-    if (firstCard) firstCard.focus();
-  }
+function buildM3uFormHtml(mode) {
+  const isFile = mode === 'm3u_file';
+  return `
+    <div class="screen split">
+      <div class="split-aside">
+        <button type="button" id="btn-source-back" class="btn-back" data-focusable="true">
+          <svg class="icon" aria-hidden="true"><use href="#i-back"/></svg>Voltar
+        </button>
+        <h1 class="title">${isFile ? 'Importar ficheiro local' : 'Importar lista M3U'}</h1>
+        <p class="lead">${
+          isFile
+            ? 'Escolhe um ficheiro .m3u ou .m3u8 da memória interna ou de uma pen USB.'
+            : 'A lista é lida e guardada neste dispositivo.'
+        }</p>
+        <p class="hint">OK para editar · Voltar para sair</p>
+      </div>
 
-  function openMethodForm(method) {
-    inFormStep = true;
-    pickerEl.classList.add('hidden');
-    formWrapEl.classList.remove('hidden');
-    onStepChange?.(true);
+      <form class="form split-main" id="form-m3u">
+        <div class="field">
+          <label for="m3u-name">Nome do perfil</label>
+          <div class="field-box">
+            <input id="m3u-name" name="m3u-name" type="text" placeholder="Ex.: Canais Portugal" required data-focusable="true" />
+          </div>
+        </div>
 
-    if (method === 'xtream') {
-      formXtream.classList.remove('hidden');
-      formM3u.classList.add('hidden');
-      const inp = formXtream.querySelector('input');
-      if (inp) inp.focus();
-    } else {
-      selectedM3uMode = method === 'm3u_file' ? 'file' : 'url';
-      formXtream.classList.add('hidden');
-      formM3u.classList.remove('hidden');
-      urlWrap.classList.toggle('hidden', selectedM3uMode === 'file');
-      fileWrap.classList.toggle('hidden', selectedM3uMode !== 'file');
-      m3uHeading.textContent = selectedM3uMode === 'file' ? 'Importar Ficheiro M3U' : 'Importar Lista M3U (Link)';
-      m3uSub.textContent =
-        selectedM3uMode === 'file'
-          ? 'Seleciona um ficheiro .m3u ou .m3u8 guardado no dispositivo.'
-          : 'Cola o endereço direto da tua lista IPTV.';
-      const inp = formM3u.querySelector('input');
-      if (inp) inp.focus();
-    }
-  }
+        ${
+          isFile
+            ? `
+            <div class="field">
+              <span class="field-label" id="dz-l">Ficheiro local (.m3u ou .m3u8)</span>
+              <label class="dropzone" for="m3u-file" tabindex="0" data-focusable="true">
+                <svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg>
+                <span class="dropzone-title" id="m3u-file-label">Tocar para escolher ficheiro</span>
+                <span class="dropzone-sub" id="m3u-file-sub">Suporta .m3u e .m3u8</span>
+                <input class="sr-only" id="m3u-file" type="file" accept=".m3u,.m3u8,text/plain,audio/x-mpegurl" aria-labelledby="dz-l" />
+              </label>
+            </div>
+          `
+            : `
+            <div class="field">
+              <label for="m3u-url">Link da lista (.m3u / .m3u8)</label>
+              <div class="field-box">
+                <input id="m3u-url" name="m3u-url" type="url" placeholder="http://exemplo.com/lista.m3u" autocapitalize="off" autocorrect="off" spellcheck="false" required data-focusable="true" />
+              </div>
+            </div>
+          `
+        }
 
-  pickerEl.querySelectorAll('[data-pick-method]').forEach((btn) => {
-    btn.addEventListener('click', () => openMethodForm(btn.dataset.pickMethod));
-  });
+        <div class="field">
+          <label for="m3u-epg">URL do guia EPG (opcional)</label>
+          <div class="field-box">
+            <input id="m3u-epg" name="m3u-epg" type="url" placeholder="http://exemplo.com/guia.xml" autocapitalize="off" autocorrect="off" spellcheck="false" data-focusable="true" />
+          </div>
+        </div>
 
-  if (backBtn) {
-    backBtn.addEventListener('click', showPicker);
-  }
-
-  if (togglePassBtn && passInput) {
-    togglePassBtn.addEventListener('click', () => {
-      const nextType = passInput.type === 'password' ? 'text' : 'password';
-      passInput.type = nextType;
-      togglePassBtn.classList.toggle('is-visible', nextType === 'text');
-    });
-  }
-
-  fileInputEl.addEventListener('change', () => {
-    const f = fileInputEl.files?.[0];
-    if (f) {
-      fileLabelEl.textContent = f.name;
-      const mb = (f.size / (1024 * 1024)).toFixed(2);
-      fileSubEl.textContent = `${mb} MB · Pronto a importar`;
-    } else {
-      fileLabelEl.textContent = 'Tocar para escolher ficheiro';
-      fileSubEl.textContent = 'Suporta .m3u e .m3u8';
-    }
-  });
-
-  formXtream.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    const name = scopeEl.querySelector('#xt-name').value.trim();
-    const serverUrl = scopeEl.querySelector('#xt-server').value.trim();
-    const username = scopeEl.querySelector('#xt-user').value.trim();
-    const password = scopeEl.querySelector('#xt-pass').value.trim();
-
-    try {
-      ctx.setLoading(true, {
-        title: 'A ligar à conta',
-        detail: 'A autenticar servidor Xtream...',
-        percent: 15
-      });
-
-      const authInfo = await authenticateXtream(serverUrl, username, password);
-      const profile = {
-        id: createId('xt'),
-        name,
-        type: 'xtream',
-        serverUrl: authInfo.serverUrl,
-        username,
-        password,
-        epgUrl: authInfo.epgUrl,
-        status: authInfo.status,
-        expiresAt: authInfo.expiresAt,
-        maxConnections: authInfo.maxConnections,
-        preferences: { liveFormat: 'm3u8', epgShiftHours: 0 },
-        createdAt: Date.now(),
-        lastSync: null,
-        epgLastSync: null,
-        stats: null
-      };
-
-      await saveProfile(profile);
-      const synced = await syncXtreamLiveCategories(profile, (p) => ctx.setLoading(true, p));
-
-      ctx.setLoading(false);
-      if (onDone) onDone();
-      await ctx.openProfile(synced);
-    } catch (err) {
-      ctx.setLoading(false);
-      ctx.toast(`Erro Xtream: ${err.message || err}`);
-    }
-  });
-
-  formM3u.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    const name = scopeEl.querySelector('#m3u-name').value.trim();
-    const mode = selectedM3uMode;
-    const m3uUrl = scopeEl.querySelector('#m3u-url').value.trim();
-    const fileInput = scopeEl.querySelector('#m3u-file');
-    const epgUrl = scopeEl.querySelector('#m3u-epg').value.trim();
-
-    try {
-      if (mode === 'url' && !m3uUrl) throw new Error('Indica o URL da lista M3U.');
-      if (mode === 'file' && !fileInput.files?.[0]) throw new Error('Seleciona um ficheiro .m3u ou .m3u8.');
-
-      const profile = {
-        id: createId('m3u'),
-        name,
-        type: mode === 'url' ? 'm3u_url' : 'm3u_file',
-        m3uUrl: mode === 'url' ? m3uUrl : '',
-        fileName: mode === 'file' ? fileInput.files[0].name : '',
-        epgUrl,
-        status: 'Local',
-        expiresAt: null,
-        maxConnections: null,
-        preferences: { epgShiftHours: 0 },
-        createdAt: Date.now(),
-        lastSync: null,
-        epgLastSync: null,
-        stats: null
-      };
-
-      await saveProfile(profile);
-
-      const res =
-        mode === 'url'
-          ? await importM3uFromUrl(profile, (p) => ctx.setLoading(true, p))
-          : await importM3uFromFile(profile, fileInput.files[0], (p) => ctx.setLoading(true, p));
-
-      ctx.setLoading(false);
-      if (onDone) onDone();
-      ctx.toast(`${res.totalChannels.toLocaleString('pt-PT')} canais importados.`);
-      await ctx.openProfile(res.profile);
-    } catch (err) {
-      ctx.setLoading(false);
-      ctx.toast(`Erro M3U: ${err.message || err}`);
-    }
-  });
-
-  return {
-    isInFormStep: () => inFormStep,
-    resetToPicker: showPicker
-  };
+        <button class="btn btn-primary" type="submit" data-focusable="true">Importar</button>
+      </form>
+    </div>
+  `;
 }
 
 export async function renderProfilesView(container, ctx) {
-  let addModalEl = null;
-  let onboardingCtrl = null;
-  let modalCtrl = null;
+  let step = 'list';
+  let cachedProfiles = [];
 
-  function closeAddModal() {
-    if (!addModalEl || addModalEl.classList.contains('hidden')) return false;
-    if (modalCtrl?.isInFormStep()) {
-      modalCtrl.resetToPicker();
-      return true;
+  function paintMethodPicker() {
+    const hasProfiles = cachedProfiles.length > 0;
+    step = 'picker';
+    container.innerHTML = buildWelcomePickerHtml({ showBackToProfiles: hasProfiles });
+
+    const backBtn = container.querySelector('#btn-welcome-back');
+    if (backBtn) {
+      backBtn.addEventListener('click', () => paintProfilesList());
     }
-    addModalEl.classList.add('hidden');
-    return true;
+
+    container.querySelectorAll('[data-pick-method]').forEach((btn) => {
+      btn.addEventListener('click', () => paintForm(btn.dataset.pickMethod));
+    });
+
+    const firstBtn = container.querySelector('[data-pick-method]');
+    if (firstBtn) firstBtn.focus({ preventScroll: true });
   }
 
-  function handleBackStep() {
-    if (closeAddModal()) return true;
-    if (onboardingCtrl?.isInFormStep()) {
-      onboardingCtrl.resetToPicker();
-      return true;
+  function paintForm(method) {
+    step = method;
+    container.innerHTML = method === 'xtream' ? buildXtreamFormHtml() : buildM3uFormHtml(method);
+
+    const backBtn = container.querySelector('#btn-source-back');
+    if (backBtn) {
+      backBtn.addEventListener('click', () => paintMethodPicker());
     }
-    return false;
-  }
 
-  async function render() {
-    const profiles = await getProfiles();
+    if (method === 'xtream') {
+      const formXtream = container.querySelector('#form-xtream');
+      const passInput = container.querySelector('#xt-pass');
+      const togglePassBtn = container.querySelector('#btn-toggle-xt-pass');
 
-    // Estado 1: Primeira utilização (0 listas) -> Ecrã de Boas-Vindas cinematográfico
-    if (profiles.length === 0) {
-      ctx.setAddSourceHandler(null);
-      ctx.setHeaderContext('');
-      container.innerHTML = `
-        <section class="welcome-stage">
-          <div class="welcome-shell">
-            ${buildWelcomeBrandColumnHtml()}
-            <div class="welcome-action-col" id="onboarding-flow-root">
-              ${buildSourcePickerAndFormsHtml({ showBackButton: true })}
-            </div>
-          </div>
-        </section>
-      `;
-      onboardingCtrl = wireSourcePickerAndForms(container.querySelector('#onboarding-flow-root'), ctx);
-      const firstBtn = container.querySelector('[data-pick-method]');
-      if (firstBtn) firstBtn.focus();
+      if (togglePassBtn && passInput) {
+        togglePassBtn.addEventListener('click', () => {
+          const nextType = passInput.type === 'password' ? 'text' : 'password';
+          passInput.type = nextType;
+          togglePassBtn.classList.toggle('is-visible', nextType === 'text');
+        });
+      }
+
+      formXtream.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const name = container.querySelector('#xt-name').value.trim();
+        const serverUrl = container.querySelector('#xt-server').value.trim();
+        const username = container.querySelector('#xt-user').value.trim();
+        const password = container.querySelector('#xt-pass').value.trim();
+
+        if (!name || !serverUrl || !username || !password) {
+          ctx.toast('Preenche todos os campos obrigatórios.');
+          return;
+        }
+
+        try {
+          ctx.setLoading(true, {
+            title: 'A ligar à conta',
+            detail: 'A autenticar servidor Xtream...',
+            percent: 15
+          });
+
+          const authInfo = await authenticateXtream(serverUrl, username, password);
+          const profile = {
+            id: createId('xt'),
+            name,
+            type: 'xtream',
+            serverUrl: authInfo.serverUrl,
+            username,
+            password,
+            epgUrl: authInfo.epgUrl,
+            status: authInfo.status,
+            expiresAt: authInfo.expiresAt,
+            maxConnections: authInfo.maxConnections,
+            preferences: { liveFormat: 'm3u8', epgShiftHours: 0 },
+            createdAt: Date.now(),
+            lastSync: null,
+            epgLastSync: null,
+            stats: null
+          };
+
+          await saveProfile(profile);
+          const synced = await syncXtreamLiveCategories(profile, (p) => ctx.setLoading(true, p));
+
+          ctx.setLoading(false);
+          await ctx.openProfile(synced);
+        } catch (err) {
+          ctx.setLoading(false);
+          ctx.toast(`Erro Xtream: ${err.message || err}`);
+        }
+      });
+
+      container.querySelector('#xt-name')?.focus({ preventScroll: true });
       return;
     }
 
-    // Estado 2: Perfis Guardados -> Seletor estilo streaming + "+ Adicionar Lista"
-    ctx.setHeaderContext('Listas');
-    container.innerHTML = `
-      <section class="profiles-hub">
-        <div class="profiles-hub-head">
-          <div>
-            <h2>Quem vai ver TV?</h2>
-            <p>Seleciona uma lista guardada ou adiciona uma nova fonte IPTV.</p>
-          </div>
-        </div>
+    const formM3u = container.querySelector('#form-m3u');
+    const isFile = method === 'm3u_file';
+    const fileInputEl = container.querySelector('#m3u-file');
+    const fileLabelEl = container.querySelector('#m3u-file-label');
+    const fileSubEl = container.querySelector('#m3u-file-sub');
 
-        <div id="profiles-grid" class="profiles-selector-grid"></div>
-      </section>
+    if (fileInputEl && fileLabelEl && fileSubEl) {
+      fileInputEl.addEventListener('change', () => {
+        const f = fileInputEl.files?.[0];
+        if (f) {
+          fileLabelEl.textContent = f.name;
+          const mb = (f.size / (1024 * 1024)).toFixed(2);
+          fileSubEl.textContent = `${mb} MB · Pronto a importar`;
+        } else {
+          fileLabelEl.textContent = 'Tocar para escolher ficheiro';
+          fileSubEl.textContent = 'Suporta .m3u e .m3u8';
+        }
+      });
+    }
 
-      <div id="add-source-modal" class="modal-scrim hidden" role="dialog" aria-modal="true">
-        <div class="glass-modal welcome-add-modal">
-          <div class="modal-header">
-            <h3>Adicionar nova lista</h3>
-            <button id="btn-close-add-modal" type="button" class="icon-glass-btn" data-focusable="true" aria-label="Fechar">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
-            </button>
-          </div>
-          <div id="modal-source-forms">${buildSourcePickerAndFormsHtml({ showBackButton: true })}</div>
-        </div>
-      </div>
-    `;
+    formM3u.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const name = container.querySelector('#m3u-name').value.trim();
+      const m3uUrl = isFile ? '' : container.querySelector('#m3u-url').value.trim();
+      const epgUrl = container.querySelector('#m3u-epg').value.trim();
+      const pickedFile = isFile ? fileInputEl?.files?.[0] : null;
 
-    addModalEl = container.querySelector('#add-source-modal');
-    container.querySelector('#btn-close-add-modal').addEventListener('click', () => {
-      modalCtrl?.resetToPicker();
-      addModalEl.classList.add('hidden');
-    });
+      try {
+        if (!name) throw new Error('Indica um nome para o perfil.');
+        if (!isFile && !m3uUrl) throw new Error('Indica o URL da lista M3U.');
+        if (isFile && !pickedFile) throw new Error('Seleciona um ficheiro .m3u ou .m3u8.');
 
-    modalCtrl = wireSourcePickerAndForms(container.querySelector('#modal-source-forms'), ctx, {
-      onDone: () => {
-        modalCtrl?.resetToPicker();
-        addModalEl.classList.add('hidden');
+        const profile = {
+          id: createId('m3u'),
+          name,
+          type: isFile ? 'm3u_file' : 'm3u_url',
+          m3uUrl,
+          fileName: pickedFile ? pickedFile.name : '',
+          epgUrl,
+          status: 'Local',
+          expiresAt: null,
+          maxConnections: null,
+          preferences: { epgShiftHours: 0 },
+          createdAt: Date.now(),
+          lastSync: null,
+          epgLastSync: null,
+          stats: null
+        };
+
+        await saveProfile(profile);
+
+        const res = isFile
+          ? await importM3uFromFile(profile, pickedFile, (p) => ctx.setLoading(true, p))
+          : await importM3uFromUrl(profile, (p) => ctx.setLoading(true, p));
+
+        ctx.setLoading(false);
+        ctx.toast(`${res.totalChannels.toLocaleString('pt-PT')} canais importados.`);
+        await ctx.openProfile(res.profile);
+      } catch (err) {
+        ctx.setLoading(false);
+        ctx.toast(`Erro M3U: ${err.message || err}`);
       }
     });
 
-    const openAddModal = () => {
-      modalCtrl?.resetToPicker();
-      addModalEl.classList.remove('hidden');
-      const firstCard = addModalEl.querySelector('[data-pick-method]');
-      if (firstCard) firstCard.focus();
-    };
+    container.querySelector('#m3u-name')?.focus({ preventScroll: true });
+  }
 
-    ctx.setAddSourceHandler(openAddModal);
+  function paintProfilesList() {
+    step = 'list';
+    const canReturnToTv = Boolean(ctx.hasLastProfile?.());
 
-    const gridEl = container.querySelector('#profiles-grid');
-    const profileCardsHtml = profiles
-      .map((p, idx) => {
-        const typeLabel = p.type === 'xtream' ? 'Xtream' : 'M3U';
+    const cardsHtml = cachedProfiles
+      .map((p) => {
+        const typeLabel = p.type === 'xtream' ? 'Xtream Codes' : p.type === 'm3u_url' ? 'Link M3U' : 'Ficheiro M3U';
         const cats = p.stats?.categories ?? 0;
         const chs = p.stats?.channels ?? 0;
-        const metaParts = [];
+        const metaParts = [typeLabel];
         if (p.type === 'xtream') {
           if (cats) metaParts.push(`${cats} categorias`);
           if (p.expiresAt) metaParts.push(formatDate(p.expiresAt));
         } else if (chs) {
           metaParts.push(`${chs.toLocaleString('pt-PT')} canais`);
         }
-        const accentCls = idx % 3 === 0 ? 'is-cobalt' : idx % 3 === 1 ? 'is-cyan' : 'is-emerald';
 
         return `
-          <article class="profile-selector-card" data-id="${escapeHtml(p.id)}" tabindex="0" data-focus-group="true">
-            <button type="button" class="profile-selector-main" data-action="open" data-focusable="true" data-group-default="true">
-              <div class="profile-avatar-orb ${accentCls}">
-                <span>${escapeHtml(getProfileInitials(p.name))}</span>
-              </div>
-              <div class="profile-selector-info">
-                <div class="profile-selector-name-row">
-                  <span class="profile-selector-name">${escapeHtml(p.name)}</span>
-                  <span class="subtle-tag">${escapeHtml(typeLabel)}</span>
-                </div>
-                <div class="profile-selector-meta">${escapeHtml(metaParts.join(' · ') || 'TV em direto')}</div>
-              </div>
+          <article class="profile-item-card" data-id="${escapeHtml(p.id)}" tabindex="0" data-focus-group="true">
+            <button type="button" class="profile-item-main" data-action="open" data-focusable="true" data-group-default="true">
+              <span class="avatar" aria-hidden="true">${escapeHtml(getProfileInitial(p.name))}</span>
+              <span class="account-meta">
+                <span class="account-name" style="display:block">${escapeHtml(p.name)}</span>
+                <span class="account-sub" style="display:block">${escapeHtml(metaParts.join(' · '))}</span>
+              </span>
             </button>
 
-            <div class="profile-selector-actions">
+            <div class="profile-item-actions">
               ${
                 p.type !== 'm3u_file'
-                  ? `<button type="button" class="icon-glass-btn" data-action="sync" data-focusable="true" title="Sincronizar">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                        <polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
-                      </svg>
-                    </button>`
+                  ? `<button type="button" class="profile-item-icon-btn" data-action="sync" data-focusable="true" aria-label="Sincronizar" title="Sincronizar">
+                       <svg class="icon" aria-hidden="true"><use href="#i-sync"/></svg>
+                     </button>`
                   : ''
               }
-              <button type="button" class="icon-glass-btn is-danger" data-action="delete" data-focusable="true" title="Eliminar">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                  <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/>
-                </svg>
+              <button type="button" class="profile-item-icon-btn is-danger" data-action="delete" data-focusable="true" aria-label="Eliminar" title="Eliminar">
+                <svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg>
               </button>
             </div>
           </article>
@@ -522,20 +391,45 @@ export async function renderProfilesView(container, ctx) {
       })
       .join('');
 
-    const addTileHtml = `
-      <button type="button" class="profile-add-tile" id="btn-grid-add-profile" data-focusable="true">
-        <span class="profile-add-circle">${PLUS_SVG}</span>
-        <span class="profile-add-title">Adicionar Lista</span>
-        <span class="profile-add-sub">Xtream Codes ou M3U</span>
-      </button>
+    container.innerHTML = `
+      <div class="screen split">
+        <div class="split-aside">
+          ${
+            canReturnToTv
+              ? `<button type="button" id="btn-profiles-back-tv" class="btn-back" data-focusable="true">
+                   <svg class="icon" aria-hidden="true"><use href="#i-back"/></svg>Voltar à TV
+                 </button>`
+              : `<span class="brand">VORTA</span>`
+          }
+          <h1 class="title">Perfis</h1>
+          <p class="lead">Seleciona uma lista guardada ou adiciona uma nova fonte IPTV.</p>
+          <div style="margin-top:24px">
+            <button type="button" class="btn btn-primary" id="btn-grid-add-profile" data-focusable="true">
+              Adicionar lista
+            </button>
+          </div>
+          <p class="hint">OK para abrir · Voltar para sair</p>
+        </div>
+
+        <section class="split-main" aria-labelledby="saved-lists-h">
+          <h2 class="section-label" id="saved-lists-h">Listas guardadas</h2>
+          <div id="profiles-grid" class="profiles-list">${cardsHtml}</div>
+        </section>
+      </div>
     `;
 
-    gridEl.innerHTML = profileCardsHtml + addTileHtml;
-    gridEl.querySelector('#btn-grid-add-profile').addEventListener('click', openAddModal);
+    container.querySelector('#btn-profiles-back-tv')?.addEventListener('click', () => {
+      ctx.returnToLastProfile?.();
+    });
 
-    gridEl.querySelectorAll('.profile-selector-card').forEach((card) => {
+    container.querySelector('#btn-grid-add-profile').addEventListener('click', () => {
+      paintMethodPicker();
+    });
+
+    container.querySelectorAll('.profile-item-card').forEach((card) => {
       const id = card.dataset.id;
-      const profile = profiles.find((p) => p.id === id);
+      const profile = cachedProfiles.find((p) => p.id === id);
+      if (!profile) return;
 
       card.querySelector('[data-action="open"]').addEventListener('click', () => {
         ctx.openProfile(profile);
@@ -575,17 +469,37 @@ export async function renderProfilesView(container, ctx) {
     });
 
     const firstTarget = document.body.classList.contains('tv-layout')
-      ? gridEl.querySelector('.profile-selector-card[data-focus-group="true"]') || gridEl.querySelector('#btn-grid-add-profile')
-      : gridEl.querySelector('[data-action="open"]');
-    if (firstTarget) firstTarget.focus();
+      ? container.querySelector('.profile-item-card[data-focus-group="true"]') || container.querySelector('#btn-grid-add-profile')
+      : container.querySelector('[data-action="open"]');
+    if (firstTarget) firstTarget.focus({ preventScroll: true });
+  }
+
+  function handleBackStep() {
+    if (step === 'xtream' || step === 'm3u_url' || step === 'm3u_file') {
+      paintMethodPicker();
+      return true;
+    }
+    if (step === 'picker' && cachedProfiles.length > 0) {
+      paintProfilesList();
+      return true;
+    }
+    return false;
+  }
+
+  async function render() {
+    cachedProfiles = await getProfiles();
+    ctx.setHeaderContext('');
+    if (cachedProfiles.length === 0) {
+      paintMethodPicker();
+    } else {
+      paintProfilesList();
+    }
   }
 
   await render();
 
   return {
     closeModal: handleBackStep,
-    cleanup: () => {
-      ctx.setAddSourceHandler(null);
-    }
+    cleanup: () => {}
   };
 }

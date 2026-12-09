@@ -22,7 +22,7 @@ export function isElementInsideOtherFocusGroup(el, activeGroup = null) {
   return true;
 }
 
-export function resolveSpatialCandidate(candidates, activeEntry, direction, { inRail = false } = {}) {
+export function resolveSpatialCandidate(candidates, activeEntry, direction, { inTopNav = false } = {}) {
   if (!Array.isArray(candidates) || candidates.length === 0 || !activeEntry) return null;
 
   const from = activeEntry.rect;
@@ -37,8 +37,8 @@ export function resolveSpatialCandidate(candidates, activeEntry, direction, { in
     const { el, rect } = entry;
     if (el === activeEntry.el) continue;
 
-    // Ao sair do rail para a direita, ignorar elementos dentro do próprio rail
-    if (inRail && direction === 'ArrowRight' && entry.inRail) continue;
+    // Ao sair da barra superior para baixo, ignorar elementos dentro da própria barra
+    if (inTopNav && direction === 'ArrowDown' && entry.inTopNav) continue;
 
     const cx = rect.left + rect.width / 2;
     const cy = rect.top + rect.height / 2;
@@ -120,7 +120,6 @@ class FocusManager {
       document.querySelector('#confirm-modal:not(.hidden)') ||
       document.querySelector('#match-channel-modal:not(.hidden)') ||
       document.querySelector('#sports-modal:not(.hidden)') ||
-      document.querySelector('#add-source-modal:not(.hidden)') ||
       document.querySelector('#player-overlay:not(.hidden)') ||
       document.querySelector('#ws-match-detail:not(.hidden)') ||
       document.querySelector('#ws-cinema-detail:not(.hidden)') ||
@@ -179,7 +178,7 @@ class FocusManager {
       if (el.matches('[data-focus-group="true"]')) continue;
       const rect = el.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) continue;
-      result.push({ el, rect, inRail: false });
+      result.push({ el, rect, inTopNav: false });
     }
     return result;
   }
@@ -298,6 +297,12 @@ class FocusManager {
     this.validateActiveGroup();
 
     // OK / Enter sobre um quadro de grupo -> entrar no grupo
+    if (isOkKey && active && active.classList.contains('dropzone')) {
+      event.preventDefault();
+      active.querySelector('input[type="file"]')?.click();
+      return;
+    }
+
     if (isOkKey && active && active.matches('[data-focus-group="true"]')) {
       event.preventDefault();
       event.stopPropagation();
@@ -356,7 +361,7 @@ class FocusManager {
       result.push({
         el,
         rect,
-        inRail: Boolean(el.closest('#tv-nav-rail'))
+        inTopNav: Boolean(el.closest('#app-nav'))
       });
     }
 
@@ -397,22 +402,22 @@ class FocusManager {
       return;
     }
 
-    const inRail = Boolean(active && active.closest('#tv-nav-rail'));
-    let bestEl = resolveSpatialCandidate(candidates, activeEntry, direction, { inRail });
+    const inTopNav = Boolean(active && active.closest('#app-nav'));
+    let bestEl = resolveSpatialCandidate(candidates, activeEntry, direction, { inTopNav });
 
-    // Se carregar Esquerda no modo TV (fora de grupos e modais) e não houver nada à esquerda, entrar no item ativo do Rail
+    // Se carregar Cima no modo TV (fora de grupos e modais) e não houver nada acima, entrar no separador ativo da barra superior
     if (
       !bestEl &&
       !activeGroup &&
-      direction === 'ArrowLeft' &&
+      direction === 'ArrowUp' &&
       modalRoot === document &&
-      document.body.classList.contains('tv-layout')
+      (document.body.classList.contains('tv-layout') || window.innerWidth >= 900)
     ) {
-      const railActive =
-        document.querySelector('#tv-nav-rail:not(.hidden) .rail-item.active') ||
-        document.querySelector('#tv-nav-rail:not(.hidden) .rail-item');
-      if (railActive && railActive !== active) {
-        bestEl = railActive;
+      const navActive =
+        document.querySelector('#app-nav:not(.hidden) [data-nav-tab][aria-current="page"]') ||
+        document.querySelector('#app-nav:not(.hidden) [data-nav-tab]');
+      if (navActive && navActive !== active) {
+        bestEl = navActive;
       }
     }
 

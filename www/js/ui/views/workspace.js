@@ -59,7 +59,8 @@ function setLastCatKey(profileId, key) {
 
 export async function renderWorkspaceView(container, profile, ctx) {
   let activeProfile = profile;
-  let activeTab = 'home'; // 'home' | 'games' | 'channels'
+  let activeTab = 'home';
+  let profileTabCtrl = null; // 'home' | 'games' | 'channels'
   let tabBeforeSearch = 'home';
   let isSearching = false;
 
@@ -148,6 +149,9 @@ export async function renderWorkspaceView(container, profile, ctx) {
     toast: ctx.toast
   });
   const tvChHeaderEl = container.querySelector('#tv-ch-header');
+  tvChHeaderEl.addEventListener('click', (ev) => {
+    if (ev.target.closest('#btn-tv-open-search')) selectTab('search');
+  });
   const mobileHeroEl = container.querySelector('#mobile-ch-hero');
   const mobileToolbarEl = container.querySelector('#mobile-ch-toolbar');
   const mobileSearchInput = container.querySelector('#mobile-ch-search-input');
@@ -434,6 +438,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
         <span class="tv-ch-count-pill">${escapeHtml(countLabel)}</span>
       </div>
       <div class="tv-ch-header-hints">
+        <button type="button" id="btn-tv-open-search" class="btn btn-secondary tv-ch-search-btn" data-focusable="true">Pesquisar</button>
         <span><strong>◀</strong> Categorias</span>
         <span><strong>OK</strong> Abrir canal</span>
       </div>
@@ -485,7 +490,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
 
   function paintProfileTab() {
     if (destroyed || activeTab !== 'profile') return;
-    renderProfileTab(profilePanelEl, {
+    profileTabCtrl = renderProfileTab(profilePanelEl, {
       profile: activeProfile,
       epgCount: epgMap ? epgMap.size : 0,
       isSyncingEpg: isBackgroundSyncing,
@@ -495,7 +500,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
         const applied = applyTheme(themeId);
         activeProfile = await patchProfile(activeProfile.id, { preferences: { theme: applied } }, activeProfile);
         const themeMeta = VORTA_THEMES.find((t) => t.id === applied);
-        ctx.toast(`Tema alterado para ${themeMeta?.name || applied}`);
+        ctx.toast(`Tema: ${themeMeta?.name || applied}`);
       },
       onSaveSettings: async (updated) => {
         activeProfile = await patchProfile(
@@ -511,9 +516,6 @@ export async function renderWorkspaceView(container, profile, ctx) {
         await recomputeMatches();
         focusManager.clearFocusGroup();
         paintProfileTab();
-        if (document.body.classList.contains('tv-layout')) {
-          profilePanelEl.querySelector('#pt-save-settings')?.focus({ preventScroll: true });
-        }
         ctx.toast('Definições guardadas');
       },
       onSyncEpg: async (updated) => {
@@ -1159,7 +1161,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
     focusManager.clearFocusGroup();
     matchDetailCtrl.close();
     cinemaDetailCtrl.close();
-    if (document.activeElement && !document.activeElement.closest('#tv-nav-rail')) {
+    if (document.activeElement && !document.activeElement.closest('#app-nav')) {
       focusManager.saveTabFocus(activeTab, document.activeElement);
     }
 
@@ -1222,7 +1224,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
       ctx.setHeaderContext('');
       paintProfileTab();
       if (isTvLayout && !destroyed && activeTab === 'profile') {
-        focusManager.restoreTabFocus('profile', '#ws-profile-panel .profile-hub-card[data-focus-group="true"]');
+        focusManager.restoreTabFocus('profile', '#ws-profile-panel .row[data-focusable="true"], #ws-profile-panel [data-focusable="true"]');
       }
     } else {
       ctx.setHeaderContext(activeCategoryObj?.name || (activeCategoryKey === '__favs__' ? 'Favoritos' : activeCategoryKey === '__recent__' ? 'Recentes' : 'Canais'));
@@ -1389,6 +1391,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
     isMatchDetailOpen: () => matchDetailCtrl.isOpen(),
     closeMatchDetail: () => matchDetailCtrl.close(),
     isCinemaDetailOpen: () => cinemaDetailCtrl.isOpen(),
+    closeProfileSubView: () => Boolean(activeTab === 'profile' && profileTabCtrl?.closeSubView?.()),
     closeCinemaDetail: () => cinemaDetailCtrl.close(),
     isSidebarOpenMobile: () => activeTab === 'channels' && window.innerWidth < 860 && !sidebarCollapsed,
     closeSidebar: () => setSidebarCollapsed(true),

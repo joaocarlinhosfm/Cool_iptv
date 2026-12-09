@@ -17,19 +17,6 @@ body.tv-layout .cinema-panel {
   padding-bottom: 42px !important;
 }
 
-.cin-addons-textarea {
-  width: 100%;
-  padding: 10px 14px;
-  border-radius: var(--radius-md);
-  background: rgba(4, 6, 10, 0.55);
-  border: 1px solid var(--glass-border);
-  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.32);
-  color: var(--text);
-  font: inherit;
-  font-size: 0.85rem;
-  resize: vertical;
-}
-
 .cin-setup-box {
   min-height: 68vh;
   display: flex;
@@ -225,8 +212,7 @@ body.tv-layout .cinema-panel {
   box-shadow: var(--glass-shadow);
 }
 
-.cin-poster-card:hover .cin-poster-media,
-.cin-poster-card:focus .cin-poster-media {
+.cin-poster-card:hover .cin-poster-media, .cin-poster-card:focus .cin-poster-media {
   border-color: var(--focus-border);
   transform: scale(var(--focus-card-scale));
 }
@@ -524,9 +510,6 @@ body.tv-layout .cinema-panel {
 }
 
 /* Ajuste para 5 botões no dock móvel */
-.mobile-bottom-dock {
-  grid-template-columns: repeat(5, 1fr) !important;
-}
 
 /* Desktop & Android TV (10-Foot UI) */
 @media (min-width: 860px) {
@@ -555,14 +538,13 @@ body.tv-layout .cinema-panel {
   }
 }
 
-body.tv-layout .cin-hero,
-body.tv-layout .cin-rails-body {
+body.tv-layout .cin-hero, body.tv-layout .cin-rails-body {
   padding-left: 54px;
   padding-right: 54px;
 }
 
 body.tv-layout .cinema-detail-overlay {
-  left: 96px;
+  left: 0;
 }
 
 body.tv-layout .cin-streams-panel {
@@ -571,13 +553,7 @@ body.tv-layout .cin-streams-panel {
   background: rgba(var(--surface-glass-rgb), 0.94);
 }
 
-body.tv-layout .cin-rate-badge,
-body.tv-layout .cin-type-badge,
-body.tv-layout .cin-rd-pill,
-body.tv-layout .cin-rd-badge,
-body.tv-layout .cin-poster-sub,
-body.tv-layout .cin-stream-meta,
-body.tv-layout .cin-stream-status {
+body.tv-layout .cin-rate-badge, body.tv-layout .cin-type-badge, body.tv-layout .cin-rd-pill, body.tv-layout .cin-rd-badge, body.tv-layout .cin-poster-sub, body.tv-layout .cin-stream-meta, body.tv-layout .cin-stream-status {
   font-size: 0.8rem;
 }
 
@@ -593,60 +569,3 @@ body.tv-layout .cin-stream-status {
 }
 
 /* Compatibilidade com os 5 Temas VORTA */
-[data-theme="emerald"] .cin-stream-card {
-  border-left: 3px solid rgba(52, 211, 153, 0.34) !important;
-}
-
-[data-theme="cinema"] .cin-poster-media,
-[data-theme="cinema"] .cin-streams-panel,
-[data-theme="cinema"] .cin-stream-card {
-  border-radius: 8px !important;
-}
-
-[data-theme="amethyst"] .cin-poster-media,
-[data-theme="amethyst"] .cin-streams-panel {
-  border-radius: 24px !important;
-}
-
-[data-theme="graphite"] .cin-streams-panel {
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-}
-
-[data-theme="graphite"] .cin-poster-media,
-[data-theme="graphite"] .cin-streams-panel,
-[data-theme="graphite"] .cin-stream-card,
-[data-theme="graphite"] .cin-setup-card {
-  border-radius: 4px !important;
-}
-
-[data-theme="minimal"] .cin-streams-panel {
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  background: #141416 !important;
-  border: 1px solid #26262a !important;
-  box-shadow: none !important;
-  border-radius: 24px !important;
-}
-
-[data-theme="minimal"] .cin-poster-media,
-[data-theme="minimal"] .cin-stream-card,
-[data-theme="minimal"] .cin-ep-pill {
-  background: #141416 !important;
-  border: 1px solid #26262a !important;
-  box-shadow: none !important;
-  border-radius: 14px !important;
-}
-
-[data-theme="minimal"] .cin-setup-card {
-  background: #141416 !important;
-  border: 1px solid #26262a !important;
-  box-shadow: none !important;
-  border-radius: 24px !important;
-}
-
-[data-theme="minimal"] .cin-rd-pill,
-[data-theme="minimal"] .cin-rd-badge.is-cached {
-  background: #3ddc97 !important;
-  color: #04140c !important;
-}
