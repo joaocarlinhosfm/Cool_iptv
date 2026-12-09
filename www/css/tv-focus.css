@@ -78,3 +78,34 @@ body.tv-mode .menu-item:focus {
   background: var(--surface-2) !important;
   color: var(--text) !important;
 }
+
+/* Feedback 10-Foot TV aprimorado: preenchimento nítido em botões leves e micro-escala 1.02 em CTAs */
+body.tv-mode .btn-ghost:focus,
+body.tv-mode .btn-back:focus,
+body.tv-mode .btn-link:focus,
+body.tv-mode .icon-btn:focus {
+  background: var(--surface-2) !important;
+  color: var(--text) !important;
+}
+
+body.tv-mode .icon-btn.is-over-media:focus {
+  background: rgba(28, 28, 32, 0.94) !important;
+  color: #ffffff !important;
+}
+
+body.tv-mode .btn-primary:focus,
+body.tv-mode .btn-invert:focus {
+  transform: scale(1.02);
+}
+
+body.tv-mode .choice-item.is-subtle:focus {
+  background: var(--invert-bg) !important;
+  color: var(--invert-ink) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.tv-mode .btn-primary:focus,
+  body.tv-mode .btn-invert:focus {
+    transform: none !important;
+  }
+}

@@ -197,7 +197,7 @@ export function renderProfileTab(containerEl, {
                 <textarea id="pt-rd-addons" rows="3" placeholder="https://torrentio.strem.fun/realdebrid=API_KEY/manifest.json" data-focusable="true">${escapeHtml(draftRdAddonsText)}</textarea>
               </div>
             </div>
-            <button type="submit" class="btn btn-primary" data-focusable="true">Guardar</button>
+            <button type="submit" class="btn btn-primary btn-block" data-focusable="true">Guardar</button>
           </form>
         </div>
       `;
@@ -234,14 +234,14 @@ export function renderProfileTab(containerEl, {
             <div class="field">
               <span class="field-label">Ajuste de fuso horário</span>
               <div class="stepper-inline">
-                <button id="pt-shift-dec" type="button" class="icon-btn is-surface" data-focusable="true" aria-label="Diminuir hora">&minus;</button>
+                <button id="pt-shift-dec" type="button" class="icon-btn" data-focusable="true" aria-label="Diminuir hora">&minus;</button>
                 <span id="pt-shift-label" class="stepper-inline-val">${escapeHtml(formatShiftLabel(draftShift))}</span>
-                <button id="pt-shift-inc" type="button" class="icon-btn is-surface" data-focusable="true" aria-label="Aumentar hora">+</button>
+                <button id="pt-shift-inc" type="button" class="icon-btn" data-focusable="true" aria-label="Aumentar hora">+</button>
               </div>
             </div>
             <div class="subview-actions">
-              <button type="submit" class="btn btn-primary" data-focusable="true">Guardar</button>
-              <button id="pt-sync-epg" type="button" class="btn btn-secondary" data-focusable="true">
+              <button type="submit" class="btn btn-primary btn-block" data-focusable="true">Guardar</button>
+              <button id="pt-sync-epg" type="button" class="btn btn-secondary" ${isSyncingEpg ? 'disabled aria-busy="true"' : ''} data-focusable="true">
                 ${isSyncingEpg ? 'A atualizar...' : 'Atualizar EPG'}
               </button>
             </div>
@@ -298,7 +298,7 @@ export function renderProfileTab(containerEl, {
                     <button type="button" class="segmented-btn" role="radio" aria-checked="${draftFormat === 'ts' ? 'true' : 'false'}" data-pt-fmt="ts" data-focusable="true">MPEG-TS (.ts)</button>
                   </div>
                 </div>
-                <button id="pt-save-playback" type="button" class="btn btn-primary" data-focusable="true">Guardar</button>
+                <button id="pt-save-playback" type="button" class="btn btn-primary btn-block" data-focusable="true">Guardar</button>
               `
                 : `
                 <div class="card account">
@@ -345,11 +345,13 @@ export function renderProfileTab(containerEl, {
           <p class="hint">OK para confirmar · Voltar para sair</p>
         </div>
         <div class="form split-main">
-          <button id="pt-check-ota" type="button" class="btn btn-primary" data-focusable="true">
+          <button id="pt-check-ota" type="button" class="btn btn-primary btn-block" data-focusable="true">
             Procurar atualizações
           </button>
-          <button id="pt-open-logs" type="button" class="btn btn-secondary" data-focusable="true">
-            Ver diagnóstico e logs
+          <button id="pt-open-logs" type="button" class="row" data-focusable="true">
+            <span>Diagnóstico</span>
+            <span class="row-value">Registos da app</span>
+            <svg class="icon icon-chev" aria-hidden="true"><use href="#i-chev"/></svg>
           </button>
         </div>
       </div>

@@ -13,10 +13,15 @@ import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
 import android.view.View;
+import android.graphics.Color;
+import android.util.Log;
+import android.view.Window;
 import android.view.WindowManager;
 
 import androidx.activity.result.ActivityResult;
 import androidx.core.content.FileProvider;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -37,6 +42,9 @@ import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
 import java.security.MessageDigest;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
@@ -69,9 +77,12 @@ public class NativePlayerPlugin extends Plugin {
         }
     }
 
+    private static final String TAG = "VORTA";
     private static final String EXPECTED_OTA_REPO = "__VORTA_EXPECTED_OTA_REPO__";
     private static final String KEYSTORE_ALIAS = "vorta_cred_aes_gcm_v1";
     private static final String SECURE_PREFS_NAME = "vorta_secure_creds";
+    private static final ExecutorService OTA_EXECUTOR = Executors.newSingleThreadExecutor();
+    private final AtomicBoolean otaInProgress = new AtomicBoolean(false);
 
     private static boolean isValidSha256Hex(String s) {
         if (s == null || s.length() != 64) return false;
@@ -163,7 +174,12 @@ public class NativePlayerPlugin extends Plugin {
             return;
         }
 
-        new Thread(() -> {
+        if (!otaInProgress.compareAndSet(false, true)) {
+            call.reject("Já existe uma transferência de atualização em curso.");
+            return;
+        }
+
+        OTA_EXECUTOR.execute(() -> {
             HttpURLConnection conn = null;
             InputStream in = null;
             FileOutputStream out = null;
@@ -171,6 +187,8 @@ public class NativePlayerPlugin extends Plugin {
             try {
                 String currentUrl = apkUrl.trim();
                 int redirects = 0;
+                int finalStatus = -1;
+                boolean followedMaxRedirects = false;
                 while (redirects < 6) {
                     if (!isAllowedOtaUrl(currentUrl, redirects == 0)) {
                         call.reject("Redirecionamento OTA bloqueado para host não autorizado.");
@@ -181,7 +199,7 @@ public class NativePlayerPlugin extends Plugin {
                     conn.setInstanceFollowRedirects(false);
                     conn.setConnectTimeout(15000);
                     conn.setReadTimeout(30000);
-                    conn.setRequestProperty("User-Agent", "VORTA-OTA/2.7");
+                    conn.setRequestProperty("User-Agent", "VORTA-OTA/2.23");
                     int code = conn.getResponseCode();
                     if (code == HttpURLConnection.HTTP_MOVED_TEMP
                         || code == HttpURLConnection.HTTP_MOVED_PERM
@@ -190,17 +208,26 @@ public class NativePlayerPlugin extends Plugin {
                         || code == 308) {
                         String loc = conn.getHeaderField("Location");
                         conn.disconnect();
-                        if (loc == null || loc.isEmpty()) break;
-                        currentUrl = loc;
+                        conn = null;
+                        if (loc == null || loc.isEmpty()) {
+                            call.reject("Redirecionamento OTA sem destino.");
+                            return;
+                        }
+                        currentUrl = new URL(url, loc).toString();
                         redirects++;
+                        if (redirects >= 6) {
+                            followedMaxRedirects = true;
+                        }
                         continue;
                     }
+                    finalStatus = code;
                     break;
                 }
 
-                if (conn == null || conn.getResponseCode() < 200 || conn.getResponseCode() >= 300) {
-                    int st = conn != null ? conn.getResponseCode() : -1;
-                    call.reject("Falha ao transferir APK (HTTP " + st + ")");
+                if (followedMaxRedirects || conn == null || finalStatus < 200 || finalStatus >= 300) {
+                    call.reject(followedMaxRedirects
+                        ? "Demasiados redirecionamentos ao transferir APK."
+                        : "Falha ao transferir APK (HTTP " + finalStatus + ")");
                     return;
                 }
 
@@ -257,7 +284,16 @@ public class NativePlayerPlugin extends Plugin {
                 installIntent.setDataAndType(apkUri, "application/vnd.android.package-archive");
                 installIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
 
+                if (activity.isFinishing() || activity.isDestroyed()) {
+                    call.reject("A aplicação foi fechada antes de abrir o instalador.");
+                    return;
+                }
+
                 activity.runOnUiThread(() -> {
+                    if (activity.isFinishing() || activity.isDestroyed()) {
+                        call.reject("A aplicação foi fechada antes de abrir o instalador.");
+                        return;
+                    }
                     try {
                         activity.startActivity(installIntent);
                         JSObject ret = new JSObject();
@@ -268,14 +304,16 @@ public class NativePlayerPlugin extends Plugin {
                     }
                 });
             } catch (Exception e) {
+                Log.w(TAG, "OTA download failed", e);
                 if (apkFile.exists()) apkFile.delete();
                 call.reject("Erro ao descarregar atualização: " + e.getMessage());
             } finally {
                 try { if (out != null) out.close(); } catch (Exception ignored) {}
                 try { if (in != null) in.close(); } catch (Exception ignored) {}
                 if (conn != null) conn.disconnect();
+                otaInProgress.set(false);
             }
-        }).start();
+        });
     }
 
     @PluginMethod
@@ -291,11 +329,7 @@ public class NativePlayerPlugin extends Plugin {
             return;
         }
 
-        PlayerSession.playlist = playlist;
-        PlayerSession.liveMatches = liveMatches != null ? liveMatches : new JSONArray();
-        PlayerSession.startIndex = startIndex;
-        PlayerSession.isXtream = isXtream;
-        PlayerSession.liveFormat = liveFormat;
+        PlayerSession.setSession(playlist, liveMatches, startIndex, isXtream, liveFormat);
 
         Intent intent = new Intent(getContext(), ExoPlayerActivity.class);
         startActivityForResult(call, intent, "onExoPlayerResult");
@@ -322,6 +356,7 @@ public class NativePlayerPlugin extends Plugin {
         try {
             ret.put("favoriteChanges", favJson != null ? new JSONArray(favJson) : new JSONArray());
         } catch (Exception e) {
+            Log.w(TAG, "Invalid favoriteChanges JSON from ExoPlayerActivity", e);
             ret.put("favoriteChanges", new JSONArray());
         }
         call.resolve(ret);
@@ -396,28 +431,55 @@ public class NativePlayerPlugin extends Plugin {
         final boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", false));
         final boolean landscape = Boolean.TRUE.equals(call.getBoolean("landscape", false));
         final Activity activity = getActivity();
-        if (activity == null) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
             call.resolve();
             return;
         }
 
         activity.runOnUiThread(() -> {
-            View decorView = activity.getWindow().getDecorView();
-            if (enabled) {
-                decorView.setSystemUiVisibility(
-                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                        | View.SYSTEM_UI_FLAG_FULLSCREEN
-                        | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                        | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                        | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                        | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                );
-                if (landscape) {
-                    activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+            Window window = activity.getWindow();
+            if (window != null) {
+                View decorView = window.getDecorView();
+                WindowInsetsControllerCompat controller = new WindowInsetsControllerCompat(window, decorView);
+                if (enabled) {
+                    controller.setSystemBarsBehavior(
+                        WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                    );
+                    controller.hide(WindowInsetsCompat.Type.systemBars());
+                    if (landscape) {
+                        activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+                    }
+                } else {
+                    controller.show(WindowInsetsCompat.Type.systemBars());
+                    activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
                 }
-            } else {
-                decorView.setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
-                activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+            }
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void setSystemBarsTheme(PluginCall call) {
+        final boolean isLight = Boolean.TRUE.equals(call.getBoolean("isLight", false));
+        final Activity activity = getActivity();
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
+            call.resolve();
+            return;
+        }
+
+        activity.runOnUiThread(() -> {
+            Window window = activity.getWindow();
+            if (window != null) {
+                int bgColor = Color.parseColor(isLight ? "#FAFAFA" : "#0A0A0B");
+                window.getDecorView().setBackgroundColor(bgColor);
+                if (Build.VERSION.SDK_INT < 35) {
+                    window.setStatusBarColor(bgColor);
+                    window.setNavigationBarColor(bgColor);
+                }
+                WindowInsetsControllerCompat controller =
+                    new WindowInsetsControllerCompat(window, window.getDecorView());
+                controller.setAppearanceLightStatusBars(isLight);
+                controller.setAppearanceLightNavigationBars(isLight);
             }
             call.resolve();
         });
@@ -514,6 +576,7 @@ public class NativePlayerPlugin extends Plugin {
             ret.put("value", plain);
             call.resolve(ret);
         } catch (Exception e) {
+            Log.w(TAG, "KeyStore decrypt failed for key=" + key, e);
             JSObject ret = new JSObject();
             ret.put("value", "");
             call.resolve(ret);

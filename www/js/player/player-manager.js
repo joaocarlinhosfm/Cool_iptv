@@ -9,16 +9,24 @@ import { logWarn } from '../core/logger.js';
 const RECONNECT_DELAYS = [2000, 4000, 6000];
 const HLS_CDN = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js';
 const MPEGTS_CDN = 'https://cdn.jsdelivr.net/npm/mpegts.js@1.7.3/dist/mpegts.js';
+const ALLOWED_CDN_SCRIPTS = new Set([HLS_CDN, MPEGTS_CDN]);
 
 const loadedScripts = new Map();
 function loadExternalScriptOnce(src) {
+  if (!ALLOWED_CDN_SCRIPTS.has(src)) return Promise.resolve(false);
   if (loadedScripts.has(src)) return loadedScripts.get(src);
   const promise = new Promise((resolve) => {
     const s = document.createElement('script');
     s.src = src;
     s.async = true;
+    s.crossOrigin = 'anonymous';
+    s.referrerPolicy = 'no-referrer';
     s.onload = () => resolve(true);
-    s.onerror = () => resolve(false);
+    s.onerror = () => {
+      loadedScripts.delete(src);
+      s.remove();
+      resolve(false);
+    };
     document.head.appendChild(s);
   });
   loadedScripts.set(src, promise);

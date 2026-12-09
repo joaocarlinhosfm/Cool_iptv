@@ -232,8 +232,8 @@ function buildActivityBarsHtml(summary, match, selectedMin = null) {
                  ${
                    activeMins.length > 1
                      ? `<div class="mc-mom-nav">
-                          <button type="button" class="icon-btn is-surface" data-act-nav="prev" data-focusable="true" aria-label="Lance anterior"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button>
-                          <button type="button" class="icon-btn is-surface" data-act-nav="next" data-focusable="true" aria-label="Lance seguinte"><svg class="icon" aria-hidden="true"><use href="#i-chev"/></svg></button>
+                          <button type="button" class="icon-btn" data-act-nav="prev" data-focusable="true" aria-label="Lance anterior"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button>
+                          <button type="button" class="icon-btn" data-act-nav="next" data-focusable="true" aria-label="Lance seguinte"><svg class="icon" aria-hidden="true"><use href="#i-chev"/></svg></button>
                         </div>`
                      : ''
                  }
@@ -711,7 +711,7 @@ export function createMatchDetailController(hostEl, { onWatchMatch }) {
               ${BACK_SVG}<span>Jogos</span>
             </button>
             <span class="meta-line">${escapeHtml(m.leagueName || 'Futebol')}</span>
-            <button type="button" id="mc-refresh-btn" class="icon-btn is-surface ${isLoadingSummary ? 'is-syncing' : ''}" data-mc-action="refresh" data-focusable="true" aria-label="Atualizar dados" title="Atualizar dados">
+            <button type="button" id="mc-refresh-btn" class="icon-btn ${isLoadingSummary ? 'is-syncing' : ''}" data-mc-action="refresh" data-focusable="true" aria-label="Atualizar dados" title="Atualizar dados">
               ${REFRESH_SVG}
             </button>
           </div>
@@ -740,8 +740,8 @@ export function createMatchDetailController(hostEl, { onWatchMatch }) {
                    <div class="mc-stream-info">
                      <span class="mc-stream-ch" id="mc-stream-ch">${escapeHtml(channelLabel)}</span>
                    </div>
-                   <button type="button" class="btn btn-primary btn-compact mc-watch-cta" data-mc-action="watch" data-focusable="true">
-                     ${PLAY_SVG}<span id="mc-watch-label">${isLiveNow ? 'Ver em Direto' : 'Abrir Canal'}</span>
+                   <button type="button" class="btn btn-primary btn-compact btn-pill mc-watch-cta" data-mc-action="watch" data-focusable="true">
+                     ${PLAY_SVG}<span id="mc-watch-label">${isLiveNow ? 'Ver em direto' : 'Abrir canal'}</span>
                    </button>
                  </div>`
               : ''
@@ -783,7 +783,7 @@ export function createMatchDetailController(hostEl, { onWatchMatch }) {
     const isLiveNow = Boolean((activeSummary ? activeSummary.state === 'in' : m.isNow) || liveScore?.state === 'in');
     const watchLbl = overlayEl.querySelector('#mc-watch-label');
     if (watchLbl) {
-      watchLbl.textContent = isLiveNow ? 'Ver em Direto' : 'Abrir Canal';
+      watchLbl.textContent = isLiveNow ? 'Ver em direto' : 'Abrir canal';
     }
 
     overlayEl.querySelectorAll('[data-mc-tab]').forEach((btn) => {

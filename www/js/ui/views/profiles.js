@@ -116,7 +116,7 @@ function buildXtreamFormHtml() {
             </button>
           </div>
         </div>
-        <button class="btn btn-primary" type="submit" data-focusable="true">Ligar</button>
+        <button class="btn btn-primary btn-block" type="submit" data-focusable="true">Ligar</button>
       </form>
     </div>
   `;
@@ -177,7 +177,7 @@ function buildM3uFormHtml(mode) {
           </div>
         </div>
 
-        <button class="btn btn-primary" type="submit" data-focusable="true">Importar</button>
+        <button class="btn btn-primary btn-block" type="submit" data-focusable="true">Importar</button>
       </form>
     </div>
   `;
@@ -377,12 +377,12 @@ export async function renderProfilesView(container, ctx) {
             <div class="profile-item-actions">
               ${
                 p.type !== 'm3u_file'
-                  ? `<button type="button" class="icon-btn is-surface" data-action="sync" data-focusable="true" aria-label="Sincronizar" title="Sincronizar">
+                  ? `<button type="button" class="icon-btn" data-action="sync" data-focusable="true" aria-label="Sincronizar" title="Sincronizar">
                        <svg class="icon" aria-hidden="true"><use href="#i-sync"/></svg>
                      </button>`
                   : ''
               }
-              <button type="button" class="icon-btn is-surface is-danger" data-action="delete" data-focusable="true" aria-label="Eliminar" title="Eliminar">
+              <button type="button" class="icon-btn is-danger" data-action="delete" data-focusable="true" aria-label="Eliminar" title="Eliminar">
                 <svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg>
               </button>
             </div>
@@ -404,7 +404,7 @@ export async function renderProfilesView(container, ctx) {
           <h1 class="title">Perfis</h1>
           <p class="lead">Seleciona uma lista guardada ou adiciona uma nova fonte IPTV.</p>
           <div style="margin-top:24px">
-            <button type="button" class="btn btn-primary" id="btn-grid-add-profile" data-focusable="true">
+            <button type="button" class="btn btn-primary btn-block" id="btn-grid-add-profile" data-focusable="true">
               Adicionar lista
             </button>
           </div>

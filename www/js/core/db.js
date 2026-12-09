@@ -1,7 +1,9 @@
 /**
- * Base de dados local IndexedDB (vorta_db v3) — 100% TV em Direto + EPG XMLTV
+ * Base de dados local IndexedDB (vorta_db v3) — Perfis, Canais, EPG XMLTV, Artwork e Cinema VOD
  * Otimizado: limpeza rápida por getAllKeys()/clear(), leitura O(1) de cache e descarte de EPG expirado.
  */
+
+import { logWarn } from './logger.js';
 
 const DB_NAME = 'vorta_db';
 const DB_VERSION = 3;
@@ -53,8 +55,22 @@ export function openDatabase() {
       }
     };
 
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error || new Error('Erro ao abrir IndexedDB'));
+    request.onsuccess = () => {
+      const db = request.result;
+      db.onversionchange = () => {
+        try { db.close(); } catch (err) { logWarn('db.versionchange', err); }
+        dbPromise = null;
+      };
+      resolve(db);
+    };
+    request.onblocked = () => {
+      dbPromise = null;
+      reject(new Error('Base de dados bloqueada por outra instância.'));
+    };
+    request.onerror = () => {
+      dbPromise = null;
+      reject(request.error || new Error('Erro ao abrir IndexedDB'));
+    };
   });
 
   return dbPromise;
@@ -112,7 +128,7 @@ async function sealProfileForStorage(profile) {
     if (profile.hasSecureCreds && typeof bridge.deleteSecret === 'function') {
       try {
         await bridge.deleteSecret({ key: secretKeyForProfile(profile.id) });
-      } catch {}
+      } catch (err) { logWarn('db.deleteSecret', err); }
       return { ...profile, hasSecureCreds: false };
     }
     return profile;
@@ -134,8 +150,8 @@ async function sealProfileForStorage(profile) {
       if (hasRdAddons) sanitized.rdAddons = [];
       return sanitized;
     }
-  } catch {
-    // Fallback seguro caso o dispositivo não suporte KeyStore
+  } catch (err) {
+    logWarn('db.sealSecret', err);
   }
   return profile;
 }
@@ -159,7 +175,7 @@ async function hydrateProfileFromKeystore(profile) {
         const tx = db.transaction('profiles', 'readwrite');
         tx.objectStore('profiles').put(sealed);
         await txDone(tx);
-      } catch {}
+      } catch (err) { logWarn('db.migratePlainSecret', err); }
     }
     return profile;
   }
@@ -177,7 +193,9 @@ async function hydrateProfileFromKeystore(profile) {
         rdAddons: Array.isArray(parsed.rdAddons) ? parsed.rdAddons : (profile.rdAddons || [])
       };
     }
-  } catch {}
+  } catch (err) {
+    logWarn('db.hydrateSecret', err);
+  }
   return profile;
 }
 
@@ -311,7 +329,7 @@ export async function deleteProfile(profileId) {
 
   const bridge = getNativeSecretBridge();
   if (bridge && typeof bridge.deleteSecret === 'function') {
-    try { await bridge.deleteSecret({ key: secretKeyForProfile(profileId) }); } catch {}
+    try { await bridge.deleteSecret({ key: secretKeyForProfile(profileId) }); } catch (err) { logWarn('db.deleteProfileSecret', err); }
   }
 
   const db = await openDatabase();

@@ -119,7 +119,7 @@ let gradle = fs.readFileSync(appGradlePath, 'utf8');
 
 // 3a. Atualizar versionCode (automático por build) e versionName (de package.json)
 const pkgJson = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
-const appVersionName = pkgJson.version || '2.7.0';
+const appVersionName = pkgJson.version || '2.23.0';
 const runNum = parseInt(process.env.GITHUB_RUN_NUMBER || '1', 10);
 const appVersionCode = 100 + (Number.isFinite(runNum) && runNum > 0 ? runNum : 1);
 
@@ -220,17 +220,17 @@ for (const layoutXml of [
   fs.copyFileSync(path.join(tplDir, layoutXml), path.join(resLayoutDir, layoutXml));
 }
 
-// 4b. Patch styles.xml para fundo Obsidian #04060A no arranque (sem flash branco)
+// 4b. Patch styles.xml para fundo minimalista #0A0A0B no arranque (sem flash branco)
 const stylesPath = path.join(resValuesDir, 'styles.xml');
 if (fs.existsSync(stylesPath)) {
   let stylesXml = fs.readFileSync(stylesPath, 'utf8');
-  if (!stylesXml.includes('#04060A')) {
+  if (!stylesXml.includes('#0A0A0B')) {
     stylesXml = stylesXml.replace(
       /<style name="AppTheme\.NoActionBar"[^>]*>/,
       `$&
-        <item name="android:windowBackground">#04060A</item>
-        <item name="android:statusBarColor">#04060A</item>
-        <item name="android:navigationBarColor">#04060A</item>`
+        <item name="android:windowBackground">#0A0A0B</item>
+        <item name="android:statusBarColor">#0A0A0B</item>
+        <item name="android:navigationBarColor">#0A0A0B</item>`
     );
     fs.writeFileSync(stylesPath, stylesXml, 'utf8');
   }

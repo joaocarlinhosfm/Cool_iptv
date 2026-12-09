@@ -73,7 +73,7 @@ export async function downloadAndInstallOta(remote, { setLoading, toast }) {
   const np = getNativePlayer();
   if (!np || typeof np.downloadAndInstallUpdate !== 'function') {
     if (remote?.apkUrl) {
-      window.open(remote.apkUrl, '_blank');
+      window.open(remote.apkUrl, '_blank', 'noopener,noreferrer');
     }
     return;
   }

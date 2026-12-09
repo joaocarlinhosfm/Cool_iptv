@@ -297,7 +297,7 @@ export function renderMatchesSection(containerEl, {
             ${REFRESH_SVG}
           </button>
           <button type="button" class="btn btn-secondary btn-compact" data-matches-action="prefs" data-focusable="true">
-            ${TUNE_SVG}<span>Equipas e ligas</span>
+            ${TUNE_SVG}<span>Gerir equipas</span>
           </button>
         </div>
       </div>
@@ -314,7 +314,7 @@ export function renderMatchesSection(containerEl, {
         <h3>Escolhe as tuas equipas e ligas</h3>
         <p class="muted-sm">A VORTA obtém o calendário oficial de jogos, estatísticas em direto, emblemas e liga-os aos canais da tua lista IPTV.</p>
         <button type="button" class="btn btn-primary" data-matches-action="prefs" data-focusable="true">
-          ${TUNE_SVG}<span>Configurar O Meu Futebol</span>
+          ${TUNE_SVG}<span>Gerir equipas</span>
         </button>
       </div>
     `;
@@ -356,9 +356,9 @@ export function renderMatchesSection(containerEl, {
         <div class="matches-empty-btns">
           ${
             (matches || []).length > 0 && activeDayObj.key !== 'all'
-              ? `<button type="button" class="btn btn-primary" data-mday="all" data-focusable="true">Ver todos os dias</button>`
-              : `<button type="button" class="btn btn-secondary" data-matches-action="refresh" data-focusable="true">${fetchFailed ? 'Tentar novamente' : 'Atualizar'}</button>
-                 <button type="button" class="btn btn-primary" data-matches-action="prefs" data-focusable="true">Editar equipas e ligas</button>`
+              ? `<button type="button" class="btn btn-primary" data-mday="all" data-focusable="true">Todos os dias</button>`
+              : `<button type="button" class="btn btn-primary" data-matches-action="prefs" data-focusable="true">Gerir equipas</button>
+                 <button type="button" class="btn btn-ghost" data-matches-action="refresh" data-focusable="true">${fetchFailed ? 'Tentar' : 'Atualizar'}</button>`
           }
         </div>
       </div>
@@ -442,8 +442,8 @@ export function renderMatchesSection(containerEl, {
                 }
               </div>
               ${
-                canOpenDetail
-                  ? `<span class="mc-detail-hint">${STATS_SVG}<span>Centro de Jogo</span></span>`
+                canOpenDetail && primary
+                  ? `<button type="button" class="btn-link" data-detail-idx="${idx}" data-focusable="true">${STATS_SVG}<span>Centro de jogo</span></button>`
                   : ''
               }
             </div>
@@ -496,15 +496,8 @@ export function renderMatchesSection(containerEl, {
                      </div>
                    </div>
 
-                   <div class="match-card-footer match-dual-footer">
-                     ${
-                       canOpenDetail
-                         ? `<button type="button" class="btn btn-secondary btn-compact match-stats-btn" data-detail-idx="${idx}" data-focusable="true">
-                              ${STATS_SVG}<span>Estatísticas</span>
-                            </button>`
-                         : ''
-                     }
-                     <button type="button" class="btn btn-primary btn-compact match-watch-btn" data-watch-idx="${idx}" data-focusable="true" data-group-default="true">
+                   <div class="match-card-footer">
+                     <button type="button" class="btn ${isLiveNow ? 'btn-primary' : 'btn-invert'} btn-compact btn-pill btn-block" data-watch-idx="${idx}" data-focusable="true" data-group-default="true">
                        ${PLAY_SVG}<span>${isLiveNow ? 'Ver jogo' : 'Abrir canal'}</span>
                      </button>
                    </div>`
@@ -512,7 +505,7 @@ export function renderMatchesSection(containerEl, {
                     canOpenDetail
                       ? `<div class="match-card-footer">
                            <button type="button" class="btn btn-secondary btn-compact btn-block" data-detail-idx="${idx}" data-focusable="true" data-group-default="true">
-                             ${STATS_SVG}<span>Ver centro de jogo</span>
+                             ${STATS_SVG}<span>Centro de jogo</span>
                            </button>
                          </div>`
                       : `<div class="match-no-channel">Canal não encontrado na tua lista IPTV</div>`

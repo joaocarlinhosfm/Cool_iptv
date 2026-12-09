@@ -7,12 +7,58 @@ import android.content.res.Configuration;
 
 import org.json.JSONArray;
 
-public class PlayerSession {
-    public static JSONArray playlist = null;
-    public static JSONArray liveMatches = new JSONArray();
-    public static int startIndex = 0;
-    public static boolean isXtream = false;
-    public static String liveFormat = "m3u8";
+public final class PlayerSession {
+    public static final class Snapshot {
+        public final JSONArray playlist;
+        public final JSONArray liveMatches;
+        public final int startIndex;
+        public final boolean isXtream;
+        public final String liveFormat;
+
+        Snapshot(JSONArray playlist, JSONArray liveMatches, int startIndex, boolean isXtream, String liveFormat) {
+            this.playlist = playlist != null ? playlist : new JSONArray();
+            this.liveMatches = liveMatches != null ? liveMatches : new JSONArray();
+            this.startIndex = startIndex;
+            this.isXtream = isXtream;
+            this.liveFormat = liveFormat != null ? liveFormat : "m3u8";
+        }
+    }
+
+    private static JSONArray playlist = null;
+    private static JSONArray liveMatches = new JSONArray();
+    private static int startIndex = 0;
+    private static boolean isXtream = false;
+    private static String liveFormat = "m3u8";
+
+    private PlayerSession() {}
+
+    public static synchronized void setSession(
+        JSONArray nextPlaylist,
+        JSONArray nextLiveMatches,
+        int nextStartIndex,
+        boolean nextIsXtream,
+        String nextLiveFormat
+    ) {
+        playlist = nextPlaylist;
+        liveMatches = nextLiveMatches != null ? nextLiveMatches : new JSONArray();
+        startIndex = Math.max(0, nextStartIndex);
+        isXtream = nextIsXtream;
+        liveFormat = nextLiveFormat != null ? nextLiveFormat : "m3u8";
+    }
+
+    public static synchronized Snapshot snapshot() {
+        return new Snapshot(playlist, liveMatches, startIndex, isXtream, liveFormat);
+    }
+
+    public static synchronized void setLiveFormat(String format) {
+        liveFormat = format != null ? format : "m3u8";
+    }
+
+    public static synchronized void clear() {
+        playlist = null;
+        liveMatches = new JSONArray();
+        startIndex = 0;
+    }
 
     /**
      * Deteção unificada de Android TV / TV Box (inclui boxes AOSP sem FEATURE_LEANBACK).

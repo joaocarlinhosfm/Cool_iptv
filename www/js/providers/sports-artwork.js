@@ -22,6 +22,22 @@ const MATCH_OBS_TTL_MS = 7 * 24 * 3600 * 1000;
 const matchObsMemoryMap = new Map();
 const stickyEventsByMatchId = new Map();
 const MAX_CONCURRENT_REQUESTS = 4;
+const MAX_SUMMARY_CACHE_ENTRIES = 60;
+const MAX_OBS_CACHE_ENTRIES = 60;
+const MAX_STICKY_EVENTS_ENTRIES = 80;
+
+function setBoundedMap(map, key, value, maxSize) {
+  if (map.has(key)) map.delete(key);
+  map.set(key, value);
+  while (map.size > maxSize) {
+    const oldestKey = map.keys().next().value;
+    map.delete(oldestKey);
+  }
+}
+
+function isDefined(val) {
+  return val !== null && val !== undefined;
+}
 
 const BUILTIN_TEAM_COLORS = {
   sporting: '#00965E',
@@ -229,8 +245,8 @@ function parseSettledBatch(settled, targetList, seenIds) {
       const startTs = ev?.date ? Date.parse(ev.date) : 0;
       if (!startTs || Number.isNaN(startTs)) continue;
 
-      const homeScore = homeObj?.score != null ? String(homeObj.score) : '';
-      const awayScore = awayObj?.score != null ? String(awayObj.score) : '';
+      const homeScore = isDefined(homeObj?.score) ? String(homeObj.score) : '';
+      const awayScore = isDefined(awayObj?.score) ? String(awayObj.score) : '';
       const homeTeamId = String(homeTeamObj.id || homeObj?.id || '');
       const awayTeamId = String(awayTeamObj.id || awayObj?.id || '');
 
@@ -1514,7 +1530,7 @@ async function loadMatchObservation(slug, eventId) {
   try {
     const saved = await getArtworkCacheByKey(obsKey);
     if (saved && Date.now() - (Number(saved.updatedAt) || 0) < MATCH_OBS_TTL_MS) {
-      matchObsMemoryMap.set(obsKey, saved);
+      setBoundedMap(matchObsMemoryMap, obsKey, saved, MAX_OBS_CACHE_ENTRIES);
       return saved;
     }
   } catch (err) {
@@ -1525,7 +1541,7 @@ async function loadMatchObservation(slug, eventId) {
 
 async function persistMatchObservation(obsRecord) {
   if (!obsRecord || !obsRecord.key) return;
-  matchObsMemoryMap.set(obsRecord.key, obsRecord);
+  setBoundedMap(matchObsMemoryMap, obsRecord.key, obsRecord, MAX_OBS_CACHE_ENTRIES);
   try {
     await putArtworkCacheBatch([obsRecord]);
   } catch (err) {
@@ -1651,8 +1667,8 @@ function normalizeMatchSummary(raw, leagueSlug, eventId, savedObs = null) {
     });
   }
 
-  const homeScoreNum = homeComp?.score != null && homeComp.score !== '' ? Number(homeComp.score) : null;
-  const awayScoreNum = awayComp?.score != null && awayComp.score !== '' ? Number(awayComp.score) : null;
+  const homeScoreNum = isDefined(homeComp?.score) && homeComp.score !== '' ? Number(homeComp.score) : null;
+  const awayScoreNum = isDefined(awayComp?.score) && awayComp.score !== '' ? Number(awayComp.score) : null;
   const teamNames = [homeTeamLabel, awayTeamLabel, homeComp?.team?.displayName || '', awayComp?.team?.displayName || ''].filter(Boolean);
 
   const stickyKey = `${leagueSlug}:${eventId}`;
@@ -1664,7 +1680,7 @@ function normalizeMatchSummary(raw, leagueSlug, eventId, savedObs = null) {
     targetAwayGoals: awayScoreNum
   });
   if (events.length > 0) {
-    stickyEventsByMatchId.set(stickyKey, events);
+    setBoundedMap(stickyEventsByMatchId, stickyKey, events, MAX_STICKY_EVENTS_ENTRIES);
   }
 
   for (let i = 0; i < events.length; i++) {
@@ -1844,8 +1860,8 @@ function normalizeMatchSummary(raw, leagueSlug, eventId, savedObs = null) {
     state,
     completed,
     clock,
-    homeScore: homeComp?.score != null ? String(homeComp.score) : '',
-    awayScore: awayComp?.score != null ? String(awayComp.score) : '',
+    homeScore: isDefined(homeComp?.score) ? String(homeComp.score) : '',
+    awayScore: isDefined(awayComp?.score) ? String(awayComp.score) : '',
     venue,
     city,
     attendance,
@@ -1903,7 +1919,7 @@ export async function fetchMatchSummary(leagueSlug, eventId, { force = false } =
 
       if (!data) return cached || null;
       const { summary, nextObs, obsChanged } = normalizeMatchSummary(data, slug, id, savedObs);
-      summaryCacheMap.set(cacheKey, summary);
+      setBoundedMap(summaryCacheMap, cacheKey, summary, MAX_SUMMARY_CACHE_ENTRIES);
       if (nextObs && obsChanged) {
         persistMatchObservation(nextObs).catch(() => {});
       }

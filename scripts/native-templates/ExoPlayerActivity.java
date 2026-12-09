@@ -21,6 +21,8 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
+import android.util.Log;
+import android.view.Window;
 import android.view.WindowManager;
 import android.widget.BaseAdapter;
 import android.widget.Button;
@@ -33,6 +35,8 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
 import androidx.media3.common.Format;
@@ -72,6 +76,7 @@ import java.util.Map;
 @UnstableApi
 public class ExoPlayerActivity extends AppCompatActivity {
 
+    private static final String TAG = "VORTA-Player";
     private static final long[] RECONNECT_DELAYS_MS = new long[]{2000L, 4000L, 6000L};
     private static final int[] RESIZE_MODES = new int[]{
         AspectRatioFrameLayout.RESIZE_MODE_FIT,
@@ -279,11 +284,12 @@ public class ExoPlayerActivity extends AppCompatActivity {
         setContentView(R.layout.activity_exo_player);
         applyImmersiveMode();
 
-        playlist = PlayerSession.playlist != null ? PlayerSession.playlist : new JSONArray();
-        liveMatches = PlayerSession.liveMatches != null ? PlayerSession.liveMatches : new JSONArray();
-        currentIndex = Math.max(0, Math.min(PlayerSession.startIndex, Math.max(0, playlist.length() - 1)));
-        isXtream = PlayerSession.isXtream;
-        liveFormat = PlayerSession.liveFormat != null ? PlayerSession.liveFormat : "m3u8";
+        PlayerSession.Snapshot snap = PlayerSession.snapshot();
+        playlist = snap.playlist;
+        liveMatches = snap.liveMatches;
+        currentIndex = Math.max(0, Math.min(snap.startIndex, Math.max(0, playlist.length() - 1)));
+        isXtream = snap.isXtream;
+        liveFormat = snap.liveFormat;
         isTvDevice = PlayerSession.isTvDevice(this);
         supportsPip = !isTvDevice
             && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
@@ -306,6 +312,22 @@ public class ExoPlayerActivity extends AppCompatActivity {
             return;
         }
 
+        playAtIndex(currentIndex);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        PlayerSession.Snapshot snap = PlayerSession.snapshot();
+        if (snap.playlist.length() == 0) return;
+        cancelPendingTimers();
+        playlist = snap.playlist;
+        liveMatches = snap.liveMatches;
+        currentIndex = Math.max(0, Math.min(snap.startIndex, Math.max(0, playlist.length() - 1)));
+        isXtream = snap.isXtream;
+        liveFormat = snap.liveFormat;
+        toggledFavorites.clear();
         playAtIndex(currentIndex);
     }
 
@@ -501,7 +523,8 @@ public class ExoPlayerActivity extends AppCompatActivity {
         try {
             int sys = Settings.System.getInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, 128);
             return Math.max(0.05f, Math.min(1f, sys / 255f));
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            Log.w(TAG, "Failed reading system brightness", e);
             return 0.5f;
         }
     }
@@ -804,7 +827,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
     private void switchXtreamFormat() {
         if (!isXtream) return;
         liveFormat = "m3u8".equalsIgnoreCase(liveFormat) ? "ts" : "m3u8";
-        PlayerSession.liveFormat = liveFormat;
+        PlayerSession.setLiveFormat(liveFormat);
         showGlassToast("Stream alterado para " + liveFormat.toUpperCase(Locale.ROOT));
         playAtIndex(currentIndex);
     }
@@ -1738,15 +1761,14 @@ public class ExoPlayerActivity extends AppCompatActivity {
     }
 
     private void applyImmersiveMode() {
-        View decor = getWindow().getDecorView();
-        decor.setSystemUiVisibility(
-            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                | View.SYSTEM_UI_FLAG_FULLSCREEN
-                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+        Window window = getWindow();
+        if (window == null) return;
+        WindowInsetsControllerCompat controller =
+            new WindowInsetsControllerCompat(window, window.getDecorView());
+        controller.setSystemBarsBehavior(
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         );
+        controller.hide(WindowInsetsCompat.Type.systemBars());
     }
 
     @Override
@@ -1817,7 +1839,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
                 o.put("id", entry.getKey());
                 o.put("isFav", entry.getValue());
                 favChanges.put(o);
-            } catch (Exception ignored) {}
+            } catch (Exception e) { Log.w(TAG, "Failed serializing favorite change", e); }
         }
 
         JSONObject curItem = getCurrentItem();
@@ -1849,8 +1871,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
             player.release();
             player = null;
         }
-        PlayerSession.playlist = null;
-        PlayerSession.liveMatches = new JSONArray();
+        PlayerSession.clear();
         super.onDestroy();
     }
 }

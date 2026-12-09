@@ -158,7 +158,7 @@ export function createCinemaController(panelEl, { onOpenDetail, onOpenProfileSet
               <h2>Configura o teu Catálogo e Real-Debrid</h2>
               <p class="muted-sm">Adiciona o teu <strong>TMDB Read Access Token</strong> (gratuito) e o URL do teu addon Stremio configurado com <strong>Real-Debrid</strong> (ex.: Torrentio, Comet ou AIOStreams) nas definições do Perfil.</p>
               <button type="button" class="btn btn-primary" data-cin-action="setup" data-focusable="true">
-                Configurar no Perfil
+                Configurar
               </button>
             </div>
           </div>
@@ -196,11 +196,11 @@ export function createCinemaController(panelEl, { onOpenDetail, onOpenProfileSet
               <h1 class="cin-hero-title">${escapeHtml(heroItem.title)}</h1>
               ${heroItem.overview ? `<p class="cin-hero-overview">${escapeHtml(heroItem.overview)}</p>` : ''}
               <div class="cin-hero-actions">
-                <button type="button" class="btn btn-primary" data-cin-open="${heroItem.type}:${heroItem.tmdbId}" data-focusable="true" data-group-default="true">
-                  ${PLAY_SVG}<span>Ver fontes RD+</span>
+                <button type="button" class="btn btn-primary btn-pill" data-cin-open="${heroItem.type}:${heroItem.tmdbId}" data-focusable="true" data-group-default="true">
+                  ${PLAY_SVG}<span>Ver fontes</span>
                 </button>
-                <button type="button" class="btn btn-secondary is-over-media" data-cin-watchlist="${heroItem.type}:${heroItem.tmdbId}" data-focusable="true">
-                  ${inList ? CHECK_SVG : PLUS_SVG}<span>${inList ? 'Na minha lista' : 'Minha lista'}</span>
+                <button type="button" class="icon-btn is-over-media${inList ? ' is-saved' : ''}" aria-pressed="${inList ? 'true' : 'false'}" aria-label="${inList ? 'Remover da minha lista' : 'Adicionar à minha lista'}" title="${inList ? 'Na minha lista' : 'Minha lista'}" data-cin-watchlist="${heroItem.type}:${heroItem.tmdbId}" data-focusable="true">
+                  ${inList ? CHECK_SVG : PLUS_SVG}
                 </button>
               </div>
             </div>

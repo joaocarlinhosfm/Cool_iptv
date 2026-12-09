@@ -688,10 +688,10 @@ export function renderHomeView(containerEl, {
                 <div class="tv-hero-cta-row">
                   ${
                     primaryCh
-                      ? `<button type="button" class="btn btn-primary" data-hero-watch="${idx}" data-focusable="true">
+                      ? `<button type="button" class="btn btn-primary btn-pill" data-hero-watch="${idx}" data-focusable="true">
                            ${PLAY_SVG}<span>${isLiveNow ? 'Ver agora' : 'Abrir canal'}</span>
                          </button>`
-                      : `<button type="button" class="btn btn-primary" data-home-action="open-games" data-focusable="true">
+                      : `<button type="button" class="btn btn-primary btn-pill" data-home-action="open-games" data-focusable="true">
                            Ver jogos
                          </button>`
                   }
@@ -739,13 +739,13 @@ export function renderHomeView(containerEl, {
               <div class="a1-hero-actions">
                 ${
                   primaryCh
-                    ? `<button type="button" class="btn btn-primary" data-hero-watch="${idx}" data-focusable="true" data-group-default="true">
+                    ? `<button type="button" class="btn btn-primary btn-pill" data-hero-watch="${idx}" data-focusable="true" data-group-default="true">
                          ${PLAY_SVG}<span>${isLiveNow ? 'Ver agora' : 'Abrir canal'}</span>
                        </button>
                        <button type="button" class="icon-btn is-over-media${isPrimaryFav ? ' is-active' : ''}" data-hero-fav="${idx}" data-focusable="true" aria-label="Favorito">
                          ${isPrimaryFav ? STAR_FILLED_SVG : STAR_OUTLINE_SVG}
                        </button>`
-                    : `<button type="button" class="btn btn-primary" data-home-action="open-games" data-focusable="true" data-group-default="true">
+                    : `<button type="button" class="btn btn-primary btn-pill" data-home-action="open-games" data-focusable="true" data-group-default="true">
                          Ver jogos
                        </button>`
                 }
@@ -759,14 +759,14 @@ export function renderHomeView(containerEl, {
     const dotsHtml =
       heroMatches.length > 1
         ? `<div class="hero-dots a1-hero-dots" id="hero-carousel-dots">
-             <button type="button" class="icon-btn is-surface hero-step-btn" data-hero-step="-1" data-focusable="true" aria-label="Jogo anterior"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button>
+             <button type="button" class="icon-btn is-over-media hero-step-btn" data-hero-step="-1" data-focusable="true" aria-label="Jogo anterior"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button>
              ${heroMatches
                .map(
                  (_m, idx) =>
                    `<button type="button" class="hero-dot${idx === 0 ? ' active' : ''}" data-hero-dot="${idx}" data-tv-skip="true" aria-label="Jogo ${idx + 1}"></button>`
                )
                .join('')}
-             <button type="button" class="icon-btn is-surface hero-step-btn" data-hero-step="1" data-focusable="true" aria-label="Jogo seguinte"><svg class="icon" aria-hidden="true"><use href="#i-chev"/></svg></button>
+             <button type="button" class="icon-btn is-over-media hero-step-btn" data-hero-step="1" data-focusable="true" aria-label="Jogo seguinte"><svg class="icon" aria-hidden="true"><use href="#i-chev"/></svg></button>
            </div>`
         : '';
 
@@ -794,7 +794,7 @@ export function renderHomeView(containerEl, {
               epg?.current ? `${epg.current.timeRange} · ${epg.current.title}` : 'Emissão em direto'
             )}</p>
             <div class="a1-hero-actions">
-              <button type="button" class="btn btn-primary" data-home-action="watch-hero-ch" data-focusable="true">
+              <button type="button" class="btn btn-primary btn-pill" data-home-action="watch-hero-ch" data-focusable="true">
                 ${PLAY_SVG}<span>Ver agora</span>
               </button>
             </div>
@@ -814,10 +814,10 @@ export function renderHomeView(containerEl, {
             <h2 class="a1-hero-title">VORTA</h2>
             <p class="a1-hero-sub">Os teus canais de televisão e jogos de futebol num só lugar.</p>
             <div class="a1-hero-actions">
-              <button type="button" class="btn btn-primary" data-home-action="open-channels" data-focusable="true">
+              <button type="button" class="btn btn-primary btn-pill" data-home-action="open-channels" data-focusable="true">
                 ${PLAY_SVG}<span>Ver canais</span>
               </button>
-              <button type="button" class="btn btn-secondary is-over-media" data-home-action="open-sports-prefs" data-focusable="true">
+              <button type="button" class="btn btn-ghost is-over-media" data-home-action="open-sports-prefs" data-focusable="true">
                 O Meu Futebol
               </button>
             </div>

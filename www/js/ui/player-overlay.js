@@ -439,7 +439,7 @@ export class PlayerOverlay {
       this.els.epgBlock.classList.remove('hidden');
       this.els.epgNow.textContent = `${epg.current.timeRange} · ${epg.current.title}`;
       this.els.epgNext.textContent = epg.next ? `A seguir: ${epg.next.time} ${epg.next.title}` : '';
-      this.els.epgFill.style.width = `${epg.current.progressPct}%`;
+      this.els.epgFill.style.transform = `scaleX(${Math.max(0, Math.min(100, Number(epg.current.progressPct) || 0)) / 100})`;
     } else {
       this.els.epgBlock.classList.add('hidden');
     }
@@ -488,7 +488,7 @@ export class PlayerOverlay {
 
   updateFavButton() {
     const active = Boolean(this.currentChannel && this.favoritesSet.has(this.currentChannel.id));
-    this.els.btnFav.innerHTML = active ? '&#9733;' : '&#9734;';
+    this.els.btnFav.innerHTML = `<svg class="icon" aria-hidden="true"><use href="#${active ? 'i-star-filled' : 'i-star'}"/></svg>`;
     this.els.btnFav.classList.toggle('is-fav', active);
   }
 

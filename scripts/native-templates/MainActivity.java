@@ -16,11 +16,13 @@ public class MainActivity extends BridgeActivity {
 
         Window window = getWindow();
         if (window != null) {
-            int obsidian = Color.parseColor("#04060A");
-            window.getDecorView().setBackgroundColor(obsidian);
-            window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-            window.setStatusBarColor(obsidian);
-            window.setNavigationBarColor(obsidian);
+            int darkBg = Color.parseColor("#0A0A0B");
+            window.getDecorView().setBackgroundColor(darkBg);
+            if (Build.VERSION.SDK_INT < 35) {
+                window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+                window.setStatusBarColor(darkBg);
+                window.setNavigationBarColor(darkBg);
+            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 window.setNavigationBarContrastEnforced(false);
             }

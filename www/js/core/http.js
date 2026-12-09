@@ -2,7 +2,7 @@
  * Cliente HTTP unificado VORTA (v2.3.1):
  * - httpGetJson / httpGetText: usa CapacitorHttp no APK com User-Agent VLC padrão
  *   e fallback automático para Chrome Android em caso de HTTP 401/403 (evita bloqueios de servidores IPTV).
- * - httpGetPublicJson: usa fetch() nativo da WebView primeiro para APIs HTTPS públicas (ESPN / TheSportsDB).
+ * - httpGetPublicJson: usa fetch() nativo da WebView primeiro para APIs HTTPS públicas (ESPN / TMDB / Real-Debrid / OpenSubtitles).
  */
 
 const VLC_UA = 'VLC/3.0.20 LibVLC/3.0.20';

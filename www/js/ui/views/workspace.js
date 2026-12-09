@@ -1,10 +1,12 @@
 import { escapeHtml } from '../../core/utils.js';
 /**
- * Workspace Unificado VORTA (v1.7 — Liquid Obsidian Glass)
- * 3 separadores principais:
+ * Workspace Unificado VORTA (v2.23.0 — Sistema Minimalista)
+ * 5 separadores principais:
  *  - Início: Hero dinâmico + Continuar a Ver + Jogos Hoje + Favoritos + Categorias Rápidas
- *  - Jogos: Hub completo de jogos oficiais ESPN + ligação automática aos canais IPTV
- *  - Canais: Barra lateral recolhível + lista compacta (telemóvel) / grelha virtualizada (TV)
+ *  - Jogos: Calendário oficial ESPN + Centro de Jogo + ligação rigorosa aos canais IPTV
+ *  - Cinema: Catálogo TMDB + fontes Real-Debrid + retoma VOD
+ *  - Canais: Menu lateral de categorias + lista virtualizada + EPG XMLTV + pesquisa rápida TV
+ *  - Perfil: Conta, Tema (Automático/Claro/Escuro) e sub-ecrãs de definições
  */
 
 import {
@@ -274,7 +276,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
 
         <div class="mch-stage-top">
           <span class="meta-live"><span class="live-dot"></span>Em direto</span>
-          <button type="button" class="icon-btn is-surface${isFav ? ' is-active' : ''}" data-mch-fav="true" aria-label="Favorito">
+          <button type="button" class="icon-btn${isFav ? ' is-active' : ''}" data-mch-fav="true" aria-label="Favorito">
             ${isFav ? STAR_SVG : STAR_OUTLINE_SVG}
           </button>
         </div>
@@ -289,7 +291,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
                 : `<span class="mch-logo-fallback">${initials}</span>`
             }
           </div>
-          <button type="button" class="btn btn-primary btn-compact">
+          <button type="button" class="btn btn-primary btn-compact btn-pill">
             ${PLAY_SVG}<span>Ver em direto</span>
           </button>
         </div>

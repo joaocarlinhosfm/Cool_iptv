@@ -84,7 +84,7 @@ export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChange
     return episodes
       .map(
         (ep) => `
-        <button type="button" class="choice-item cin-ep-item ${ep.number === selectedEpisode ? 'active' : ''}" aria-pressed="${ep.number === selectedEpisode ? 'true' : 'false'}" data-cd-ep="${ep.number}" data-focusable="true">
+        <button type="button" class="choice-item is-subtle cin-ep-item ${ep.number === selectedEpisode ? 'active' : ''}" aria-pressed="${ep.number === selectedEpisode ? 'true' : 'false'}" data-cd-ep="${ep.number}" data-focusable="true">
           <strong>E${ep.number}</strong> · ${escapeHtml(ep.name)}
         </button>
       `
@@ -225,11 +225,11 @@ export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChange
             ${info.overview ? `<p class="cin-detail-overview">${escapeHtml(info.overview)}</p>` : ''}
 
             <div class="cin-detail-actions">
-              <button type="button" class="btn btn-primary" data-cd-action="play-best" data-focusable="true">
-                ${PLAY_SVG}<span id="cd-play-best-label">${escapeHtml(resumeLabel || 'Reproduzir melhor fonte')}</span>
+              <button type="button" class="btn btn-primary btn-pill" data-cd-action="play-best" data-focusable="true">
+                ${PLAY_SVG}<span id="cd-play-best-label">${escapeHtml(resumeLabel || 'Reproduzir')}</span>
               </button>
-              <button type="button" class="btn btn-secondary" id="cd-watchlist-btn" data-cd-action="watchlist" data-focusable="true">
-                ${inWatchlist ? '✓ Na lista' : '+ Minha lista'}
+              <button type="button" class="icon-btn is-surface${inWatchlist ? ' is-saved' : ''}" id="cd-watchlist-btn" aria-pressed="${inWatchlist ? 'true' : 'false'}" aria-label="${inWatchlist ? 'Remover da minha lista' : 'Adicionar à minha lista'}" title="${inWatchlist ? 'Na minha lista' : 'Minha lista'}" data-cd-action="watchlist" data-focusable="true">
+                <svg class="icon" aria-hidden="true"><use href="#${inWatchlist ? 'i-check' : 'i-plus'}"/></svg>
               </button>
               ${
                 details?.trailerUrl
@@ -272,10 +272,15 @@ export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChange
     const resumeLabel = getResumeLabel(info);
 
     const wlBtn = overlayEl.querySelector('#cd-watchlist-btn');
-    if (wlBtn) wlBtn.textContent = inWatchlist ? '✓ Na Lista' : '+ Minha Lista';
+    if (wlBtn) {
+      wlBtn.classList.toggle('is-saved', inWatchlist);
+      wlBtn.setAttribute('aria-pressed', inWatchlist ? 'true' : 'false');
+      wlBtn.setAttribute('aria-label', inWatchlist ? 'Remover da minha lista' : 'Adicionar à minha lista');
+      wlBtn.innerHTML = `<svg class="icon" aria-hidden="true"><use href="#${inWatchlist ? 'i-check' : 'i-plus'}"/></svg>`;
+    }
 
     const playLbl = overlayEl.querySelector('#cd-play-best-label');
-    if (playLbl) playLbl.textContent = resumeLabel || 'Reproduzir Melhor Fonte';
+    if (playLbl) playLbl.textContent = resumeLabel || 'Reproduzir';
 
     const resumePill = overlayEl.querySelector('#cd-resume-pill');
     if (resumePill) {

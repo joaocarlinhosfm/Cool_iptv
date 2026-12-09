@@ -45,7 +45,7 @@ export function renderSearchTab(containerEl, {
         <div class="tv-search-chips" id="tv-search-chips">
           ${QUICK_TERMS.map((term) => {
             const on = currentQuery.toLowerCase() === term.toLowerCase();
-            return `<button type="button" class="choice-item${on ? ' active' : ''}" aria-pressed="${on ? 'true' : 'false'}" data-suggest="${escapeHtml(term)}" data-focusable="true">${escapeHtml(term)}</button>`;
+            return `<button type="button" class="choice-item is-subtle${on ? ' active' : ''}" aria-pressed="${on ? 'true' : 'false'}" data-suggest="${escapeHtml(term)}" data-focusable="true">${escapeHtml(term)}</button>`;
           }).join('')}
         </div>
       </div>

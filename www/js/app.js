@@ -1,14 +1,14 @@
 /**
- * Ponto de entrada VORTA — Liquid Obsidian Glass (v2.0)
- * - Barra inferior com 4 botões (Início · Jogos · Canais · Perfil)
- * - Todas as definições integradas no separador Perfil
+ * Ponto de entrada VORTA (v2.23.0 — Sistema Minimalista Unificado)
+ * - Navegação unificada (#app-nav) com 5 separadores (Início · Jogos · Cinema · Canais · Perfil)
+ * - Barra inferior no telemóvel (< 900px) e barra de topo na Android TV (>= 900px)
  */
 
 import { getProfiles, openDatabase } from './core/db.js';
 import { clearLogs, formatLogsText, logWarn } from './core/logger.js';
 import { checkForOtaUpdate, downloadAndInstallOta } from './core/ota-updater.js';
 import { focusManager } from './core/focus.js';
-import { applyTheme, getSavedThemeId } from './core/themes.js';
+import { applyTheme, getSavedThemeId, syncNativeSystemBars } from './core/themes.js';
 import { escapeHtml } from './core/utils.js';
 import { PlayerOverlay } from './ui/player-overlay.js';
 import { renderProfilesView } from './ui/views/profiles.js';
@@ -78,7 +78,7 @@ function setLoading(visible, { title = 'A processar...', detail = '', percent = 
     loadingTitleEl.textContent = title;
     loadingDetailEl.textContent = detail;
     const clamped = Math.max(0, Math.min(100, Math.round(percent)));
-    loadingBarEl.style.width = `${clamped}%`;
+    loadingBarEl.style.transform = `scaleX(${clamped / 100})`;
     loadingPctEl.textContent = `${clamped}%`;
   }
 }
@@ -384,13 +384,18 @@ const appContext = {
 };
 
 
+let tvClockTimer = null;
 function startTvClock() {
+  if (tvClockTimer) {
+    clearInterval(tvClockTimer);
+    tvClockTimer = null;
+  }
   const tick = () => {
     const d = new Date();
     tvClockEl.textContent = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   };
   tick();
-  setInterval(tick, 15000);
+  tvClockTimer = setInterval(tick, 15000);
 }
 
 async function detectTvEnvironment() {
@@ -420,6 +425,12 @@ async function detectTvEnvironment() {
 async function bootstrap() {
   applyTheme(getSavedThemeId(), { persist: false });
   await detectTvEnvironment();
+  syncNativeSystemBars();
+  if (typeof window.matchMedia === 'function') {
+    const mq = window.matchMedia('(prefers-color-scheme: light)');
+    const onSchemeChange = () => syncNativeSystemBars();
+    if (typeof mq.addEventListener === 'function') mq.addEventListener('change', onSchemeChange);
+  }
   focusManager.init();
   focusManager.registerHandler((event) => {
     const k = event.key;
@@ -510,7 +521,7 @@ async function bootstrap() {
     }
     setTimeout(() => runOtaCheck({ silent: true }), 3500);
   } catch (err) {
-    viewEl.innerHTML = `<div class="empty-state">Erro ao iniciar base de dados: ${err.message}</div>`;
+    viewEl.innerHTML = `<div class="empty-state">Erro ao iniciar base de dados: ${escapeHtml(err?.message || String(err))}</div>`;
   }
 }
 

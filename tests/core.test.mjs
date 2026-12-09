@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { escapeHtml } from '../www/js/core/utils.js';
-import { DEFAULT_THEME_ID, VORTA_THEMES, normalizeThemeId } from '../www/js/core/themes.js';
+import { DEFAULT_THEME_ID, VORTA_THEMES, normalizeThemeId, resolveEffectiveIsLight } from '../www/js/core/themes.js';
 import { isAdultText, detectDominantRegion, scoreCategoryForHome } from '../www/js/ui/views/home.js';
 import { buildMatchActivitySeries, computeBoxscoreDelta } from '../www/js/providers/sports-artwork.js';
 import { normalizeAddonUrls, parseRdStream } from '../www/js/providers/cinema-engine.js';
@@ -485,4 +485,40 @@ test('Design System v2.22.0: zero classes legadas de botoes/pilulas e zero trans
     assert.equal(/backdrop-filter\s*:/i.test(css), false, `backdrop-filter encontrado em ${cf}`);
     assert.equal(/transition\s*:[^;]*\ball\b/i.test(css), false, `transition: all encontrado em ${cf}`);
   }
+});
+
+test('Auditoria Pacote 1 (v2.23.0): OTA thread-safe, IndexedDB resiliente, XSS fechado, PlayerSession encapsulada e temas nativos', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  assert.equal(resolveEffectiveIsLight('light'), true);
+  assert.equal(resolveEffectiveIsLight('dark'), false);
+  assert.equal(resolveEffectiveIsLight('obsidian'), false);
+
+  const nppSrc = fs.readFileSync(new URL('scripts/native-templates/NativePlayerPlugin.java', rootDir), 'utf8');
+  assert.match(nppSrc, /AtomicBoolean\s+otaInProgress/);
+  assert.match(nppSrc, /Executors\.newSingleThreadExecutor\(\)/);
+  assert.match(nppSrc, /public void setSystemBarsTheme\(/);
+  assert.equal(nppSrc.includes('SYSTEM_UI_FLAG_'), false, 'NativePlayerPlugin ainda usa SYSTEM_UI_FLAG_');
+
+  const psSrc = fs.readFileSync(new URL('scripts/native-templates/PlayerSession.java', rootDir), 'utf8');
+  assert.equal(psSrc.includes('public static JSONArray playlist'), false, 'PlayerSession ainda expõe campo público mutável');
+  assert.match(psSrc, /public static synchronized Snapshot snapshot\(\)/);
+
+  const exoSrc = fs.readFileSync(new URL('scripts/native-templates/ExoPlayerActivity.java', rootDir), 'utf8');
+  assert.match(exoSrc, /protected void onNewIntent\(/);
+  assert.equal(exoSrc.includes('SYSTEM_UI_FLAG_'), false, 'ExoPlayerActivity ainda usa SYSTEM_UI_FLAG_');
+
+  const dbSrc = fs.readFileSync(new URL('www/js/core/db.js', rootDir), 'utf8');
+  assert.match(dbSrc, /db\.onversionchange\s*=/);
+  assert.match(dbSrc, /request\.onblocked\s*=/);
+
+  const appSrc = fs.readFileSync(new URL('www/js/app.js', rootDir), 'utf8');
+  assert.equal(appSrc.includes('${err.message}'), false, 'app.js ainda interpola err.message sem escapeHtml');
+  const otaSrc = fs.readFileSync(new URL('www/js/core/ota-updater.js', rootDir), 'utf8');
+  assert.match(otaSrc, /window\.open\([^)]*noopener,noreferrer/);
+  const htmlSrc = fs.readFileSync(new URL('www/index.html', rootDir), 'utf8');
+  assert.equal(htmlSrc.includes('style="'), false, 'index.html ainda contém atributos style inline');
+
+  assert.equal(fs.existsSync(new URL('README.md', rootDir)), true);
+  assert.equal(fs.existsSync(new URL('ARCHITECTURE.md', rootDir)), true);
 });

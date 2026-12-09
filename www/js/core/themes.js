@@ -1,7 +1,7 @@
 /**
- * Motor de Tema Unificado VORTA (v2.20.0 — Sistema Minimalista)
+ * Motor de Tema Unificado VORTA (v2.23.0 — Sistema Minimalista)
  * 3 modos: Automático (segue o Android; na Android TV assume Escuro), Claro e Escuro.
- * Migra automaticamente chaves de temas antigos (obsidian/emerald/cinema/amethyst/graphite/minimal) para Escuro.
+ * Sincroniza automaticamente as barras de sistema nativas do Android via NativePlayer.setSystemBarsTheme.
  */
 
 const THEME_STORAGE_KEY = 'vorta-theme';
@@ -37,6 +37,31 @@ export function getSavedThemeId() {
   return DEFAULT_THEME_ID;
 }
 
+export function resolveEffectiveIsLight(themeId) {
+  const normalized = normalizeThemeId(themeId);
+  if (normalized === 'light') return true;
+  if (normalized === 'dark') return false;
+  if (typeof document !== 'undefined' && document.body?.classList?.contains('tv-layout')) {
+    return false;
+  }
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    return window.matchMedia('(prefers-color-scheme: light)').matches;
+  }
+  return false;
+}
+
+export function syncNativeSystemBars(themeId = getSavedThemeId()) {
+  if (typeof window === 'undefined') return;
+  const np = window.Capacitor?.Plugins?.NativePlayer;
+  if (!np || typeof np.setSystemBarsTheme !== 'function') return;
+  try {
+    const isLight = resolveEffectiveIsLight(themeId);
+    np.setSystemBarsTheme({ isLight }).catch(() => {});
+  } catch {
+    // Ignore on non-native environments
+  }
+}
+
 export function applyTheme(themeId, { persist = true } = {}) {
   const normalized = normalizeThemeId(themeId);
   if (typeof document !== 'undefined') {
@@ -56,5 +81,6 @@ export function applyTheme(themeId, { persist = true } = {}) {
       // Ignore storage quota / private mode failures
     }
   }
+  syncNativeSystemBars(normalized);
   return normalized;
 }

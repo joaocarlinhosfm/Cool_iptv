@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="css/cinema.css" />
 </head>
 <body>
-  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <svg class="svg-sprite" width="0" height="0" aria-hidden="true"><defs>
     <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4z"/></symbol>
     <symbol id="i-jogos" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7l4 3-1.5 5h-5L8 10z"/></symbol>
     <symbol id="i-cinema" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9l5 3-5 3z"/></symbol>
@@ -36,6 +36,9 @@
     <symbol id="i-sync" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></symbol>
     <symbol id="i-trash" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><polyline points="5 12.5 10 17.5 19 7"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><polygon points="12 3.2 14.8 8.9 21.1 9.8 16.5 14.3 17.6 20.6 12 17.6 6.4 20.6 7.5 14.3 2.9 9.8 9.2 8.9 12 3.2"/></symbol>
+    <symbol id="i-star-filled" viewBox="0 0 24 24"><polygon fill="currentColor" points="12 3.2 14.8 8.9 21.1 9.8 16.5 14.3 17.6 20.6 12 17.6 6.4 20.6 7.5 14.3 2.9 9.8 9.2 8.9 12 3.2"/></symbol>
   </defs></svg>
 
   <div id="app-shell" class="app-shell">
@@ -46,7 +49,7 @@
         </button>
 
         <div class="brand-lockup">
-          <img decoding="async" src="assets/vorta-logo.webp" alt="VORTA" class="brand-emblem" />
+          <img decoding="async" src="assets/vorta-logo.webp" alt="VORTA" width="26" height="26" class="brand-emblem" />
           <span class="brand-wordmark">VORTA</span>
         </div>
 
@@ -142,7 +145,7 @@
         </div>
         <div class="osd-badges">
           <span id="osd-engine-badge" class="meta-line">Web</span>
-          <button id="btn-player-fav" type="button" class="icon-btn is-over-media" data-focusable="true" title="Favorito" aria-label="Favorito">&#9734;</button>
+          <button id="btn-player-fav" type="button" class="icon-btn is-over-media" data-focusable="true" title="Favorito" aria-label="Favorito"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg></button>
         </div>
       </div>
 
@@ -154,7 +157,7 @@
               <span id="osd-epg-next" class="osd-epg-next"></span>
             </div>
             <div class="epg-track">
-              <div id="osd-epg-fill" class="epg-fill" style="width: 0%"></div>
+              <div id="osd-epg-fill" class="epg-fill"></div>
             </div>
           </div>
 
@@ -163,7 +166,7 @@
               <button id="btn-ch-prev" type="button" class="icon-btn is-over-media" data-focusable="true" aria-label="Canal anterior">
                 <svg class="icon" aria-hidden="true"><use href="#i-back"/></svg>
               </button>
-              <button id="btn-play-pause" type="button" class="btn btn-primary btn-compact" data-focusable="true">Pausa</button>
+              <button id="btn-play-pause" type="button" class="btn btn-primary btn-compact btn-pill" data-focusable="true">Pausa</button>
               <button id="btn-ch-next" type="button" class="icon-btn is-over-media" data-focusable="true" aria-label="Canal seguinte">
                 <svg class="icon" aria-hidden="true"><use href="#i-chev"/></svg>
               </button>
@@ -183,14 +186,14 @@
   <div id="loading-overlay" class="modal-scrim hidden" role="dialog" aria-modal="true">
     <div class="glass-modal progress-modal">
       <div class="modal-head-brand">
-        <img decoding="async" src="assets/vorta-logo.webp" alt="" class="modal-emblem" />
+        <img decoding="async" src="assets/vorta-logo.webp" alt="" width="30" height="30" class="modal-emblem" />
         <div>
           <h3 id="loading-title">A processar...</h3>
           <p id="loading-detail" class="muted-sm">Aguarda um momento</p>
         </div>
       </div>
       <div class="progress-track">
-        <div id="loading-bar" class="progress-fill" style="width: 0%"></div>
+        <div id="loading-bar" class="progress-fill"></div>
       </div>
       <div id="loading-percent" class="tabular-num">0%</div>
     </div>
@@ -219,10 +222,10 @@
 
         <div class="sports-group-label">Adicionar equipa ou modalidade</div>
         <div class="custom-term-row">
-          <div class="field-box" style="flex:1">
+          <div class="field-box flex-1">
             <input id="sports-custom-input" type="text" placeholder="Ex.: Formula 1, MotoGP, Farense..." />
           </div>
-          <button id="btn-sports-add-custom" type="button" class="icon-btn is-surface" data-focusable="true" aria-label="Adicionar">
+          <button id="btn-sports-add-custom" type="button" class="icon-btn" data-focusable="true" aria-label="Adicionar">
             <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>
           </button>
         </div>
@@ -230,7 +233,7 @@
       </div>
 
       <div class="modal-footer">
-        <button id="btn-sports-save" type="button" class="btn btn-primary btn-block" data-focusable="true">Guardar preferências</button>
+        <button id="btn-sports-save" type="button" class="btn btn-primary btn-block" data-focusable="true">Guardar</button>
       </div>
     </div>
   </div>

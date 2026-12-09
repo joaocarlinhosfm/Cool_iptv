@@ -52,6 +52,18 @@ ul {
   display: none !important;
 }
 
+.svg-sprite {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.flex-1 {
+  flex: 1;
+  min-width: 0;
+}
+
 .muted-sm {
   font-size: var(--fs-small);
   color: var(--text-2);
@@ -145,8 +157,8 @@ ul {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .btn, .icon-btn, .row, .method, .field-box, .menu-item, .tab-item, .segmented-btn, .choice-item, .nav {
-    transition: background-color var(--dur) var(--ease), border-color var(--dur) var(--ease), color var(--dur) var(--ease), opacity var(--dur) var(--ease);
+  .btn, .btn-back, .btn-link, .icon-btn, .row, .method, .field-box, .menu-item, .tab-item, .segmented-btn, .choice-item, .nav {
+    transition: background-color var(--dur) var(--ease), border-color var(--dur) var(--ease), color var(--dur) var(--ease), transform 140ms var(--ease), opacity var(--dur) var(--ease);
   }
 }
 
