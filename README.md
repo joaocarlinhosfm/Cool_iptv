@@ -7,6 +7,7 @@ Aplicação híbrida de IPTV, acompanhamento desportivo em direto e catálogo Ci
 - **Jogos & Centro de Jogo:** Calendário oficial ESPN com resultados ao vivo, gráfico de atividade minuto-a-minuto, estatísticas, onzes e associação automática ao canal de transmissão em maior qualidade (4K/FHD/FH/HD).
 - **Cinema & Séries (VOD):** Catálogo TMDB com integração de addons Real-Debrid (formato Stremio), legendas automáticas em português e retoma de reprodução.
 - **Leitor Nativo Android:** Media3 ExoPlayer (`1.3.1`) com descodificador **FFmpeg** para áudio (AC3, EAC3, DTS, MP2), Picture-in-Picture, OSD dedicado para comando D-Pad e controlo tátil de brilho/volume.
+- **DNS Cloudflare 1.1.1.1 (DoH) + Anti-DPI sempre ativos:** Resolução DNS encriptada (`https://cloudflare-dns.com/dns-query`) combinada com fragmentação TCP/SNI e HTTP `Host:` (`AntiDpiSocketFactory` sobre OkHttp) ativa por defeito em todos os streams de vídeo, legendas, listas IPTV, EPG, Cinema/Real-Debrid, ESPN e OTA, com bypass automático para redes locais/LAN.
 - **Segurança & OTA:** Credenciais e tokens cifrados em **AES-256-GCM** no `AndroidKeyStore`, CSP estrita e atualizações OTA via GitHub Releases com verificação obrigatória **SHA-256**.
 
 ## Stack Técnica

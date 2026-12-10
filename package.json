@@ -1,8 +1,8 @@
 {
   "name": "vorta-tv",
-  "version": "2.23.0",
+  "version": "2.26.0",
   "private": true,
-  "description": "VORTA - TV em Direto & Cinema (v2.23.0: Auditoria Pacote 1 — OTA thread-safe, IndexedDB resiliente, barras Android Claro/Escuro, PlayerSession encapsulada, LRU cache e docs)",
+  "description": "VORTA - TV em Direto & Cinema (v2.26.0: Anti-DPI nativo por fragmentacao TCP/SNI e HTTP Host sempre ativo junto ao DNS Cloudflare 1.1.1.1)",
   "scripts": {
     "test": "node --test tests/core.test.mjs",
     "android:prepare": "npx cap add android && npx cap sync android && node scripts/patch-android.js",

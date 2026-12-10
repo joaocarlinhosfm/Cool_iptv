@@ -5,22 +5,16 @@ import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
-import android.graphics.Color;
 import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.provider.Settings;
 import android.util.DisplayMetrics;
 import android.util.Rational;
 import android.view.KeyEvent;
-import android.view.LayoutInflater;
-import android.view.MotionEvent;
 import android.view.View;
-import android.view.ViewConfiguration;
-import android.view.ViewGroup;
 import android.util.Log;
 import android.view.Window;
 import android.view.WindowManager;
@@ -50,7 +44,7 @@ import androidx.media3.common.Tracks;
 import androidx.media3.common.VideoSize;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DefaultDataSource;
-import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.datasource.okhttp.OkHttpDataSource;
 import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
@@ -85,9 +79,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
     };
     private static final String[] RESIZE_LABELS = new String[]{"Original", "Preencher", "Esticar"};
 
-    private static final int GESTURE_NONE = 0;
-    private static final int GESTURE_BRIGHTNESS = 1;
-    private static final int GESTURE_VOLUME = 2;
+
 
     private ExoPlayer player;
     private PlayerView playerView;
@@ -165,13 +157,6 @@ public class ExoPlayerActivity extends AppCompatActivity {
     private DefaultMediaSourceFactory defaultMediaSourceFactory;
 
     private AudioManager audioManager;
-    private int touchSlop = 24;
-    private float touchDownX = 0f;
-    private float touchDownY = 0f;
-    private int gestureMode = GESTURE_NONE;
-    private float initialBrightness = 0.5f;
-    private int initialVolume = 0;
-    private int maxVolume = 15;
 
     private int playToken = 0;
     private int reconnectAttempt = 0;
@@ -192,21 +177,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
         }
     };
 
-    private static class SheetItem {
-        final String title;
-        final String subtitle;
-        final String badge;
-        final boolean active;
-        final Runnable action;
 
-        SheetItem(String title, String subtitle, String badge, boolean active, Runnable action) {
-            this.title = title;
-            this.subtitle = subtitle;
-            this.badge = badge;
-            this.active = active;
-            this.action = action;
-        }
-    }
 
     private final Runnable gestureHideRunnable = () -> {
         if (gesturePill != null) {
@@ -297,10 +268,6 @@ public class ExoPlayerActivity extends AppCompatActivity {
         hasFfmpegDecoder = detectFfmpegDecoder();
 
         audioManager = (AudioManager) getSystemService(AUDIO_SERVICE);
-        if (audioManager != null) {
-            maxVolume = Math.max(1, audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
-        }
-        touchSlop = Math.max(16, ViewConfiguration.get(this).getScaledTouchSlop());
 
         bindViews();
         initExoPlayer();
@@ -410,11 +377,8 @@ public class ExoPlayerActivity extends AppCompatActivity {
     }
 
     private void initExoPlayer() {
-        DefaultHttpDataSource.Factory httpFactory = new DefaultHttpDataSource.Factory()
-            .setUserAgent("VLC/3.0.20 (Linux; Android; VORTA)")
-            .setAllowCrossProtocolRedirects(true)
-            .setConnectTimeoutMs(15000)
-            .setReadTimeoutMs(15000);
+        OkHttpDataSource.Factory httpFactory = new OkHttpDataSource.Factory(VortaHttpClient.getStreamClient())
+            .setUserAgent("VLC/3.0.20 (Linux; Android; VORTA)");
 
         DefaultDataSource.Factory dataSourceFactory = new DefaultDataSource.Factory(this, httpFactory);
 
@@ -515,20 +479,6 @@ public class ExoPlayerActivity extends AppCompatActivity {
         }
     }
 
-    private float readCurrentBrightness() {
-        WindowManager.LayoutParams lp = getWindow().getAttributes();
-        if (lp.screenBrightness >= 0f && lp.screenBrightness <= 1f) {
-            return lp.screenBrightness;
-        }
-        try {
-            int sys = Settings.System.getInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, 128);
-            return Math.max(0.05f, Math.min(1f, sys / 255f));
-        } catch (Exception e) {
-            Log.w(TAG, "Failed reading system brightness", e);
-            return 0.5f;
-        }
-    }
-
     private void showGestureFeedback(String label, int percent) {
         int clamped = Math.max(0, Math.min(100, percent));
         txtGestureLabel.setText(label + "  " + clamped + "%");
@@ -543,88 +493,21 @@ public class ExoPlayerActivity extends AppCompatActivity {
             playerView.setOnClickListener(toggleOsdClick);
             tapZone.setOnClickListener(toggleOsdClick);
         } else {
-            // Toque simples alterna OSD; deslizar vertical à esquerda ajusta Brilho, à direita ajusta Volume
-            View.OnTouchListener surfaceGestureListener = (v, event) -> {
-                if (isInPipModeSafe()) return false;
-                if (drawer.getVisibility() == View.VISIBLE) {
-                    if (event.getActionMasked() == MotionEvent.ACTION_UP) {
-                        closeDrawer();
+            View.OnTouchListener surfaceGestureListener = new PlayerGestureController(
+                this,
+                audioManager,
+                new PlayerGestureController.Host() {
+                    @Override public boolean isInPipMode() { return isInPipModeSafe(); }
+                    @Override public boolean isDrawerVisible() { return drawer.getVisibility() == View.VISIBLE; }
+                    @Override public void closeDrawer() { ExoPlayerActivity.this.closeDrawer(); }
+                    @Override public void toggleOsd() { toggleOsdVisibility(); }
+                    @Override public void showGestureFeedback(String label, int percent) { ExoPlayerActivity.this.showGestureFeedback(label, percent); }
+                    @Override public void scheduleHideGestureFeedback() {
+                        handler.removeCallbacks(gestureHideRunnable);
+                        handler.postDelayed(gestureHideRunnable, 750L);
                     }
-                    return true;
                 }
-
-                int viewW = Math.max(1, v.getWidth());
-                int viewH = Math.max(1, v.getHeight());
-
-                switch (event.getActionMasked()) {
-                    case MotionEvent.ACTION_DOWN:
-                        touchDownX = event.getX();
-                        touchDownY = event.getY();
-                        gestureMode = GESTURE_NONE;
-                        initialBrightness = readCurrentBrightness();
-                        if (audioManager != null) {
-                            maxVolume = Math.max(1, audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
-                            initialVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC);
-                        }
-                        return true;
-
-                    case MotionEvent.ACTION_MOVE: {
-                        float dx = event.getX() - touchDownX;
-                        float dy = event.getY() - touchDownY;
-
-                        if (gestureMode == GESTURE_NONE) {
-                            // Ignorar margens extremas (gestos de sistema Android)
-                            float rawY = event.getRawY();
-                            DisplayMetrics dm = getResources().getDisplayMetrics();
-                            boolean inEdgeZone = rawY < dm.heightPixels * 0.08f || rawY > dm.heightPixels * 0.92f;
-                            if (!inEdgeZone && Math.abs(dy) > touchSlop && Math.abs(dy) > Math.abs(dx) * 1.25f) {
-                                if (touchDownX < viewW * 0.48f) {
-                                    gestureMode = GESTURE_BRIGHTNESS;
-                                } else if (touchDownX > viewW * 0.52f) {
-                                    gestureMode = GESTURE_VOLUME;
-                                }
-                            }
-                        }
-
-                        if (gestureMode == GESTURE_BRIGHTNESS) {
-                            float delta = -dy / (viewH * 0.65f);
-                            float nextB = Math.max(0.02f, Math.min(1.0f, initialBrightness + delta));
-                            WindowManager.LayoutParams lp = getWindow().getAttributes();
-                            lp.screenBrightness = nextB;
-                            getWindow().setAttributes(lp);
-                            showGestureFeedback("☀ Brilho", Math.round(nextB * 100f));
-                            return true;
-                        }
-
-                        if (gestureMode == GESTURE_VOLUME && audioManager != null) {
-                            float delta = -dy / (viewH * 0.65f);
-                            int nextVol = Math.max(0, Math.min(maxVolume, Math.round(initialVolume + delta * maxVolume)));
-                            audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, nextVol, 0);
-                            int pct = Math.round((nextVol * 100f) / maxVolume);
-                            showGestureFeedback(nextVol == 0 ? "🔇 Sem som" : "🔊 Volume", pct);
-                            return true;
-                        }
-                        return true;
-                    }
-
-                    case MotionEvent.ACTION_UP:
-                    case MotionEvent.ACTION_CANCEL:
-                        if (gestureMode != GESTURE_NONE) {
-                            gestureMode = GESTURE_NONE;
-                            handler.removeCallbacks(gestureHideRunnable);
-                            handler.postDelayed(gestureHideRunnable, 750L);
-                        } else if (event.getActionMasked() == MotionEvent.ACTION_UP) {
-                            float dx = Math.abs(event.getX() - touchDownX);
-                            float dy = Math.abs(event.getY() - touchDownY);
-                            if (dx < touchSlop && dy < touchSlop) {
-                                toggleOsdVisibility();
-                            }
-                        }
-                        return true;
-                }
-                return false;
-            };
-
+            );
             playerView.setOnTouchListener(surfaceGestureListener);
             tapZone.setOnTouchListener(surfaceGestureListener);
         }
@@ -767,7 +650,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
         JSONObject curItem = getCurrentItem();
         String curId = curItem != null ? curItem.optString("id", "") : "";
 
-        final List<SheetItem> rows = new ArrayList<>();
+        final List<PlayerAdapters.SheetItem> rows = new ArrayList<>();
         for (int i = 0; i < liveMatches.length(); i++) {
             final JSONObject gm = liveMatches.optJSONObject(i);
             if (gm == null) continue;
@@ -779,7 +662,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
 
             String badge = score.isEmpty() ? clock : (clock.isEmpty() ? score : (score + " · " + clock));
             boolean isCurrent = !curId.isEmpty() && curId.equals(chId);
-            rows.add(new SheetItem(title, chName, badge, isCurrent, () -> jumpToLiveMatch(gm)));
+            rows.add(new PlayerAdapters.SheetItem(title, chName, badge, isCurrent, () -> jumpToLiveMatch(gm)));
         }
 
         showGlassSheet("Jogos a Dar Agora", rows);
@@ -890,9 +773,9 @@ public class ExoPlayerActivity extends AppCompatActivity {
     }
 
     private void openOptionsSheet() {
-        final List<SheetItem> rows = new ArrayList<>();
+        final List<PlayerAdapters.SheetItem> rows = new ArrayList<>();
 
-        rows.add(new SheetItem(
+        rows.add(new PlayerAdapters.SheetItem(
             "Áudio, Legendas e Qualidade",
             "Selecionar faixas disponíveis no stream",
             "",
@@ -900,7 +783,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
             this::openTrackSelectorDialog
         ));
 
-        rows.add(new SheetItem(
+        rows.add(new PlayerAdapters.SheetItem(
             "Ajuste de Ecrã",
             "Alternar proporção da imagem",
             RESIZE_LABELS[aspectIdx],
@@ -916,7 +799,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
         if (isXtream) {
             String curFmt = "ts".equalsIgnoreCase(liveFormat) ? "MPEG-TS" : "HLS";
             String nextFmt = "ts".equalsIgnoreCase(liveFormat) ? "HLS" : "TS";
-            rows.add(new SheetItem(
+            rows.add(new PlayerAdapters.SheetItem(
                 "Protocolo de Stream",
                 "Alternar para " + nextFmt,
                 curFmt,
@@ -926,7 +809,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
         }
 
         if (supportsPip) {
-            rows.add(new SheetItem(
+            rows.add(new PlayerAdapters.SheetItem(
                 "Janela Flutuante (PiP)",
                 "Continuar a ver noutras aplicações",
                 "",
@@ -936,7 +819,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
         }
 
         if (!isTvDevice) {
-            rows.add(new SheetItem(
+            rows.add(new PlayerAdapters.SheetItem(
                 "Orientação do Ecrã",
                 isLandscapeLocked ? "Mudar para automática" : "Bloquear em horizontal",
                 isLandscapeLocked ? "Horizontal" : "Auto",
@@ -953,7 +836,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
             ));
         }
 
-        rows.add(new SheetItem(
+        rows.add(new PlayerAdapters.SheetItem(
             "Diagnóstico de Stream",
             "Resolução, FPS, codec e buffer em tempo real",
             diagVisible ? "Ativo" : "Off",
@@ -961,7 +844,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
             this::toggleDiagnosticsHud
         ));
 
-        rows.add(new SheetItem(
+        rows.add(new PlayerAdapters.SheetItem(
             "Abrir no VLC / Externo",
             "Enviar URL para outro leitor instalado",
             "",
@@ -1307,7 +1190,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
     private void openTrackSelectorDialog() {
         if (player == null) return;
         Tracks tracks = player.getCurrentTracks();
-        final List<SheetItem> rows = new ArrayList<>();
+        final List<PlayerAdapters.SheetItem> rows = new ArrayList<>();
 
         int audioCount = 0;
         for (Tracks.Group g : tracks.getGroups()) {
@@ -1323,7 +1206,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
                 String sub = (f.label != null ? f.label + " · " : "") + codec + (ch.isEmpty() ? "" : " " + ch);
                 final Tracks.Group fg = g;
                 final int fi = i;
-                rows.add(new SheetItem("Áudio · " + lang, sub.trim(), sel ? "Ativo" : "", sel, () -> {
+                rows.add(new PlayerAdapters.SheetItem("Áudio · " + lang, sub.trim(), sel ? "Ativo" : "", sel, () -> {
                     TrackSelectionParameters params = player.getTrackSelectionParameters()
                         .buildUpon()
                         .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
@@ -1341,7 +1224,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
                 if (!g.isTrackSupported(i)) continue;
                 if (subCount == 0) {
                     boolean disabled = player.getTrackSelectionParameters().disabledTrackTypes.contains(C.TRACK_TYPE_TEXT);
-                    rows.add(new SheetItem("Legendas · Desativadas", "", disabled ? "Ativo" : "", disabled, () -> {
+                    rows.add(new PlayerAdapters.SheetItem("Legendas · Desativadas", "", disabled ? "Ativo" : "", disabled, () -> {
                         TrackSelectionParameters params = player.getTrackSelectionParameters()
                             .buildUpon()
                             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
@@ -1355,7 +1238,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
                 String lang = f.language != null ? f.language.toUpperCase(Locale.ROOT) : ("Legenda " + subCount);
                 final Tracks.Group fg = g;
                 final int fi = i;
-                rows.add(new SheetItem("Legendas · " + lang, f.label != null ? f.label : "", sel ? "Ativo" : "", sel, () -> {
+                rows.add(new PlayerAdapters.SheetItem("Legendas · " + lang, f.label != null ? f.label : "", sel ? "Ativo" : "", sel, () -> {
                     TrackSelectionParameters params = player.getTrackSelectionParameters()
                         .buildUpon()
                         .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
@@ -1367,7 +1250,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
             }
         }
 
-        List<SheetItem> videoRows = new ArrayList<>();
+        List<PlayerAdapters.SheetItem> videoRows = new ArrayList<>();
         for (Tracks.Group g : tracks.getGroups()) {
             if (g.getType() != C.TRACK_TYPE_VIDEO) continue;
             for (int i = 0; i < g.length; i++) {
@@ -1378,7 +1261,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
                 String sub = f.frameRate > 0 ? (Math.round(f.frameRate) + " fps") : "";
                 final Tracks.Group fg = g;
                 final int fi = i;
-                videoRows.add(new SheetItem("Vídeo · " + f.width + "x" + f.height, sub, sel ? "Ativo" : "", sel, () -> {
+                videoRows.add(new PlayerAdapters.SheetItem("Vídeo · " + f.width + "x" + f.height, sub, sel ? "Ativo" : "", sel, () -> {
                     TrackSelectionParameters params = player.getTrackSelectionParameters()
                         .buildUpon()
                         .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
@@ -1389,7 +1272,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
             }
         }
         if (videoRows.size() > 1) {
-            rows.add(new SheetItem("Vídeo · Automático", "Ajuste dinâmico à rede", "", false, () -> {
+            rows.add(new PlayerAdapters.SheetItem("Vídeo · Automático", "Ajuste dinâmico à rede", "", false, () -> {
                 TrackSelectionParameters params = player.getTrackSelectionParameters()
                     .buildUpon()
                     .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
@@ -1419,68 +1302,14 @@ public class ExoPlayerActivity extends AppCompatActivity {
         handler.postDelayed(toastHideRunnable, 2200L);
     }
 
-    private void showGlassSheet(String title, final List<SheetItem> items) {
+    private void showGlassSheet(String title, final List<PlayerAdapters.SheetItem> items) {
         if (sheetScrim == null || isInPipModeSafe()) return;
         handler.removeCallbacks(osdHideRunnable);
         txtSheetTitle.setText(title);
 
-        final LayoutInflater inflater = LayoutInflater.from(this);
-        final int colorActive = Color.parseColor("#38BDF8");
-        final int colorNormal = Color.parseColor("#F8FAFC");
-
-        BaseAdapter adapter = new BaseAdapter() {
-            @Override
-            public int getCount() {
-                return items.size();
-            }
-
-            @Override
-            public Object getItem(int position) {
-                return items.get(position);
-            }
-
-            @Override
-            public long getItemId(int position) {
-                return position;
-            }
-
-            @Override
-            public View getView(int position, @Nullable View convertView, @NonNull ViewGroup parent) {
-                View row = convertView != null
-                    ? convertView
-                    : inflater.inflate(R.layout.item_sheet_row, parent, false);
-
-                SheetItem it = items.get(position);
-                View dot = row.findViewById(R.id.view_sheet_dot);
-                TextView tvTitle = row.findViewById(R.id.txt_sheet_title);
-                TextView tvSub = row.findViewById(R.id.txt_sheet_sub);
-                TextView tvBadge = row.findViewById(R.id.txt_sheet_badge);
-
-                dot.setVisibility(it.active ? View.VISIBLE : View.GONE);
-                tvTitle.setText(it.title);
-                tvTitle.setTextColor(it.active ? colorActive : colorNormal);
-
-                if (it.subtitle != null && !it.subtitle.isEmpty()) {
-                    tvSub.setText(it.subtitle);
-                    tvSub.setVisibility(View.VISIBLE);
-                } else {
-                    tvSub.setVisibility(View.GONE);
-                }
-
-                if (it.badge != null && !it.badge.isEmpty()) {
-                    tvBadge.setText(it.badge);
-                    tvBadge.setVisibility(View.VISIBLE);
-                } else {
-                    tvBadge.setVisibility(View.GONE);
-                }
-
-                return row;
-            }
-        };
-
-        sheetList.setAdapter(adapter);
+        sheetList.setAdapter(new PlayerAdapters.SheetAdapter(this, items));
         sheetList.setOnItemClickListener((parent, view, position, id) -> {
-            SheetItem chosen = items.get(position);
+            PlayerAdapters.SheetItem chosen = items.get(position);
             closeGlassSheet();
             if (chosen != null && chosen.action != null) {
                 chosen.action.run();
@@ -1508,69 +1337,10 @@ public class ExoPlayerActivity extends AppCompatActivity {
         handler.removeCallbacks(osdHideRunnable);
 
         if (drawerAdapter == null) {
-            final LayoutInflater inflater = LayoutInflater.from(this);
-            final int colorActive = Color.parseColor("#38BDF8");
-            final int colorNormal = Color.parseColor("#F8FAFC");
-            final int bgActive = Color.parseColor("#332563EB");
-
-            drawerAdapter = new BaseAdapter() {
-                @Override
-                public int getCount() {
-                    return playlist != null ? playlist.length() : 0;
-                }
-
-                @Override
-                public Object getItem(int position) {
-                    return playlist != null ? playlist.optJSONObject(position) : null;
-                }
-
-                @Override
-                public long getItemId(int position) {
-                    return position;
-                }
-
-                @Override
-                public View getView(int position, @Nullable View convertView, @NonNull ViewGroup parent) {
-                    View row = convertView != null
-                        ? convertView
-                        : inflater.inflate(R.layout.item_drawer_channel, parent, false);
-
-                    JSONObject obj = playlist != null ? playlist.optJSONObject(position) : null;
-                    boolean itemIsVod = obj != null && obj.optBoolean("isVod", false);
-                    String title;
-                    String epg;
-                    if (itemIsVod) {
-                        String meta = obj.optString("vodMeta", "").trim();
-                        title = meta.isEmpty() ? ("Fonte " + (position + 1)) : ("Fonte " + (position + 1) + " · " + meta);
-                        epg = obj.optString("filename", obj.optString("name", "")).trim();
-                    } else {
-                        title = obj != null ? obj.optString("name", "Canal") : "Canal";
-                        epg = obj != null ? obj.optString("epgNow", "") : "";
-                    }
-                    boolean isCurrent = position == currentIndex;
-
-                    TextView tvNum = row.findViewById(R.id.txt_drawer_num);
-                    TextView tvTitle = row.findViewById(R.id.txt_drawer_title);
-                    TextView tvEpg = row.findViewById(R.id.txt_drawer_epg);
-                    View dot = row.findViewById(R.id.view_drawer_active_dot);
-
-                    tvNum.setText(String.valueOf(position + 1));
-                    tvTitle.setText(title);
-                    tvTitle.setTextColor(isCurrent ? colorActive : colorNormal);
-
-                    if (!epg.isEmpty()) {
-                        tvEpg.setText(epg);
-                        tvEpg.setVisibility(View.VISIBLE);
-                    } else {
-                        tvEpg.setVisibility(View.GONE);
-                    }
-
-                    dot.setVisibility(isCurrent ? View.VISIBLE : View.GONE);
-                    row.setBackgroundColor(isCurrent ? bgActive : Color.TRANSPARENT);
-                    return row;
-                }
-            };
-
+            drawerAdapter = new PlayerAdapters.DrawerAdapter(this, new PlayerAdapters.DrawerDataSource() {
+                @Override public JSONArray getPlaylist() { return playlist; }
+                @Override public int getCurrentIndex() { return currentIndex; }
+            });
             drawerList.setAdapter(drawerAdapter);
             drawerList.setOnItemClickListener((parent, view, position, id) -> {
                 closeDrawer();

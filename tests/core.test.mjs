@@ -522,3 +522,81 @@ test('Auditoria Pacote 1 (v2.23.0): OTA thread-safe, IndexedDB resiliente, XSS f
   assert.equal(fs.existsSync(new URL('README.md', rootDir)), true);
   assert.equal(fs.existsSync(new URL('ARCHITECTURE.md', rootDir)), true);
 });
+
+test('Auditoria Pacote 2 (v2.24.0): módulos extraídos (JS + Java) e leitor nativo alinhado ao VORTA Minimal', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  assert.equal(fs.existsSync(new URL('www/js/providers/sports-stadiums.js', rootDir)), true);
+  assert.equal(fs.existsSync(new URL('www/js/providers/sports-activity.js', rootDir)), true);
+  assert.equal(fs.existsSync(new URL('www/js/ui/views/channels-panel.js', rootDir)), true);
+
+  assert.equal(fs.existsSync(new URL('scripts/native-templates/PlayerAdapters.java', rootDir)), true);
+  assert.equal(fs.existsSync(new URL('scripts/native-templates/PlayerGestureController.java', rootDir)), true);
+  assert.equal(fs.existsSync(new URL('scripts/native-templates/vorta_btn_primary_bg.xml', rootDir)), true);
+
+  const patchSrc = fs.readFileSync(new URL('scripts/patch-android.js', rootDir), 'utf8');
+  assert.equal(patchSrc.includes('PlayerAdapters.java'), true);
+  assert.equal(patchSrc.includes('PlayerGestureController.java'), true);
+  assert.equal(patchSrc.includes('vorta_btn_primary_bg.xml'), true);
+
+  const exoXml = fs.readFileSync(new URL('scripts/native-templates/activity_exo_player.xml', rootDir), 'utf8');
+  assert.equal(exoXml.includes('38BDF8'), false, 'activity_exo_player.xml ainda contém azul legado #38BDF8');
+  assert.equal(exoXml.includes('2563EB'), false, 'activity_exo_player.xml ainda contém azul legado #2563EB');
+  assert.equal(exoXml.includes('3DDC97'), true, 'activity_exo_player.xml deve usar acento Menta #3DDC97');
+
+  const btnBg = fs.readFileSync(new URL('scripts/native-templates/vorta_btn_bg.xml', rootDir), 'utf8');
+  assert.equal(btnBg.includes('3dp'), true, 'vorta_btn_bg.xml deve ter anel de foco TV de 3dp');
+});
+
+test('DNS Cloudflare 1.1.1.1 (v2.25.0): ativo por defeito em VortaHttpClient, ExoPlayer, NativePlayerPlugin e http.js (sem seletor)', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  const clientSrc = fs.readFileSync(new URL('scripts/native-templates/VortaHttpClient.java', rootDir), 'utf8');
+  assert.equal(clientSrc.includes('https://cloudflare-dns.com/dns-query'), true);
+  assert.equal(clientSrc.includes('1.1.1.1'), true);
+  assert.equal(clientSrc.includes('1.0.0.1'), true);
+
+  const exoSrc = fs.readFileSync(new URL('scripts/native-templates/ExoPlayerActivity.java', rootDir), 'utf8');
+  assert.equal(exoSrc.includes('import androidx.media3.common.util.UnstableApi;'), true);
+  assert.equal(exoSrc.includes('OkHttpDataSource.Factory(VortaHttpClient.getStreamClient())'), true);
+  assert.equal(exoSrc.includes('DefaultHttpDataSource'), false);
+
+  const nppSrc = fs.readFileSync(new URL('scripts/native-templates/NativePlayerPlugin.java', rootDir), 'utf8');
+  assert.match(nppSrc, /public void httpGet\(/);
+  assert.equal(nppSrc.includes('VortaHttpClient.getApiClient('), true);
+  assert.equal(nppSrc.includes('VortaHttpClient.getOtaClient()'), true);
+  assert.equal(nppSrc.includes('HttpURLConnection'), false);
+
+  const patchSrc = fs.readFileSync(new URL('scripts/patch-android.js', rootDir), 'utf8');
+  assert.equal(patchSrc.includes('media3-datasource-okhttp:1.3.1'), true);
+  assert.equal(patchSrc.includes('okhttp-dnsoverhttps:4.12.0'), true);
+  assert.equal(patchSrc.includes('VortaHttpClient.java'), true);
+
+  const httpSrc = fs.readFileSync(new URL('www/js/core/http.js', rootDir), 'utf8');
+  assert.equal(httpSrc.includes('getNativeDohHttp'), true);
+  assert.equal(httpSrc.includes('nativeHttp.httpGet'), true);
+
+  // Confirmar ausência de seletor DNS no separador Perfil
+  const profileTabSrc = fs.readFileSync(new URL('www/js/ui/views/profile-tab.js', rootDir), 'utf8');
+  assert.equal(/1\.1\.1\.1|8\.8\.8\.8|dns/i.test(profileTabSrc), false);
+});
+
+test('Anti-DPI TCP/SNI nativo (v2.26.0): ativo por defeito em VortaHttpClient junto ao 1.1.1.1 (sem seletor)', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  const antiDpiSrc = fs.readFileSync(new URL('scripts/native-templates/AntiDpiSocketFactory.java', rootDir), 'utf8');
+  assert.match(antiDpiSrc, /findTlsSniSplitOffset\(/);
+  assert.match(antiDpiSrc, /findHttpHostSplitOffset\(/);
+  assert.match(antiDpiSrc, /setTcpNoDelay\(true\)/);
+  assert.match(antiDpiSrc, /isLocalAddress\(/);
+
+  const clientSrc = fs.readFileSync(new URL('scripts/native-templates/VortaHttpClient.java', rootDir), 'utf8');
+  assert.equal(clientSrc.includes('new AntiDpiSocketFactory()'), true);
+  assert.equal(clientSrc.includes('baseBuilder.socketFactory(ANTI_DPI_SOCKET_FACTORY)'), true);
+
+  const patchSrc = fs.readFileSync(new URL('scripts/patch-android.js', rootDir), 'utf8');
+  assert.equal(patchSrc.includes('AntiDpiSocketFactory.java'), true);
+
+  const profileTabSrc = fs.readFileSync(new URL('www/js/ui/views/profile-tab.js', rootDir), 'utf8');
+  assert.equal(/anti.?dpi|fragment|1\.1\.1\.1|dns/i.test(profileTabSrc), false);
+});

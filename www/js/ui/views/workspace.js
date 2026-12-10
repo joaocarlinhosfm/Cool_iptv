@@ -26,6 +26,7 @@ import { getEpgNowNext, shouldAutoSyncEpg, syncProfileEpg } from '../../provider
 import { buildMatchesFromEspn, getRequiredEspnSlugs, getSportsPrefs } from '../../providers/sports-matcher.js';
 import { didLastScheduleFetchFail, fetchEspnSchedule, fetchStadiumPhotosForMatches, getCachedEspnSchedule } from '../../providers/sports-artwork.js';
 import { renderHomeView } from './home.js';
+import { cleanChTitle, buildMobileChannelHeroHtml, buildTvChannelHeaderHtml, buildTvChannelDetailHtml, patchChannelRowNode } from './channels-panel.js';
 import { renderProfileTab } from './profile-tab.js';
 import { renderSearchTab } from './search-tab.js';
 import { renderMatchesSection } from './matches.js';
@@ -234,13 +235,6 @@ export async function renderWorkspaceView(container, profile, ctx) {
     return !document.body.classList.contains('tv-layout') && window.innerWidth < 860;
   }
 
-  function cleanChTitle(name) {
-    return String(name || '')
-      .replace(/^(?:PT|POR|PORTUGAL)\s*[:|\-]\s*/i, '')
-      .replace(/\s+/g, ' ')
-      .trim() || String(name || 'Canal');
-  }
-
   function paintMobileChannelHero(ch = null) {
     if (!mobileHeroEl) return;
     const target =
@@ -250,64 +244,15 @@ export async function renderWorkspaceView(container, profile, ctx) {
       currentChannels[0] ||
       null;
 
-    if (!target) {
-      selectedMobileChannelId = null;
-      mobileHeroEl.innerHTML = `
-        <div class="mch-stage-empty">
-          <img decoding="async" src="assets/vorta-logo.webp" alt="VORTA" class="mch-empty-logo" />
-          <span>Seleciona um canal abaixo</span>
-        </div>
-      `;
-      return;
-    }
-
-    selectedMobileChannelId = target.id;
-    const epg = buildEpg(target);
-    const isFav = favoritesSet.has(target.id);
-    const cleanName = cleanChTitle(target.name);
-    const initials = escapeHtml(cleanName.slice(0, 3).toUpperCase());
-    const progNow = epg?.current?.title || 'Emissão em direto';
-    const timeRange = epg?.current?.timeRange || '';
-    const progNext = epg?.next ? `A seguir ${epg.next.time} · ${epg.next.title}` : '';
-
-    mobileHeroEl.innerHTML = `
-      <div class="mch-stage-card">
-        <div class="mch-stage-bg" aria-hidden="true"></div>
-
-        <div class="mch-stage-top">
-          <span class="meta-live"><span class="live-dot"></span>Em direto</span>
-          <button type="button" class="icon-btn${isFav ? ' is-active' : ''}" data-mch-fav="true" aria-label="Favorito">
-            ${isFav ? STAR_SVG : STAR_OUTLINE_SVG}
-          </button>
-        </div>
-
-        <div class="mch-stage-center">
-          <div class="mch-hero-logo-box">
-            ${
-              target.logo
-                ? `<img decoding="async" src="${escapeHtml(target.logo)}" alt="${escapeHtml(cleanName)}" referrerpolicy="no-referrer"
-                        data-img-fallback="next" />
-                   <span class="mch-logo-fallback" style="display:none">${initials}</span>`
-                : `<span class="mch-logo-fallback">${initials}</span>`
-            }
-          </div>
-          <button type="button" class="btn btn-primary btn-compact btn-pill">
-            ${PLAY_SVG}<span>Ver em direto</span>
-          </button>
-        </div>
-
-        <div class="mch-stage-bottom">
-          <div class="mch-stage-titles">
-            <div class="mch-stage-ch-name">${escapeHtml(cleanName)}${timeRange ? ` <span class="mch-stage-time">· ${escapeHtml(timeRange)}</span>` : ''}</div>
-            <div class="mch-stage-prog">${escapeHtml(progNow)}</div>
-            ${progNext ? `<div class="mch-stage-next">${escapeHtml(progNext)}</div>` : ''}
-          </div>
-          <div class="mch-stage-progress${epg?.current ? '' : ' hidden'}">
-            <div class="mch-stage-progress-fill" style="width:${epg?.current ? epg.current.progressPct : 0}%"></div>
-          </div>
-        </div>
-      </div>
-    `;
+    selectedMobileChannelId = target ? target.id : null;
+    mobileHeroEl.innerHTML = buildMobileChannelHeroHtml({
+      target,
+      epg: target ? buildEpg(target) : null,
+      isFav: target ? favoritesSet.has(target.id) : false,
+      starSvg: STAR_SVG,
+      starOutlineSvg: STAR_OUTLINE_SVG,
+      playSvg: PLAY_SVG
+    });
   }
 
   function applyMobileInlineFilter() {
@@ -389,129 +334,31 @@ export async function renderWorkspaceView(container, profile, ctx) {
 
 
   function patchChannelElement(btn, ch) {
-    const isFav = favoritesSet.has(ch.id);
-    const isPlaying = ch.id === playingChannelId;
-    const isSelected = isMobileChannelsMode() && ch.id === selectedMobileChannelId;
-    const epg = buildEpg(ch);
-
-    btn.classList.toggle('is-playing', isPlaying);
-    btn.classList.toggle('is-selected', isSelected);
-
-    const liveDot = btn.querySelector('.live-dot');
-    if (liveDot) liveDot.classList.toggle('hidden', !isPlaying);
-
-    const favEl = btn.querySelector('[data-fav-btn="true"]');
-    if (favEl) {
-      const wasActive = favEl.classList.contains('active');
-      if (wasActive !== isFav) {
-        favEl.classList.toggle('active', isFav);
-        favEl.innerHTML = isFav ? STAR_SVG : STAR_OUTLINE_SVG;
-      }
-    }
-
-    const cleanName = cleanChTitle(ch.name);
-    const progEl = btn.querySelector('.ch-prog-title');
-    if (progEl) {
-      progEl.textContent = epg?.current?.title || epg?.next?.title || cleanName;
-    }
-
-    const subEl = btn.querySelector('.ch-sub-meta');
-    if (subEl) {
-      const subText = epg?.current
-        ? `${cleanName} · ${epg.current.timeRange}`
-        : epg?.next
-        ? `${cleanName} · ${epg.next.time}`
-        : 'Emissão em direto';
-      subEl.textContent = subText;
-    }
-
-    const epgLine = epg?.current
-      ? `${epg.current.timeRange} · ${epg.current.title}`
-      : epg?.next
-      ? `${epg.next.time} · ${epg.next.title}`
-      : '';
-
-    const epgEl = btn.querySelector('.ch-epg-text');
-    if (epgEl) {
-      epgEl.textContent = epgLine;
-      epgEl.classList.toggle('hidden', !epgLine);
-    }
-
-    const inlineTrack = btn.querySelector('.ch-inline-epg-track');
-    const inlineFill = btn.querySelector('.ch-inline-epg-fill');
-    if (inlineTrack && inlineFill) {
-      if (epg?.current) {
-        inlineTrack.classList.remove('hidden');
-        inlineFill.style.width = `${epg.current.progressPct}%`;
-      } else {
-        inlineTrack.classList.add('hidden');
-      }
-    }
-
-    const progressWrap = btn.querySelector('.ch-edge-progress');
-    const progressFill = btn.querySelector('.ch-edge-progress-fill');
-    if (progressWrap && progressFill) {
-      if (epg?.current) {
-        progressWrap.classList.remove('hidden');
-        progressFill.style.width = `${epg.current.progressPct}%`;
-      } else {
-        progressWrap.classList.add('hidden');
-      }
-    }
+    patchChannelRowNode(btn, ch, {
+      isFav: favoritesSet.has(ch.id),
+      isPlaying: ch.id === playingChannelId,
+      isSelected: isMobileChannelsMode() && ch.id === selectedMobileChannelId,
+      epg: buildEpg(ch),
+      starSvg: STAR_SVG,
+      starOutlineSvg: STAR_OUTLINE_SVG
+    });
   }
-
 
   function paintTvChannelHeader(heading, count) {
     if (!document.body.classList.contains('tv-layout') || !tvChHeaderEl) return;
-    const title = heading || 'Canais';
-    const countLabel = `${count} ${count === 1 ? 'canal' : 'canais'}`;
-    tvChHeaderEl.innerHTML = `
-      <div class="tv-ch-header-left">
-        <h2 class="tv-ch-header-title">${escapeHtml(title)}</h2>
-        <span class="section-count">${escapeHtml(countLabel)}</span>
-      </div>
-      <div class="tv-ch-header-hints">
-        <button type="button" id="btn-tv-open-search" class="btn btn-secondary btn-compact" data-focusable="true">Pesquisar</button>
-        <span><strong>◀</strong> Categorias</span>
-        <span><strong>OK</strong> Abrir canal</span>
-      </div>
-    `;
+    tvChHeaderEl.innerHTML = buildTvChannelHeaderHtml(heading, count);
   }
 
   function paintTvChannelDetail(ch) {
     if (!document.body.classList.contains('tv-layout') || !tvDetailEl) return;
     focusedChannelForDetail = ch || currentChannels[0] || null;
-    if (!focusedChannelForDetail) {
-      tvDetailEl.innerHTML = '<div class="tv-epg-bar-empty">Seleciona um canal para ver o guia EPG.</div>';
-      return;
-    }
-
     const item = focusedChannelForDetail;
     const shiftHours = activeProfile.preferences?.epgShiftHours || 0;
-    const epg = getEpgNowNext(epgMap, item.tvgKey, shiftHours, Date.now());
-    const isFav = favoritesSet.has(item.id);
-    const cleanName = cleanChTitle(item.name);
-    const nowTitle = epg?.current?.title || 'Emissão em direto';
-    const nowTime = epg?.current?.timeRange || '';
-    const nextText = epg?.next ? `${epg.next.time} · ${epg.next.title}` : 'Sem informação seguinte';
-
-    tvDetailEl.innerHTML = `
-      <div class="tv-epg-bar-left">
-        <span class="tv-epg-live-pill"><span class="live-dot"></span>A DAR</span>
-        <span class="tv-epg-ch-name">${escapeHtml(cleanName)}</span>
-        ${nowTime ? `<span class="tv-epg-time-range">${escapeHtml(nowTime)}</span>` : ''}
-      </div>
-
-      <div class="tv-epg-bar-next">
-        <span class="tv-epg-next-label">A SEGUIR</span>
-        <span class="tv-epg-next-title">${escapeHtml(nextText)}</span>
-      </div>
-
-      <div class="tv-epg-bar-right">
-        ${isFav ? '<span class="tv-epg-fav-badge">★ Favorito</span>' : ''}
-        <span class="tv-epg-ok-pill">OK · Ver</span>
-      </div>
-    `;
+    tvDetailEl.innerHTML = buildTvChannelDetailHtml({
+      channel: item,
+      epg: item ? getEpgNowNext(epgMap, item.tvgKey, shiftHours, Date.now()) : null,
+      isFav: item ? favoritesSet.has(item.id) : false
+    });
   }
 
   viewportEl.addEventListener('focusin', (event) => {

@@ -36,11 +36,11 @@ import org.json.JSONArray;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
-import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
 import java.security.MessageDigest;
+import java.util.Iterator;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -49,6 +49,11 @@ import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
+
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
+import okhttp3.ResponseBody;
 
 @CapacitorPlugin(name = "NativePlayer")
 public class NativePlayerPlugin extends Plugin {
@@ -77,11 +82,58 @@ public class NativePlayerPlugin extends Plugin {
         }
     }
 
+    @PluginMethod
+    public void httpGet(PluginCall call) {
+        final String rawUrl = call.getString("url", "");
+        if (rawUrl == null || rawUrl.trim().isEmpty()) {
+            call.reject("URL em falta.");
+            return;
+        }
+        final String targetUrl = rawUrl.trim();
+        final JSObject headersObj = call.getObject("headers");
+        final int connectTimeoutMs = call.getInt("connectTimeout", 15000);
+        final int readTimeoutMs = call.getInt("readTimeout", 25000);
+
+        HTTP_EXECUTOR.execute(() -> {
+            try {
+                Request.Builder reqBuilder = new Request.Builder()
+                    .url(targetUrl)
+                    .get();
+
+                if (headersObj != null) {
+                    Iterator<String> keys = headersObj.keys();
+                    while (keys.hasNext()) {
+                        String k = keys.next();
+                        if (k == null || k.trim().isEmpty()) continue;
+                        String v = headersObj.optString(k, "");
+                        if (v != null && !v.isEmpty()) {
+                            reqBuilder.header(k, v);
+                        }
+                    }
+                }
+
+                OkHttpClient client = VortaHttpClient.getApiClient(connectTimeoutMs, readTimeoutMs);
+                try (Response response = client.newCall(reqBuilder.build()).execute()) {
+                    ResponseBody body = response.body();
+                    String bodyStr = body != null ? body.string() : "";
+                    JSObject ret = new JSObject();
+                    ret.put("status", response.code());
+                    ret.put("data", bodyStr);
+                    call.resolve(ret);
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "httpGet (1.1.1.1 DoH) failed for " + targetUrl, e);
+                call.reject("Erro de rede: " + e.getMessage());
+            }
+        });
+    }
+
     private static final String TAG = "VORTA";
     private static final String EXPECTED_OTA_REPO = "__VORTA_EXPECTED_OTA_REPO__";
     private static final String KEYSTORE_ALIAS = "vorta_cred_aes_gcm_v1";
     private static final String SECURE_PREFS_NAME = "vorta_secure_creds";
     private static final ExecutorService OTA_EXECUTOR = Executors.newSingleThreadExecutor();
+    private static final ExecutorService HTTP_EXECUTOR = Executors.newFixedThreadPool(6);
     private final AtomicBoolean otaInProgress = new AtomicBoolean(false);
 
     private static boolean isValidSha256Hex(String s) {
@@ -180,11 +232,12 @@ public class NativePlayerPlugin extends Plugin {
         }
 
         OTA_EXECUTOR.execute(() -> {
-            HttpURLConnection conn = null;
+            Response response = null;
             InputStream in = null;
             FileOutputStream out = null;
             File apkFile = new File(ctx.getCacheDir(), "vorta-update.apk");
             try {
+                OkHttpClient otaClient = VortaHttpClient.getOtaClient();
                 String currentUrl = apkUrl.trim();
                 int redirects = 0;
                 int finalStatus = -1;
@@ -195,20 +248,17 @@ public class NativePlayerPlugin extends Plugin {
                         return;
                     }
                     URL url = new URL(currentUrl);
-                    conn = (HttpURLConnection) url.openConnection();
-                    conn.setInstanceFollowRedirects(false);
-                    conn.setConnectTimeout(15000);
-                    conn.setReadTimeout(30000);
-                    conn.setRequestProperty("User-Agent", "VORTA-OTA/2.23");
-                    int code = conn.getResponseCode();
-                    if (code == HttpURLConnection.HTTP_MOVED_TEMP
-                        || code == HttpURLConnection.HTTP_MOVED_PERM
-                        || code == HttpURLConnection.HTTP_SEE_OTHER
-                        || code == 307
-                        || code == 308) {
-                        String loc = conn.getHeaderField("Location");
-                        conn.disconnect();
-                        conn = null;
+                    Request req = new Request.Builder()
+                        .url(currentUrl)
+                        .header("User-Agent", "VORTA-OTA/2.26")
+                        .get()
+                        .build();
+                    response = otaClient.newCall(req).execute();
+                    int code = response.code();
+                    if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                        String loc = response.header("Location");
+                        response.close();
+                        response = null;
                         if (loc == null || loc.isEmpty()) {
                             call.reject("Redirecionamento OTA sem destino.");
                             return;
@@ -224,20 +274,26 @@ public class NativePlayerPlugin extends Plugin {
                     break;
                 }
 
-                if (followedMaxRedirects || conn == null || finalStatus < 200 || finalStatus >= 300) {
+                if (followedMaxRedirects || response == null || finalStatus < 200 || finalStatus >= 300) {
                     call.reject(followedMaxRedirects
                         ? "Demasiados redirecionamentos ao transferir APK."
                         : "Falha ao transferir APK (HTTP " + finalStatus + ")");
                     return;
                 }
 
-                long totalBytes = conn.getContentLengthLong();
+                ResponseBody body = response.body();
+                if (body == null) {
+                    call.reject("Resposta OTA vazia.");
+                    return;
+                }
+
+                long totalBytes = body.contentLength();
                 if (apkFile.exists()) {
                     apkFile.delete();
                 }
 
                 MessageDigest digest = MessageDigest.getInstance("SHA-256");
-                in = conn.getInputStream();
+                in = body.byteStream();
                 out = new FileOutputStream(apkFile);
 
                 byte[] buffer = new byte[16384];
@@ -310,7 +366,7 @@ public class NativePlayerPlugin extends Plugin {
             } finally {
                 try { if (out != null) out.close(); } catch (Exception ignored) {}
                 try { if (in != null) in.close(); } catch (Exception ignored) {}
-                if (conn != null) conn.disconnect();
+                if (response != null) response.close();
                 otaInProgress.set(false);
             }
         });

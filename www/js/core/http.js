@@ -1,8 +1,9 @@
 /**
- * Cliente HTTP unificado VORTA (v2.3.1):
- * - httpGetJson / httpGetText: usa CapacitorHttp no APK com User-Agent VLC padrão
- *   e fallback automático para Chrome Android em caso de HTTP 401/403 (evita bloqueios de servidores IPTV).
- * - httpGetPublicJson: usa fetch() nativo da WebView primeiro para APIs HTTPS públicas (ESPN / TMDB / Real-Debrid / OpenSubtitles).
+ * Cliente HTTP unificado VORTA (v2.25.0):
+ * - No Android APK, TODAS as chamadas (Xtream, M3U, EPG, ESPN, TMDB, Real-Debrid, OpenSubtitles, OTA)
+ *   passam automaticamente por NativePlayer.httpGet com DNS Cloudflare 1.1.1.1 (DNS-over-HTTPS) sempre ativo.
+ * - Mantém User-Agent VLC padrão com retry automático Chrome Android em HTTP 401/403 para listas IPTV.
+ * - Em ambiente browser (desenvolvimento web), faz fallback transparente para CapacitorHttp / fetch().
  */
 
 const VLC_UA = 'VLC/3.0.20 LibVLC/3.0.20';
@@ -14,9 +15,14 @@ export function isNativePlatform() {
   return Boolean(cap && typeof cap.isNativePlatform === 'function' && cap.isNativePlatform());
 }
 
+function getNativeDohHttp() {
+  const np = typeof window !== 'undefined' ? window.Capacitor?.Plugins?.NativePlayer : null;
+  if (np && typeof np.httpGet === 'function') return np;
+  return null;
+}
 
 function getCapacitorHttp() {
-  return window.Capacitor?.Plugins?.CapacitorHttp || null;
+  return typeof window !== 'undefined' ? (window.Capacitor?.Plugins?.CapacitorHttp || null) : null;
 }
 
 export function normalizeServerUrl(rawUrl) {
@@ -37,6 +43,54 @@ function appendParams(url, params) {
     }
   }
   return parsed.toString();
+}
+
+async function nativeHttpGetJsonDirect(nativeHttp, fullUrl, timeoutMs, userAgent, extraHeaders = null) {
+  const res = await nativeHttp.httpGet({
+    url: fullUrl,
+    connectTimeout: Math.min(20000, timeoutMs),
+    readTimeout: timeoutMs,
+    headers: {
+      Accept: 'application/json, text/plain, */*',
+      'User-Agent': userAgent,
+      ...(extraHeaders || {})
+    }
+  });
+
+  if (res.status < 200 || res.status >= 300) {
+    const err = new Error(`Servidor respondeu com HTTP ${res.status}`);
+    err.httpStatus = res.status;
+    throw err;
+  }
+
+  if (typeof res.data === 'string') {
+    try {
+      return JSON.parse(res.data);
+    } catch {
+      throw new Error('Resposta recebida não é JSON válido.');
+    }
+  }
+  return res.data;
+}
+
+async function nativeHttpGetTextDirect(nativeHttp, url, timeoutMs, userAgent) {
+  const res = await nativeHttp.httpGet({
+    url,
+    connectTimeout: 20000,
+    readTimeout: timeoutMs,
+    headers: {
+      Accept: 'text/plain, application/xml, text/xml, application/x-mpegURL, */*',
+      'User-Agent': userAgent
+    }
+  });
+
+  if (res.status < 200 || res.status >= 300) {
+    const err = new Error(`Falha ao descarregar dados (HTTP ${res.status})`);
+    err.httpStatus = res.status;
+    throw err;
+  }
+
+  return typeof res.data === 'string' ? res.data : JSON.stringify(res.data);
 }
 
 async function fetchJsonDirect(fullUrl, timeoutMs, extraHeaders = null) {
@@ -115,9 +169,21 @@ async function capHttpGetTextDirect(capHttp, url, timeoutMs, userAgent) {
 }
 
 export async function httpGetJson(url, { params = null, timeoutMs = 25000 } = {}) {
-  const capHttp = getCapacitorHttp();
   const fullUrl = appendParams(url, params);
+  const nativeHttp = getNativeDohHttp();
 
+  if (nativeHttp) {
+    try {
+      return await nativeHttpGetJsonDirect(nativeHttp, fullUrl, timeoutMs, VLC_UA);
+    } catch (err) {
+      if (err?.httpStatus === 401 || err?.httpStatus === 403) {
+        return nativeHttpGetJsonDirect(nativeHttp, fullUrl, timeoutMs, BROWSER_UA);
+      }
+      throw err;
+    }
+  }
+
+  const capHttp = getCapacitorHttp();
   if (capHttp) {
     try {
       return await capHttpGetJsonDirect(capHttp, fullUrl, timeoutMs, VLC_UA);
@@ -133,6 +199,12 @@ export async function httpGetJson(url, { params = null, timeoutMs = 25000 } = {}
 
 export async function httpGetPublicJson(url, { params = null, headers = null, timeoutMs = 14000 } = {}) {
   const fullUrl = appendParams(url, params);
+  const nativeHttp = getNativeDohHttp();
+
+  if (nativeHttp) {
+    return nativeHttpGetJsonDirect(nativeHttp, fullUrl, timeoutMs, BROWSER_UA, headers);
+  }
+
   try {
     return await fetchJsonDirect(fullUrl, timeoutMs, headers);
   } catch (fetchErr) {
@@ -143,8 +215,20 @@ export async function httpGetPublicJson(url, { params = null, headers = null, ti
 }
 
 export async function httpGetText(url, { timeoutMs = 65000 } = {}) {
-  const capHttp = getCapacitorHttp();
+  const nativeHttp = getNativeDohHttp();
 
+  if (nativeHttp) {
+    try {
+      return await nativeHttpGetTextDirect(nativeHttp, url, timeoutMs, VLC_UA);
+    } catch (err) {
+      if (err?.httpStatus === 401 || err?.httpStatus === 403) {
+        return nativeHttpGetTextDirect(nativeHttp, url, timeoutMs, BROWSER_UA);
+      }
+      throw err;
+    }
+  }
+
+  const capHttp = getCapacitorHttp();
   if (capHttp) {
     try {
       return await capHttpGetTextDirect(capHttp, url, timeoutMs, VLC_UA);
