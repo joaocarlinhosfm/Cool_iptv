@@ -17,6 +17,7 @@ const androidAppRoot = path.join(androidRoot, 'app');
 const androidMainDir = path.join(androidAppRoot, 'src', 'main');
 const manifestPath = path.join(androidMainDir, 'AndroidManifest.xml');
 const rootGradlePath = path.join(androidRoot, 'build.gradle');
+const variablesGradlePath = path.join(androidRoot, 'variables.gradle');
 const appGradlePath = path.join(androidAppRoot, 'build.gradle');
 const javaPkgDir = path.join(androidMainDir, 'java', 'com', 'vorta', 'tv');
 const resDir = path.join(androidMainDir, 'res');
@@ -39,6 +40,20 @@ if (fs.existsSync(rootGradlePath)) {
       `maven { url "${gcsMirror}" }\n        mavenCentral()`
     );
     fs.writeFileSync(rootGradlePath, rootGradle, 'utf8');
+  }
+}
+
+// 1b. Garantir minSdkVersion >= 24 em android/variables.gradle (requisito de com.wireguard.android:tunnel)
+const REQUIRED_MIN_SDK = 24;
+if (fs.existsSync(variablesGradlePath)) {
+  let varsGradle = fs.readFileSync(variablesGradlePath, 'utf8');
+  const minSdkMatch = varsGradle.match(/minSdkVersion\s*=\s*(\d+)/);
+  assertPatched(Boolean(minSdkMatch), 'minSdkVersion não encontrado em android/variables.gradle.');
+  const currentMinSdk = parseInt(minSdkMatch[1], 10);
+  if (currentMinSdk < REQUIRED_MIN_SDK) {
+    varsGradle = varsGradle.replace(/minSdkVersion\s*=\s*\d+/, `minSdkVersion = ${REQUIRED_MIN_SDK}`);
+    fs.writeFileSync(variablesGradlePath, varsGradle, 'utf8');
+    console.log(`minSdkVersion atualizado de ${currentMinSdk} para ${REQUIRED_MIN_SDK} em android/variables.gradle.`);
   }
 }
 
@@ -119,7 +134,7 @@ let gradle = fs.readFileSync(appGradlePath, 'utf8');
 
 // 3a. Atualizar versionCode (automático por build) e versionName (de package.json)
 const pkgJson = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
-const appVersionName = pkgJson.version || '2.27.0';
+const appVersionName = pkgJson.version || '2.27.1';
 const runNum = parseInt(process.env.GITHUB_RUN_NUMBER || '1', 10);
 const appVersionCode = 100 + (Number.isFinite(runNum) && runNum > 0 ? runNum : 1);
 
@@ -128,6 +143,11 @@ gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${appVersionCode}`);
 assertPatched(/versionName\s+"[^"]*"/.test(gradle), 'versionName não encontrado em android/app/build.gradle.');
 gradle = gradle.replace(/versionName\s+"[^"]*"/, `versionName "${appVersionName}"`);
 console.log(`Versão Android definida: ${appVersionName} (versionCode ${appVersionCode})`);
+
+gradle = gradle.replace(/(minSdk(?:Version)?\s+)(\d+)/g, (full, prefix, numStr) => {
+  const n = parseInt(numStr, 10);
+  return Number.isFinite(n) && n < REQUIRED_MIN_SDK ? `${prefix}${REQUIRED_MIN_SDK}` : full;
+});
 
 // 3b. Assinatura fixa persistente (Release + Debug) sem passwords hardcoded
 const keystorePath = path.join(androidAppRoot, 'vorta.keystore');

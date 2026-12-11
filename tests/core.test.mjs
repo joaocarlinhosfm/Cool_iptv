@@ -623,6 +623,8 @@ test('WireGuard + Proxy SOCKS5/HTTP nativos (v2.27.0): ponte Java, Gradle, encri
   const patchSrc = fs.readFileSync(new URL('scripts/patch-android.js', rootDir), 'utf8');
   assert.equal(patchSrc.includes('com.wireguard.android:tunnel:1.0.20260102'), true);
   assert.equal(patchSrc.includes('VortaWireGuardManager.java'), true);
+  assert.equal(patchSrc.includes('variables.gradle'), true);
+  assert.match(patchSrc, /REQUIRED_MIN_SDK\s*=\s*24/);
 
   const dbSrc = fs.readFileSync(new URL('www/js/core/db.js', rootDir), 'utf8');
   assert.equal(dbSrc.includes('wgConfig:'), true);
