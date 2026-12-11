@@ -202,7 +202,11 @@ export async function httpGetPublicJson(url, { params = null, headers = null, ti
   const nativeHttp = getNativeDohHttp();
 
   if (nativeHttp) {
-    return nativeHttpGetJsonDirect(nativeHttp, fullUrl, timeoutMs, BROWSER_UA, headers);
+    try {
+      return await nativeHttpGetJsonDirect(nativeHttp, fullUrl, timeoutMs, BROWSER_UA, headers);
+    } catch {
+      // Fallback transparente para WebView fetch() caso o cliente nativo falhe (ex.: Android TV 8/9 ou proxy)
+    }
   }
 
   try {

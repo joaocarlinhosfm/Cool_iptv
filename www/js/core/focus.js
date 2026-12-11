@@ -520,6 +520,18 @@ class FocusManager {
       return;
     }
 
+    // Em vários comandos Android TV, a tecla OK envia Select/Accept/keyCode 23 (DPAD_CENTER)
+    // em vez de Enter e a WebView não dispara click() automático em <button>.
+    if (isOkKey && key !== 'Enter' && active && typeof active.click === 'function') {
+      const tag = active.tagName ? active.tagName.toUpperCase() : '';
+      const role = active.getAttribute ? active.getAttribute('role') : '';
+      if (tag === 'BUTTON' || tag === 'A' || role === 'button' || role === 'radio' || role === 'tab') {
+        event.preventDefault();
+        active.click();
+        return;
+      }
+    }
+
     if (isBackKey && this.hasActiveFocusGroup()) {
       event.preventDefault();
       event.stopPropagation();

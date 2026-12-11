@@ -134,7 +134,7 @@ let gradle = fs.readFileSync(appGradlePath, 'utf8');
 
 // 3a. Atualizar versionCode (automático por build) e versionName (de package.json)
 const pkgJson = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
-const appVersionName = pkgJson.version || '2.29.0';
+const appVersionName = pkgJson.version || '2.29.1';
 const runNum = parseInt(process.env.GITHUB_RUN_NUMBER || '1', 10);
 const appVersionCode = 100 + (Number.isFinite(runNum) && runNum > 0 ? runNum : 1);
 

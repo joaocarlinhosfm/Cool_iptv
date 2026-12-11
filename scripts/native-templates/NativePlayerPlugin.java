@@ -214,17 +214,30 @@ public class NativePlayerPlugin extends Plugin {
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !ctx.getPackageManager().canRequestPackageInstalls()) {
             activity.runOnUiThread(() -> {
-                try {
-                    Intent permIntent = new Intent(
+                Intent[] candidates = new Intent[]{
+                    new Intent(
                         Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                         Uri.parse("package:" + ctx.getPackageName())
-                    );
-                    permIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    activity.startActivity(permIntent);
+                    ),
+                    new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES),
+                    new Intent(Settings.ACTION_SECURITY_SETTINGS)
+                };
+                boolean opened = false;
+                for (Intent candidate : candidates) {
+                    try {
+                        candidate.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        activity.startActivity(candidate);
+                        opened = true;
+                        break;
+                    } catch (Exception ignored) {
+                        // Tentar próximo ecrã de definições compatível com TV Box
+                    }
+                }
+                if (opened) {
                     JSObject ret = new JSObject();
                     ret.put("needsPermission", true);
                     call.resolve(ret);
-                } catch (Exception ex) {
+                } else {
                     call.reject("Ativa a permissão de instalar apps desconhecidas nas Definições do Android.");
                 }
             });
@@ -255,7 +268,7 @@ public class NativePlayerPlugin extends Plugin {
                     URL url = new URL(currentUrl);
                     Request req = new Request.Builder()
                         .url(currentUrl)
-                        .header("User-Agent", "VORTA-OTA/2.28")
+                        .header("User-Agent", "VORTA-OTA/2.29")
                         .get()
                         .build();
                     response = otaClient.newCall(req).execute();

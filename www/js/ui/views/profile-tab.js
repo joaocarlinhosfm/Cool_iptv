@@ -623,7 +623,22 @@ export function renderProfileTab(containerEl, {
     `;
 
     containerEl.querySelector('[data-pt-back]').addEventListener('click', paintMain);
-    containerEl.querySelector('#pt-check-ota').addEventListener('click', () => onCheckUpdates?.());
+    const checkOtaBtn = containerEl.querySelector('#pt-check-ota');
+    checkOtaBtn.addEventListener('click', async () => {
+      if (checkOtaBtn.disabled) return;
+      checkOtaBtn.disabled = true;
+      checkOtaBtn.setAttribute('aria-busy', 'true');
+      checkOtaBtn.textContent = 'A procurar...';
+      try {
+        await onCheckUpdates?.();
+      } finally {
+        if (checkOtaBtn.isConnected) {
+          checkOtaBtn.disabled = false;
+          checkOtaBtn.removeAttribute('aria-busy');
+          checkOtaBtn.textContent = 'Procurar atualizações';
+        }
+      }
+    });
     containerEl.querySelector('#pt-open-logs').addEventListener('click', () => onOpenDiagnostics?.());
     containerEl.querySelector('#pt-check-ota')?.focus({ preventScroll: true });
   }

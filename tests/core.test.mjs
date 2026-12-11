@@ -708,3 +708,28 @@ test('Android TV Ergonomia & Guarda de Teclado (v2.29.0): edge-overlap, input gu
   const scSrc = fs.readFileSync(new URL('www/css/screens.css', rootDir), 'utf8');
   assert.equal(scSrc.includes('height: 54px;'), true);
 });
+
+test('Correções OTA Android TV (v2.29.1): Anti-DPI API 29+, OTA sem Anti-DPI, fallback fetch, DPAD_CENTER, foco OK e fallback permissões', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  const clientSrc = fs.readFileSync(new URL('scripts/native-templates/VortaHttpClient.java', rootDir), 'utf8');
+  assert.equal(clientSrc.includes('Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q'), true);
+  assert.equal(clientSrc.includes('.socketFactory(SocketFactory.getDefault())'), true);
+
+  const httpSrc = fs.readFileSync(new URL('www/js/core/http.js', rootDir), 'utf8');
+  assert.match(httpSrc, /if\s*\(nativeHttp\)\s*\{\s*try\s*\{\s*return await nativeHttpGetJsonDirect/);
+
+  const focusSrc = fs.readFileSync(new URL('www/js/core/focus.js', rootDir), 'utf8');
+  assert.match(focusSrc, /isOkKey\s*&&\s*key\s*!==\s*'Enter'/);
+  assert.equal(focusSrc.includes('active.click()'), true);
+
+  const appSrc = fs.readFileSync(new URL('www/js/app.js', rootDir), 'utf8');
+  assert.match(appSrc, /variant:\s*'primary'/);
+  assert.match(appSrc, /focusOk:\s*true/);
+
+  const ptSrc = fs.readFileSync(new URL('www/js/ui/views/profile-tab.js', rootDir), 'utf8');
+  assert.equal(ptSrc.includes("checkOtaBtn.textContent = 'A procurar...'"), true);
+
+  const nppSrc = fs.readFileSync(new URL('scripts/native-templates/NativePlayerPlugin.java', rootDir), 'utf8');
+  assert.equal(nppSrc.includes('Settings.ACTION_SECURITY_SETTINGS'), true);
+});

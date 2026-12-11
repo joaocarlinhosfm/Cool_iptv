@@ -59,6 +59,7 @@ let searchDebounce = null;
 let toastTimer = null;
 let lastBackPressTs = 0;
 let confirmResolver = null;
+let confirmOpenerEl = null;
 let matchChannelResolver = null;
 let matchChannelOpenerEl = null;
 let matchChannelOptions = [];
@@ -103,6 +104,11 @@ function closeConfirmModal(answer = false) {
   confirmModal.classList.add('hidden');
   const res = confirmResolver;
   confirmResolver = null;
+  const opener = confirmOpenerEl;
+  confirmOpenerEl = null;
+  if (!answer && opener && opener.isConnected && !opener.closest('.hidden')) {
+    opener.focus({ preventScroll: true });
+  }
   if (res) res(answer);
   return true;
 }
@@ -110,14 +116,28 @@ function closeConfirmModal(answer = false) {
 btnConfirmCancel.addEventListener('click', () => closeConfirmModal(false));
 btnConfirmOk.addEventListener('click', () => closeConfirmModal(true));
 
-function confirmAction({ title = 'Confirmar', message = '', okLabel = 'Eliminar' } = {}) {
+function confirmAction({
+  title = 'Confirmar',
+  message = '',
+  okLabel = 'Eliminar',
+  variant = 'danger',
+  focusOk = false
+} = {}) {
   return new Promise((resolve) => {
+    confirmOpenerEl =
+      document.activeElement && document.activeElement !== document.body
+        ? document.activeElement
+        : null;
     confirmResolver = resolve;
     confirmTitleEl.textContent = title;
     confirmMsgEl.textContent = message;
     btnConfirmOk.textContent = okLabel;
+    const isPrimary = variant === 'primary';
+    btnConfirmOk.classList.toggle('btn-primary', isPrimary);
+    btnConfirmOk.classList.toggle('btn-danger', !isPrimary);
     confirmModal.classList.remove('hidden');
-    btnConfirmCancel.focus();
+    if (focusOk) btnConfirmOk.focus({ preventScroll: true });
+    else btnConfirmCancel.focus({ preventScroll: true });
   });
 }
 
@@ -248,7 +268,9 @@ async function runOtaCheck({ silent = true } = {}) {
     const ok = await confirmAction({
       title: `Atualização v${res.remote.versionName || 'nova'}`,
       message: `${res.remote.notes} (Build #${res.remote.versionCode})`,
-      okLabel: 'Atualizar agora'
+      okLabel: 'Atualizar agora',
+      variant: 'primary',
+      focusOk: true
     });
     if (ok) {
       await downloadAndInstallOta(res.remote, { setLoading, toast });

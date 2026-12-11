@@ -28,7 +28,7 @@ import okhttp3.dnsoverhttps.DnsOverHttps;
 /**
  * Cliente HTTP nativo unificado da VORTA (v2.27.0) com:
  * - DNS Cloudflare 1.1.1.1 (DNS-over-HTTPS) sempre ativo por defeito
- * - Anti-DPI nativo por fragmentação TCP/SNI e HTTP Host: (Android 8+) quando sem proxy
+ * - Anti-DPI nativo por fragmentação TCP/SNI e HTTP Host: (Android 10+) quando sem proxy
  * - Suporte opcional a Proxy SOCKS5 e HTTP (com autenticação) aplicado a Media3, APIs e OTA
  */
 final class VortaHttpClient {
@@ -242,7 +242,7 @@ final class VortaHttpClient {
                                 .build();
                         });
                     }
-                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     baseBuilder.socketFactory(ANTI_DPI_SOCKET_FACTORY);
                 }
 
@@ -285,6 +285,7 @@ final class VortaHttpClient {
         synchronized (VortaHttpClient.class) {
             if (otaClient == null) {
                 otaClient = getBaseClient().newBuilder()
+                    .socketFactory(SocketFactory.getDefault())
                     .followRedirects(false)
                     .followSslRedirects(false)
                     .connectTimeout(15, TimeUnit.SECONDS)
