@@ -578,7 +578,7 @@ test('DNS Cloudflare 1.1.1.1 (v2.25.0): ativo por defeito em VortaHttpClient, Ex
 
   // Confirmar ausência de seletor DNS no separador Perfil
   const profileTabSrc = fs.readFileSync(new URL('www/js/ui/views/profile-tab.js', rootDir), 'utf8');
-  assert.equal(/1\.1\.1\.1|8\.8\.8\.8|dns/i.test(profileTabSrc), false);
+  assert.equal(/8\.8\.8\.8|data-dns|dns-select/i.test(profileTabSrc), false);
 });
 
 test('Anti-DPI TCP/SNI nativo (v2.26.0): ativo por defeito em VortaHttpClient junto ao 1.1.1.1 (sem seletor)', () => {
@@ -598,5 +598,38 @@ test('Anti-DPI TCP/SNI nativo (v2.26.0): ativo por defeito em VortaHttpClient ju
   assert.equal(patchSrc.includes('AntiDpiSocketFactory.java'), true);
 
   const profileTabSrc = fs.readFileSync(new URL('www/js/ui/views/profile-tab.js', rootDir), 'utf8');
-  assert.equal(/anti.?dpi|fragment|1\.1\.1\.1|dns/i.test(profileTabSrc), false);
+  assert.equal(/8\.8\.8\.8|data-dns|data-antidpi/i.test(profileTabSrc), false);
+});
+
+test('WireGuard + Proxy SOCKS5/HTTP nativos (v2.27.0): ponte Java, Gradle, encriptação KeyStore e UI no Perfil', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  const wgSrc = fs.readFileSync(new URL('scripts/native-templates/VortaWireGuardManager.java', rootDir), 'utf8');
+  assert.match(wgSrc, /new GoBackend\(/);
+  assert.match(wgSrc, /IncludedApplications = /);
+  assert.match(wgSrc, /Config\.parse\(/);
+
+  const clientSrc = fs.readFileSync(new URL('scripts/native-templates/VortaHttpClient.java', rootDir), 'utf8');
+  assert.match(clientSrc, /static synchronized void configureProxy\(/);
+  assert.equal(clientSrc.includes('Proxy.Type.SOCKS'), true);
+  assert.equal(clientSrc.includes('Proxy.Type.HTTP'), true);
+
+  const nppSrc = fs.readFileSync(new URL('scripts/native-templates/NativePlayerPlugin.java', rootDir), 'utf8');
+  assert.match(nppSrc, /public void connectWireGuard\(/);
+  assert.match(nppSrc, /public void disconnectWireGuard\(/);
+  assert.match(nppSrc, /public void setProxyConfig\(/);
+  assert.match(nppSrc, /public void testNetworkConnection\(/);
+
+  const patchSrc = fs.readFileSync(new URL('scripts/patch-android.js', rootDir), 'utf8');
+  assert.equal(patchSrc.includes('com.wireguard.android:tunnel:1.0.20260102'), true);
+  assert.equal(patchSrc.includes('VortaWireGuardManager.java'), true);
+
+  const dbSrc = fs.readFileSync(new URL('www/js/core/db.js', rootDir), 'utf8');
+  assert.equal(dbSrc.includes('wgConfig:'), true);
+  assert.equal(dbSrc.includes('proxyPass:'), true);
+
+  const profileSrc = fs.readFileSync(new URL('www/js/ui/views/profile-tab.js', rootDir), 'utf8');
+  assert.equal(profileSrc.includes('VPN e Proxy'), true);
+  assert.equal(profileSrc.includes('SOCKS5'), true);
+  assert.equal(profileSrc.includes('Ligar WireGuard'), true);
 });

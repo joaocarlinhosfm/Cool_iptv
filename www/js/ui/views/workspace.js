@@ -37,6 +37,14 @@ import { VirtualChannelView } from '../virtual-channels.js';
 import { focusManager } from '../../core/focus.js';
 import { logWarn } from '../../core/logger.js';
 import { VORTA_THEMES, applyTheme } from '../../core/themes.js';
+import {
+  applyNativeProxy,
+  connectNativeWireGuard,
+  disconnectNativeWireGuard,
+  getNativeWireGuardStatus,
+  normalizeNetworkConfig,
+  testNativeNetwork
+} from '../../core/network.js';
 
 const STAR_SVG = `<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><polygon points="12 2.8 14.9 8.7 21.4 9.6 16.7 14.2 17.8 20.6 12 17.5 6.2 20.6 7.3 14.2 2.6 9.6 9.1 8.7 12 2.8"/></svg>`;
 const STAR_OUTLINE_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><polygon points="12 2.8 14.9 8.7 21.4 9.6 16.7 14.2 17.8 20.6 12 17.5 6.2 20.6 7.3 14.2 2.6 9.6 9.1 8.7 12 2.8"/></svg>`;
@@ -63,7 +71,8 @@ function setLastCatKey(profileId, key) {
 export async function renderWorkspaceView(container, profile, ctx) {
   let activeProfile = profile;
   let activeTab = 'home';
-  let profileTabCtrl = null; // 'home' | 'games' | 'channels'
+  let profileTabCtrl = null;
+  let wgStatus = { connected: false, endpoint: '' }; // 'home' | 'games' | 'channels'
   let tabBeforeSearch = 'home';
   let isSearching = false;
 
@@ -374,6 +383,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
       profile: activeProfile,
       epgCount: epgMap ? epgMap.size : 0,
       isSyncingEpg: isBackgroundSyncing,
+      wgStatus,
       onManageLists: () => ctx.openProfiles(),
       onOpenSportsPrefs: openSportsPrefsModal,
       onChangeTheme: async (themeId) => {
@@ -402,6 +412,70 @@ export async function renderWorkspaceView(container, profile, ctx) {
         activeProfile = await patchProfile(activeProfile.id, { epgUrl: updated.epgUrl, preferences: updated.preferences }, activeProfile);
         await runEpgSync({ silent: false });
         paintProfileTab();
+      },
+      onSaveNetwork: async (nextNet, { silent = false } = {}) => {
+        const cleanNet = normalizeNetworkConfig(nextNet);
+        if (cleanNet.proxyMode !== 'off' && !cleanNet.proxyHost) {
+          ctx.toast('Indica o servidor do proxy.');
+          return;
+        }
+        try {
+          await applyNativeProxy(cleanNet);
+          activeProfile = await patchProfile(activeProfile.id, { network: cleanNet }, activeProfile);
+          if (!silent) {
+            ctx.toast(
+              cleanNet.proxyMode === 'off'
+                ? 'Proxy desativado'
+                : `Proxy ${cleanNet.proxyMode.toUpperCase()} guardado (${cleanNet.proxyHost}:${cleanNet.proxyPort})`
+            );
+          }
+        } catch (err) {
+          ctx.toast(`Erro no proxy: ${err?.message || err}`);
+        }
+      },
+      onToggleWireGuard: async ({ connect, network }) => {
+        const cleanNet = normalizeNetworkConfig(network);
+        try {
+          if (connect) {
+            if (!cleanNet.wgConfig) {
+              ctx.toast('Importa ou cola primeiro o ficheiro .conf do WireGuard.');
+              return wgStatus;
+            }
+            activeProfile = await patchProfile(activeProfile.id, { network: cleanNet }, activeProfile);
+            const res = await connectNativeWireGuard(cleanNet.wgConfig, cleanNet.wgAppOnly);
+            if (res?.permissionDenied) {
+              ctx.toast('Permissão VPN recusada pelo Android.');
+              wgStatus = { connected: false, endpoint: '' };
+              return wgStatus;
+            }
+            wgStatus = { connected: Boolean(res?.connected), endpoint: String(res?.endpoint || '') };
+            ctx.toast(wgStatus.connected ? 'WireGuard ligado' : 'WireGuard desligado');
+            return wgStatus;
+          }
+          await disconnectNativeWireGuard();
+          wgStatus = { connected: false, endpoint: '' };
+          ctx.toast('WireGuard desligado');
+          return wgStatus;
+        } catch (err) {
+          ctx.toast(`Erro WireGuard: ${err?.message || err}`);
+          return wgStatus;
+        }
+      },
+      onTestNetwork: async () => {
+        try {
+          const res = await testNativeNetwork();
+          const via = res.wireguard && res.proxyActive
+            ? 'WireGuard + Proxy'
+            : res.wireguard
+            ? 'WireGuard'
+            : res.proxyActive
+            ? 'Proxy'
+            : 'Direto (1.1.1.1)';
+          const ipPart = res.ip ? `${res.ip}${res.loc ? ` (${res.loc})` : ''}` : `HTTP ${res.status}`;
+          ctx.toast(`${via} · ${ipPart} · ${res.latencyMs}ms`, 4500);
+        } catch (err) {
+          ctx.toast(`Teste falhou: ${err?.message || err}`, 4000);
+        }
       },
       onCheckUpdates: () => ctx.checkForUpdates?.(),
       onOpenDiagnostics: () => ctx.openDiagnostics?.()
@@ -1082,6 +1156,8 @@ export async function renderWorkspaceView(container, profile, ctx) {
       paintHome();
       ctx.setNavScrolled?.(homePanelEl.scrollTop > 16);
       recomputeMatches();
+  applyNativeProxy(activeProfile.network).catch((err) => logWarn('workspace.initProxy', err));
+  getNativeWireGuardStatus().then((st) => { wgStatus = st; }).catch((err) => logWarn('workspace.wgStatus', err));
       if (isTvLayout && !destroyed && activeTab === 'home') {
         focusManager.restoreTabFocus('home', '#ws-home-panel [data-focusable="true"], #ws-home-panel [data-focus-group="true"]');
       }

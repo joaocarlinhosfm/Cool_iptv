@@ -10,6 +10,7 @@ import android.util.Base64;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageInfo;
 import android.net.Uri;
+import android.net.VpnService;
 import android.os.Build;
 import android.provider.Settings;
 import android.view.View;
@@ -134,6 +135,9 @@ public class NativePlayerPlugin extends Plugin {
     private static final String SECURE_PREFS_NAME = "vorta_secure_creds";
     private static final ExecutorService OTA_EXECUTOR = Executors.newSingleThreadExecutor();
     private static final ExecutorService HTTP_EXECUTOR = Executors.newFixedThreadPool(6);
+    private static final ExecutorService VPN_EXECUTOR = Executors.newSingleThreadExecutor();
+    private volatile String pendingWgConfig = "";
+    private volatile boolean pendingWgAppOnly = true;
     private final AtomicBoolean otaInProgress = new AtomicBoolean(false);
 
     private static boolean isValidSha256Hex(String s) {
@@ -250,7 +254,7 @@ public class NativePlayerPlugin extends Plugin {
                     URL url = new URL(currentUrl);
                     Request req = new Request.Builder()
                         .url(currentUrl)
-                        .header("User-Agent", "VORTA-OTA/2.26")
+                        .header("User-Agent", "VORTA-OTA/2.27")
                         .get()
                         .build();
                     response = otaClient.newCall(req).execute();
@@ -647,5 +651,171 @@ public class NativePlayerPlugin extends Plugin {
             prefs.edit().remove(key).apply();
         }
         call.resolve();
+    }
+
+    @PluginMethod
+    public void connectWireGuard(PluginCall call) {
+        final String config = call.getString("config", "");
+        final boolean appOnly = Boolean.TRUE.equals(call.getBoolean("appOnly", true));
+        if (config == null || config.trim().isEmpty()) {
+            call.reject("Configuração WireGuard (.conf) em falta.");
+            return;
+        }
+
+        final Context ctx = getContext();
+        if (ctx == null) {
+            call.reject("Contexto Android indisponível.");
+            return;
+        }
+
+        try {
+            VortaWireGuardManager.sanitizeConfig(config, ctx.getPackageName(), appOnly);
+        } catch (Exception e) {
+            call.reject(e.getMessage() != null ? e.getMessage() : "Ficheiro .conf inválido.");
+            return;
+        }
+
+        Intent prepIntent = VpnService.prepare(ctx);
+        if (prepIntent != null) {
+            pendingWgConfig = config;
+            pendingWgAppOnly = appOnly;
+            startActivityForResult(call, prepIntent, "onVpnPermissionResult");
+            return;
+        }
+
+        startWireGuardTunnelAsync(call, ctx, config, appOnly);
+    }
+
+    @ActivityCallback
+    private void onVpnPermissionResult(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        if (result == null || result.getResultCode() != Activity.RESULT_OK) {
+            JSObject ret = new JSObject();
+            ret.put("connected", false);
+            ret.put("permissionDenied", true);
+            ret.put("state", "DOWN");
+            call.resolve(ret);
+            return;
+        }
+        Context ctx = getContext();
+        if (ctx == null) {
+            call.reject("Contexto Android indisponível.");
+            return;
+        }
+        startWireGuardTunnelAsync(call, ctx, pendingWgConfig, pendingWgAppOnly);
+    }
+
+    private void startWireGuardTunnelAsync(PluginCall call, Context ctx, String config, boolean appOnly) {
+        VPN_EXECUTOR.execute(() -> {
+            try {
+                String endpoint = VortaWireGuardManager.connect(ctx, config, appOnly);
+                JSObject ret = new JSObject();
+                ret.put("connected", true);
+                ret.put("permissionDenied", false);
+                ret.put("state", "UP");
+                ret.put("endpoint", endpoint);
+                call.resolve(ret);
+            } catch (Exception e) {
+                Log.w(TAG, "WireGuard connect failed", e);
+                call.reject("Falha ao ligar WireGuard: " + e.getMessage());
+            }
+        });
+    }
+
+    @PluginMethod
+    public void disconnectWireGuard(PluginCall call) {
+        final Context ctx = getContext();
+        if (ctx == null) {
+            JSObject ret = new JSObject();
+            ret.put("connected", false);
+            ret.put("state", "DOWN");
+            call.resolve(ret);
+            return;
+        }
+        VPN_EXECUTOR.execute(() -> {
+            try {
+                VortaWireGuardManager.disconnect(ctx);
+                JSObject ret = new JSObject();
+                ret.put("connected", false);
+                ret.put("state", "DOWN");
+                call.resolve(ret);
+            } catch (Exception e) {
+                Log.w(TAG, "WireGuard disconnect failed", e);
+                call.reject("Erro ao desligar WireGuard: " + e.getMessage());
+            }
+        });
+    }
+
+    @PluginMethod
+    public void getWireGuardStatus(PluginCall call) {
+        Context ctx = getContext();
+        boolean up = ctx != null && VortaWireGuardManager.isConnected(ctx);
+        JSObject ret = new JSObject();
+        ret.put("connected", up);
+        ret.put("state", up ? "UP" : "DOWN");
+        ret.put("endpoint", up ? VortaWireGuardManager.getActiveEndpoint() : "");
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void setProxyConfig(PluginCall call) {
+        boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", false));
+        String type = call.getString("type", "socks5");
+        String host = call.getString("host", "");
+        int port = call.getInt("port", 1080);
+        String username = call.getString("username", "");
+        String password = call.getString("password", "");
+
+        if (enabled && (host == null || host.trim().isEmpty() || port < 1 || port > 65535)) {
+            call.reject("Indica um servidor e uma porta válidos (1–65535) para o proxy.");
+            return;
+        }
+
+        VortaHttpClient.configureProxy(enabled, type, host, port, username, password);
+        VortaHttpClient.ProxyConfig active = VortaHttpClient.getProxyConfig();
+        JSObject ret = new JSObject();
+        ret.put("enabled", active.isActive());
+        ret.put("type", active.type);
+        ret.put("host", active.host);
+        ret.put("port", active.port);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void testNetworkConnection(PluginCall call) {
+        HTTP_EXECUTOR.execute(() -> {
+            long t0 = System.currentTimeMillis();
+            try {
+                Request req = new Request.Builder()
+                    .url("https://1.1.1.1/cdn-cgi/trace")
+                    .header("User-Agent", "VORTA-NetTest/2.27")
+                    .get()
+                    .build();
+                OkHttpClient client = VortaHttpClient.getApiClient(8000, 10000);
+                try (Response res = client.newCall(req).execute()) {
+                    long latencyMs = Math.max(1L, System.currentTimeMillis() - t0);
+                    ResponseBody body = res.body();
+                    String txt = body != null ? body.string() : "";
+                    String ip = "";
+                    String loc = "";
+                    for (String line : txt.split("\\r?\\n")) {
+                        if (line.startsWith("ip=")) ip = line.substring(3).trim();
+                        else if (line.startsWith("loc=")) loc = line.substring(4).trim();
+                    }
+                    JSObject ret = new JSObject();
+                    ret.put("ok", res.isSuccessful());
+                    ret.put("status", res.code());
+                    ret.put("latencyMs", latencyMs);
+                    ret.put("ip", ip);
+                    ret.put("loc", loc);
+                    ret.put("wireguard", getContext() != null && VortaWireGuardManager.isConnected(getContext()));
+                    ret.put("proxyActive", VortaHttpClient.getProxyConfig().isActive());
+                    call.resolve(ret);
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "testNetworkConnection failed", e);
+                call.reject("Falha na ligação: " + e.getMessage());
+            }
+        });
     }
 }

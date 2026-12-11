@@ -1,8 +1,8 @@
 {
   "name": "vorta-tv",
-  "version": "2.26.0",
+  "version": "2.27.0",
   "private": true,
-  "description": "VORTA - TV em Direto & Cinema (v2.26.0: Anti-DPI nativo por fragmentacao TCP/SNI e HTTP Host sempre ativo junto ao DNS Cloudflare 1.1.1.1)",
+  "description": "VORTA - TV em Direto & Cinema (v2.27.0: Integracao nativa WireGuard (.conf) com split-tunnel + Proxy SOCKS5/HTTP com encriptacao KeyStore)",
   "scripts": {
     "test": "node --test tests/core.test.mjs",
     "android:prepare": "npx cap add android && npx cap sync android && node scripts/patch-android.js",

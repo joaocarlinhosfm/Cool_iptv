@@ -124,7 +124,9 @@ async function sealProfileForStorage(profile) {
   const hasSensitiveEpg = typeof profile.epgUrl === 'string' && /password=/i.test(profile.epgUrl);
   const hasTmdb = Boolean(profile.tmdbToken);
   const hasRdAddons = Array.isArray(profile.rdAddons) && profile.rdAddons.length > 0;
-  if (!hasPass && !hasSensitiveEpg && !hasTmdb && !hasRdAddons) {
+  const hasWgConf = Boolean(profile.network?.wgConfig);
+  const hasProxyPass = Boolean(profile.network?.proxyPass);
+  if (!hasPass && !hasSensitiveEpg && !hasTmdb && !hasRdAddons && !hasWgConf && !hasProxyPass) {
     if (profile.hasSecureCreds && typeof bridge.deleteSecret === 'function') {
       try {
         await bridge.deleteSecret({ key: secretKeyForProfile(profile.id) });
@@ -139,7 +141,9 @@ async function sealProfileForStorage(profile) {
       password: profile.password || '',
       epgUrl: hasSensitiveEpg ? profile.epgUrl : '',
       tmdbToken: profile.tmdbToken || '',
-      rdAddons: hasRdAddons ? profile.rdAddons : []
+      rdAddons: hasRdAddons ? profile.rdAddons : [],
+      wgConfig: hasWgConf ? profile.network.wgConfig : '',
+      proxyPass: hasProxyPass ? profile.network.proxyPass : ''
     });
     const res = await bridge.setSecret({ key: secretKeyForProfile(profile.id), value: payload });
     if (res?.stored) {
@@ -148,6 +152,13 @@ async function sealProfileForStorage(profile) {
       if (hasSensitiveEpg) sanitized.epgUrl = '';
       if (hasTmdb) sanitized.tmdbToken = '';
       if (hasRdAddons) sanitized.rdAddons = [];
+      if (hasWgConf || hasProxyPass) {
+        sanitized.network = {
+          ...(profile.network || {}),
+          wgConfig: '',
+          proxyPass: ''
+        };
+      }
       return sanitized;
     }
   } catch (err) {
@@ -166,7 +177,9 @@ async function hydrateProfileFromKeystore(profile) {
     Boolean(profile.password) ||
     (typeof profile.epgUrl === 'string' && /password=/i.test(profile.epgUrl)) ||
     Boolean(profile.tmdbToken) ||
-    (Array.isArray(profile.rdAddons) && profile.rdAddons.length > 0);
+    (Array.isArray(profile.rdAddons) && profile.rdAddons.length > 0) ||
+    Boolean(profile.network?.wgConfig) ||
+    Boolean(profile.network?.proxyPass);
   if (hasLegacyPlain) {
     const sealed = await sealProfileForStorage(profile);
     if (sealed.hasSecureCreds && sealed !== profile) {
@@ -185,12 +198,21 @@ async function hydrateProfileFromKeystore(profile) {
     const res = await bridge.getSecret({ key: secretKeyForProfile(profile.id) });
     if (res?.value) {
       const parsed = JSON.parse(res.value);
+      const hydratedNet =
+        profile.network || parsed.wgConfig || parsed.proxyPass
+          ? {
+              ...(profile.network || {}),
+              wgConfig: parsed.wgConfig || profile.network?.wgConfig || '',
+              proxyPass: parsed.proxyPass || profile.network?.proxyPass || ''
+            }
+          : profile.network;
       return {
         ...profile,
         password: parsed.password || profile.password || '',
         epgUrl: parsed.epgUrl || profile.epgUrl || '',
         tmdbToken: parsed.tmdbToken || profile.tmdbToken || '',
-        rdAddons: Array.isArray(parsed.rdAddons) ? parsed.rdAddons : (profile.rdAddons || [])
+        rdAddons: Array.isArray(parsed.rdAddons) ? parsed.rdAddons : (profile.rdAddons || []),
+        ...(hydratedNet ? { network: hydratedNet } : {})
       };
     }
   } catch (err) {
@@ -222,6 +244,10 @@ export async function patchProfile(profileId, patch = {}, fallbackProfile = null
     patch.preferences || fresh.preferences
       ? { ...(fresh.preferences || {}), ...(patch.preferences || {}) }
       : undefined;
+  const mergedNet =
+    patch.network || fresh.network
+      ? { ...(fresh.network || {}), ...(patch.network || {}) }
+      : undefined;
 
   const updated = {
     ...fresh,
@@ -229,6 +255,9 @@ export async function patchProfile(profileId, patch = {}, fallbackProfile = null
   };
   if (mergedPrefs !== undefined) {
     updated.preferences = mergedPrefs;
+  }
+  if (mergedNet !== undefined) {
+    updated.network = mergedNet;
   }
 
   const toStore = await sealProfileForStorage(updated);

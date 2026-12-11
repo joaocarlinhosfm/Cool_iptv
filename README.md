@@ -8,6 +8,7 @@ Aplicação híbrida de IPTV, acompanhamento desportivo em direto e catálogo Ci
 - **Cinema & Séries (VOD):** Catálogo TMDB com integração de addons Real-Debrid (formato Stremio), legendas automáticas em português e retoma de reprodução.
 - **Leitor Nativo Android:** Media3 ExoPlayer (`1.3.1`) com descodificador **FFmpeg** para áudio (AC3, EAC3, DTS, MP2), Picture-in-Picture, OSD dedicado para comando D-Pad e controlo tátil de brilho/volume.
 - **DNS Cloudflare 1.1.1.1 (DoH) + Anti-DPI sempre ativos:** Resolução DNS encriptada (`https://cloudflare-dns.com/dns-query`) combinada com fragmentação TCP/SNI e HTTP `Host:` (`AntiDpiSocketFactory` sobre OkHttp) ativa por defeito em todos os streams de vídeo, legendas, listas IPTV, EPG, Cinema/Real-Debrid, ESPN e OTA, com bypass automático para redes locais/LAN.
+- **WireGuard (.conf) & Proxy SOCKS5/HTTP nativos:** Importação de configurações WireGuard (ex.: Proton VPN Free) com *split-tunnel* exclusivo para a VORTA (`com.wireguard.android:tunnel`) e suporte a Proxy SOCKS5/HTTP com autenticação sobre o `VortaHttpClient` (Media3 + APIs + OTA), tudo guardado com encriptação **Android KeyStore**.
 - **Segurança & OTA:** Credenciais e tokens cifrados em **AES-256-GCM** no `AndroidKeyStore`, CSP estrita e atualizações OTA via GitHub Releases com verificação obrigatória **SHA-256**.
 
 ## Stack Técnica

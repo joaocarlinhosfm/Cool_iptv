@@ -119,7 +119,7 @@ let gradle = fs.readFileSync(appGradlePath, 'utf8');
 
 // 3a. Atualizar versionCode (automático por build) e versionName (de package.json)
 const pkgJson = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
-const appVersionName = pkgJson.version || '2.26.0';
+const appVersionName = pkgJson.version || '2.27.0';
 const runNum = parseInt(process.env.GITHUB_RUN_NUMBER || '1', 10);
 const appVersionCode = 100 + (Number.isFinite(runNum) && runNum > 0 ? runNum : 1);
 
@@ -177,9 +177,10 @@ if (!gradle.includes('androidx.media3:media3-exoplayer')) {
     implementation "androidx.media3:media3-ui:1.3.1"
     implementation "androidx.media3:media3-datasource-okhttp:1.3.1"
     implementation "org.jellyfin.media3:media3-ffmpeg-decoder:1.3.1+2"
-    // Cliente HTTP + DNS Cloudflare 1.1.1.1 (DoH) sempre ativo por defeito
+    // Cliente HTTP + DNS Cloudflare 1.1.1.1 (DoH) + Proxy SOCKS5/HTTP + WireGuard nativo
     implementation "com.squareup.okhttp3:okhttp:4.12.0"
-    implementation "com.squareup.okhttp3:okhttp-dnsoverhttps:4.12.0"`;
+    implementation "com.squareup.okhttp3:okhttp-dnsoverhttps:4.12.0"
+    implementation "com.wireguard.android:tunnel:1.0.20260102"`;
 
   gradle = gradle.replace('dependencies {', media3Deps);
 }
@@ -191,6 +192,14 @@ if (!gradle.includes('okhttp-dnsoverhttps')) {
     implementation "androidx.media3:media3-datasource-okhttp:1.3.1"
     implementation "com.squareup.okhttp3:okhttp:4.12.0"
     implementation "com.squareup.okhttp3:okhttp-dnsoverhttps:4.12.0"`
+  );
+}
+
+if (!gradle.includes('com.wireguard.android:tunnel')) {
+  gradle = gradle.replace(
+    'dependencies {',
+    `dependencies {
+    implementation "com.wireguard.android:tunnel:1.0.20260102"`
   );
 }
 
@@ -287,6 +296,7 @@ if (!expectedOtaRepo) {
 for (const javaFile of [
   'AntiDpiSocketFactory.java',
   'VortaHttpClient.java',
+  'VortaWireGuardManager.java',
   'PlayerSession.java',
   'PlayerAdapters.java',
   'PlayerGestureController.java',
