@@ -670,9 +670,43 @@ export async function renderWorkspaceView(container, profile, ctx) {
     openChannelDirect(chosenOption.best, playlist);
   }
 
+  function buildEnrichedChannelPlaylist(channel, incomingList) {
+    const base = Array.isArray(incomingList) && incomingList.length > 0 ? incomingList : [channel];
+    if (base.length > 3) return base;
+
+    // Quando o canal é aberto a partir de Jogos ou Hero (1–3 fontes), junta os canais da mesma categoria
+    // para que "Lista de canais" e o zapping ◀/▶ funcionem sempre dentro do leitor.
+    const pool =
+      allProfileChannels && allProfileChannels.length > 0
+        ? allProfileChannels
+        : currentChannels && currentChannels.length > 0
+        ? currentChannels
+        : [];
+    if (pool.length <= 1) return base;
+
+    const sameCategory = channel.categoryId
+      ? pool.filter((c) => c && c.categoryId === channel.categoryId)
+      : [];
+    const extraSource = sameCategory.length > 1 ? sameCategory : pool;
+
+    const merged = [];
+    const seen = new Set();
+    const pushIfNew = (c) => {
+      if (c && c.id && !seen.has(c.id)) {
+        seen.add(c.id);
+        merged.push(c);
+      }
+    };
+    base.forEach(pushIfNew);
+    for (let i = 0; i < extraSource.length && merged.length < 240; i++) {
+      pushIfNew(extraSource[i]);
+    }
+    return merged.length > 0 ? merged : base;
+  }
+
   function openChannelDirect(channel, playlist = null) {
     if (!channel) return;
-    const list = playlist && playlist.length > 0 ? playlist : [channel];
+    const list = buildEnrichedChannelPlaylist(channel, playlist);
     const startIdx = Math.max(0, list.findIndex((c) => c.id === channel.id));
 
     const liveMatchesNow = (matchedGames || []).filter(

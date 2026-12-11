@@ -15,6 +15,8 @@ import android.util.DisplayMetrics;
 import android.util.Rational;
 import android.view.KeyEvent;
 import android.view.ViewGroup;
+import android.view.animation.AccelerateInterpolator;
+import android.view.animation.DecelerateInterpolator;
 import android.view.View;
 import android.util.Log;
 import android.view.Window;
@@ -102,6 +104,9 @@ public class ExoPlayerActivity extends AppCompatActivity {
     private Button btnErrVlc;
 
     private LinearLayout osd;
+    private View osdTopBar;
+    private View osdCenterControls;
+    private View osdBottomBar;
     private ImageButton btnClose;
     private TextView txtTitle;
     private View txtLivePill;
@@ -365,6 +370,9 @@ public class ExoPlayerActivity extends AppCompatActivity {
         btnErrVlc = findViewById(R.id.btn_exo_err_vlc);
 
         osd = findViewById(R.id.exo_osd);
+        osdTopBar = findViewById(R.id.exo_osd_top);
+        osdCenterControls = findViewById(R.id.exo_center_controls);
+        osdBottomBar = findViewById(R.id.exo_osd_bottom);
         btnClose = findViewById(R.id.btn_exo_close);
         txtTitle = findViewById(R.id.txt_exo_title);
         txtLivePill = findViewById(R.id.txt_exo_live_pill);
@@ -560,7 +568,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
         int clamped = Math.max(0, Math.min(100, percent));
         int trackH = trackView.getHeight();
         if (trackH <= 0) {
-            trackH = Math.round(136f * getResources().getDisplayMetrics().density);
+            trackH = Math.round(112f * getResources().getDisplayMetrics().density);
         }
         int targetH = Math.max(0, Math.round((trackH * clamped) / 100f));
         ViewGroup.LayoutParams lp = fillView.getLayoutParams();
@@ -1093,7 +1101,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
         boolean multi = playlist.length() > 1;
         btnPrev.setVisibility((multi || isVodMode) ? View.VISIBLE : View.GONE);
         btnNext.setVisibility((multi || isVodMode) ? View.VISIBLE : View.GONE);
-        btnList.setVisibility(multi ? View.VISIBLE : View.GONE);
+        btnList.setVisibility((!isVodMode || multi) ? View.VISIBLE : View.GONE);
         btnLast.setVisibility(!isVodMode && previousIndex >= 0 && previousIndex != currentIndex ? View.VISIBLE : View.GONE);
 
         // Encerrar imediatamente o socket anterior antes de abrir o novo canal
@@ -1611,12 +1619,46 @@ public class ExoPlayerActivity extends AppCompatActivity {
         } else {
             updateEpgUi(getCurrentItem());
         }
+        boolean wasHidden = osd.getVisibility() != View.VISIBLE;
         osd.animate().cancel();
-        if (osd.getVisibility() != View.VISIBLE) {
+        if (wasHidden) {
             osd.setAlpha(0f);
             osd.setVisibility(View.VISIBLE);
+            if (osdCenterControls != null) {
+                osdCenterControls.animate().cancel();
+                osdCenterControls.setScaleX(0.95f);
+                osdCenterControls.setScaleY(0.95f);
+                osdCenterControls.animate()
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(240L)
+                    .setInterpolator(new DecelerateInterpolator(1.6f))
+                    .start();
+            }
+            if (osdBottomBar != null) {
+                osdBottomBar.animate().cancel();
+                osdBottomBar.setTranslationY(24f);
+                osdBottomBar.animate()
+                    .translationY(0f)
+                    .setDuration(240L)
+                    .setInterpolator(new DecelerateInterpolator(1.6f))
+                    .start();
+            }
+            if (osdTopBar != null) {
+                osdTopBar.animate().cancel();
+                osdTopBar.setTranslationY(-16f);
+                osdTopBar.animate()
+                    .translationY(0f)
+                    .setDuration(240L)
+                    .setInterpolator(new DecelerateInterpolator(1.6f))
+                    .start();
+            }
         }
-        osd.animate().alpha(1f).setDuration(170L).start();
+        osd.animate()
+            .alpha(1f)
+            .setDuration(240L)
+            .setInterpolator(new DecelerateInterpolator(1.5f))
+            .start();
         handler.removeCallbacks(osdHideRunnable);
         if (autoHide) {
             bumpOsdHide();
@@ -1627,10 +1669,30 @@ public class ExoPlayerActivity extends AppCompatActivity {
         handler.removeCallbacks(vodProgressRunnable);
         if (osd.getVisibility() != View.VISIBLE) return;
         osd.animate().cancel();
-        osd.animate().alpha(0f).setDuration(170L).withEndAction(() -> {
-            osd.setVisibility(View.GONE);
-            osd.setAlpha(1f);
-        }).start();
+        if (osdCenterControls != null) {
+            osdCenterControls.animate().cancel();
+            osdCenterControls.animate()
+                .scaleX(0.97f)
+                .scaleY(0.97f)
+                .setDuration(200L)
+                .setInterpolator(new AccelerateInterpolator(1.3f))
+                .start();
+        }
+        osd.animate()
+            .alpha(0f)
+            .setDuration(220L)
+            .setInterpolator(new AccelerateInterpolator(1.3f))
+            .withEndAction(() -> {
+                osd.setVisibility(View.GONE);
+                osd.setAlpha(1f);
+                if (osdCenterControls != null) {
+                    osdCenterControls.setScaleX(1f);
+                    osdCenterControls.setScaleY(1f);
+                }
+                if (osdBottomBar != null) osdBottomBar.setTranslationY(0f);
+                if (osdTopBar != null) osdTopBar.setTranslationY(0f);
+            })
+            .start();
     }
 
     private void bumpOsdHide() {

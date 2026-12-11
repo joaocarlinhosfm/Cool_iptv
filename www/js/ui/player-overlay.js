@@ -620,7 +620,7 @@ export class PlayerOverlay {
     this.els.subtitle.textContent = `Canal ${bounded + 1}/${this.playlist.length}`;
     this.els.btnPrev.classList.toggle('hidden', this.playlist.length <= 1);
     this.els.btnNext.classList.toggle('hidden', this.playlist.length <= 1);
-    this.els.btnDrawerOpen.classList.toggle('hidden', this.playlist.length <= 1);
+    this.els.btnDrawerOpen.classList.remove('hidden');
     this.els.btnDrawerLabel.textContent = 'Lista de canais';
     this.setPlayPauseIcon(true);
     this.syncWebRails();

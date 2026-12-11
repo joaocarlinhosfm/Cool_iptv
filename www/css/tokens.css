@@ -164,18 +164,20 @@
   color-scheme: dark;
 }
 
-/* Android TV / Ecrã largo (>= 900px) */
+/* Android TV / Ecrã largo (>= 900px) — calibrado para TV 1080p (960x540 / 1280x720 CSS) */
 @media (min-width: 900px) {
   :root {
-    --fs-title: 40px;
-    --fs-section: 22px;
-    --fs-body: 18px;
-    --fs-small: 15px;
-    --ctl-h: 56px;
-    --tap: 48px;
-    --pad-x: 56px;
-    --gap: 20px;
-    --r-md: 14px;
-    --r-lg: 20px;
+    --fs-title: 24px;
+    --fs-section: 16px;
+    --fs-body: 14px;
+    --fs-small: 12.5px;
+    --ctl-h: 40px;
+    --tap: 38px;
+    --pad-x: 32px;
+    --gap: 12px;
+    --r-sm: 8px;
+    --r-md: 11px;
+    --r-lg: 14px;
+    --r-xl: 16px;
   }
 }

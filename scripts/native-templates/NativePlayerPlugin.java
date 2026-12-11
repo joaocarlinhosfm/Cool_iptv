@@ -18,6 +18,7 @@ import android.graphics.Color;
 import android.util.Log;
 import android.view.Window;
 import android.view.WindowManager;
+import android.view.inputmethod.InputMethodManager;
 
 import androidx.activity.result.ActivityResult;
 import androidx.core.content.FileProvider;
@@ -816,6 +817,56 @@ public class NativePlayerPlugin extends Plugin {
                 Log.w(TAG, "testNetworkConnection failed", e);
                 call.reject("Falha na ligação: " + e.getMessage());
             }
+        });
+    }
+
+    @PluginMethod
+    public void showKeyboard(PluginCall call) {
+        final Activity activity = getActivity();
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
+            call.resolve();
+            return;
+        }
+        activity.runOnUiThread(() -> {
+            try {
+                View target = getBridge() != null ? getBridge().getWebView() : activity.getCurrentFocus();
+                if (target != null) {
+                    target.requestFocus();
+                    InputMethodManager imm = (InputMethodManager) activity.getSystemService(Context.INPUT_METHOD_SERVICE);
+                    if (imm != null) {
+                        imm.showSoftInput(target, InputMethodManager.SHOW_FORCED);
+                    }
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "showKeyboard failed", e);
+            }
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void hideKeyboard(PluginCall call) {
+        final Activity activity = getActivity();
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
+            call.resolve();
+            return;
+        }
+        activity.runOnUiThread(() -> {
+            try {
+                View target = activity.getCurrentFocus();
+                if (target == null && getBridge() != null) {
+                    target = getBridge().getWebView();
+                }
+                if (target != null) {
+                    InputMethodManager imm = (InputMethodManager) activity.getSystemService(Context.INPUT_METHOD_SERVICE);
+                    if (imm != null) {
+                        imm.hideSoftInputFromWindow(target.getWindowToken(), 0);
+                    }
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "hideKeyboard failed", e);
+            }
+            call.resolve();
         });
     }
 }

@@ -432,9 +432,14 @@ async function bootstrap() {
     if (typeof mq.addEventListener === 'function') mq.addEventListener('change', onSchemeChange);
   }
   focusManager.init();
+  focusManager.syncTvInputGuard();
   focusManager.registerHandler((event) => {
     const k = event.key;
     if (k === 'Escape' || k === 'Backspace' || k === 'GoBack' || k === 'BrowserBack') {
+      if (focusManager.endActiveInputEdit()) {
+        event.preventDefault();
+        return true;
+      }
       if (closeMatchChannelModal(null)) {
         event.preventDefault();
         return true;
@@ -459,6 +464,7 @@ async function bootstrap() {
   const capApp = window.Capacitor?.Plugins?.App;
   if (capApp && typeof capApp.addListener === 'function') {
     capApp.addListener('backButton', () => {
+      if (focusManager.endActiveInputEdit()) return;
       if (closeConfirmModal(false)) return;
       if (closeMatchChannelModal(null)) return;
       if (glassHeader.classList.contains('search-expanded')) {

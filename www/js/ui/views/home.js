@@ -714,7 +714,7 @@ export function renderHomeView(containerEl, {
           : `${kickoffTime}${cleanChName ? ` · ${cleanChName}` : ''}`;
 
         return `
-          <article class="fb-hero-slide a1-hero-slide${isLiveNow ? ' is-live' : ''}" tabindex="0" data-focus-group="true" data-hero-slide="${idx}" data-league-theme="${escapeHtml(leagueTheme)}" style="--home-glow:${homeGlow};--away-glow:${awayGlow};">
+          <article class="fb-hero-slide a1-hero-slide${isLiveNow ? ' is-live' : ''}" data-hero-slide="${idx}" data-league-theme="${escapeHtml(leagueTheme)}" style="--home-glow:${homeGlow};--away-glow:${awayGlow};">
             <div class="fb-hero-backdrop" aria-hidden="true">
               <img decoding="async" class="fb-hero-stadium" src="${escapeHtml(stadiumUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-img-fallback="stadium" />
               <div class="fb-hero-beams"></div>

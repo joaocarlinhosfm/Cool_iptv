@@ -1,8 +1,8 @@
 {
   "name": "vorta-tv",
-  "version": "2.28.0",
+  "version": "2.29.0",
   "private": true,
-  "description": "VORTA - TV em Direto & Cinema (v2.28.0: Redesign limpo de 4 zonas nos leitores Nativo e Web — controlos centrais, barras verticais brilho/volume, bloqueio de ecra, EPG edge-to-edge e atalho Proporcao)",
+  "description": "VORTA - TV em Direto & Cinema (v2.29.0: Ergonomia Android TV — escala compacta 1080p, navegacao D-Pad sem bloqueios e campos de texto com guarda de teclado virtual)",
   "scripts": {
     "test": "node --test tests/core.test.mjs",
     "android:prepare": "npx cap add android && npx cap sync android && node scripts/patch-android.js",

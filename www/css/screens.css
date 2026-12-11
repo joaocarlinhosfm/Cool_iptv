@@ -92,27 +92,26 @@ body.in-profile-tab .main-content {
     padding: 0 !important;
   }
 
-  /* Barra superior compacta de 1 linha na Android TV / Desktop */
+  /* Barra superior compacta de 1 linha (54px) calibrada para Android TV */
   .nav {
     order: -1;
     position: sticky;
     top: 0;
     bottom: auto;
     align-items: center;
-    gap: 44px;
-    height: 76px;
+    gap: 24px;
+    height: 54px;
     padding: 0 var(--pad-x);
     background: var(--bg);
     border-top: 0;
     border-bottom: 1px solid var(--line);
   }
 
-  /* Em páginas com Hero (Início e Cinema), a barra funde sem borda em y = 0 e separa ao fazer scroll */
   .app-shell.is-home-hero .nav {
     position: fixed;
     left: 0;
     right: 0;
-    background: linear-gradient(180deg, rgba(10, 10, 11, 0.72) 0%, rgba(10, 10, 11, 0) 100%);
+    background: linear-gradient(180deg, rgba(10, 10, 11, 0.78) 0%, rgba(10, 10, 11, 0) 100%);
     border-bottom-color: transparent;
   }
 
@@ -123,7 +122,7 @@ body.in-profile-tab .main-content {
   }
 
   .app-shell.is-home-hero .nav:not(.is-scrolled) .nav-tab {
-    color: rgba(242, 242, 243, 0.72);
+    color: rgba(242, 242, 243, 0.76);
   }
 
   .app-shell.is-home-hero .nav.is-scrolled {
@@ -133,7 +132,7 @@ body.in-profile-tab .main-content {
 
   .nav-brand {
     display: block;
-    font-size: 21px;
+    font-size: 16px;
     font-weight: 800;
     letter-spacing: 0.22em;
     color: var(--text);
@@ -142,17 +141,17 @@ body.in-profile-tab .main-content {
   .nav-links {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 2px;
   }
 
   .nav-tab {
     flex: none;
     flex-direction: row;
-    min-height: 48px;
-    padding: 0 18px;
+    min-height: 38px;
+    padding: 0 13px;
     border-radius: 0;
-    border-bottom: 2.5px solid transparent;
-    font-size: 18px;
+    border-bottom: 2px solid transparent;
+    font-size: 14.5px;
     font-weight: 500;
   }
 
@@ -177,73 +176,78 @@ body.in-profile-tab .main-content {
   .nav-clock:not(.hidden) {
     display: block;
     margin-left: auto;
-    font-size: 16px;
+    font-size: 13.5px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     color: var(--text-2);
   }
 
   .screen {
-    padding-top: 28px;
-    padding-bottom: 56px;
+    padding-top: 18px;
+    padding-bottom: 32px;
   }
 
   .profile {
     display: grid;
-    grid-template-columns: 380px 1fr;
-    column-gap: 56px;
+    grid-template-columns: 268px 1fr;
+    column-gap: 32px;
     align-items: start;
-    padding-bottom: 56px;
+    padding-bottom: 32px;
   }
 
   .profile .title {
     display: none;
   }
 
+  .profile-side {
+    gap: 16px;
+  }
+
   .account {
-    padding: 24px;
+    padding: 16px;
     flex-wrap: wrap;
-    gap: 18px;
+    gap: 12px;
   }
 
   .account .btn {
     flex: 1 1 100%;
-    min-height: var(--tap);
+    min-height: 38px;
     font-size: var(--fs-small);
   }
 
   .avatar {
-    width: 68px;
-    height: 68px;
-    font-size: 28px;
-  }
-
-  .segmented-btn {
-    min-height: 48px;
-    font-size: 16px;
-  }
-
-  .tab-item {
-    min-height: 48px;
-    padding: 0 18px;
-    font-size: 16px;
-  }
-
-  .row {
-    min-height: 68px;
-    padding: 0 20px;
-    border-bottom: 0;
-    border-radius: var(--r-md);
+    width: 48px;
+    height: 48px;
     font-size: 20px;
   }
 
+  .segmented-btn {
+    min-height: 36px;
+    font-size: 13px;
+    padding: 0 10px;
+  }
+
+  .tab-item {
+    min-height: 38px;
+    padding: 0 14px;
+    font-size: 13.5px;
+  }
+
+  .row {
+    min-height: 46px;
+    padding: 0 14px;
+    border-bottom: 0;
+    border-radius: var(--r-md);
+    font-size: 14.5px;
+  }
+
   .row-value {
-    font-size: 16px;
+    font-size: 13px;
   }
 
   .row .icon-chev {
-    width: 22px;
-    height: 22px;
+    width: 18px;
+    height: 18px;
   }
 
   .row:focus,
@@ -254,65 +258,65 @@ body.in-profile-tab .main-content {
 
   .welcome {
     display: grid;
-    grid-template-columns: 480px 1fr;
-    column-gap: 72px;
+    grid-template-columns: 320px 1fr;
+    column-gap: 36px;
     align-items: center;
-    min-height: calc(100vh - 76px);
+    min-height: calc(100vh - 54px);
     padding-top: 0;
   }
 
   .brand {
-    font-size: 21px;
-  }
-
-  .welcome .title {
-    font-size: 44px;
-    line-height: 1.15;
-    margin-top: 28px;
-  }
-
-  .welcome .lead {
-    font-size: 19px;
-    line-height: 1.45;
-    margin-top: 14px;
-  }
-
-  .methods {
-    gap: 14px;
-  }
-
-  .method {
-    min-height: 108px;
-    padding: 18px 22px;
-    gap: 18px;
-    border-radius: var(--r-xl);
-  }
-
-  .method-icon {
-    width: 54px;
-    height: 54px;
-    border-radius: var(--r-md);
-  }
-
-  .method-title {
-    font-size: 21px;
-  }
-
-  .method-desc {
     font-size: 16px;
   }
 
+  .welcome .title {
+    font-size: 26px;
+    line-height: 1.18;
+    margin-top: 14px;
+  }
+
+  .welcome .lead {
+    font-size: 14px;
+    line-height: 1.45;
+    margin-top: 10px;
+  }
+
+  .methods {
+    gap: 10px;
+  }
+
+  .method {
+    min-height: 70px;
+    padding: 12px 16px;
+    gap: 14px;
+    border-radius: var(--r-lg);
+  }
+
+  .method-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: var(--r-sm);
+  }
+
+  .method-title {
+    font-size: 15px;
+  }
+
+  .method-desc {
+    font-size: 12.5px;
+  }
+
   .method .icon-chev {
-    width: 22px;
-    height: 22px;
+    width: 18px;
+    height: 18px;
   }
 
   .split {
     display: grid;
-    grid-template-columns: 400px 1fr;
-    column-gap: 72px;
-    min-height: calc(100vh - 132px);
-    padding-bottom: 48px;
+    grid-template-columns: 270px 1fr;
+    column-gap: 36px;
+    min-height: calc(100vh - 90px);
+    padding-bottom: 28px;
   }
 
   .split-aside {
@@ -321,19 +325,19 @@ body.in-profile-tab .main-content {
   }
 
   .split-aside .title {
-    margin-top: 16px;
+    margin-top: 10px;
   }
 
   .split-aside .lead {
-    font-size: 18px;
+    font-size: 13.5px;
     line-height: 1.45;
-    margin-top: 14px;
+    margin-top: 8px;
   }
 
   .split-aside .hint {
     display: block;
     margin-top: auto;
-    font-size: 15px;
+    font-size: 12.5px;
     color: var(--text-2);
   }
 
@@ -342,16 +346,16 @@ body.in-profile-tab .main-content {
   }
 
   .dropzone {
-    min-height: 148px;
+    min-height: 92px;
   }
 
   .dropzone-title {
-    font-size: 20px;
+    font-size: 14.5px;
   }
 
   .profile-item-card {
-    padding: 18px 22px;
-    border-radius: var(--r-xl);
+    padding: 12px 16px;
+    border-radius: var(--r-lg);
   }
 
   .subview-actions {

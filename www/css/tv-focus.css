@@ -1,4 +1,16 @@
-/* Foco 10-Foot UI unificado (VORTA v2.22.0): anel sólido 3px sem sombras nem blur */
+/* Foco 10-Foot UI unificado (VORTA v2.29.0): anel sólido 2.5px, scroll-margin e guarda de teclado */
+
+body.tv-mode [data-focusable="true"],
+body.tv-mode [data-focus-group="true"],
+body.tv-mode button,
+body.tv-mode input,
+body.tv-mode textarea,
+body.tv-mode select {
+  scroll-margin-top: 72px;
+  scroll-margin-bottom: 44px;
+  scroll-margin-left: 36px;
+  scroll-margin-right: 36px;
+}
 
 body.tv-mode [data-focusable="true"]:focus,
 body.tv-mode [data-focus-group="true"]:focus,
@@ -6,8 +18,8 @@ body.tv-mode button:focus,
 body.tv-mode input:focus,
 body.tv-mode textarea:focus,
 body.tv-mode select:focus {
-  outline: 3px solid var(--focus) !important;
-  outline-offset: 3px !important;
+  outline: 2.5px solid var(--focus) !important;
+  outline-offset: 2px !important;
   box-shadow: none !important;
   z-index: 8;
 }
@@ -17,30 +29,67 @@ body.tv-mode .field-box textarea:focus {
   outline: none !important;
 }
 
+body.tv-mode .field-box {
+  position: relative;
+}
+
 body.tv-mode .field-box:focus-within {
-  outline: 3px solid var(--focus) !important;
-  outline-offset: 3px !important;
+  outline: 2.5px solid var(--focus) !important;
+  outline-offset: 2px !important;
+}
+
+/* Indicação visual de campo de texto em modo navegação (teclado fechado até premir OK) */
+body.tv-mode .field-box:focus-within:not(.is-tv-editing)::after {
+  content: "OK · Editar";
+  position: absolute;
+  top: -11px;
+  right: 10px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--invert-ink);
+  background: var(--invert-bg);
+  pointer-events: none;
+  z-index: 15;
+}
+
+/* Indicação visual quando o utilizador abriu o campo para digitar */
+body.tv-mode .field-box.is-tv-editing {
+  outline: 2.5px solid var(--accent) !important;
+  outline-offset: 2px !important;
+  border-color: var(--accent) !important;
+}
+
+body.tv-mode .field-box.is-tv-editing::after {
+  content: "A editar · Voltar";
+  position: absolute;
+  top: -11px;
+  right: 10px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent-ink);
+  background: var(--accent);
+  pointer-events: none;
+  z-index: 15;
 }
 
 body.tv-mode [data-focus-group="true"] {
   position: relative;
 }
 
-body.tv-mode .segmented[data-focus-group="true"]:focus {
-  border-radius: var(--r-md);
-}
-
-body.tv-mode [data-focus-group="true"]:not([data-focus-direct="true"]):not(.segmented):focus::after {
+body.tv-mode [data-focus-group="true"]:not([data-focus-direct="true"]):focus::after {
   content: "OK · Entrar";
   position: absolute;
-  top: 8px;
+  top: 6px;
   left: 50%;
   transform: translateX(-50%);
-  padding: 3px 12px;
+  padding: 2px 10px;
   border-radius: 999px;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.03em;
   color: var(--invert-ink);
   background: var(--invert-bg);
   pointer-events: none;
@@ -50,27 +99,9 @@ body.tv-mode [data-focus-group="true"]:not([data-focus-direct="true"]):not(.segm
 
 body.tv-mode [data-focus-group="true"].is-focus-group-active {
   outline: 2px solid var(--accent) !important;
-  outline-offset: 3px !important;
+  outline-offset: 2px !important;
   border-color: var(--accent) !important;
   z-index: 9;
-}
-
-body.tv-mode [data-focus-group="true"].is-focus-group-active:not(.segmented)::after {
-  content: "Voltar · Sair";
-  position: absolute;
-  top: 8px;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 3px 12px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  color: var(--accent-ink);
-  background: var(--accent);
-  pointer-events: none;
-  z-index: 14;
-  white-space: nowrap;
 }
 
 body.tv-mode .ch-list-row:focus,
@@ -79,7 +110,6 @@ body.tv-mode .menu-item:focus {
   color: var(--text) !important;
 }
 
-/* Feedback 10-Foot TV aprimorado: preenchimento nítido em botões leves e micro-escala 1.02 em CTAs */
 body.tv-mode .btn-ghost:focus,
 body.tv-mode .btn-back:focus,
 body.tv-mode .btn-link:focus,

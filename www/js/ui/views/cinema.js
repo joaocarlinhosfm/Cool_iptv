@@ -105,7 +105,7 @@ export function createCinemaController(panelEl, { onOpenDetail, onOpenProfileSet
 
         <div class="cin-rails-body">
           <div class="cin-toolbar">
-            <div class="segmented" role="radiogroup" aria-label="Filtro de cinema" tabindex="0" data-focus-group="true">
+            <div class="segmented" role="radiogroup" aria-label="Filtro de cinema">
               <button type="button" class="segmented-btn active" role="radio" aria-checked="true" data-cin-filter="all" data-focusable="true" data-group-default="true">Destaque</button>
               <button type="button" class="segmented-btn" role="radio" aria-checked="false" data-cin-filter="movie" data-focusable="true">Filmes</button>
               <button type="button" class="segmented-btn" role="radio" aria-checked="false" data-cin-filter="series" data-focusable="true">Séries</button>
@@ -181,7 +181,7 @@ export function createCinemaController(panelEl, { onOpenDetail, onOpenProfileSet
       heroSlot.innerHTML =
         heroItem && !trimmedQuery
           ? `
-          <header class="cin-hero" tabindex="0" data-focus-group="true">
+          <header class="cin-hero">
             <div class="cin-hero-bg" aria-hidden="true">
               <img decoding="async" src="${escapeHtml(heroItem.backdrop || heroItem.poster)}" alt="" data-img-fallback="remove" />
               <div class="cin-hero-vignette"></div>

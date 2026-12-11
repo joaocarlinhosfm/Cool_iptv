@@ -176,20 +176,21 @@
         android:id="@+id/exo_osd"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="#260A0A0B"
+        android:background="#780A0A0B"
         android:orientation="vertical">
 
         <!-- ZONA 1: Topo limpo (Voltar + Título | Jogos · Favorito · PiP · Cadeado · Definições) -->
         <LinearLayout
+            android:id="@+id/exo_osd_top"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="@drawable/vorta_osd_top"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingLeft="20dp"
-            android:paddingTop="16dp"
+            android:paddingTop="14dp"
             android:paddingRight="20dp"
-            android:paddingBottom="22dp">
+            android:paddingBottom="16dp">
 
             <ImageButton
                 android:id="@+id/btn_exo_close"
@@ -344,7 +345,7 @@
                 <FrameLayout
                     android:id="@+id/exo_bright_track"
                     android:layout_width="28dp"
-                    android:layout_height="136dp">
+                    android:layout_height="112dp">
 
                     <View
                         android:layout_width="4dp"
@@ -355,7 +356,7 @@
                     <View
                         android:id="@+id/exo_bright_fill"
                         android:layout_width="4dp"
-                        android:layout_height="68dp"
+                        android:layout_height="56dp"
                         android:layout_gravity="center_horizontal|bottom"
                         android:background="@drawable/vorta_rail_fill" />
                 </FrameLayout>
@@ -431,7 +432,7 @@
                 <FrameLayout
                     android:id="@+id/exo_vol_track"
                     android:layout_width="28dp"
-                    android:layout_height="136dp">
+                    android:layout_height="112dp">
 
                     <View
                         android:layout_width="4dp"
@@ -442,7 +443,7 @@
                     <View
                         android:id="@+id/exo_vol_fill"
                         android:layout_width="4dp"
-                        android:layout_height="68dp"
+                        android:layout_height="56dp"
                         android:layout_gravity="center_horizontal|bottom"
                         android:background="@drawable/vorta_rail_fill" />
                 </FrameLayout>
@@ -451,14 +452,15 @@
 
         <!-- ZONAS 3 & 4: EPG / Timeline edge-to-edge + Barra inferior plana -->
         <LinearLayout
+            android:id="@+id/exo_osd_bottom"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="@drawable/vorta_osd_bottom"
             android:orientation="vertical"
             android:paddingLeft="24dp"
-            android:paddingTop="12dp"
+            android:paddingTop="10dp"
             android:paddingRight="24dp"
-            android:paddingBottom="16dp">
+            android:paddingBottom="14dp">
 
             <LinearLayout
                 android:id="@+id/exo_epg_box"

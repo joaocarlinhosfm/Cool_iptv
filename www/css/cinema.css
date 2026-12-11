@@ -590,3 +590,38 @@ body.tv-layout .cin-rate-badge, body.tv-layout .cin-type-badge, body.tv-layout .
 .cin-search-box input {
   height: 46px;
 }
+
+
+/* VORTA v2.29.0 · Escala compacta Cinema Android TV */
+body.tv-layout .cinema-panel {
+  max-height: calc(100vh - 54px) !important;
+  padding-bottom: 24px !important;
+}
+
+body.tv-layout .cin-hero {
+  min-height: 225px !important;
+  padding: 64px 32px 20px !important;
+}
+
+body.tv-layout .cin-hero-title {
+  font-size: 1.45rem !important;
+}
+
+body.tv-layout .cin-hero-overview {
+  font-size: 0.8rem !important;
+}
+
+body.tv-layout .cin-rails-body {
+  padding: 12px 32px 24px !important;
+  gap: 16px !important;
+}
+
+body.tv-layout .cin-poster-card {
+  flex: 0 0 124px;
+  width: 124px;
+}
+
+body.tv-layout .cin-search-grid {
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 12px;
+}

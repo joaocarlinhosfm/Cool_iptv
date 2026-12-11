@@ -7,7 +7,7 @@ import { DEFAULT_THEME_ID, VORTA_THEMES, normalizeThemeId, resolveEffectiveIsLig
 import { isAdultText, detectDominantRegion, scoreCategoryForHome } from '../www/js/ui/views/home.js';
 import { buildMatchActivitySeries, computeBoxscoreDelta } from '../www/js/providers/sports-artwork.js';
 import { normalizeAddonUrls, parseRdStream } from '../www/js/providers/cinema-engine.js';
-import { isElementInsideOtherFocusGroup, resolveSpatialCandidate } from '../www/js/core/focus.js';
+import { isElementInsideOtherFocusGroup, isTextEditableInput, resolveSpatialCandidate } from '../www/js/core/focus.js';
 import { sortMatchesForDisplay } from '../www/js/ui/views/matches.js';
 import { buildMatchesFromEspn, canonicalChannelIdentityKey, formatCleanChannelDisplayName, groupMatchSourcesByChannel } from '../www/js/providers/sports-matcher.js';
 
@@ -654,6 +654,11 @@ test('Redesign do Leitor Nativo e Web (v2.28.0): 4 zonas limpas, barras brilho/v
   assert.match(exoJava, /private void setScreenLocked\(/);
   assert.match(exoJava, /private void cycleAspectRatio\(/);
   assert.match(exoJava, /private void refreshSideRails\(/);
+  assert.equal(exoJava.includes('DecelerateInterpolator'), true);
+  assert.equal(exoJava.includes('(!isVodMode || multi)'), true);
+  assert.equal(exoXml.includes('#780A0A0B'), true);
+  const wsSrc = fs.readFileSync(new URL('www/js/ui/views/workspace.js', rootDir), 'utf8');
+  assert.match(wsSrc, /function buildEnrichedChannelPlaylist\(/);
 
   const html = fs.readFileSync(new URL('www/index.html', rootDir), 'utf8');
   assert.equal(html.includes('btn-player-lock'), true);
@@ -662,4 +667,44 @@ test('Redesign do Leitor Nativo e Web (v2.28.0): 4 zonas limpas, barras brilho/v
   assert.equal(html.includes('web-vol-rail'), true);
   assert.equal(html.includes('osd-glass-dock'), false);
   assert.equal(html.includes('Multi-tela'), false);
+});
+
+test('Android TV Ergonomia & Guarda de Teclado (v2.29.0): edge-overlap, input guard, escala compacta e NativePlayer IME', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  // 1. Classificação de campos editáveis para o guarda de teclado TV
+  assert.equal(isTextEditableInput({ tagName: 'INPUT', type: 'text' }), true);
+  assert.equal(isTextEditableInput({ tagName: 'INPUT', type: 'search' }), true);
+  assert.equal(isTextEditableInput({ tagName: 'INPUT', type: 'password' }), true);
+  assert.equal(isTextEditableInput({ tagName: 'TEXTAREA' }), true);
+  assert.equal(isTextEditableInput({ tagName: 'INPUT', type: 'range' }), false);
+  assert.equal(isTextEditableInput({ tagName: 'BUTTON' }), false);
+
+  // 2. Sobreposição de bordas: elemento estreito diretamente abaixo de um cartão largo vence candidato lateral
+  const wideRow = { el: 'wideRow', rect: { left: 40, top: 100, width: 600, height: 48 }, inTopNav: false };
+  const btnUnderLeft = { el: 'btnUnderLeft', rect: { left: 40, top: 170, width: 120, height: 40 }, inTopNav: false };
+  const farRightBtn = { el: 'farRightBtn', rect: { left: 680, top: 170, width: 120, height: 40 }, inTopNav: false };
+  assert.equal(resolveSpatialCandidate([wideRow, btnUnderLeft, farRightBtn], wideRow, 'ArrowDown'), 'btnUnderLeft');
+
+  // 3. Guarda de teclado em focus.js + NativePlayerPlugin.java + MainActivity.java
+  const focusSrc = fs.readFileSync(new URL('www/js/core/focus.js', rootDir), 'utf8');
+  assert.match(focusSrc, /lockInputForTv\(/);
+  assert.match(focusSrc, /beginInputEdit\(/);
+  assert.match(focusSrc, /endInputEdit\(/);
+  assert.equal(focusSrc.includes("setAttribute('inputmode', 'none')"), true);
+
+  const maSrc = fs.readFileSync(new URL('scripts/native-templates/MainActivity.java', rootDir), 'utf8');
+  assert.equal(maSrc.includes('SOFT_INPUT_STATE_ALWAYS_HIDDEN'), true);
+
+  const nppSrc = fs.readFileSync(new URL('scripts/native-templates/NativePlayerPlugin.java', rootDir), 'utf8');
+  assert.match(nppSrc, /public void showKeyboard\(/);
+  assert.match(nppSrc, /public void hideKeyboard\(/);
+
+  // 4. Escala compacta Android TV em tokens.css e screens.css
+  const tokSrc = fs.readFileSync(new URL('www/css/tokens.css', rootDir), 'utf8');
+  assert.equal(tokSrc.includes('--fs-title: 24px;'), true);
+  assert.equal(tokSrc.includes('--ctl-h: 40px;'), true);
+
+  const scSrc = fs.readFileSync(new URL('www/css/screens.css', rootDir), 'utf8');
+  assert.equal(scSrc.includes('height: 54px;'), true);
 });
