@@ -95,8 +95,8 @@ public class ExoPlayerActivity extends AppCompatActivity {
     private TextView txtGestureLabel;
     private ProgressBar gestureProgress;
 
+    private View idleSpinner;
     private LinearLayout statusBox;
-    private ProgressBar spinner;
     private TextView statusText;
     private LinearLayout errorActions;
     private Button btnRetry;
@@ -105,12 +105,14 @@ public class ExoPlayerActivity extends AppCompatActivity {
 
     private LinearLayout osd;
     private View osdTopBar;
+    private View osdCenterCluster;
     private View osdCenterControls;
+    private View osdCenterLoader;
+    private TextView txtCenterStatus;
     private View osdBottomBar;
     private ImageButton btnClose;
     private TextView txtTitle;
     private View txtLivePill;
-    private TextView txtSubtitle;
     private Button btnLiveGames;
     private ImageButton btnPip;
     private ImageButton btnFav;
@@ -143,6 +145,8 @@ public class ExoPlayerActivity extends AppCompatActivity {
     private PlayerGestureController gestureController;
     private boolean isScreenLocked = false;
     private boolean isUserSeeking = false;
+    private boolean isBuffering = false;
+    private String bufferingMessage = "";
 
     private LinearLayout drawer;
     private ImageButton btnDrawerClose;
@@ -361,8 +365,8 @@ public class ExoPlayerActivity extends AppCompatActivity {
         txtGestureLabel = findViewById(R.id.txt_exo_gesture_label);
         gestureProgress = findViewById(R.id.exo_gesture_progress);
 
+        idleSpinner = findViewById(R.id.exo_idle_spinner);
         statusBox = findViewById(R.id.exo_status_box);
-        spinner = findViewById(R.id.exo_spinner);
         statusText = findViewById(R.id.exo_status_text);
         errorActions = findViewById(R.id.exo_error_actions);
         btnRetry = findViewById(R.id.btn_exo_retry);
@@ -371,12 +375,14 @@ public class ExoPlayerActivity extends AppCompatActivity {
 
         osd = findViewById(R.id.exo_osd);
         osdTopBar = findViewById(R.id.exo_osd_top);
+        osdCenterCluster = findViewById(R.id.exo_center_cluster);
         osdCenterControls = findViewById(R.id.exo_center_controls);
+        osdCenterLoader = findViewById(R.id.exo_center_loader);
+        txtCenterStatus = findViewById(R.id.txt_exo_center_status);
         osdBottomBar = findViewById(R.id.exo_osd_bottom);
         btnClose = findViewById(R.id.btn_exo_close);
         txtTitle = findViewById(R.id.txt_exo_title);
         txtLivePill = findViewById(R.id.txt_exo_live_pill);
-        txtSubtitle = findViewById(R.id.txt_exo_subtitle);
         btnLiveGames = findViewById(R.id.btn_exo_live_games);
         btnPip = findViewById(R.id.btn_exo_pip);
         btnFav = findViewById(R.id.btn_exo_fav);
@@ -770,6 +776,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
             if (sheetScrim != null) sheetScrim.setVisibility(View.GONE);
             if (toastPill != null) toastPill.setVisibility(View.GONE);
             if (lockOverlay != null) lockOverlay.setVisibility(View.GONE);
+            if (idleSpinner != null) idleSpinner.setVisibility(View.GONE);
             isScreenLocked = false;
             handler.removeCallbacks(osdHideRunnable);
             handler.removeCallbacks(diagRefreshRunnable);
@@ -815,6 +822,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
             if (sheetScrim != null) sheetScrim.setVisibility(View.GONE);
             if (toastPill != null) toastPill.setVisibility(View.GONE);
             statusBox.setVisibility(View.GONE);
+            if (idleSpinner != null) idleSpinner.setVisibility(View.GONE);
             handler.removeCallbacks(osdHideRunnable);
             handler.removeCallbacks(diagRefreshRunnable);
         handler.removeCallbacks(vodProgressRunnable);
@@ -1090,7 +1098,6 @@ public class ExoPlayerActivity extends AppCompatActivity {
         btnLiveGames.setVisibility(isVodMode ? View.GONE : (liveMatches.length() > 0 ? View.VISIBLE : View.GONE));
         btnFav.setVisibility(isVodMode ? View.GONE : View.VISIBLE);
         btnList.setText(isVodMode ? "Fontes" : "Lista de canais");
-        updateSubtitleText();
         if (isVodMode) {
             updateVodProgressUi();
         } else {
@@ -1325,7 +1332,6 @@ public class ExoPlayerActivity extends AppCompatActivity {
             sb.append(parts.get(i));
         }
         streamTechInfo = sb.toString();
-        updateSubtitleText();
         if (diagVisible && !isInPipModeSafe()) {
             updateDiagnosticsHud();
         }
@@ -1346,23 +1352,6 @@ public class ExoPlayerActivity extends AppCompatActivity {
         if (m.contains("opus")) return "Opus";
         int slash = m.indexOf('/');
         return slash >= 0 ? m.substring(slash + 1).toUpperCase(Locale.ROOT) : m.toUpperCase(Locale.ROOT);
-    }
-
-    private void updateSubtitleText() {
-        String engine = hasFfmpegDecoder ? "Media3 + FFmpeg" : "Media3";
-        if (isVodMode) {
-            JSONObject cur = getCurrentItem();
-            String meta = cur != null ? cur.optString("vodMeta", "") : "";
-            String base = meta.isEmpty() ? ("Fonte " + (currentIndex + 1) + "/" + playlist.length()) : meta;
-            txtSubtitle.setText(!streamTechInfo.isEmpty() ? (base + "  ·  " + streamTechInfo) : (base + "  ·  " + engine));
-            return;
-        }
-        String base = "Canal " + (currentIndex + 1) + "/" + playlist.length();
-        if (!streamTechInfo.isEmpty()) {
-            txtSubtitle.setText(base + "  ·  " + streamTechInfo);
-        } else {
-            txtSubtitle.setText(base + "  ·  " + engine);
-        }
     }
 
     private void updateFavButton(JSONObject item) {
@@ -1588,25 +1577,76 @@ public class ExoPlayerActivity extends AppCompatActivity {
         }
     }
 
+    private void updateLoadingUi() {
+        boolean hasError = statusBox != null && statusBox.getVisibility() == View.VISIBLE;
+        boolean osdVisible = osd != null && osd.getVisibility() == View.VISIBLE;
+
+        if (hasError) {
+            if (idleSpinner != null) idleSpinner.setVisibility(View.GONE);
+            if (osdCenterCluster != null) osdCenterCluster.setVisibility(View.INVISIBLE);
+            if (osdCenterLoader != null) osdCenterLoader.setVisibility(View.GONE);
+            if (txtCenterStatus != null) txtCenterStatus.setVisibility(View.GONE);
+            return;
+        }
+
+        if (osdCenterCluster != null) osdCenterCluster.setVisibility(View.VISIBLE);
+
+        if (isBuffering && !isInPipModeSafe()) {
+            if (osdVisible) {
+                if (idleSpinner != null) idleSpinner.setVisibility(View.GONE);
+                if (btnPlayPause != null) {
+                    btnPlayPause.setVisibility(View.INVISIBLE);
+                    btnPlayPause.setEnabled(false);
+                }
+                if (osdCenterLoader != null) osdCenterLoader.setVisibility(View.VISIBLE);
+                if (txtCenterStatus != null) {
+                    txtCenterStatus.setText(bufferingMessage);
+                    txtCenterStatus.setVisibility(bufferingMessage.isEmpty() ? View.GONE : View.VISIBLE);
+                }
+            } else {
+                if (osdCenterLoader != null) osdCenterLoader.setVisibility(View.GONE);
+                if (txtCenterStatus != null) txtCenterStatus.setVisibility(View.GONE);
+                if (btnPlayPause != null) {
+                    btnPlayPause.setVisibility(View.VISIBLE);
+                    btnPlayPause.setEnabled(true);
+                }
+                if (idleSpinner != null) idleSpinner.setVisibility(View.VISIBLE);
+            }
+        } else {
+            if (idleSpinner != null) idleSpinner.setVisibility(View.GONE);
+            if (osdCenterLoader != null) osdCenterLoader.setVisibility(View.GONE);
+            if (txtCenterStatus != null) txtCenterStatus.setVisibility(View.GONE);
+            if (btnPlayPause != null) {
+                btnPlayPause.setVisibility(View.VISIBLE);
+                btnPlayPause.setEnabled(true);
+            }
+        }
+    }
+
     private void showLoading(String msg) {
-        statusBox.setVisibility(View.VISIBLE);
-        spinner.setVisibility(View.VISIBLE);
-        errorActions.setVisibility(View.GONE);
-        statusText.setText(msg);
+        isBuffering = true;
+        bufferingMessage = msg != null ? msg : "A carregar...";
+        statusBox.setVisibility(View.GONE);
+        updateLoadingUi();
     }
 
     private void showError(String msg) {
+        isBuffering = false;
+        bufferingMessage = "";
         statusBox.setVisibility(View.VISIBLE);
-        spinner.setVisibility(View.GONE);
         statusText.setText(msg);
         errorActions.setVisibility(View.VISIBLE);
         btnErrFmt.setVisibility(isXtream ? View.VISIBLE : View.GONE);
         showOsd(false);
+        updateLoadingUi();
         btnRetry.requestFocus();
     }
 
     private void hideStatus() {
+        isBuffering = false;
+        bufferingMessage = "";
         statusBox.setVisibility(View.GONE);
+        updateLoadingUi();
     }
 
     private void showOsd(boolean autoHide) {
@@ -1654,6 +1694,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
                     .start();
             }
         }
+        updateLoadingUi();
         osd.animate()
             .alpha(1f)
             .setDuration(240L)
@@ -1691,6 +1732,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
                 }
                 if (osdBottomBar != null) osdBottomBar.setTranslationY(0f);
                 if (osdTopBar != null) osdTopBar.setTranslationY(0f);
+                updateLoadingUi();
             })
             .start();
     }

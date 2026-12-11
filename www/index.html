@@ -118,16 +118,8 @@
   <div id="player-overlay" class="player-overlay hidden" role="dialog" aria-modal="true">
     <video id="video-element" class="video-surface fit-contain" playsinline webkit-playsinline autoplay></video>
 
-    <div id="player-status" class="player-status hidden">
-      <div class="glass-status-pill">
-        <div id="player-spinner" class="spinner"></div>
-        <p id="player-status-text">A sintonizar...</p>
-        <div id="player-error-actions" class="player-error-actions hidden">
-          <button id="btn-err-retry" class="btn btn-primary btn-compact" type="button" data-focusable="true">Tentar</button>
-          <button id="btn-err-format" class="btn btn-secondary btn-compact hidden" type="button" data-focusable="true">HLS / TS</button>
-          <button id="btn-err-external" class="btn btn-ghost btn-compact" type="button" data-focusable="true">VLC</button>
-        </div>
-      </div>
+    <div id="player-idle-spinner" class="player-idle-spinner hidden" aria-hidden="true">
+      <div class="spinner"></div>
     </div>
 
     <aside id="player-drawer" class="player-drawer hidden">
@@ -151,7 +143,6 @@
               <span id="osd-live-dot" class="live-dot"></span>
               <div id="osd-title" class="osd-title">Canal</div>
             </div>
-            <div id="osd-subtitle" class="osd-subtitle"></div>
           </div>
         </div>
         <div class="osd-badges">
@@ -176,16 +167,24 @@
           </div>
         </div>
 
-        <div class="osd-transport">
-          <button id="btn-ch-prev" type="button" class="osd-transport-btn" data-focusable="true" aria-label="Canal anterior">
-            <svg class="icon" aria-hidden="true"><use href="#i-skip-prev"/></svg>
-          </button>
-          <button id="btn-play-pause" type="button" class="osd-play-btn" data-focusable="true" aria-label="Pausa ou Retomar">
-            <svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg>
-          </button>
-          <button id="btn-ch-next" type="button" class="osd-transport-btn" data-focusable="true" aria-label="Canal seguinte">
-            <svg class="icon" aria-hidden="true"><use href="#i-skip-next"/></svg>
-          </button>
+        <div id="osd-center-cluster" class="osd-center-cluster">
+          <div class="osd-transport">
+            <button id="btn-ch-prev" type="button" class="osd-transport-btn" data-focusable="true" aria-label="Canal anterior">
+              <svg class="icon" aria-hidden="true"><use href="#i-skip-prev"/></svg>
+            </button>
+            <div class="osd-play-slot">
+              <button id="btn-play-pause" type="button" class="osd-play-btn" data-focusable="true" aria-label="Pausa ou Retomar">
+                <svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg>
+              </button>
+              <div id="web-center-loader" class="osd-play-loader hidden" aria-label="A carregar">
+                <div class="spinner"></div>
+              </div>
+            </div>
+            <button id="btn-ch-next" type="button" class="osd-transport-btn" data-focusable="true" aria-label="Canal seguinte">
+              <svg class="icon" aria-hidden="true"><use href="#i-skip-next"/></svg>
+            </button>
+          </div>
+          <div id="osd-center-status" class="osd-center-status hidden"></div>
         </div>
 
         <div id="web-vol-rail" class="osd-side-rail osd-rail-right osd-mobile-only" aria-label="Volume">
@@ -218,6 +217,17 @@
             <svg class="icon" aria-hidden="true"><use href="#i-aspect"/></svg>
             <span id="btn-aspect-label">Proporção · Original</span>
           </button>
+        </div>
+      </div>
+    </div>
+
+    <div id="player-status" class="player-status hidden">
+      <div class="glass-status-pill">
+        <p id="player-status-text">Sem sinal.</p>
+        <div id="player-error-actions" class="player-error-actions hidden">
+          <button id="btn-err-retry" class="btn btn-primary btn-compact btn-pill" type="button" data-focusable="true">Tentar</button>
+          <button id="btn-err-format" class="btn btn-secondary btn-compact hidden" type="button" data-focusable="true">HLS / TS</button>
+          <button id="btn-err-external" class="btn btn-ghost btn-compact" type="button" data-focusable="true">VLC</button>
         </div>
       </div>
     </div>

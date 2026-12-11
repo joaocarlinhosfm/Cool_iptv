@@ -33,14 +33,16 @@ export class PlayerOverlay {
     this.vodTickTimer = null;
     this.isVodMode = false;
     this.isLocked = false;
+    this.isBuffering = false;
+    this.bufferingText = '';
     this.favoritesSet = new Set();
     this.onStateChange = () => {};
 
     this.els = {
       overlay: document.getElementById('player-overlay'),
       video: document.getElementById('video-element'),
+      idleSpinner: document.getElementById('player-idle-spinner'),
       status: document.getElementById('player-status'),
-      spinner: document.getElementById('player-spinner'),
       statusText: document.getElementById('player-status-text'),
       errorActions: document.getElementById('player-error-actions'),
       btnErrRetry: document.getElementById('btn-err-retry'),
@@ -49,7 +51,9 @@ export class PlayerOverlay {
       osd: document.getElementById('player-osd'),
       liveDot: document.getElementById('osd-live-dot'),
       title: document.getElementById('osd-title'),
-      subtitle: document.getElementById('osd-subtitle'),
+      centerCluster: document.getElementById('osd-center-cluster'),
+      centerLoader: document.getElementById('web-center-loader'),
+      centerStatus: document.getElementById('osd-center-status'),
       engineBadge: document.getElementById('osd-engine-badge'),
       btnClose: document.getElementById('btn-player-close'),
       btnFav: document.getElementById('btn-player-fav'),
@@ -533,7 +537,6 @@ export class PlayerOverlay {
     this.els.liveDot.classList.add('hidden');
     this.els.btnFav.classList.add('hidden');
     this.els.title.textContent = vodTitle;
-    this.els.subtitle.textContent = vodMeta || 'Real-Debrid VOD';
     this.els.epgBlock.classList.remove('hidden');
     this.els.epgNext.textContent = vodMeta || '';
     this.els.epgNext.classList.toggle('hidden', !vodMeta);
@@ -595,6 +598,9 @@ export class PlayerOverlay {
     clearInterval(this.vodTickTimer);
     this.isVodMode = false;
     this.isLocked = false;
+    this.isBuffering = false;
+    this.bufferingText = '';
+    this.els.idleSpinner?.classList.add('hidden');
     this.els.lockOverlay.classList.add('hidden');
     this.els.video.style.filter = '';
 
@@ -617,7 +623,6 @@ export class PlayerOverlay {
     this.els.btnFav.classList.remove('hidden');
     this.els.vodSeek.classList.add('hidden');
     this.els.title.textContent = `${bounded + 1} · ${this.currentChannel.name}`;
-    this.els.subtitle.textContent = `Canal ${bounded + 1}/${this.playlist.length}`;
     this.els.btnPrev.classList.toggle('hidden', this.playlist.length <= 1);
     this.els.btnNext.classList.toggle('hidden', this.playlist.length <= 1);
     this.els.btnDrawerOpen.classList.remove('hidden');
@@ -654,31 +659,81 @@ export class PlayerOverlay {
     this.playIndex(this.currentIndex + delta);
   }
 
+  syncWebLoadingUi() {
+    const hasError = !this.els.status.classList.contains('hidden');
+    const osdVisible = !this.els.osd.classList.contains('osd-hidden');
+
+    if (hasError) {
+      this.els.idleSpinner?.classList.add('hidden');
+      this.els.centerCluster?.classList.add('is-hidden-slot');
+      this.els.centerLoader?.classList.add('hidden');
+      this.els.centerStatus?.classList.add('hidden');
+      return;
+    }
+
+    this.els.centerCluster?.classList.remove('is-hidden-slot');
+
+    if (this.isBuffering) {
+      if (osdVisible) {
+        this.els.idleSpinner?.classList.add('hidden');
+        this.els.btnPlayPause.classList.add('is-hidden-slot');
+        this.els.btnPlayPause.disabled = true;
+        this.els.centerLoader?.classList.remove('hidden');
+        if (this.els.centerStatus) {
+          this.els.centerStatus.textContent = this.bufferingText || 'A carregar...';
+          this.els.centerStatus.classList.remove('hidden');
+        }
+      } else {
+        this.els.centerLoader?.classList.add('hidden');
+        this.els.centerStatus?.classList.add('hidden');
+        this.els.btnPlayPause.classList.remove('is-hidden-slot');
+        this.els.btnPlayPause.disabled = false;
+        this.els.idleSpinner?.classList.remove('hidden');
+      }
+    } else {
+      this.els.idleSpinner?.classList.add('hidden');
+      this.els.centerLoader?.classList.add('hidden');
+      this.els.centerStatus?.classList.add('hidden');
+      this.els.btnPlayPause.classList.remove('is-hidden-slot');
+      this.els.btnPlayPause.disabled = false;
+    }
+  }
+
   handlePlayerState({ status, text }) {
     if (status === 'loading' || status === 'reconnecting') {
-      this.els.status.classList.remove('hidden');
-      this.els.spinner.classList.remove('hidden');
-      this.els.errorActions.classList.add('hidden');
-      this.els.statusText.textContent = text || 'A sintonizar...';
+      this.els.status.classList.add('hidden');
+      this.isBuffering = true;
+      this.bufferingText = text || 'A sintonizar...';
+      this.syncWebLoadingUi();
     } else if (status === 'playing') {
+      this.isBuffering = false;
+      this.bufferingText = '';
       this.els.status.classList.add('hidden');
       this.setPlayPauseIcon(true);
+      this.syncWebLoadingUi();
       this.bumpOsdTimer();
     } else if (status === 'paused') {
+      this.isBuffering = false;
       this.setPlayPauseIcon(false);
+      this.syncWebLoadingUi();
       this.showOsd(false);
     } else if (status === 'idle') {
+      this.isBuffering = false;
+      this.bufferingText = '';
       this.els.status.classList.add('hidden');
+      this.syncWebLoadingUi();
     }
   }
 
   showError(message) {
+    this.isBuffering = false;
+    this.bufferingText = '';
     this.els.status.classList.remove('hidden');
-    this.els.spinner.classList.add('hidden');
     this.els.statusText.textContent = message;
     this.els.errorActions.classList.remove('hidden');
     this.els.btnErrFormat.classList.toggle('hidden', this.profile?.type !== 'xtream');
     this.showOsd(false);
+    this.syncWebLoadingUi();
     this.els.btnErrRetry.focus();
   }
 
@@ -736,6 +791,7 @@ export class PlayerOverlay {
 
   showOsd(autoHide = true) {
     this.els.osd.classList.remove('osd-hidden');
+    this.syncWebLoadingUi();
     clearTimeout(this.osdTimer);
     if (autoHide) this.bumpOsdTimer();
   }
@@ -743,6 +799,7 @@ export class PlayerOverlay {
   hideOsd() {
     clearTimeout(this.osdTimer);
     this.els.osd.classList.add('osd-hidden');
+    this.syncWebLoadingUi();
   }
 
   bumpOsdTimer() {
@@ -750,6 +807,7 @@ export class PlayerOverlay {
     this.osdTimer = setTimeout(() => {
       if (this.els.drawer.classList.contains('hidden') && this.els.settingsScrim.classList.contains('hidden') && this.els.status.classList.contains('hidden')) {
         this.els.osd.classList.add('osd-hidden');
+        this.syncWebLoadingUi();
       }
     }, 4000);
   }

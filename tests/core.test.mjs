@@ -733,3 +733,23 @@ test('Correções OTA Android TV (v2.29.1): Anti-DPI API 29+, OTA sem Anti-DPI, 
   const nppSrc = fs.readFileSync(new URL('scripts/native-templates/NativePlayerPlugin.java', rootDir), 'utf8');
   assert.equal(nppSrc.includes('Settings.ACTION_SECURITY_SETTINGS'), true);
 });
+
+test('Leitor sem sobreposição de buffer e sem subtítulo redundante (v2.29.2): Nativo e Web', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  const exoXml = fs.readFileSync(new URL('scripts/native-templates/activity_exo_player.xml', rootDir), 'utf8');
+  assert.equal(exoXml.includes('txt_exo_subtitle'), false, 'txt_exo_subtitle deve ser removido');
+  assert.equal(exoXml.includes('exo_center_loader'), true, 'exo_center_loader deve substituir Play/Pausa durante buffer');
+  assert.equal(exoXml.includes('exo_idle_spinner'), true, 'exo_idle_spinner deve existir quando OSD fechado');
+  assert.equal(exoXml.indexOf('id="@+id/exo_status_box"') > exoXml.indexOf('id="@+id/exo_osd"'), true, 'exo_status_box deve ficar acima de exo_osd');
+
+  const exoJava = fs.readFileSync(new URL('scripts/native-templates/ExoPlayerActivity.java', rootDir), 'utf8');
+  assert.equal(exoJava.includes('txtSubtitle'), false);
+  assert.match(exoJava, /private void updateLoadingUi\(/);
+
+  const html = fs.readFileSync(new URL('www/index.html', rootDir), 'utf8');
+  assert.equal(html.includes('osd-subtitle'), false, 'osd-subtitle deve ser removido');
+  assert.equal(html.includes('web-center-loader'), true);
+  assert.equal(html.includes('player-idle-spinner'), true);
+  assert.equal(html.indexOf('id="player-status"') > html.indexOf('id="player-osd"'), true);
+});

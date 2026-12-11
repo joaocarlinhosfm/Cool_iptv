@@ -1,8 +1,8 @@
 {
   "name": "vorta-tv",
-  "version": "2.29.1",
+  "version": "2.29.2",
   "private": true,
-  "description": "VORTA - TV em Direto & Cinema (v2.29.1: Correcao completa do OTA na Android TV — Anti-DPI API 29+, OTA sem Anti-DPI, fallback fetch, DPAD_CENTER click, foco no confirmar e fallback de permissoes)",
+  "description": "VORTA - TV em Direto & Cinema (v2.29.2: Leitor mais limpo — spinner integrado no botao Play/Pausa sem sobreposicao e remocao do subtitulo redundante do canal)",
   "scripts": {
     "test": "node --test tests/core.test.mjs",
     "android:prepare": "npx cap add android && npx cap sync android && node scripts/patch-android.js",
