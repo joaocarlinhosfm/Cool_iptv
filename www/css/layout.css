@@ -515,20 +515,26 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  background: rgba(10, 10, 11, 0.16);
   pointer-events: none;
-  transition: opacity 0.22s ease;
+  transition: opacity 200ms var(--ease);
 }
 
 .player-osd.osd-hidden {
   opacity: 0;
 }
 
-.osd-top, .osd-bottom-wrap {
+.osd-top,
+.osd-bottom-wrap,
+.osd-transport,
+.osd-side-rail {
   pointer-events: auto;
-  padding: 18px 20px;
 }
 
-.player-osd.osd-hidden .osd-top, .player-osd.osd-hidden .osd-bottom-wrap {
+.player-osd.osd-hidden .osd-top,
+.player-osd.osd-hidden .osd-bottom-wrap,
+.player-osd.osd-hidden .osd-transport,
+.player-osd.osd-hidden .osd-side-rail {
   pointer-events: none;
 }
 
@@ -537,13 +543,18 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  background: linear-gradient(to bottom, rgba(4, 6, 10, 0.86), rgba(4, 6, 10, 0));
+  padding: 16px 20px 22px;
+  background: linear-gradient(to bottom, rgba(10, 10, 11, 0.86), rgba(10, 10, 11, 0));
 }
 
 .osd-channel-meta {
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
+}
+
+.osd-titles {
   min-width: 0;
 }
 
@@ -556,6 +567,7 @@
 .osd-title {
   font-size: 1.05rem;
   font-weight: 700;
+  color: #f2f2f3;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -563,31 +575,155 @@
 }
 
 .osd-subtitle {
-  font-size: 0.76rem;
-  color: var(--text-dim);
+  font-size: 0.78rem;
+  color: #9a9aa2;
 }
 
 .osd-badges {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-shrink: 0;
+}
+
+body.tv-layout .osd-mobile-only {
+  display: none !important;
+}
+
+.osd-center-stage {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 20px;
+}
+
+.osd-transport {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+}
+
+.osd-transport-btn {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  color: #f2f2f3;
+  background: rgba(10, 10, 11, 0.24);
+  transition: background-color 160ms var(--ease), transform 140ms var(--ease);
+}
+
+.osd-transport-btn .icon {
+  width: 28px;
+  height: 28px;
+}
+
+.osd-transport-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.osd-transport-btn:active {
+  transform: scale(0.95);
+}
+
+.osd-play-btn {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  background: var(--accent);
+  color: var(--accent-ink);
+  transition: background-color 160ms var(--ease), transform 140ms var(--ease);
+}
+
+.osd-play-btn .icon {
+  width: 28px;
+  height: 28px;
+}
+
+.osd-play-btn:hover {
+  background: var(--accent-hover);
+}
+
+.osd-play-btn:active {
+  transform: scale(0.95);
+}
+
+.osd-side-rail {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  color: #f2f2f3;
+}
+
+.osd-rail-left {
+  left: 20px;
+}
+
+.osd-rail-right {
+  right: 20px;
+}
+
+.osd-side-rail .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.osd-rail-bar {
+  position: relative;
+  width: 28px;
+  height: 132px;
+  display: flex;
+  justify-content: center;
+}
+
+.osd-rail-bar::before {
+  content: "";
+  width: 4px;
+  height: 100%;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.30);
+}
+
+.osd-rail-fill {
+  position: absolute;
+  bottom: 0;
+  width: 4px;
+  height: 100%;
+  border-radius: 999px;
+  background: #f2f2f3;
+  transform-origin: bottom center;
+  transform: scaleY(1);
+  pointer-events: none;
+}
+
+.osd-rail-input {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 132px;
+  height: 28px;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  transform: translate(-50%, -50%) rotate(-90deg);
 }
 
 .osd-bottom-wrap {
-  background: linear-gradient(to top, rgba(4, 6, 10, 0.88), rgba(4, 6, 10, 0));
-}
-
-.osd-glass-dock {
-  max-width: 820px;
-  margin: 0 auto;
-  padding: 12px 16px;
-  border-radius: 22px;
-  background: var(--glass-surface);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: var(--glass-specular), var(--glass-shadow);
+  padding: 12px 24px calc(16px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(to top, rgba(10, 10, 11, 0.90), rgba(10, 10, 11, 0));
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .osd-epg-block {
@@ -596,39 +732,98 @@
   gap: 6px;
 }
 
-.osd-epg-texts {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  font-size: 0.8rem;
-}
-
 .osd-epg-now {
+  font-size: 0.88rem;
   font-weight: 600;
+  color: #f2f2f3;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .osd-epg-next {
-  color: var(--text-dim);
+  font-size: 0.80rem;
+  color: #9a9aa2;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.osd-controls {
+.osd-timeline-wrap {
+  position: relative;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  height: 16px;
+}
+
+.osd-vod-seek {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.osd-bottom-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
   flex-wrap: wrap;
 }
 
-.osd-group {
-  display: flex;
+.osd-action-btn {
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: var(--r-md);
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #f2f2f3;
+  background: transparent;
+  transition: background-color 160ms var(--ease);
+}
+
+.osd-action-btn .icon {
+  width: 19px;
+  height: 19px;
+}
+
+.osd-action-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.player-lock-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 22;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: 16px 20px;
+}
+
+.player-settings-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  background: rgba(10, 10, 11, 0.72);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 20px;
+}
+
+.player-settings-card {
+  max-width: 440px;
+}
+
+.player-settings-list {
+  display: flex;
+  flex-direction: column;
 }
 
 .player-drawer {
@@ -4126,15 +4321,6 @@ body.tv-layout .hero-step-btn {
 
 .mobile-ch-search-box input {
   height: 42px !important;
-}
-
-.osd-controls .btn-ghost {
-  color: rgba(242, 242, 243, 0.86);
-}
-
-.osd-controls .btn-ghost:hover {
-  background: rgba(255, 255, 255, 0.14);
-  color: #ffffff;
 }
 
 @media (min-width: 900px) {

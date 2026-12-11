@@ -635,3 +635,31 @@ test('WireGuard + Proxy SOCKS5/HTTP nativos (v2.27.0): ponte Java, Gradle, encri
   assert.equal(profileSrc.includes('SOCKS5'), true);
   assert.equal(profileSrc.includes('Ligar WireGuard'), true);
 });
+
+test('Redesign do Leitor Nativo e Web (v2.28.0): 4 zonas limpas, barras brilho/volume, bloqueio de ecrã, proporção 1-toque e sem Multi-tela/Cast', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  const exoXml = fs.readFileSync(new URL('scripts/native-templates/activity_exo_player.xml', rootDir), 'utf8');
+  assert.equal(exoXml.includes('btn_exo_lock'), true);
+  assert.equal(exoXml.includes('btn_exo_unlock'), true);
+  assert.equal(exoXml.includes('btn_exo_aspect'), true);
+  assert.equal(exoXml.includes('exo_bright_rail'), true);
+  assert.equal(exoXml.includes('exo_vol_rail'), true);
+  assert.equal(exoXml.includes('ic_vorta_settings'), true);
+  assert.equal(exoXml.includes('ic_vorta_skip_prev'), true);
+  assert.equal(exoXml.includes('Multi-tela'), false);
+  assert.equal(exoXml.includes('btn_exo_cast'), false);
+
+  const exoJava = fs.readFileSync(new URL('scripts/native-templates/ExoPlayerActivity.java', rootDir), 'utf8');
+  assert.match(exoJava, /private void setScreenLocked\(/);
+  assert.match(exoJava, /private void cycleAspectRatio\(/);
+  assert.match(exoJava, /private void refreshSideRails\(/);
+
+  const html = fs.readFileSync(new URL('www/index.html', rootDir), 'utf8');
+  assert.equal(html.includes('btn-player-lock'), true);
+  assert.equal(html.includes('btn-player-options'), true);
+  assert.equal(html.includes('web-bright-rail'), true);
+  assert.equal(html.includes('web-vol-rail'), true);
+  assert.equal(html.includes('osd-glass-dock'), false);
+  assert.equal(html.includes('Multi-tela'), false);
+});

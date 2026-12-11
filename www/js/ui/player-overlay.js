@@ -29,6 +29,10 @@ export class PlayerOverlay {
     this.currentUrl = '';
     this.aspectIdx = 0;
     this.osdTimer = null;
+    this.unlockTimer = null;
+    this.vodTickTimer = null;
+    this.isVodMode = false;
+    this.isLocked = false;
     this.favoritesSet = new Set();
     this.onStateChange = () => {};
 
@@ -43,20 +47,35 @@ export class PlayerOverlay {
       btnErrFormat: document.getElementById('btn-err-format'),
       btnErrExternal: document.getElementById('btn-err-external'),
       osd: document.getElementById('player-osd'),
+      liveDot: document.getElementById('osd-live-dot'),
       title: document.getElementById('osd-title'),
       subtitle: document.getElementById('osd-subtitle'),
       engineBadge: document.getElementById('osd-engine-badge'),
       btnClose: document.getElementById('btn-player-close'),
       btnFav: document.getElementById('btn-player-fav'),
+      btnLock: document.getElementById('btn-player-lock'),
+      btnOptions: document.getElementById('btn-player-options'),
+      lockOverlay: document.getElementById('player-lock-overlay'),
+      btnUnlock: document.getElementById('btn-player-unlock'),
+      settingsScrim: document.getElementById('player-settings-scrim'),
+      btnSettingsClose: document.getElementById('btn-settings-close'),
+      lblFormatVal: document.getElementById('lbl-format-val'),
+      brightSlider: document.getElementById('web-bright-slider'),
+      brightFill: document.getElementById('web-bright-fill'),
+      volSlider: document.getElementById('web-vol-slider'),
+      volFill: document.getElementById('web-vol-fill'),
       epgBlock: document.getElementById('osd-epg-block'),
       epgNow: document.getElementById('osd-epg-now'),
       epgNext: document.getElementById('osd-epg-next'),
       epgFill: document.getElementById('osd-epg-fill'),
+      vodSeek: document.getElementById('osd-vod-seek'),
       btnPrev: document.getElementById('btn-ch-prev'),
       btnPlayPause: document.getElementById('btn-play-pause'),
       btnNext: document.getElementById('btn-ch-next'),
       btnDrawerOpen: document.getElementById('btn-drawer-open'),
+      btnDrawerLabel: document.getElementById('btn-drawer-label'),
       btnAspect: document.getElementById('btn-aspect'),
+      btnAspectLabel: document.getElementById('btn-aspect-label'),
       btnFormatToggle: document.getElementById('btn-format-toggle'),
       btnExternal: document.getElementById('btn-external'),
       drawer: document.getElementById('player-drawer'),
@@ -76,8 +95,96 @@ export class PlayerOverlay {
     this.unregisterKeys = focusManager.registerHandler((e) => this.handleKeyDown(e));
   }
 
+  setPlayPauseIcon(isPlaying) {
+    this.els.btnPlayPause.innerHTML = `<svg class="icon" aria-hidden="true"><use href="#${isPlaying ? 'i-pause' : 'i-play'}"/></svg>`;
+  }
+
+  formatTimeSec(sec) {
+    const total = Math.max(0, Math.floor(Number(sec) || 0));
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+    const mm = String(m).padStart(2, '0');
+    const ss = String(s).padStart(2, '0');
+    return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+  }
+
+  updateWebVodProgress() {
+    if (!this.isVodMode || !this.isOpen) return;
+    const pos = Math.max(0, Number(this.els.video?.currentTime) || 0);
+    const rawDur = Number(this.els.video?.duration);
+    const dur = Number.isFinite(rawDur) && rawDur > 0 ? rawDur : 0;
+    this.els.epgNow.textContent = dur > 0 ? `${this.formatTimeSec(pos)} / ${this.formatTimeSec(dur)}` : this.formatTimeSec(pos);
+    const ratio = dur > 0 ? Math.max(0, Math.min(1, pos / dur)) : 0;
+    this.els.epgFill.style.transform = `scaleX(${ratio})`;
+    if (this.els.vodSeek) {
+      this.els.vodSeek.value = String(Math.round(ratio * 1000));
+    }
+  }
+
+  syncWebRails() {
+    if (this.els.volSlider && this.els.volFill) {
+      const volPct = Math.round((this.els.video.muted ? 0 : this.els.video.volume) * 100);
+      this.els.volSlider.value = String(volPct);
+      this.els.volFill.style.transform = `scaleY(${volPct / 100})`;
+    }
+    if (this.els.brightSlider && this.els.brightFill) {
+      const bVal = Number(this.els.brightSlider.value) || 100;
+      const frac = Math.max(0, Math.min(1, (bVal - 35) / 95));
+      this.els.brightFill.style.transform = `scaleY(${frac})`;
+    }
+  }
+
+  setLocked(locked) {
+    this.isLocked = Boolean(locked);
+    clearTimeout(this.unlockTimer);
+    if (this.isLocked) {
+      this.closeSettings();
+      this.closeDrawer();
+      this.hideOsd();
+      this.els.lockOverlay.classList.remove('hidden');
+      this.revealUnlockTemp();
+    } else {
+      this.els.lockOverlay.classList.add('hidden');
+      this.showOsd();
+    }
+  }
+
+  revealUnlockTemp() {
+    if (!this.isLocked) return;
+    this.els.btnUnlock.classList.remove('hidden');
+    clearTimeout(this.unlockTimer);
+    this.unlockTimer = setTimeout(() => {
+      if (this.isLocked) this.els.btnUnlock.classList.add('hidden');
+    }, 3000);
+  }
+
+  openSettings() {
+    this.updateFormatButton();
+    this.els.settingsScrim.classList.remove('hidden');
+    clearTimeout(this.osdTimer);
+    const first = this.els.settingsScrim.querySelector('.row:not(.hidden)') || this.els.btnSettingsClose;
+    first?.focus();
+  }
+
+  closeSettings() {
+    if (!this.els.settingsScrim || this.els.settingsScrim.classList.contains('hidden')) return false;
+    this.els.settingsScrim.classList.add('hidden');
+    this.showOsd();
+    this.els.btnOptions?.focus();
+    return true;
+  }
+
   bindUi() {
     this.els.video.addEventListener('click', () => {
+      if (this.isLocked) {
+        this.revealUnlockTemp();
+        return;
+      }
+      if (!this.els.settingsScrim.classList.contains('hidden')) {
+        this.closeSettings();
+        return;
+      }
       if (!this.els.drawer.classList.contains('hidden')) {
         this.closeDrawer();
         return;
@@ -92,12 +199,29 @@ export class PlayerOverlay {
     this.els.osd.addEventListener('pointerdown', () => this.bumpOsdTimer(), { passive: true });
 
     this.els.btnClose.addEventListener('click', () => this.close());
-    this.els.btnPrev.addEventListener('click', () => this.zap(-1));
-    this.els.btnNext.addEventListener('click', () => this.zap(1));
+    this.els.btnPrev.addEventListener('click', () => {
+      if (this.isVodMode) {
+        this.els.video.currentTime = Math.max(0, (this.els.video.currentTime || 0) - 10);
+        this.updateWebVodProgress();
+        this.bumpOsdTimer();
+      } else {
+        this.zap(-1);
+      }
+    });
+    this.els.btnNext.addEventListener('click', () => {
+      if (this.isVodMode) {
+        const dur = Number.isFinite(this.els.video.duration) ? this.els.video.duration : Infinity;
+        this.els.video.currentTime = Math.min(dur, (this.els.video.currentTime || 0) + 10);
+        this.updateWebVodProgress();
+        this.bumpOsdTimer();
+      } else {
+        this.zap(1);
+      }
+    });
 
     this.els.btnPlayPause.addEventListener('click', () => {
       const playing = this.manager.togglePlayPause();
-      this.els.btnPlayPause.textContent = playing ? 'Pausa' : 'Retomar';
+      this.setPlayPauseIcon(playing);
       this.bumpOsdTimer();
     });
 
@@ -105,7 +229,46 @@ export class PlayerOverlay {
       this.aspectIdx = (this.aspectIdx + 1) % ASPECT_MODES.length;
       const mode = ASPECT_MODES[this.aspectIdx];
       this.els.video.className = `video-surface ${mode.key}`;
-      this.els.btnAspect.textContent = mode.label;
+      this.els.btnAspectLabel.textContent = `Proporção · ${mode.label}`;
+      this.bumpOsdTimer();
+    });
+
+    this.els.btnLock?.addEventListener('click', () => this.setLocked(true));
+    this.els.lockOverlay?.addEventListener('click', () => this.revealUnlockTemp());
+    this.els.btnUnlock?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.setLocked(false);
+    });
+
+    this.els.btnOptions?.addEventListener('click', () => this.openSettings());
+    this.els.btnSettingsClose?.addEventListener('click', () => this.closeSettings());
+    this.els.settingsScrim?.addEventListener('click', (e) => {
+      if (e.target === this.els.settingsScrim) this.closeSettings();
+    });
+
+    this.els.brightSlider?.addEventListener('input', () => {
+      const val = Number(this.els.brightSlider.value) || 100;
+      this.els.video.style.filter = val === 100 ? '' : `brightness(${val / 100})`;
+      this.syncWebRails();
+      this.bumpOsdTimer();
+    });
+
+    this.els.volSlider?.addEventListener('input', () => {
+      const pct = Math.max(0, Math.min(100, Number(this.els.volSlider.value) || 0));
+      this.els.video.muted = pct === 0;
+      this.els.video.volume = pct / 100;
+      this.syncWebRails();
+      this.bumpOsdTimer();
+    });
+
+    this.els.vodSeek?.addEventListener('input', () => {
+      if (!this.isVodMode) return;
+      const dur = Number(this.els.video?.duration);
+      if (Number.isFinite(dur) && dur > 0) {
+        const ratio = Number(this.els.vodSeek.value) / 1000;
+        this.els.video.currentTime = dur * ratio;
+        this.updateWebVodProgress();
+      }
       this.bumpOsdTimer();
     });
 
@@ -130,6 +293,7 @@ export class PlayerOverlay {
       );
       this.onStateChange({ type: 'profileUpdated', profile: this.profile });
       this.updateFormatButton();
+      this.closeSettings();
       this.ctx.toast(`Protocolo alterado para ${next.toUpperCase()}.`);
       this.playIndex(this.currentIndex);
     };
@@ -139,6 +303,7 @@ export class PlayerOverlay {
 
     const launchExternal = async () => {
       if (!this.currentUrl) return;
+      this.closeSettings();
       try {
         this.manager.stop();
         await PlayerManager.openExternal(this.currentUrl, this.currentChannel?.name || '');
@@ -360,15 +525,28 @@ export class PlayerOverlay {
     this.currentChannel = this.playlist[0];
     this.currentUrl = chosen.url;
     this.isOpen = true;
+    this.isVodMode = true;
+    this.isLocked = false;
+    this.els.lockOverlay.classList.add('hidden');
 
     this.els.overlay.classList.remove('hidden');
+    this.els.liveDot.classList.add('hidden');
+    this.els.btnFav.classList.add('hidden');
     this.els.title.textContent = vodTitle;
     this.els.subtitle.textContent = vodMeta || 'Real-Debrid VOD';
-    this.els.epgBlock.classList.add('hidden');
-    this.els.btnPrev.classList.add('hidden');
-    this.els.btnNext.classList.add('hidden');
+    this.els.epgBlock.classList.remove('hidden');
+    this.els.epgNext.textContent = vodMeta || '';
+    this.els.epgNext.classList.toggle('hidden', !vodMeta);
+    this.els.vodSeek.classList.remove('hidden');
+    this.els.btnPrev.classList.remove('hidden');
+    this.els.btnNext.classList.remove('hidden');
     this.els.btnDrawerOpen.classList.add('hidden');
     this.els.btnFormatToggle.classList.add('hidden');
+    this.setPlayPauseIcon(true);
+    this.syncWebRails();
+    clearInterval(this.vodTickTimer);
+    this.vodTickTimer = setInterval(() => this.updateWebVodProgress(), 1000);
+    this.updateWebVodProgress();
     this.showOsd();
 
     if (this._vodMetaCleanup) {
@@ -409,9 +587,16 @@ export class PlayerOverlay {
       this._vodMetaCleanup = null;
     }
 
+    this.closeSettings();
     this.closeDrawer();
     this.manager.stop();
     clearTimeout(this.osdTimer);
+    clearTimeout(this.unlockTimer);
+    clearInterval(this.vodTickTimer);
+    this.isVodMode = false;
+    this.isLocked = false;
+    this.els.lockOverlay.classList.add('hidden');
+    this.els.video.style.filter = '';
 
     this.isOpen = false;
     this.els.overlay.classList.add('hidden');
@@ -426,22 +611,33 @@ export class PlayerOverlay {
     this.currentChannel = this.playlist[bounded];
     this.currentUrl = resolveChannelUrl(this.profile, this.currentChannel);
 
-    this.els.title.textContent = this.currentChannel.name;
+    this.isVodMode = false;
+    clearInterval(this.vodTickTimer);
+    this.els.liveDot.classList.remove('hidden');
+    this.els.btnFav.classList.remove('hidden');
+    this.els.vodSeek.classList.add('hidden');
+    this.els.title.textContent = `${bounded + 1} · ${this.currentChannel.name}`;
     this.els.subtitle.textContent = `Canal ${bounded + 1}/${this.playlist.length}`;
     this.els.btnPrev.classList.toggle('hidden', this.playlist.length <= 1);
     this.els.btnNext.classList.toggle('hidden', this.playlist.length <= 1);
     this.els.btnDrawerOpen.classList.toggle('hidden', this.playlist.length <= 1);
-    this.els.btnPlayPause.textContent = 'Pausa';
+    this.els.btnDrawerLabel.textContent = 'Lista de canais';
+    this.setPlayPauseIcon(true);
+    this.syncWebRails();
 
     const shiftHours = this.profile?.preferences?.epgShiftHours || 0;
     const epg = getEpgNowNext(this.epgMap, this.currentChannel.tvgKey, shiftHours);
+    this.els.epgBlock.classList.remove('hidden');
     if (epg?.current) {
-      this.els.epgBlock.classList.remove('hidden');
-      this.els.epgNow.textContent = `${epg.current.timeRange} · ${epg.current.title}`;
-      this.els.epgNext.textContent = epg.next ? `A seguir: ${epg.next.time} ${epg.next.title}` : '';
+      this.els.epgNow.textContent = `Agora: ${epg.current.title}`;
+      this.els.epgNext.textContent = epg.next ? `Próximo: ${epg.next.time} · ${epg.next.title}` : '';
+      this.els.epgNext.classList.toggle('hidden', !epg.next);
       this.els.epgFill.style.transform = `scaleX(${Math.max(0, Math.min(100, Number(epg.current.progressPct) || 0)) / 100})`;
     } else {
-      this.els.epgBlock.classList.add('hidden');
+      this.els.epgNow.textContent = 'Agora: Emissão em direto';
+      this.els.epgNext.textContent = '';
+      this.els.epgNext.classList.add('hidden');
+      this.els.epgFill.style.transform = 'scaleX(1)';
     }
 
     this.updateFavButton();
@@ -466,10 +662,10 @@ export class PlayerOverlay {
       this.els.statusText.textContent = text || 'A sintonizar...';
     } else if (status === 'playing') {
       this.els.status.classList.add('hidden');
-      this.els.btnPlayPause.textContent = 'Pausa';
+      this.setPlayPauseIcon(true);
       this.bumpOsdTimer();
     } else if (status === 'paused') {
-      this.els.btnPlayPause.textContent = 'Retomar';
+      this.setPlayPauseIcon(false);
       this.showOsd(false);
     } else if (status === 'idle') {
       this.els.status.classList.add('hidden');
@@ -497,7 +693,7 @@ export class PlayerOverlay {
     this.els.btnFormatToggle.classList.toggle('hidden', !show);
     if (show) {
       const fmt = (this.profile.preferences?.liveFormat || 'm3u8').toUpperCase();
-      this.els.btnFormatToggle.textContent = fmt === 'M3U8' ? 'HLS' : 'TS';
+      if (this.els.lblFormatVal) this.els.lblFormatVal.textContent = fmt === 'M3U8' ? 'HLS (.m3u8)' : 'MPEG-TS (.ts)';
     }
   }
 
@@ -552,7 +748,7 @@ export class PlayerOverlay {
   bumpOsdTimer() {
     clearTimeout(this.osdTimer);
     this.osdTimer = setTimeout(() => {
-      if (this.els.drawer.classList.contains('hidden') && this.els.status.classList.contains('hidden')) {
+      if (this.els.drawer.classList.contains('hidden') && this.els.settingsScrim.classList.contains('hidden') && this.els.status.classList.contains('hidden')) {
         this.els.osd.classList.add('osd-hidden');
       }
     }, 4000);
@@ -560,6 +756,8 @@ export class PlayerOverlay {
 
   handleBackAction() {
     if (!this.isOpen) return false;
+    if (this.isLocked) { this.setLocked(false); return true; }
+    if (this.closeSettings()) return true;
     if (this.closeDrawer()) return true;
     return this.close();
   }

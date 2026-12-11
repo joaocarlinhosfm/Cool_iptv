@@ -134,7 +134,7 @@ let gradle = fs.readFileSync(appGradlePath, 'utf8');
 
 // 3a. Atualizar versionCode (automático por build) e versionName (de package.json)
 const pkgJson = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
-const appVersionName = pkgJson.version || '2.27.1';
+const appVersionName = pkgJson.version || '2.28.0';
 const runNum = parseInt(process.env.GITHUB_RUN_NUMBER || '1', 10);
 const appVersionCode = 100 + (Number.isFinite(runNum) && runNum > 0 ? runNum : 1);
 
@@ -234,6 +234,12 @@ fs.mkdirSync(resValuesDir, { recursive: true });
 for (const drawableXml of [
   'vorta_btn_bg.xml',
   'vorta_btn_primary_bg.xml',
+  'vorta_transport_btn_bg.xml',
+  'vorta_action_flat_bg.xml',
+  'vorta_rail_track.xml',
+  'vorta_rail_fill.xml',
+  'vorta_seekbar_progress.xml',
+  'vorta_seekbar_thumb.xml',
   'vorta_glass_dock.xml',
   'vorta_live_pill.xml',
   'vorta_live_chip_bg.xml',
@@ -242,12 +248,17 @@ for (const drawableXml of [
   'ic_vorta_back.xml',
   'ic_vorta_close.xml',
   'ic_vorta_list.xml',
-  'ic_vorta_more.xml',
-  'ic_vorta_next.xml',
+  'ic_vorta_settings.xml',
+  'ic_vorta_lock.xml',
+  'ic_vorta_unlock.xml',
+  'ic_vorta_aspect.xml',
+  'ic_vorta_sun.xml',
+  'ic_vorta_volume.xml',
+  'ic_vorta_skip_prev.xml',
+  'ic_vorta_skip_next.xml',
   'ic_vorta_pause.xml',
   'ic_vorta_pip.xml',
   'ic_vorta_play.xml',
-  'ic_vorta_prev.xml',
   'ic_vorta_star.xml',
   'ic_vorta_star_filled.xml',
   'ic_vorta_swap.xml',

@@ -14,6 +14,7 @@ import android.os.Looper;
 import android.util.DisplayMetrics;
 import android.util.Rational;
 import android.view.KeyEvent;
+import android.view.ViewGroup;
 import android.view.View;
 import android.util.Log;
 import android.view.Window;
@@ -24,6 +25,7 @@ import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.ProgressBar;
+import android.widget.SeekBar;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -107,19 +109,35 @@ public class ExoPlayerActivity extends AppCompatActivity {
     private Button btnLiveGames;
     private ImageButton btnPip;
     private ImageButton btnFav;
+    private ImageButton btnLock;
     private View tapZone;
+
+    private View brightRail;
+    private View brightTrack;
+    private View brightFill;
+    private View volRail;
+    private View volTrack;
+    private View volFill;
+
+    private View lockOverlay;
+    private Button btnUnlock;
 
     private LinearLayout epgBox;
     private TextView txtEpgNow;
     private TextView txtEpgNext;
-    private ProgressBar epgProgress;
+    private SeekBar epgProgress;
 
     private ImageButton btnPrev;
     private ImageButton btnPlayPause;
     private ImageButton btnNext;
-    private ImageButton btnLast;
-    private ImageButton btnList;
+    private Button btnLast;
+    private Button btnList;
+    private Button btnAspect;
     private ImageButton btnOptions;
+
+    private PlayerGestureController gestureController;
+    private boolean isScreenLocked = false;
+    private boolean isUserSeeking = false;
 
     private LinearLayout drawer;
     private ImageButton btnDrawerClose;
@@ -185,6 +203,12 @@ public class ExoPlayerActivity extends AppCompatActivity {
         }
     };
 
+    private final Runnable unlockBtnHideRunnable = () -> {
+        if (btnUnlock != null && isScreenLocked) {
+            btnUnlock.animate().alpha(0f).setDuration(180L).withEndAction(() -> btnUnlock.setVisibility(View.GONE)).start();
+        }
+    };
+
     private final Runnable diagRefreshRunnable = new Runnable() {
         @Override
         public void run() {
@@ -225,9 +249,20 @@ public class ExoPlayerActivity extends AppCompatActivity {
 
         epgBox.setVisibility(View.VISIBLE);
         txtEpgNow.setText(formatDurationMs(pos) + (dur > 0L ? (" / " + formatDurationMs(dur)) : ""));
-        txtEpgNext.setText(subLine);
-        int pct = dur > 0L ? (int) Math.max(0, Math.min(100, (pos * 100L) / dur)) : 0;
-        epgProgress.setProgress(pct);
+        if (subLine.isEmpty()) {
+            txtEpgNext.setVisibility(View.GONE);
+        } else {
+            txtEpgNext.setText(subLine);
+            txtEpgNext.setVisibility(View.VISIBLE);
+        }
+        epgProgress.setEnabled(dur > 0L);
+        if (epgProgress.getThumb() != null) {
+            epgProgress.getThumb().mutate().setAlpha(dur > 0L ? 255 : 0);
+        }
+        if (!isUserSeeking) {
+            int permille = dur > 0L ? (int) Math.max(0, Math.min(1000, (pos * 1000L) / dur)) : 0;
+            epgProgress.setProgress(permille);
+        }
     }
 
     private void seekVodBy(long deltaMs) {
@@ -337,7 +372,18 @@ public class ExoPlayerActivity extends AppCompatActivity {
         btnLiveGames = findViewById(R.id.btn_exo_live_games);
         btnPip = findViewById(R.id.btn_exo_pip);
         btnFav = findViewById(R.id.btn_exo_fav);
+        btnLock = findViewById(R.id.btn_exo_lock);
         tapZone = findViewById(R.id.exo_tap_zone);
+
+        brightRail = findViewById(R.id.exo_bright_rail);
+        brightTrack = findViewById(R.id.exo_bright_track);
+        brightFill = findViewById(R.id.exo_bright_fill);
+        volRail = findViewById(R.id.exo_vol_rail);
+        volTrack = findViewById(R.id.exo_vol_track);
+        volFill = findViewById(R.id.exo_vol_fill);
+
+        lockOverlay = findViewById(R.id.exo_lock_overlay);
+        btnUnlock = findViewById(R.id.btn_exo_unlock);
 
         epgBox = findViewById(R.id.exo_epg_box);
         txtEpgNow = findViewById(R.id.txt_exo_epg_now);
@@ -349,7 +395,15 @@ public class ExoPlayerActivity extends AppCompatActivity {
         btnNext = findViewById(R.id.btn_exo_next);
         btnLast = findViewById(R.id.btn_exo_last);
         btnList = findViewById(R.id.btn_exo_list);
+        btnAspect = findViewById(R.id.btn_exo_aspect);
         btnOptions = findViewById(R.id.btn_exo_options);
+
+        if (!isTvDevice) {
+            btnLock.setVisibility(View.VISIBLE);
+            brightRail.setVisibility(View.VISIBLE);
+            volRail.setVisibility(View.VISIBLE);
+        }
+        updateAspectButtonLabel();
 
         drawer = findViewById(R.id.exo_drawer);
         btnDrawerClose = findViewById(R.id.btn_exo_drawer_close);
@@ -487,35 +541,166 @@ public class ExoPlayerActivity extends AppCompatActivity {
         handler.removeCallbacks(gestureHideRunnable);
     }
 
+    private void updateAspectButtonLabel() {
+        if (btnAspect != null) {
+            btnAspect.setText("Proporção · " + RESIZE_LABELS[aspectIdx]);
+        }
+    }
+
+    private void cycleAspectRatio() {
+        aspectIdx = (aspectIdx + 1) % RESIZE_MODES.length;
+        playerView.setResizeMode(RESIZE_MODES[aspectIdx]);
+        updateAspectButtonLabel();
+        showGlassToast("Proporção: " + RESIZE_LABELS[aspectIdx]);
+        bumpOsdHide();
+    }
+
+    private void updateRailFill(View trackView, View fillView, int percent) {
+        if (trackView == null || fillView == null) return;
+        int clamped = Math.max(0, Math.min(100, percent));
+        int trackH = trackView.getHeight();
+        if (trackH <= 0) {
+            trackH = Math.round(136f * getResources().getDisplayMetrics().density);
+        }
+        int targetH = Math.max(0, Math.round((trackH * clamped) / 100f));
+        ViewGroup.LayoutParams lp = fillView.getLayoutParams();
+        if (lp != null && lp.height != targetH) {
+            lp.height = targetH;
+            fillView.setLayoutParams(lp);
+        }
+    }
+
+    private void refreshSideRails() {
+        if (isTvDevice || gestureController == null) return;
+        updateRailFill(brightTrack, brightFill, gestureController.readBrightnessPercent());
+        updateRailFill(volTrack, volFill, gestureController.readVolumePercent());
+    }
+
+    private void setScreenLocked(boolean locked) {
+        if (isTvDevice) return;
+        isScreenLocked = locked;
+        handler.removeCallbacks(unlockBtnHideRunnable);
+        if (locked) {
+            hideOsdAnimated();
+            closeDrawer();
+            closeGlassSheet();
+            lockOverlay.setVisibility(View.VISIBLE);
+            revealUnlockButtonTemporarily();
+        } else {
+            lockOverlay.setVisibility(View.GONE);
+            showOsd(true);
+        }
+    }
+
+    private void revealUnlockButtonTemporarily() {
+        if (!isScreenLocked || btnUnlock == null) return;
+        btnUnlock.animate().cancel();
+        btnUnlock.setAlpha(1f);
+        btnUnlock.setVisibility(View.VISIBLE);
+        handler.removeCallbacks(unlockBtnHideRunnable);
+        handler.postDelayed(unlockBtnHideRunnable, 3000L);
+    }
+
     private void bindEvents() {
         if (isTvDevice) {
             View.OnClickListener toggleOsdClick = v -> toggleOsdVisibility();
             playerView.setOnClickListener(toggleOsdClick);
             tapZone.setOnClickListener(toggleOsdClick);
         } else {
-            View.OnTouchListener surfaceGestureListener = new PlayerGestureController(
+            gestureController = new PlayerGestureController(
                 this,
                 audioManager,
                 new PlayerGestureController.Host() {
                     @Override public boolean isInPipMode() { return isInPipModeSafe(); }
+                    @Override public boolean isLocked() { return isScreenLocked; }
+                    @Override public void onLockedTap() { revealUnlockButtonTemporarily(); }
                     @Override public boolean isDrawerVisible() { return drawer.getVisibility() == View.VISIBLE; }
                     @Override public void closeDrawer() { ExoPlayerActivity.this.closeDrawer(); }
                     @Override public void toggleOsd() { toggleOsdVisibility(); }
-                    @Override public void showGestureFeedback(String label, int percent) { ExoPlayerActivity.this.showGestureFeedback(label, percent); }
+                    @Override public void showGestureFeedback(String label, int percent) {
+                        if (osd.getVisibility() != View.VISIBLE) {
+                            ExoPlayerActivity.this.showGestureFeedback(label, percent);
+                        }
+                    }
+                    @Override public void onBrightnessChanged(int percent) {
+                        updateRailFill(brightTrack, brightFill, percent);
+                    }
+                    @Override public void onVolumeChanged(int percent) {
+                        updateRailFill(volTrack, volFill, percent);
+                    }
                     @Override public void scheduleHideGestureFeedback() {
                         handler.removeCallbacks(gestureHideRunnable);
                         handler.postDelayed(gestureHideRunnable, 750L);
                     }
                 }
             );
-            playerView.setOnTouchListener(surfaceGestureListener);
-            tapZone.setOnTouchListener(surfaceGestureListener);
+            playerView.setOnTouchListener(gestureController);
+            tapZone.setOnTouchListener(gestureController);
+
+            View.OnTouchListener brightRailTouch = (v, ev) -> {
+                if (isScreenLocked || gestureController == null) return true;
+                int h = Math.max(1, v.getHeight());
+                float frac = 1f - (ev.getY() / (float) h);
+                gestureController.applyBrightnessFraction(frac);
+                bumpOsdHide();
+                return true;
+            };
+            brightTrack.setOnTouchListener(brightRailTouch);
+
+            View.OnTouchListener volRailTouch = (v, ev) -> {
+                if (isScreenLocked || gestureController == null) return true;
+                int h = Math.max(1, v.getHeight());
+                float frac = 1f - (ev.getY() / (float) h);
+                gestureController.applyVolumeFraction(frac);
+                bumpOsdHide();
+                return true;
+            };
+            volTrack.setOnTouchListener(volRailTouch);
+
+            btnLock.setOnClickListener(v -> setScreenLocked(true));
+            lockOverlay.setOnClickListener(v -> revealUnlockButtonTemporarily());
+            btnUnlock.setOnClickListener(v -> setScreenLocked(false));
         }
 
+        epgProgress.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                if (!fromUser || !isVodMode || player == null) return;
+                long rawDur = player.getDuration();
+                if (rawDur > 0L && rawDur != C.TIME_UNSET) {
+                    long targetMs = (rawDur * progress) / 1000L;
+                    txtEpgNow.setText(formatDurationMs(targetMs) + " / " + formatDurationMs(rawDur));
+                }
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar seekBar) {
+                if (!isVodMode) return;
+                isUserSeeking = true;
+                handler.removeCallbacks(osdHideRunnable);
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) {
+                if (!isVodMode || player == null) {
+                    isUserSeeking = false;
+                    return;
+                }
+                long rawDur = player.getDuration();
+                if (rawDur > 0L && rawDur != C.TIME_UNSET) {
+                    long targetMs = (rawDur * seekBar.getProgress()) / 1000L;
+                    player.seekTo(targetMs);
+                }
+                isUserSeeking = false;
+                bumpOsdHide();
+            }
+        });
+
         btnClose.setOnClickListener(v -> finishWithResult());
+        btnAspect.setOnClickListener(v -> cycleAspectRatio());
         btnPrev.setOnClickListener(v -> {
             if (isVodMode) {
-                seekVodBy(-15000L);
+                seekVodBy(-10000L);
                 bumpOsdHide();
             } else {
                 zap(-1);
@@ -523,7 +708,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
         });
         btnNext.setOnClickListener(v -> {
             if (isVodMode) {
-                seekVodBy(15000L);
+                seekVodBy(10000L);
                 bumpOsdHide();
             } else {
                 zap(1);
@@ -576,10 +761,13 @@ public class ExoPlayerActivity extends AppCompatActivity {
             diagBox.setVisibility(View.GONE);
             if (sheetScrim != null) sheetScrim.setVisibility(View.GONE);
             if (toastPill != null) toastPill.setVisibility(View.GONE);
+            if (lockOverlay != null) lockOverlay.setVisibility(View.GONE);
+            isScreenLocked = false;
             handler.removeCallbacks(osdHideRunnable);
             handler.removeCallbacks(diagRefreshRunnable);
         handler.removeCallbacks(vodProgressRunnable);
         handler.removeCallbacks(toastHideRunnable);
+        handler.removeCallbacks(unlockBtnHideRunnable);
 
             Rational aspect = new Rational(16, 9);
             if (player != null) {
@@ -788,12 +976,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
             "Alternar proporção da imagem",
             RESIZE_LABELS[aspectIdx],
             false,
-            () -> {
-                aspectIdx = (aspectIdx + 1) % RESIZE_MODES.length;
-                playerView.setResizeMode(RESIZE_MODES[aspectIdx]);
-                showGlassToast("Ecrã: " + RESIZE_LABELS[aspectIdx]);
-                bumpOsdHide();
-            }
+            this::cycleAspectRatio
         ));
 
         if (isXtream) {
@@ -852,7 +1035,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
             this::openInExternalPlayer
         ));
 
-        showGlassSheet("Opções VORTA", rows);
+        showGlassSheet("Definições", rows);
     }
 
     private JSONObject getCurrentItem() {
@@ -893,10 +1076,12 @@ public class ExoPlayerActivity extends AppCompatActivity {
         pendingStartPositionMs = item.optLong("startPositionMs", 0L);
         startPositionApplied = false;
 
-        txtTitle.setText(item.optString("name", isVodMode ? "Vídeo" : "Canal"));
+        String rawName = item.optString("name", isVodMode ? "Vídeo" : "Canal");
+        txtTitle.setText(isVodMode ? rawName : ((currentIndex + 1) + " · " + rawName));
         txtLivePill.setVisibility(isVodMode ? View.GONE : View.VISIBLE);
         btnLiveGames.setVisibility(isVodMode ? View.GONE : (liveMatches.length() > 0 ? View.VISIBLE : View.GONE));
         btnFav.setVisibility(isVodMode ? View.GONE : View.VISIBLE);
+        btnList.setText(isVodMode ? "Fontes" : "Lista de canais");
         updateSubtitleText();
         if (isVodMode) {
             updateVodProgressUi();
@@ -992,30 +1177,38 @@ public class ExoPlayerActivity extends AppCompatActivity {
     }
 
     private void updateEpgUi(JSONObject item) {
-        if (item == null) {
-            epgBox.setVisibility(View.GONE);
-            return;
+        epgBox.setVisibility(View.VISIBLE);
+        epgProgress.setEnabled(false);
+        if (epgProgress.getThumb() != null) {
+            epgProgress.getThumb().mutate().setAlpha(0);
         }
-        String nowTitle = item.optString("epgNow", "");
-        String nextTitle = item.optString("epgNext", "");
-        long startMs = item.optLong("epgStartMs", 0L);
-        long endMs = item.optLong("epgEndMs", 0L);
+
+        String nowTitle = item != null ? item.optString("epgNow", "") : "";
+        String nextTitle = item != null ? item.optString("epgNext", "") : "";
+        long startMs = item != null ? item.optLong("epgStartMs", 0L) : 0L;
+        long endMs = item != null ? item.optLong("epgEndMs", 0L) : 0L;
 
         if (nowTitle.isEmpty()) {
-            epgBox.setVisibility(View.GONE);
+            txtEpgNow.setText("Agora: Emissão em direto");
+            txtEpgNext.setVisibility(View.GONE);
+            epgProgress.setProgress(1000);
             return;
         }
 
-        epgBox.setVisibility(View.VISIBLE);
-        txtEpgNow.setText(nowTitle);
-        txtEpgNext.setText(nextTitle.isEmpty() ? "" : ("A seguir: " + nextTitle));
+        txtEpgNow.setText("Agora: " + nowTitle);
+        if (nextTitle.isEmpty()) {
+            txtEpgNext.setVisibility(View.GONE);
+        } else {
+            txtEpgNext.setText("Próximo: " + nextTitle);
+            txtEpgNext.setVisibility(View.VISIBLE);
+        }
 
-        int pct = 0;
+        int permille = 0;
         long now = System.currentTimeMillis();
         if (endMs > startMs && now >= startMs) {
-            pct = (int) Math.max(0, Math.min(100, ((now - startMs) * 100L) / (endMs - startMs)));
+            permille = (int) Math.max(0, Math.min(1000, ((now - startMs) * 1000L) / (endMs - startMs)));
         }
-        epgProgress.setProgress(pct);
+        epgProgress.setProgress(permille);
     }
 
     private void zap(int delta) {
@@ -1409,7 +1602,8 @@ public class ExoPlayerActivity extends AppCompatActivity {
     }
 
     private void showOsd(boolean autoHide) {
-        if (isInPipModeSafe()) return;
+        if (isInPipModeSafe() || isScreenLocked) return;
+        refreshSideRails();
         if (isVodMode) {
             updateVodProgressUi();
             handler.removeCallbacks(vodProgressRunnable);
@@ -1449,6 +1643,20 @@ public class ExoPlayerActivity extends AppCompatActivity {
         if (event.getAction() == KeyEvent.ACTION_DOWN) {
             int code = event.getKeyCode();
 
+            if (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN) {
+                handler.postDelayed(this::refreshSideRails, 60L);
+                return super.dispatchKeyEvent(event);
+            }
+
+            if (isScreenLocked) {
+                if (code == KeyEvent.KEYCODE_BACK) {
+                    setScreenLocked(false);
+                    return true;
+                }
+                revealUnlockButtonTemporarily();
+                return true;
+            }
+
             if (code == KeyEvent.KEYCODE_BACK) {
                 if (closeGlassSheet()) {
                     return true;
@@ -1465,11 +1673,11 @@ public class ExoPlayerActivity extends AppCompatActivity {
                 if (isVodMode) {
                     boolean osdHiddenVod = osd.getVisibility() != View.VISIBLE;
                     if (code == KeyEvent.KEYCODE_MEDIA_REWIND || (osdHiddenVod && code == KeyEvent.KEYCODE_DPAD_LEFT)) {
-                        seekVodBy(-15000L);
+                        seekVodBy(-10000L);
                         return true;
                     }
                     if (code == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD || (osdHiddenVod && code == KeyEvent.KEYCODE_DPAD_RIGHT)) {
-                        seekVodBy(15000L);
+                        seekVodBy(10000L);
                         return true;
                     }
                     if (osdHiddenVod && (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN)) {

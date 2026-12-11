@@ -11,7 +11,9 @@ import android.view.ViewConfiguration;
 import android.view.WindowManager;
 
 /**
- * Controlador de gestos táteis para o leitor móvel (Brilho à esquerda, Volume à direita, toque simples alterna OSD).
+ * Controlador de gestos táteis para o leitor móvel (v2.28.0):
+ * - Brilho à esquerda, Volume à direita, toque simples alterna OSD.
+ * - Suporta bloqueio de ecrã e sincronização direta com as barras verticais laterais.
  */
 final class PlayerGestureController implements View.OnTouchListener {
 
@@ -22,10 +24,14 @@ final class PlayerGestureController implements View.OnTouchListener {
 
     interface Host {
         boolean isInPipMode();
+        boolean isLocked();
+        void onLockedTap();
         boolean isDrawerVisible();
         void closeDrawer();
         void toggleOsd();
         void showGestureFeedback(String label, int percent);
+        void onBrightnessChanged(int percent);
+        void onVolumeChanged(int percent);
         void scheduleHideGestureFeedback();
     }
 
@@ -51,7 +57,7 @@ final class PlayerGestureController implements View.OnTouchListener {
         }
     }
 
-    private float readCurrentBrightness() {
+    float readCurrentBrightness() {
         WindowManager.LayoutParams lp = activity.getWindow().getAttributes();
         if (lp.screenBrightness >= 0f && lp.screenBrightness <= 1f) {
             return lp.screenBrightness;
@@ -65,9 +71,47 @@ final class PlayerGestureController implements View.OnTouchListener {
         }
     }
 
+    int readBrightnessPercent() {
+        return Math.round(readCurrentBrightness() * 100f);
+    }
+
+    int readVolumePercent() {
+        if (audioManager == null) return 50;
+        int max = Math.max(1, audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+        int cur = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC);
+        return Math.round((cur * 100f) / max);
+    }
+
+    int applyBrightnessFraction(float fraction) {
+        float clamped = Math.max(0.02f, Math.min(1.0f, fraction));
+        WindowManager.LayoutParams lp = activity.getWindow().getAttributes();
+        lp.screenBrightness = clamped;
+        activity.getWindow().setAttributes(lp);
+        int pct = Math.round(clamped * 100f);
+        host.onBrightnessChanged(pct);
+        return pct;
+    }
+
+    int applyVolumeFraction(float fraction) {
+        if (audioManager == null) return 50;
+        int max = Math.max(1, audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+        float clamped = Math.max(0f, Math.min(1.0f, fraction));
+        int nextVol = Math.round(clamped * max);
+        audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, nextVol, 0);
+        int pct = Math.round((nextVol * 100f) / max);
+        host.onVolumeChanged(pct);
+        return pct;
+    }
+
     @Override
     public boolean onTouch(View v, MotionEvent event) {
         if (host.isInPipMode()) return false;
+        if (host.isLocked()) {
+            if (event.getActionMasked() == MotionEvent.ACTION_UP) {
+                host.onLockedTap();
+            }
+            return true;
+        }
         if (host.isDrawerVisible()) {
             if (event.getActionMasked() == MotionEvent.ACTION_UP) {
                 host.closeDrawer();
@@ -109,20 +153,16 @@ final class PlayerGestureController implements View.OnTouchListener {
 
                 if (gestureMode == GESTURE_BRIGHTNESS) {
                     float delta = -dy / (viewH * 0.65f);
-                    float nextB = Math.max(0.02f, Math.min(1.0f, initialBrightness + delta));
-                    WindowManager.LayoutParams lp = activity.getWindow().getAttributes();
-                    lp.screenBrightness = nextB;
-                    activity.getWindow().setAttributes(lp);
-                    host.showGestureFeedback("Brilho", Math.round(nextB * 100f));
+                    int pct = applyBrightnessFraction(initialBrightness + delta);
+                    host.showGestureFeedback("Brilho", pct);
                     return true;
                 }
 
                 if (gestureMode == GESTURE_VOLUME && audioManager != null) {
                     float delta = -dy / (viewH * 0.65f);
-                    int nextVol = Math.max(0, Math.min(maxVolume, Math.round(initialVolume + delta * maxVolume)));
-                    audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, nextVol, 0);
-                    int pct = Math.round((nextVol * 100f) / maxVolume);
-                    host.showGestureFeedback(nextVol == 0 ? "Sem som" : "Volume", pct);
+                    float nextFrac = (initialVolume + delta * maxVolume) / (float) maxVolume;
+                    int pct = applyVolumeFraction(nextFrac);
+                    host.showGestureFeedback(pct == 0 ? "Sem som" : "Volume", pct);
                     return true;
                 }
                 return true;

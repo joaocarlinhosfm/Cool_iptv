@@ -254,7 +254,7 @@ public class NativePlayerPlugin extends Plugin {
                     URL url = new URL(currentUrl);
                     Request req = new Request.Builder()
                         .url(currentUrl)
-                        .header("User-Agent", "VORTA-OTA/2.27")
+                        .header("User-Agent", "VORTA-OTA/2.28")
                         .get()
                         .build();
                     response = otaClient.newCall(req).execute();

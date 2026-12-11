@@ -41,7 +41,7 @@
             android:textSize="11sp" />
     </LinearLayout>
 
-    <!-- Indicador central flutuante de Gestos (Brilho / Volume) -->
+    <!-- Indicador central flutuante de Gestos (quando OSD está fechado) -->
     <LinearLayout
         android:id="@+id/exo_gesture_pill"
         android:layout_width="196dp"
@@ -77,7 +77,7 @@
             android:progressTint="#FF3DDC97" />
     </LinearLayout>
 
-    <!-- Estado central -->
+    <!-- Estado central (Loading / Erro) -->
     <LinearLayout
         android:id="@+id/exo_status_box"
         android:layout_width="match_parent"
@@ -101,8 +101,8 @@
 
             <ProgressBar
                 android:id="@+id/exo_spinner"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
                 android:indeterminate="true" />
 
             <TextView
@@ -171,24 +171,25 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- OSD VORTA Minimal -->
+    <!-- OSD VORTA Minimal (4 zonas limpas, sem caixa no rodapé) -->
     <LinearLayout
         android:id="@+id/exo_osd"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:background="#260A0A0B"
         android:orientation="vertical">
 
-        <!-- Topo limpo e arejado -->
+        <!-- ZONA 1: Topo limpo (Voltar + Título | Jogos · Favorito · PiP · Cadeado · Definições) -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="@drawable/vorta_osd_top"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingLeft="18dp"
+            android:paddingLeft="20dp"
             android:paddingTop="16dp"
-            android:paddingRight="18dp"
-            android:paddingBottom="28dp">
+            android:paddingRight="20dp"
+            android:paddingBottom="22dp">
 
             <ImageButton
                 android:id="@+id/btn_exo_close"
@@ -196,6 +197,7 @@
                 android:layout_height="44dp"
                 android:background="@drawable/vorta_btn_bg"
                 android:contentDescription="Voltar"
+                android:nextFocusDown="@id/btn_exo_playpause"
                 android:scaleType="centerInside"
                 android:src="@drawable/ic_vorta_back" />
 
@@ -203,7 +205,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginLeft="14dp"
-                android:layout_marginRight="10dp"
+                android:layout_marginRight="12dp"
                 android:layout_weight="1"
                 android:orientation="vertical">
 
@@ -241,10 +243,9 @@
                     android:maxLines="1"
                     android:text=""
                     android:textColor="#FF9A9AA2"
-                    android:textSize="11.5sp" />
+                    android:textSize="12sp" />
             </LinearLayout>
 
-            <!-- Botão contextual: Zapping rápido entre Jogos a Dar -->
             <Button
                 android:id="@+id/btn_exo_live_games"
                 android:layout_width="wrap_content"
@@ -253,16 +254,27 @@
                 android:background="@drawable/vorta_live_chip_bg"
                 android:minWidth="0dp"
                 android:minHeight="44dp"
-                android:paddingLeft="13dp"
-                android:paddingRight="13dp"
+                android:nextFocusDown="@id/btn_exo_playpause"
+                android:paddingLeft="14dp"
+                android:paddingRight="14dp"
                 android:text="● Jogos"
                 android:textAllCaps="false"
                 android:textColor="#FF3DDC97"
-                android:textSize="12sp"
+                android:textSize="12.5sp"
                 android:textStyle="bold"
                 android:visibility="gone" />
 
-            <!-- Botão Picture-in-Picture -->
+            <ImageButton
+                android:id="@+id/btn_exo_fav"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_marginRight="8dp"
+                android:background="@drawable/vorta_btn_bg"
+                android:contentDescription="Favorito"
+                android:nextFocusDown="@id/btn_exo_playpause"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_vorta_star" />
+
             <ImageButton
                 android:id="@+id/btn_exo_pip"
                 android:layout_width="44dp"
@@ -270,174 +282,326 @@
                 android:layout_marginRight="8dp"
                 android:background="@drawable/vorta_btn_bg"
                 android:contentDescription="Janela Flutuante"
+                android:nextFocusDown="@id/btn_exo_playpause"
                 android:scaleType="centerInside"
                 android:src="@drawable/ic_vorta_pip"
                 android:visibility="gone" />
 
             <ImageButton
-                android:id="@+id/btn_exo_fav"
+                android:id="@+id/btn_exo_lock"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_marginRight="8dp"
+                android:background="@drawable/vorta_btn_bg"
+                android:contentDescription="Bloquear ecrã"
+                android:nextFocusDown="@id/btn_exo_playpause"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_vorta_lock"
+                android:visibility="gone" />
+
+            <ImageButton
+                android:id="@+id/btn_exo_options"
                 android:layout_width="44dp"
                 android:layout_height="44dp"
                 android:background="@drawable/vorta_btn_bg"
-                android:contentDescription="Favorito"
+                android:contentDescription="Definições"
+                android:nextFocusDown="@id/btn_exo_playpause"
                 android:scaleType="centerInside"
-                android:src="@drawable/ic_vorta_star" />
+                android:src="@drawable/ic_vorta_settings" />
         </LinearLayout>
 
-        <!-- Área central livre (toque OSD + gestos Brilho/Volume) -->
-        <View
-            android:id="@+id/exo_tap_zone"
+        <!-- ZONA 2: Palco central (Brilho esq. | Transporte central grande | Volume dir.) -->
+        <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_weight="1"
-            android:focusable="false" />
+            android:layout_weight="1">
 
-        <!-- Dock minimalista no rodapé -->
-        <FrameLayout
+            <View
+                android:id="@+id/exo_tap_zone"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:focusable="false" />
+
+            <LinearLayout
+                android:id="@+id/exo_bright_rail"
+                android:layout_width="44dp"
+                android:layout_height="wrap_content"
+                android:layout_gravity="start|center_vertical"
+                android:layout_marginLeft="16dp"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:paddingTop="6dp"
+                android:paddingBottom="6dp"
+                android:visibility="gone">
+
+                <ImageView
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:layout_marginBottom="10dp"
+                    android:contentDescription="Brilho"
+                    android:src="@drawable/ic_vorta_sun" />
+
+                <FrameLayout
+                    android:id="@+id/exo_bright_track"
+                    android:layout_width="28dp"
+                    android:layout_height="136dp">
+
+                    <View
+                        android:layout_width="4dp"
+                        android:layout_height="match_parent"
+                        android:layout_gravity="center_horizontal"
+                        android:background="@drawable/vorta_rail_track" />
+
+                    <View
+                        android:id="@+id/exo_bright_fill"
+                        android:layout_width="4dp"
+                        android:layout_height="68dp"
+                        android:layout_gravity="center_horizontal|bottom"
+                        android:background="@drawable/vorta_rail_fill" />
+                </FrameLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/exo_center_controls"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:gravity="center"
+                android:orientation="horizontal">
+
+                <ImageButton
+                    android:id="@+id/btn_exo_prev"
+                    android:layout_width="56dp"
+                    android:layout_height="56dp"
+                    android:layout_marginRight="28dp"
+                    android:background="@drawable/vorta_transport_btn_bg"
+                    android:contentDescription="Canal anterior"
+                    android:nextFocusDown="@id/btn_exo_list"
+                    android:nextFocusRight="@id/btn_exo_playpause"
+                    android:nextFocusUp="@id/btn_exo_close"
+                    android:scaleType="centerInside"
+                    android:src="@drawable/ic_vorta_skip_prev" />
+
+                <ImageButton
+                    android:id="@+id/btn_exo_playpause"
+                    android:layout_width="64dp"
+                    android:layout_height="64dp"
+                    android:background="@drawable/vorta_btn_primary_bg"
+                    android:contentDescription="Pausa ou Retomar"
+                    android:nextFocusDown="@id/btn_exo_list"
+                    android:nextFocusLeft="@id/btn_exo_prev"
+                    android:nextFocusRight="@id/btn_exo_next"
+                    android:nextFocusUp="@id/btn_exo_options"
+                    android:scaleType="centerInside"
+                    android:src="@drawable/ic_vorta_pause" />
+
+                <ImageButton
+                    android:id="@+id/btn_exo_next"
+                    android:layout_width="56dp"
+                    android:layout_height="56dp"
+                    android:layout_marginLeft="28dp"
+                    android:background="@drawable/vorta_transport_btn_bg"
+                    android:contentDescription="Canal seguinte"
+                    android:nextFocusDown="@id/btn_exo_aspect"
+                    android:nextFocusLeft="@id/btn_exo_playpause"
+                    android:nextFocusUp="@id/btn_exo_options"
+                    android:scaleType="centerInside"
+                    android:src="@drawable/ic_vorta_skip_next" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/exo_vol_rail"
+                android:layout_width="44dp"
+                android:layout_height="wrap_content"
+                android:layout_gravity="end|center_vertical"
+                android:layout_marginRight="16dp"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:paddingTop="6dp"
+                android:paddingBottom="6dp"
+                android:visibility="gone">
+
+                <ImageView
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:layout_marginBottom="10dp"
+                    android:contentDescription="Volume"
+                    android:src="@drawable/ic_vorta_volume" />
+
+                <FrameLayout
+                    android:id="@+id/exo_vol_track"
+                    android:layout_width="28dp"
+                    android:layout_height="136dp">
+
+                    <View
+                        android:layout_width="4dp"
+                        android:layout_height="match_parent"
+                        android:layout_gravity="center_horizontal"
+                        android:background="@drawable/vorta_rail_track" />
+
+                    <View
+                        android:id="@+id/exo_vol_fill"
+                        android:layout_width="4dp"
+                        android:layout_height="68dp"
+                        android:layout_gravity="center_horizontal|bottom"
+                        android:background="@drawable/vorta_rail_fill" />
+                </FrameLayout>
+            </LinearLayout>
+        </FrameLayout>
+
+        <!-- ZONAS 3 & 4: EPG / Timeline edge-to-edge + Barra inferior plana -->
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="@drawable/vorta_osd_bottom"
-            android:paddingLeft="18dp"
-            android:paddingTop="18dp"
-            android:paddingRight="18dp"
-            android:paddingBottom="18dp">
+            android:orientation="vertical"
+            android:paddingLeft="24dp"
+            android:paddingTop="12dp"
+            android:paddingRight="24dp"
+            android:paddingBottom="16dp">
 
             <LinearLayout
+                android:id="@+id/exo_epg_box"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="@drawable/vorta_glass_dock"
-                android:orientation="vertical"
-                android:paddingLeft="16dp"
-                android:paddingTop="12dp"
-                android:paddingRight="16dp"
-                android:paddingBottom="12dp">
+                android:orientation="vertical">
 
-                <!-- EPG discreto com barra luminosa -->
-                <LinearLayout
-                    android:id="@+id/exo_epg_box"
+                <TextView
+                    android:id="@+id/txt_exo_epg_now"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="10dp"
-                    android:orientation="vertical"
-                    android:visibility="gone">
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="Agora: Emissão em direto"
+                    android:textColor="#FFF2F2F3"
+                    android:textSize="13.5sp"
+                    android:textStyle="bold" />
 
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
+                <SeekBar
+                    android:id="@+id/exo_epg_progress"
+                    android:layout_width="match_parent"
+                    android:layout_height="20dp"
+                    android:layout_marginTop="4dp"
+                    android:layout_marginBottom="4dp"
+                    android:focusable="false"
+                    android:max="1000"
+                    android:paddingStart="0dp"
+                    android:paddingEnd="0dp"
+                    android:progress="0"
+                    android:progressDrawable="@drawable/vorta_seekbar_progress"
+                    android:splitTrack="false"
+                    android:thumb="@drawable/vorta_seekbar_thumb"
+                    android:thumbOffset="0dp" />
 
-                        <TextView
-                            android:id="@+id/txt_exo_epg_now"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:ellipsize="end"
-                            android:maxLines="1"
-                            android:text=""
-                            android:textColor="#FFF2F2F3"
-                            android:textSize="12.5sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/txt_exo_epg_next"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginLeft="12dp"
-                            android:ellipsize="end"
-                            android:maxLines="1"
-                            android:text=""
-                            android:textColor="#FF9A9AA2"
-                            android:textSize="11.5sp" />
-                    </LinearLayout>
-
-                    <ProgressBar
-                        android:id="@+id/exo_epg_progress"
-                        style="?android:attr/progressBarStyleHorizontal"
-                        android:layout_width="match_parent"
-                        android:layout_height="3dp"
-                        android:layout_marginTop="6dp"
-                        android:max="100"
-                        android:progress="0"
-                        android:progressBackgroundTint="#FF2B2B30"
-                        android:progressTint="#FF3DDC97" />
-                </LinearLayout>
-
-                <!-- Controlos vetoriais minimalistas -->
-                <LinearLayout
+                <TextView
+                    android:id="@+id/txt_exo_epg_next"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <ImageButton
-                        android:id="@+id/btn_exo_prev"
-                        android:layout_width="44dp"
-                        android:layout_height="44dp"
-                        android:layout_marginRight="8dp"
-                        android:background="@drawable/vorta_btn_bg"
-                        android:contentDescription="Canal anterior"
-                        android:scaleType="centerInside"
-                        android:src="@drawable/ic_vorta_prev" />
-
-                    <ImageButton
-                        android:id="@+id/btn_exo_playpause"
-                        android:layout_width="54dp"
-                        android:layout_height="44dp"
-                        android:layout_marginRight="8dp"
-                        android:background="@drawable/vorta_btn_primary_bg"
-                        android:contentDescription="Pausa ou Retomar"
-                        android:scaleType="centerInside"
-                        android:src="@drawable/ic_vorta_pause" />
-
-                    <ImageButton
-                        android:id="@+id/btn_exo_next"
-                        android:layout_width="44dp"
-                        android:layout_height="44dp"
-                        android:layout_marginRight="8dp"
-                        android:background="@drawable/vorta_btn_bg"
-                        android:contentDescription="Canal seguinte"
-                        android:scaleType="centerInside"
-                        android:src="@drawable/ic_vorta_next" />
-
-                    <ImageButton
-                        android:id="@+id/btn_exo_last"
-                        android:layout_width="44dp"
-                        android:layout_height="44dp"
-                        android:layout_marginRight="8dp"
-                        android:background="@drawable/vorta_btn_bg"
-                        android:contentDescription="Último canal"
-                        android:scaleType="centerInside"
-                        android:src="@drawable/ic_vorta_swap"
-                        android:visibility="gone" />
-
-                    <View
-                        android:layout_width="0dp"
-                        android:layout_height="1dp"
-                        android:layout_weight="1" />
-
-                    <ImageButton
-                        android:id="@+id/btn_exo_list"
-                        android:layout_width="44dp"
-                        android:layout_height="44dp"
-                        android:layout_marginRight="8dp"
-                        android:background="@drawable/vorta_btn_bg"
-                        android:contentDescription="Lista de canais"
-                        android:scaleType="centerInside"
-                        android:src="@drawable/ic_vorta_list" />
-
-                    <ImageButton
-                        android:id="@+id/btn_exo_options"
-                        android:layout_width="44dp"
-                        android:layout_height="44dp"
-                        android:background="@drawable/vorta_btn_bg"
-                        android:contentDescription="Opções"
-                        android:scaleType="centerInside"
-                        android:src="@drawable/ic_vorta_more" />
-                </LinearLayout>
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text=""
+                    android:textColor="#FF9A9AA2"
+                    android:textSize="12.5sp"
+                    android:visibility="gone" />
             </LinearLayout>
-        </FrameLayout>
+
+            <LinearLayout
+                android:id="@+id/exo_bottom_actions"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:gravity="center"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btn_exo_list"
+                    android:layout_width="wrap_content"
+                    android:layout_height="44dp"
+                    android:layout_marginRight="12dp"
+                    android:background="@drawable/vorta_action_flat_bg"
+                    android:drawableLeft="@drawable/ic_vorta_list"
+                    android:drawablePadding="9dp"
+                    android:minHeight="44dp"
+                    android:nextFocusRight="@id/btn_exo_aspect"
+                    android:nextFocusUp="@id/btn_exo_playpause"
+                    android:paddingLeft="16dp"
+                    android:paddingRight="16dp"
+                    android:text="Lista de canais"
+                    android:textAllCaps="false"
+                    android:textColor="#FFF2F2F3"
+                    android:textSize="13.5sp"
+                    android:textStyle="bold" />
+
+                <Button
+                    android:id="@+id/btn_exo_aspect"
+                    android:layout_width="wrap_content"
+                    android:layout_height="44dp"
+                    android:background="@drawable/vorta_action_flat_bg"
+                    android:drawableLeft="@drawable/ic_vorta_aspect"
+                    android:drawablePadding="9dp"
+                    android:minHeight="44dp"
+                    android:nextFocusLeft="@id/btn_exo_list"
+                    android:nextFocusRight="@id/btn_exo_last"
+                    android:nextFocusUp="@id/btn_exo_playpause"
+                    android:paddingLeft="16dp"
+                    android:paddingRight="16dp"
+                    android:text="Proporção · Original"
+                    android:textAllCaps="false"
+                    android:textColor="#FFF2F2F3"
+                    android:textSize="13.5sp"
+                    android:textStyle="bold" />
+
+                <Button
+                    android:id="@+id/btn_exo_last"
+                    android:layout_width="wrap_content"
+                    android:layout_height="44dp"
+                    android:layout_marginLeft="12dp"
+                    android:background="@drawable/vorta_action_flat_bg"
+                    android:drawableLeft="@drawable/ic_vorta_swap"
+                    android:drawablePadding="9dp"
+                    android:minHeight="44dp"
+                    android:nextFocusLeft="@id/btn_exo_aspect"
+                    android:nextFocusUp="@id/btn_exo_playpause"
+                    android:paddingLeft="16dp"
+                    android:paddingRight="16dp"
+                    android:text="Último canal"
+                    android:textAllCaps="false"
+                    android:textColor="#FFF2F2F3"
+                    android:textSize="13.5sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+            </LinearLayout>
+        </LinearLayout>
     </LinearLayout>
+
+    <!-- Overlay de Bloqueio de Ecrã (apenas Telemóvel) -->
+    <FrameLayout
+        android:id="@+id/exo_lock_overlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clickable="true"
+        android:focusable="false"
+        android:visibility="gone">
+
+        <Button
+            android:id="@+id/btn_exo_unlock"
+            android:layout_width="wrap_content"
+            android:layout_height="44dp"
+            android:layout_gravity="top|end"
+            android:layout_marginTop="16dp"
+            android:layout_marginRight="20dp"
+            android:background="@drawable/vorta_btn_bg"
+            android:drawableLeft="@drawable/ic_vorta_unlock"
+            android:drawablePadding="8dp"
+            android:minHeight="44dp"
+            android:paddingLeft="16dp"
+            android:paddingRight="16dp"
+            android:text="Desbloquear"
+            android:textAllCaps="false"
+            android:textColor="#FFF2F2F3"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+    </FrameLayout>
 
     <!-- Gaveta lateral de canais -->
     <LinearLayout
@@ -523,7 +687,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="Opções VORTA"
+                    android:text="Definições"
                     android:textColor="#FFF2F2F3"
                     android:textSize="16sp"
                     android:textStyle="bold" />

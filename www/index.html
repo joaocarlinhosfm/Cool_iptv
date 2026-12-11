@@ -39,6 +39,16 @@
     <symbol id="i-check" viewBox="0 0 24 24"><polyline points="5 12.5 10 17.5 19 7"/></symbol>
     <symbol id="i-star" viewBox="0 0 24 24"><polygon points="12 3.2 14.8 8.9 21.1 9.8 16.5 14.3 17.6 20.6 12 17.6 6.4 20.6 7.5 14.3 2.9 9.8 9.2 8.9 12 3.2"/></symbol>
     <symbol id="i-star-filled" viewBox="0 0 24 24"><polygon fill="currentColor" points="12 3.2 14.8 8.9 21.1 9.8 16.5 14.3 17.6 20.6 12 17.6 6.4 20.6 7.5 14.3 2.9 9.8 9.2 8.9 12 3.2"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><polygon fill="currentColor" stroke="none" points="7.5 4.8 19.5 12 7.5 19.2"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect fill="currentColor" stroke="none" x="6.5" y="5" width="3.8" height="14" rx="1"/><rect fill="currentColor" stroke="none" x="13.7" y="5" width="3.8" height="14" rx="1"/></symbol>
+    <symbol id="i-skip-prev" viewBox="0 0 24 24"><rect fill="currentColor" stroke="none" x="5.5" y="5.5" width="2.2" height="13" rx="0.8"/><polygon fill="currentColor" stroke="none" points="18.5 5.8 9.5 12 18.5 18.2"/></symbol>
+    <symbol id="i-skip-next" viewBox="0 0 24 24"><rect fill="currentColor" stroke="none" x="16.3" y="5.5" width="2.2" height="13" rx="0.8"/><polygon fill="currentColor" stroke="none" points="5.5 5.8 14.5 12 5.5 18.2"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+    <symbol id="i-unlock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.6-1.7"/></symbol>
+    <symbol id="i-aspect" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.2"/><path d="M7 10V8h2.5M17 14v2h-2.5"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2.5 12h2M19.5 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></symbol>
   </defs></svg>
 
   <div id="app-shell" class="app-shell">
@@ -132,52 +142,109 @@
     <div id="player-osd" class="player-osd">
       <div class="osd-top">
         <div class="osd-channel-meta">
-          <button id="btn-player-close" type="button" class="icon-btn is-over-media" data-focusable="true" aria-label="Fechar">
+          <button id="btn-player-close" type="button" class="icon-btn is-over-media" data-focusable="true" aria-label="Voltar">
             <svg class="icon" aria-hidden="true"><use href="#i-back"/></svg>
           </button>
           <div class="osd-titles">
             <div class="osd-title-row">
-              <span class="live-dot"></span>
+              <span id="osd-live-dot" class="live-dot"></span>
               <div id="osd-title" class="osd-title">Canal</div>
             </div>
             <div id="osd-subtitle" class="osd-subtitle"></div>
           </div>
         </div>
         <div class="osd-badges">
-          <span id="osd-engine-badge" class="meta-line">Web</span>
-          <button id="btn-player-fav" type="button" class="icon-btn is-over-media" data-focusable="true" title="Favorito" aria-label="Favorito"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg></button>
+          <button id="btn-player-fav" type="button" class="icon-btn is-over-media" data-focusable="true" title="Favorito" aria-label="Favorito">
+            <svg class="icon" aria-hidden="true"><use href="#i-star"/></svg>
+          </button>
+          <button id="btn-player-lock" type="button" class="icon-btn is-over-media osd-mobile-only" data-focusable="true" title="Bloquear ecrã" aria-label="Bloquear ecrã">
+            <svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg>
+          </button>
+          <button id="btn-player-options" type="button" class="icon-btn is-over-media" data-focusable="true" title="Definições" aria-label="Definições">
+            <svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="osd-center-stage">
+        <div id="web-bright-rail" class="osd-side-rail osd-rail-left osd-mobile-only" aria-label="Brilho">
+          <svg class="icon" aria-hidden="true"><use href="#i-sun"/></svg>
+          <div class="osd-rail-bar">
+            <div id="web-bright-fill" class="osd-rail-fill"></div>
+            <input id="web-bright-slider" class="osd-rail-input" type="range" min="35" max="130" value="100" aria-label="Brilho" data-tv-skip="true" />
+          </div>
+        </div>
+
+        <div class="osd-transport">
+          <button id="btn-ch-prev" type="button" class="osd-transport-btn" data-focusable="true" aria-label="Canal anterior">
+            <svg class="icon" aria-hidden="true"><use href="#i-skip-prev"/></svg>
+          </button>
+          <button id="btn-play-pause" type="button" class="osd-play-btn" data-focusable="true" aria-label="Pausa ou Retomar">
+            <svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg>
+          </button>
+          <button id="btn-ch-next" type="button" class="osd-transport-btn" data-focusable="true" aria-label="Canal seguinte">
+            <svg class="icon" aria-hidden="true"><use href="#i-skip-next"/></svg>
+          </button>
+        </div>
+
+        <div id="web-vol-rail" class="osd-side-rail osd-rail-right osd-mobile-only" aria-label="Volume">
+          <svg class="icon" aria-hidden="true"><use href="#i-volume"/></svg>
+          <div class="osd-rail-bar">
+            <div id="web-vol-fill" class="osd-rail-fill"></div>
+            <input id="web-vol-slider" class="osd-rail-input" type="range" min="0" max="100" value="100" aria-label="Volume" data-tv-skip="true" />
+          </div>
         </div>
       </div>
 
       <div class="osd-bottom-wrap">
-        <div class="osd-glass-dock">
-          <div id="osd-epg-block" class="osd-epg-block hidden">
-            <div class="osd-epg-texts">
-              <span id="osd-epg-now" class="osd-epg-now"></span>
-              <span id="osd-epg-next" class="osd-epg-next"></span>
-            </div>
+        <div id="osd-epg-block" class="osd-epg-block">
+          <span id="osd-epg-now" class="osd-epg-now">Agora: Emissão em direto</span>
+          <div class="osd-timeline-wrap">
             <div class="epg-track">
               <div id="osd-epg-fill" class="epg-fill"></div>
             </div>
+            <input id="osd-vod-seek" class="osd-vod-seek hidden" type="range" min="0" max="1000" value="0" aria-label="Posição do vídeo" />
           </div>
+          <span id="osd-epg-next" class="osd-epg-next hidden"></span>
+        </div>
 
-          <div class="osd-controls">
-            <div class="osd-group">
-              <button id="btn-ch-prev" type="button" class="icon-btn is-over-media" data-focusable="true" aria-label="Canal anterior">
-                <svg class="icon" aria-hidden="true"><use href="#i-back"/></svg>
-              </button>
-              <button id="btn-play-pause" type="button" class="btn btn-primary btn-compact btn-pill" data-focusable="true">Pausa</button>
-              <button id="btn-ch-next" type="button" class="icon-btn is-over-media" data-focusable="true" aria-label="Canal seguinte">
-                <svg class="icon" aria-hidden="true"><use href="#i-chev"/></svg>
-              </button>
-            </div>
-            <div class="osd-group">
-              <button id="btn-drawer-open" type="button" class="btn btn-ghost btn-compact" data-focusable="true">Canais</button>
-              <button id="btn-aspect" type="button" class="btn btn-ghost btn-compact" data-focusable="true">Original</button>
-              <button id="btn-format-toggle" type="button" class="btn btn-ghost btn-compact hidden" data-focusable="true">HLS</button>
-              <button id="btn-external" type="button" class="btn btn-ghost btn-compact" data-focusable="true">VLC</button>
-            </div>
-          </div>
+        <div class="osd-bottom-actions">
+          <button id="btn-drawer-open" type="button" class="osd-action-btn" data-focusable="true">
+            <svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg>
+            <span id="btn-drawer-label">Lista de canais</span>
+          </button>
+          <button id="btn-aspect" type="button" class="osd-action-btn" data-focusable="true">
+            <svg class="icon" aria-hidden="true"><use href="#i-aspect"/></svg>
+            <span id="btn-aspect-label">Proporção · Original</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div id="player-lock-overlay" class="player-lock-overlay hidden">
+      <button id="btn-player-unlock" type="button" class="btn btn-secondary is-over-media btn-pill btn-compact" data-focusable="true">
+        <svg class="icon" aria-hidden="true"><use href="#i-unlock"/></svg>
+        <span>Desbloquear</span>
+      </button>
+    </div>
+
+    <div id="player-settings-scrim" class="player-settings-scrim hidden">
+      <div class="glass-modal player-settings-card" role="dialog" aria-modal="true" aria-label="Definições do leitor">
+        <div class="modal-header">
+          <h3>Definições</h3>
+          <button id="btn-settings-close" type="button" class="icon-btn" data-focusable="true" aria-label="Fechar">
+            <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+          </button>
+        </div>
+        <div class="player-settings-list">
+          <button id="btn-format-toggle" type="button" class="row hidden" data-focusable="true">
+            <span>Protocolo de stream</span>
+            <span id="lbl-format-val" class="row-value">HLS</span>
+          </button>
+          <button id="btn-external" type="button" class="row" data-focusable="true">
+            <span>Abrir no VLC / Externo</span>
+            <span id="osd-engine-badge" class="row-value">Web</span>
+          </button>
         </div>
       </div>
     </div>
