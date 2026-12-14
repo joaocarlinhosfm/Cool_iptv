@@ -1,8 +1,8 @@
 {
   "name": "vorta-tv",
-  "version": "2.29.2",
+  "version": "2.30.1",
   "private": true,
-  "description": "VORTA - TV em Direto & Cinema (v2.29.2: Leitor mais limpo — spinner integrado no botao Play/Pausa sem sobreposicao e remocao do subtitulo redundante do canal)",
+  "description": "VORTA - TV em Direto & Cinema (v2.30.1: Correcao critica da edicao de campos de texto na Android TV e telemovel — sem fecho automatico ao premir OK)",
   "scripts": {
     "test": "node --test tests/core.test.mjs",
     "android:prepare": "npx cap add android && npx cap sync android && node scripts/patch-android.js",

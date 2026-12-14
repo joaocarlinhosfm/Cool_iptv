@@ -1,4 +1,4 @@
-import { escapeHtml } from '../../core/utils.js';
+import { PLAY_SVG, STAR_OUTLINE_SVG, escapeHtml, teamInitials } from '../../core/utils.js';
 import { focusManager } from '../../core/focus.js';
 /**
  * Ecrã Principal "Início" VORTA (v2.9.0 — Layout Netflix: Hero de Jogos + Faixas Curadas de Categorias)
@@ -22,17 +22,6 @@ function cleanChannelLabel(rawName) {
     .trim();
 }
 
-function teamInitials(name) {
-  const words = String(name || '')
-    .replace(/[^a-zA-ZÀ-ÿ0-9\s]/g, ' ')
-    .trim()
-    .split(/\s+/)
-    .filter((w) => !/^(fc|sc|sl|cd|cf|ac|as|de|do|da)$/i.test(w));
-  if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
-  if (words.length === 1) return words[0].slice(0, 3).toUpperCase();
-  return String(name || 'TV').slice(0, 2).toUpperCase();
-}
-
 function buildMiniCrestHtml(badgeUrl, teamName, cls = 'a1-mini-crest') {
   const initials = escapeHtml(teamInitials(teamName));
   if (badgeUrl) {
@@ -47,8 +36,6 @@ function buildMiniCrestHtml(badgeUrl, teamName, cls = 'a1-mini-crest') {
   return `<span class="${cls}"><span class="crest-fallback">${initials}</span></span>`;
 }
 
-const PLAY_SVG = `<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
-const STAR_OUTLINE_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><polygon points="12 2.8 14.9 8.7 21.4 9.6 16.7 14.2 17.8 20.6 12 17.5 6.2 20.6 7.3 14.2 2.6 9.6 9.1 8.7 12 2.8"/></svg>`;
 const STAR_FILLED_SVG = `<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2.8 14.9 8.7 21.4 9.6 16.7 14.2 17.8 20.6 12 17.5 6.2 20.6 7.3 14.2 2.6 9.6 9.1 8.7 12 2.8"/></svg>`;
 const ARROW_RIGHT_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>`;
 

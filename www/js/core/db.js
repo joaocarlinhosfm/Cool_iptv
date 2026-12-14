@@ -4,6 +4,7 @@
  */
 
 import { logWarn } from './logger.js';
+import { MATCH_OBS_TTL_MS } from './utils.js';
 
 const DB_NAME = 'vorta_db';
 const DB_VERSION = 3;
@@ -549,7 +550,6 @@ export async function putArtworkCacheBatch(records) {
 }
 
 const MATCH_OBS_KEY_PREFIX = '__vorta_match_obs_v1__:';
-const MATCH_OBS_TTL_MS = 7 * 24 * 3600 * 1000;
 const CINEMA_CACHE_KEY_PREFIX = '__vorta_cinema_cache_v1__:';
 const CINEMA_CACHE_TTL_MS = 24 * 3600 * 1000;
 

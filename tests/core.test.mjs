@@ -2,14 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { escapeHtml } from '../www/js/core/utils.js';
+import { escapeHtml, runWithConcurrency, teamInitials } from '../www/js/core/utils.js';
 import { DEFAULT_THEME_ID, VORTA_THEMES, normalizeThemeId, resolveEffectiveIsLight } from '../www/js/core/themes.js';
 import { isAdultText, detectDominantRegion, scoreCategoryForHome } from '../www/js/ui/views/home.js';
-import { buildMatchActivitySeries, computeBoxscoreDelta } from '../www/js/providers/sports-artwork.js';
+import { buildMatchActivitySeries, computeBoxscoreDelta, normalizeMatchSummary } from '../www/js/providers/sports-artwork.js';
 import { normalizeAddonUrls, parseRdStream } from '../www/js/providers/cinema-engine.js';
 import { isElementInsideOtherFocusGroup, isTextEditableInput, resolveSpatialCandidate } from '../www/js/core/focus.js';
 import { sortMatchesForDisplay } from '../www/js/ui/views/matches.js';
-import { buildMatchesFromEspn, canonicalChannelIdentityKey, formatCleanChannelDisplayName, groupMatchSourcesByChannel } from '../www/js/providers/sports-matcher.js';
+import { buildMatchesFromEspn, canonicalChannelIdentityKey, formatCleanChannelDisplayName, getLeaguePriority, getSportsPrefs, groupMatchSourcesByChannel } from '../www/js/providers/sports-matcher.js';
 
 function loadWorkerFunctions(filePath, fnNames) {
   const src = fs.readFileSync(filePath, 'utf8');
@@ -495,8 +495,9 @@ test('Auditoria Pacote 1 (v2.23.0): OTA thread-safe, IndexedDB resiliente, XSS f
   assert.equal(resolveEffectiveIsLight('obsidian'), false);
 
   const nppSrc = fs.readFileSync(new URL('scripts/native-templates/NativePlayerPlugin.java', rootDir), 'utf8');
-  assert.match(nppSrc, /AtomicBoolean\s+otaInProgress/);
-  assert.match(nppSrc, /Executors\.newSingleThreadExecutor\(\)/);
+  const otaMgrSrc = fs.readFileSync(new URL('scripts/native-templates/VortaOtaManager.java', rootDir), 'utf8');
+  assert.match(otaMgrSrc, /AtomicBoolean\s+otaInProgress/);
+  assert.match(otaMgrSrc, /Executors\.newSingleThreadExecutor\(\)/);
   assert.match(nppSrc, /public void setSystemBarsTheme\(/);
   assert.equal(nppSrc.includes('SYSTEM_UI_FLAG_'), false, 'NativePlayerPlugin ainda usa SYSTEM_UI_FLAG_');
 
@@ -564,7 +565,8 @@ test('DNS Cloudflare 1.1.1.1 (v2.25.0): ativo por defeito em VortaHttpClient, Ex
   const nppSrc = fs.readFileSync(new URL('scripts/native-templates/NativePlayerPlugin.java', rootDir), 'utf8');
   assert.match(nppSrc, /public void httpGet\(/);
   assert.equal(nppSrc.includes('VortaHttpClient.getApiClient('), true);
-  assert.equal(nppSrc.includes('VortaHttpClient.getOtaClient()'), true);
+  const otaMgrSrc2 = fs.readFileSync(new URL('scripts/native-templates/VortaOtaManager.java', rootDir), 'utf8');
+  assert.equal(otaMgrSrc2.includes('VortaHttpClient.getOtaClient()'), true);
   assert.equal(nppSrc.includes('HttpURLConnection'), false);
 
   const patchSrc = fs.readFileSync(new URL('scripts/patch-android.js', rootDir), 'utf8');
@@ -730,8 +732,8 @@ test('Correções OTA Android TV (v2.29.1): Anti-DPI API 29+, OTA sem Anti-DPI, 
   const ptSrc = fs.readFileSync(new URL('www/js/ui/views/profile-tab.js', rootDir), 'utf8');
   assert.equal(ptSrc.includes("checkOtaBtn.textContent = 'A procurar...'"), true);
 
-  const nppSrc = fs.readFileSync(new URL('scripts/native-templates/NativePlayerPlugin.java', rootDir), 'utf8');
-  assert.equal(nppSrc.includes('Settings.ACTION_SECURITY_SETTINGS'), true);
+  const otaMgrSrc = fs.readFileSync(new URL('scripts/native-templates/VortaOtaManager.java', rootDir), 'utf8');
+  assert.equal(otaMgrSrc.includes('Settings.ACTION_SECURITY_SETTINGS'), true);
 });
 
 test('Leitor sem sobreposição de buffer e sem subtítulo redundante (v2.29.2): Nativo e Web', () => {
@@ -752,4 +754,141 @@ test('Leitor sem sobreposição de buffer e sem subtítulo redundante (v2.29.2):
   assert.equal(html.includes('web-center-loader'), true);
   assert.equal(html.includes('player-idle-spinner'), true);
   assert.equal(html.indexOf('id="player-status"') > html.indexOf('id="player-osd"'), true);
+});
+
+test('Auditoria Fases 1 e 2 (v2.30.0): estatísticas ESPN (A1), 8 ligas padrão + prioridade (A5), anti-OOM streaming (A2), pool OkHttp (A8), modularização Java (A3/A4/A7/A11) e acessibilidade D-Pad (A9/A12)', async () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  // A1: normalizeMatchSummary executa sem ReferenceError e traduz estatísticas para PT
+  const mockRaw = {
+    header: {
+      competitions: [
+        {
+          status: { displayClock: '45\'', type: { state: 'in', completed: false, shortDetail: 'HT' } },
+          competitors: [
+            { homeAway: 'home', score: '0', team: { id: '1', shortDisplayName: 'Marítimo', displayName: 'CS Marítimo' } },
+            { homeAway: 'away', score: '1', team: { id: '2', shortDisplayName: 'Rio Ave', displayName: 'Rio Ave FC' } }
+          ],
+          details: []
+        }
+      ]
+    },
+    boxscore: {
+      teams: [
+        {
+          homeAway: 'home',
+          team: { id: '1' },
+          statistics: [
+            { name: 'possessionPct', displayValue: '54%', label: 'Possession' },
+            { name: 'totalShots', displayValue: '7', label: 'Shots' },
+            { name: 'wonCorners', displayValue: '4', label: 'Corners' }
+          ]
+        },
+        {
+          homeAway: 'away',
+          team: { id: '2' },
+          statistics: [
+            { name: 'possessionPct', displayValue: '46%', label: 'Possession' },
+            { name: 'totalShots', displayValue: '5', label: 'Shots' },
+            { name: 'wonCorners', displayValue: '2', label: 'Corners' }
+          ]
+        }
+      ]
+    },
+    keyEvents: [
+      {
+        clock: { displayValue: '22\'' },
+        team: { id: '2' },
+        type: { text: 'Goal' },
+        text: 'Goal! Clayton (Rio Ave).',
+        participants: [{ athlete: { displayName: 'Clayton' } }]
+      }
+    ],
+    rosters: []
+  };
+  const { summary } = normalizeMatchSummary(mockRaw, 'por.1', '999999');
+  assert.equal(summary.state, 'in');
+  assert.equal(summary.clock, 'Int.');
+  assert.equal(summary.stats.length, 3);
+  assert.equal(summary.stats[0].label, 'Posse de Bola (%)');
+  assert.equal(summary.stats[0].homeDisplay, '54%');
+  assert.equal(summary.stats[1].label, 'Remates Totais');
+  assert.equal(summary.events.length, 1);
+  assert.equal(summary.events[0].player, 'Clayton');
+
+  // A5: 8 principais ligas ativas por defeito + prioridade Champions > Liga Portugal > Premier League > La Liga
+  const defPrefs = getSportsPrefs({});
+  for (const lid of ['liga_portugal', 'champions', 'europa_league', 'premier_league', 'la_liga', 'serie_a', 'bundesliga', 'ligue_1']) {
+    assert.equal(defPrefs.leagues.includes(lid), true, `Falta liga padrão ${lid}`);
+  }
+  assert.equal(getLeaguePriority('champions') < getLeaguePriority('liga_portugal'), true);
+  assert.equal(getLeaguePriority('liga_portugal') < getLeaguePriority('premier_league'), true);
+  assert.equal(getLeaguePriority('premier_league') < getLeaguePriority('la_liga'), true);
+  const sortedDemo = sortMatchesForDisplay([
+    { id: '1', leagueId: 'bundesliga', leagueName: 'Bundesliga', isNow: false, isFinished: false, startTs: 1000 },
+    { id: '2', leagueId: 'liga_portugal', leagueName: 'Liga Portugal', isNow: false, isFinished: false, startTs: 2000 },
+    { id: '3', leagueId: 'champions', leagueName: 'Champions League', isNow: false, isFinished: false, startTs: 3000 }
+  ]);
+  assert.deepEqual(sortedDemo.map((m) => m.leagueId), ['champions', 'liga_portugal', 'bundesliga']);
+
+  // A12: Utilitários consolidados em utils.js
+  assert.equal(teamInitials('Sporting CP'), 'SC');
+  assert.equal(teamInitials('SL Benfica'), 'BEN');
+  const concRes = await runWithConcurrency([1, 2, 3], 2, async (x) => x * 10);
+  assert.deepEqual(concRes, [10, 20, 30]);
+
+  // A2, A4, A7, A8, A11, A14: Verificações nativas Java & streaming Workers
+  const nppSrc = fs.readFileSync(new URL('scripts/native-templates/NativePlayerPlugin.java', rootDir), 'utf8');
+  assert.equal(nppSrc.includes('MAX_HTTP_GET_BYTES'), true);
+  assert.equal(nppSrc.includes('public void downloadToCache('), true);
+  assert.equal(nppSrc.includes('public void deleteCacheFile('), true);
+  assert.equal(nppSrc.includes('VortaKeyStore.setSecret('), true);
+  assert.equal(nppSrc.includes('VortaOtaManager.downloadAndInstall('), true);
+  assert.equal(nppSrc.includes('pendingWgConfig = "";'), true);
+  assert.equal(nppSrc.includes('body.string()'), false, 'NativePlayerPlugin não deve chamar body.string() sem limite');
+
+  const ksSrc = fs.readFileSync(new URL('scripts/native-templates/VortaKeyStore.java', rootDir), 'utf8');
+  assert.equal(ksSrc.includes('Build.VERSION_CODES.M'), false);
+  assert.equal(ksSrc.includes('if (context == null'), true);
+
+  const clientSrc = fs.readFileSync(new URL('scripts/native-templates/VortaHttpClient.java', rootDir), 'utf8');
+  assert.equal(clientSrc.includes('getRootClient()'), true);
+  assert.equal(clientSrc.includes('connectionPool().evictAll()'), true);
+
+  const exoSrc = fs.readFileSync(new URL('scripts/native-templates/ExoPlayerActivity.java', rootDir), 'utf8');
+  assert.equal(exoSrc.includes('handler.removeCallbacksAndMessages(null)'), true);
+  assert.equal(exoSrc.includes('streamTechInfo'), false);
+
+  const patchSrc = fs.readFileSync(new URL('scripts/patch-android.js', rootDir), 'utf8');
+  assert.equal(patchSrc.includes("'VortaKeyStore.java'"), true);
+  assert.equal(patchSrc.includes("'VortaOtaManager.java'"), true);
+
+  // A2: Workers streaming & A9: botão favorito irmão em workspace.js
+  const m3uW = fs.readFileSync(new URL('www/js/providers/m3u-worker.js', rootDir), 'utf8');
+  assert.equal(m3uW.includes("type === 'parse_url'"), true);
+  const epgW = fs.readFileSync(new URL('www/js/providers/epg-worker.js', rootDir), 'utf8');
+  assert.equal(epgW.includes('if (xmlUrl)'), true);
+
+  const wsSrc = fs.readFileSync(new URL('www/js/ui/views/workspace.js', rootDir), 'utf8');
+  assert.equal(wsSrc.includes('<button type="button" class="ch-row-main"'), true);
+  assert.equal(wsSrc.includes('<button type="button" class="ch-fav-btn'), true);
+});
+
+test('Correção edição de campos de texto na Android TV e telemóvel (v2.30.1): sem saída automática ao premir OK', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  const focusSrc = fs.readFileSync(new URL('www/js/core/focus.js', rootDir), 'utf8');
+  assert.match(focusSrc, /isTvInputGuardEnabled\(\)/);
+  assert.equal(focusSrc.includes("classList?.contains('tv-layout')"), true, 'Guarda de teclado só deve correr com tv-layout');
+  assert.equal(focusSrc.includes('if (this.isReenteringEdit || !event.relatedTarget)'), true, 'focusout sem relatedTarget (IME) não deve sair da edição');
+  assert.equal(focusSrc.includes('elapsedMs < 450'), true, 'Janela de proteção contra eventos OK duplicados');
+  assert.equal(focusSrc.includes("key !== 'Enter'"), true, 'DPAD_CENTER não deve fechar edição ativa');
+  assert.equal(focusSrc.includes('el.blur();'), true, 'Deve forçar renovação da InputConnection do Chromium WebView');
+
+  const maSrc = fs.readFileSync(new URL('scripts/native-templates/MainActivity.java', rootDir), 'utf8');
+  assert.equal(maSrc.includes('if (PlayerSession.isTvDevice(this))'), true);
+
+  const nppSrc = fs.readFileSync(new URL('scripts/native-templates/NativePlayerPlugin.java', rootDir), 'utf8');
+  assert.equal(nppSrc.includes('WindowInsetsCompat.Type.ime()'), true);
+  assert.equal(nppSrc.includes('SHOW_FORCED'), false);
 });

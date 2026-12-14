@@ -125,18 +125,48 @@ class FocusManager {
     this.lastFocusedByTab = new Map();
     this.activeFocusGroup = null;
     this.editingInputEl = null;
+    this.editStartedAt = 0;
+    this.isReenteringEdit = false;
+    this.reenterTimer = null;
+    this.showKbTimer = null;
     this.inputObserver = null;
   }
 
+  /**
+   * O guarda de teclado virtual só corre em Android TV real (body.tv-layout).
+   * Em telemóvel tátil os campos ficam sempre editáveis de forma nativa.
+   */
+  isTvInputGuardEnabled() {
+    return typeof document !== 'undefined' && Boolean(document.body?.classList?.contains('tv-layout'));
+  }
+
   isTvNavigationActive() {
-    return (
-      typeof document !== 'undefined' &&
-      (document.body.classList.contains('tv-layout') || document.body.classList.contains('tv-mode'))
-    );
+    return this.isTvInputGuardEnabled();
+  }
+
+  unlockInputFromTv(el) {
+    if (!isTextEditableInput(el)) return;
+    if (el.dataset.tvInputGuard === 'locked' || el.dataset.tvInputGuard === 'editing') {
+      el.readOnly = false;
+      const origMode = el.dataset.tvOrigInputmode || '';
+      if (origMode) el.setAttribute('inputmode', origMode);
+      else el.removeAttribute('inputmode');
+      delete el.dataset.tvInputGuard;
+    }
+    delete el.dataset.tvEditing;
+    el.closest('.field-box, .cin-search-box, .tv-search-input-wrap, .glass-search')?.classList.remove('is-tv-editing');
+  }
+
+  unlockAllTvInputs(root = document) {
+    if (!root?.querySelectorAll) return;
+    const inputs = root.querySelectorAll('input, textarea');
+    for (let i = 0; i < inputs.length; i++) {
+      this.unlockInputFromTv(inputs[i]);
+    }
   }
 
   lockInputForTv(el) {
-    if (!isTextEditableInput(el)) return;
+    if (!this.isTvInputGuardEnabled() || !isTextEditableInput(el)) return;
     if (this.editingInputEl === el) return;
     if (el.dataset.tvInputGuard !== 'locked') {
       if (el.dataset.tvOrigInputmode === undefined) {
@@ -151,7 +181,7 @@ class FocusManager {
   }
 
   lockAllTvInputs(root = document) {
-    if (!this.isTvNavigationActive() || !root?.querySelectorAll) return;
+    if (!this.isTvInputGuardEnabled() || !root?.querySelectorAll) return;
     const inputs = root.querySelectorAll('input, textarea');
     for (let i = 0; i < inputs.length; i++) {
       this.lockInputForTv(inputs[i]);
@@ -159,7 +189,10 @@ class FocusManager {
   }
 
   syncTvInputGuard() {
-    if (!this.isTvNavigationActive()) return;
+    if (!this.isTvInputGuardEnabled()) {
+      this.unlockAllTvInputs(document);
+      return;
+    }
     this.lockAllTvInputs(document);
   }
 
@@ -174,10 +207,19 @@ class FocusManager {
 
   beginInputEdit(el) {
     if (!isTextEditableInput(el) || !el.isConnected) return false;
+    if (this.editingInputEl === el && this.isEditingInput()) {
+      return true;
+    }
     if (this.editingInputEl && this.editingInputEl !== el) {
       this.endInputEdit(this.editingInputEl, { keepFocus: false });
     }
+
+    clearTimeout(this.reenterTimer);
+    clearTimeout(this.showKbTimer);
+    this.isReenteringEdit = true;
+    this.editStartedAt = Date.now();
     this.editingInputEl = el;
+
     el.readOnly = false;
     const origMode = el.dataset.tvOrigInputmode || '';
     if (origMode) el.setAttribute('inputmode', origMode);
@@ -186,7 +228,12 @@ class FocusManager {
     el.dataset.tvEditing = 'true';
     el.closest('.field-box, .cin-search-box, .tv-search-input-wrap, .glass-search')?.classList.add('is-tv-editing');
 
+    // Forçar o Chromium WebView a recriar uma InputConnection editável (de TYPE_NULL para TYPE_CLASS_TEXT)
+    if (document.activeElement === el) {
+      el.blur();
+    }
     el.focus({ preventScroll: true });
+
     try {
       const endPos = String(el.value || '').length;
       if (typeof el.setSelectionRange === 'function' && el.type !== 'number') {
@@ -195,22 +242,38 @@ class FocusManager {
     } catch {
       // Alguns tipos de input não suportam setSelectionRange
     }
-    callNativeKeyboard('showKeyboard');
+
+    this.showKbTimer = setTimeout(() => {
+      if (this.editingInputEl === el && el.isConnected) {
+        if (document.activeElement !== el) {
+          el.focus({ preventScroll: true });
+        }
+        callNativeKeyboard('showKeyboard');
+      }
+    }, 45);
+
+    this.reenterTimer = setTimeout(() => {
+      this.isReenteringEdit = false;
+    }, 350);
+
     return true;
   }
 
   endInputEdit(el = null, { keepFocus = true } = {}) {
     const target = el || this.editingInputEl;
     if (!target) return false;
+    clearTimeout(this.reenterTimer);
+    clearTimeout(this.showKbTimer);
+    this.isReenteringEdit = false;
+
     const wasEditing = target === this.editingInputEl || target.dataset.tvEditing === 'true';
     if (this.editingInputEl === target) {
       this.editingInputEl = null;
     }
-    if (this.isTvNavigationActive()) {
+    if (this.isTvInputGuardEnabled()) {
       this.lockInputForTv(target);
     } else {
-      delete target.dataset.tvEditing;
-      target.closest('.field-box, .cin-search-box, .tv-search-input-wrap, .glass-search')?.classList.remove('is-tv-editing');
+      this.unlockInputFromTv(target);
     }
     callNativeKeyboard('hideKeyboard');
     if (keepFocus && target.isConnected && !target.closest('.hidden')) {
@@ -235,20 +298,32 @@ class FocusManager {
         if (this.activeFocusGroup && !this.activeFocusGroup.contains(event.target)) {
           this.exitFocusGroup({ restoreFocus: false });
         }
-        if (this.isTvNavigationActive() && isTextEditableInput(event.target)) {
-          this.beginInputEdit(event.target);
-          return;
-        }
-        if (this.editingInputEl && !this.editingInputEl.contains(event.target)) {
-          this.endInputEdit(this.editingInputEl, { keepFocus: false });
-        }
-        if (!document.body.classList.contains('tv-layout')) {
-          document.body.classList.remove('tv-mode');
+        if (this.isTvInputGuardEnabled()) {
+          if (isTextEditableInput(event.target)) {
+            this.beginInputEdit(event.target);
+            return;
+          }
+          if (this.editingInputEl && !this.editingInputEl.contains(event.target)) {
+            this.endInputEdit(this.editingInputEl, { keepFocus: false });
+          }
+        } else {
+          if (document.body.classList.contains('tv-mode')) {
+            document.body.classList.remove('tv-mode');
+            this.unlockAllTvInputs(document);
+          }
           this.exitFocusGroup({ restoreFocus: false });
         }
       },
       { passive: true }
     );
+
+    // Alguns comandos TV / air-mouse disparam click() diretamente no input ao premir OK
+    window.addEventListener('click', (event) => {
+      if (!this.isTvInputGuardEnabled()) return;
+      if (isTextEditableInput(event.target) && !this.isEditingInput()) {
+        this.beginInputEdit(event.target);
+      }
+    });
 
     window.addEventListener('focusin', (event) => {
       const target = event.target;
@@ -256,14 +331,19 @@ class FocusManager {
         this.activeFocusGroup.classList.remove('is-focus-group-active');
         this.activeFocusGroup = null;
       }
-      if (this.isTvNavigationActive() && isTextEditableInput(target) && target !== this.editingInputEl) {
+      if (this.isTvInputGuardEnabled() && isTextEditableInput(target) && target !== this.editingInputEl) {
         this.lockInputForTv(target);
       }
     });
 
     window.addEventListener('focusout', (event) => {
       const target = event.target;
-      if (target && target === this.editingInputEl) {
+      if (!target || target !== this.editingInputEl) return;
+      // Ignorar perdas transitórias durante blur->focus ou quando o teclado virtual (IME) abre sobre a WebView (relatedTarget == null)
+      if (this.isReenteringEdit || !event.relatedTarget) {
+        return;
+      }
+      if (event.relatedTarget !== target) {
         this.endInputEdit(target, { keepFocus: false });
       }
     });
@@ -455,32 +535,48 @@ class FocusManager {
     const active = document.activeElement;
     const isTextField = isTextEditableInput(active);
 
-    // Se o utilizador está em modo de edição explícita num campo de texto na TV:
+    // No telemóvel (sem tv-layout), nunca interferir com a edição nativa nos campos de texto
+    if (isTextField && !this.isTvInputGuardEnabled()) {
+      return;
+    }
+
+    // Se o utilizador está em modo de edição explícita num campo de texto na Android TV:
     if (isTextField && this.isEditingInput() && active === this.editingInputEl) {
+      const elapsedMs = Date.now() - this.editStartedAt;
+
       if (key === 'Escape' || key === 'GoBack' || key === 'BrowserBack') {
         event.preventDefault();
         event.stopPropagation();
         this.endInputEdit(active, { keepFocus: true });
         return;
       }
-      if (isOkKey && active.tagName !== 'TEXTAREA') {
-        // Enter num campo de 1 linha confirma e fecha o teclado mantendo o foco para avançar com D-Pad
-        event.preventDefault();
-        this.endInputEdit(active, { keepFocus: true });
+
+      // Ignorar eventos OK/Enter duplicados, repetidos ou logo após abrir o campo (janela de 450ms)
+      if (isOkKey) {
+        if (event.repeat || elapsedMs < 450 || key !== 'Enter') {
+          event.preventDefault();
+          return;
+        }
+        if (active.tagName !== 'TEXTAREA') {
+          // Enter explícito do teclado virtual (Concluído/Pesquisar) fecha a edição e mantém foco
+          event.preventDefault();
+          this.endInputEdit(active, { keepFocus: true });
+          return;
+        }
         return;
       }
-      // Permitir setas e Backspace normais enquanto o utilizador edita o texto
-      if (['ArrowLeft', 'ArrowRight', 'Backspace'].includes(key)) {
+
+      // Permitir edição livre (Backspace, setas laterais e setas verticais em textarea)
+      if (['ArrowLeft', 'ArrowRight', 'Backspace'].includes(key) || active.tagName === 'TEXTAREA') {
         return;
       }
+
       if (key === 'ArrowUp' || key === 'ArrowDown') {
-        // Sair do modo edição e continuar a navegar com D-Pad
+        if (elapsedMs < 450) {
+          event.preventDefault();
+          return;
+        }
         this.endInputEdit(active, { keepFocus: true });
-      }
-    } else if (isTextField && !this.isTvNavigationActive()) {
-      // No telemóvel / desktop normal sem modo TV, deixar edição nativa intacta
-      if (['ArrowLeft', 'ArrowRight', 'Backspace'].includes(key)) {
-        return;
       }
     }
 
@@ -489,12 +585,14 @@ class FocusManager {
       this.syncTvInputGuard();
     }
 
-    // Campo de texto em modo navegação (bloqueado na TV): OK/Enter abre edição explícita!
-    if (isTextField && this.isTvNavigationActive() && !this.isEditingInput()) {
+    // Campo de texto em modo navegação (bloqueado na TV): OK/Enter abre edição explícita
+    if (isTextField && this.isTvInputGuardEnabled() && !this.isEditingInput()) {
       if (isOkKey) {
         event.preventDefault();
         event.stopPropagation();
-        this.beginInputEdit(active);
+        if (!event.repeat) {
+          this.beginInputEdit(active);
+        }
         return;
       }
     }

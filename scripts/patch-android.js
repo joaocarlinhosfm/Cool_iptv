@@ -134,7 +134,7 @@ let gradle = fs.readFileSync(appGradlePath, 'utf8');
 
 // 3a. Atualizar versionCode (automático por build) e versionName (de package.json)
 const pkgJson = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
-const appVersionName = pkgJson.version || '2.29.2';
+const appVersionName = pkgJson.version || '2.30.1';
 const runNum = parseInt(process.env.GITHUB_RUN_NUMBER || '1', 10);
 const appVersionCode = 100 + (Number.isFinite(runNum) && runNum > 0 ? runNum : 1);
 
@@ -328,6 +328,8 @@ for (const javaFile of [
   'AntiDpiSocketFactory.java',
   'VortaHttpClient.java',
   'VortaWireGuardManager.java',
+  'VortaKeyStore.java',
+  'VortaOtaManager.java',
   'PlayerSession.java',
   'PlayerAdapters.java',
   'PlayerGestureController.java',
@@ -336,7 +338,7 @@ for (const javaFile of [
   'MainActivity.java'
 ]) {
   const dstPath = path.join(javaPkgDir, javaFile);
-  if (javaFile === 'NativePlayerPlugin.java') {
+  if (javaFile === 'VortaOtaManager.java') {
     let javaSrc = fs.readFileSync(path.join(tplDir, javaFile), 'utf8');
     const safeRepo = expectedOtaRepo.replace(/[^a-zA-Z0-9._/-]/g, '');
     javaSrc = javaSrc.replace('__VORTA_EXPECTED_OTA_REPO__', safeRepo);

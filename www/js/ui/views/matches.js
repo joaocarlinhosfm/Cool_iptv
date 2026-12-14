@@ -1,4 +1,4 @@
-import { escapeHtml } from '../../core/utils.js';
+import { PLAY_SVG, REFRESH_SVG, escapeHtml, teamInitials } from '../../core/utils.js';
 import { focusManager } from '../../core/focus.js';
 /**
  * Hub de Jogos & Seletor "O Meu Futebol" (VORTA v2.11.0 — Liquid Obsidian Glass)
@@ -14,22 +14,12 @@ import {
   TEAM_CATALOG,
   formatCleanChannelDisplayName,
   formatMatchCountdown,
+  getLeaguePriority,
   getSportsPrefs,
   groupMatchSourcesByChannel,
   normalizeText
 } from '../../providers/sports-matcher.js';
 import { getCachedStadiumPhoto, hexToRgba } from '../../providers/sports-artwork.js';
-
-function teamInitials(name) {
-  const words = String(name || '')
-    .replace(/[^a-zA-ZÀ-ÿ0-9\s]/g, ' ')
-    .trim()
-    .split(/\s+/)
-    .filter((w) => !/^(fc|sc|sl|cd|cf|ac|as|de|do|da)$/i.test(w));
-  if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
-  if (words.length === 1) return words[0].slice(0, 3).toUpperCase();
-  return String(name || 'TV').slice(0, 2).toUpperCase();
-}
 
 function buildBadgeHtml(badgeUrl, teamName, sizeClass = 'team-crest') {
   const initials = escapeHtml(teamInitials(teamName));
@@ -100,9 +90,7 @@ function computeMatchStructureSig(list, extraKey = '') {
   return parts.join('~');
 }
 
-const PLAY_SVG = `<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
 const TUNE_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2" fill="currentColor"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2" fill="currentColor"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="11" cy="18" r="2" fill="currentColor"/></svg>`;
-const REFRESH_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>`;
 const STATS_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><line x1="6" y1="20" x2="6" y2="11"/><line x1="12" y1="20" x2="12" y2="5"/><line x1="18" y1="20" x2="18" y2="14"/></svg>`;
 const PIN_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>`;
 
@@ -113,6 +101,9 @@ export function sortMatchesForDisplay(list) {
       const rankA = a.m.isNow ? 0 : a.m.isFinished ? 2 : 1;
       const rankB = b.m.isNow ? 0 : b.m.isFinished ? 2 : 1;
       if (rankA !== rankB) return rankA - rankB;
+      const prioA = getLeaguePriority(a.m.leagueId, a.m.leagueName);
+      const prioB = getLeaguePriority(b.m.leagueId, b.m.leagueName);
+      if (prioA !== prioB) return prioA - prioB;
       const lgA = a.m.leagueName || '';
       const lgB = b.m.leagueName || '';
       if (lgA !== lgB) return lgA.localeCompare(lgB);

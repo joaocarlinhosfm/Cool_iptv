@@ -4,29 +4,10 @@
  */
 
 import { logWarn } from '../core/logger.js';
+import { runWithConcurrency } from '../core/utils.js';
 import { httpGetPublicJson } from '../core/http.js';
 import { getArtworkCacheByKey, putArtworkCacheBatch } from '../core/db.js';
 import { canonicalTeamKey } from './sports-matcher.js';
-
-async function runWithConcurrency(items, maxConcurrency, workerFn) {
-  const results = new Array(items.length);
-  let nextIdx = 0;
-  async function worker() {
-    while (nextIdx < items.length) {
-      const idx = nextIdx++;
-      try {
-        results[idx] = { status: 'fulfilled', value: await workerFn(items[idx], idx) };
-      } catch (reason) {
-        results[idx] = { status: 'rejected', reason };
-      }
-    }
-  }
-  const workers = [];
-  const count = Math.min(maxConcurrency, items.length);
-  for (let i = 0; i < count; i++) workers.push(worker());
-  await Promise.all(workers);
-  return results;
-}
 
 const STADIUM_CACHE_KEY = '__vorta_stadiums_v2__';
 const STADIUM_TTL_MS = 30 * 24 * 3600 * 1000;
@@ -283,27 +264,3 @@ export async function fetchStadiumPhotosForMatches(matches, onUpdated = null, ma
     }
   }
 }
-
-
-/* ============================================================================
-   RESUMO DETALHADO DE JOGO (ESPN SUMMARY: EVENTOS, PRESSÃO, STATS, ONZES)
-   ============================================================================ */
-
-const STAT_LABELS_PT = {
-  possessionPct: 'Posse de Bola (%)',
-  totalShots: 'Remates Totais',
-  shotsOnTarget: 'Remates Enquadrados',
-  shotPct: 'Precisão de Remate (%)',
-  wonCorners: 'Cantos',
-  foulsCommitted: 'Faltas Cometidas',
-  offsides: 'Foras de Jogo',
-  saves: 'Defesas do Guarda-Redes',
-  totalPasses: 'Passes Totais',
-  accuratePasses: 'Passes Certos',
-  passPct: 'Eficácia de Passe (%)',
-  yellowCards: 'Cartões Amarelos',
-  redCards: 'Cartões Vermelhos',
-  tackles: 'Desarmes',
-  interceptions: 'Interceções',
-  clearances: 'Alívios'
-};

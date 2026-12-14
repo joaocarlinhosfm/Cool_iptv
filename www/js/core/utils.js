@@ -1,8 +1,16 @@
 /**
- * Utilitários partilhados VORTA (v2.7.1)
+ * Utilitários e ícones partilhados VORTA (v2.30.1)
  */
 
-export const APP_VERSION = '2.29.2';
+export const APP_VERSION = '2.30.1';
+export const MATCH_OBS_TTL_MS = 7 * 24 * 3600 * 1000;
+
+export const PLAY_SVG = `<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
+export const BACK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>`;
+export const REFRESH_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>`;
+export const SEARCH_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><line x1="16" y1="16" x2="20.5" y2="20.5"/></svg>`;
+export const STAR_SVG = `<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><polygon points="12 2.8 14.9 8.7 21.4 9.6 16.7 14.2 17.8 20.6 12 17.5 6.2 20.6 7.3 14.2 2.6 9.6 9.1 8.7 12 2.8"/></svg>`;
+export const STAR_OUTLINE_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><polygon points="12 2.8 14.9 8.7 21.4 9.6 16.7 14.2 17.8 20.6 12 17.5 6.2 20.6 7.3 14.2 2.6 9.6 9.1 8.7 12 2.8"/></svg>`;
 
 export function escapeHtml(str) {
   return String(str ?? '')
@@ -10,4 +18,45 @@ export function escapeHtml(str) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+export function teamInitials(name, fallback = 'TV') {
+  const words = String(name || '')
+    .replace(/[^a-zA-ZÀ-ÿ0-9\s]/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter((w) => w && !/^(fc|sc|sl|cd|cf|ac|as|de|do|da)$/i.test(w));
+  if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
+  if (words.length === 1) return words[0].slice(0, 3).toUpperCase();
+  return String(name || fallback).slice(0, 2).toUpperCase();
+}
+
+export async function runWithConcurrency(items, maxConcurrency, workerFn, { settle = false } = {}) {
+  const list = Array.isArray(items) ? items : [];
+  if (list.length === 0) return [];
+  const results = new Array(list.length);
+  let nextIdx = 0;
+
+  async function runWorker() {
+    while (nextIdx < list.length) {
+      const idx = nextIdx++;
+      if (settle) {
+        try {
+          results[idx] = { status: 'fulfilled', value: await workerFn(list[idx], idx) };
+        } catch (reason) {
+          results[idx] = { status: 'rejected', reason };
+        }
+      } else {
+        results[idx] = await workerFn(list[idx], idx);
+      }
+    }
+  }
+
+  const workers = [];
+  const count = Math.min(Math.max(1, maxConcurrency || 1), list.length);
+  for (let i = 0; i < count; i++) {
+    workers.push(runWorker());
+  }
+  await Promise.all(workers);
+  return results;
 }

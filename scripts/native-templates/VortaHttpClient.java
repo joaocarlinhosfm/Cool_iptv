@@ -18,6 +18,7 @@ import java.util.concurrent.TimeUnit;
 
 import javax.net.SocketFactory;
 
+import okhttp3.ConnectionPool;
 import okhttp3.Credentials;
 import okhttp3.Dns;
 import okhttp3.HttpUrl;
@@ -26,10 +27,11 @@ import okhttp3.Response;
 import okhttp3.dnsoverhttps.DnsOverHttps;
 
 /**
- * Cliente HTTP nativo unificado da VORTA (v2.27.0) com:
+ * Cliente HTTP nativo unificado da VORTA (v2.30.0) com:
+ * - Pool único partilhado (ROOT_CLIENT + ConnectionPool + Dispatcher) sem vazamento de threads ao trocar proxy
  * - DNS Cloudflare 1.1.1.1 (DNS-over-HTTPS) sempre ativo por defeito
  * - Anti-DPI nativo por fragmentação TCP/SNI e HTTP Host: (Android 10+) quando sem proxy
- * - Suporte opcional a Proxy SOCKS5 e HTTP (com autenticação) aplicado a Media3, APIs e OTA
+ * - Suporte opcional a Proxy SOCKS5 e HTTP (com autenticação isolada) aplicado a Media3, APIs e OTA
  */
 final class VortaHttpClient {
 
@@ -61,12 +63,42 @@ final class VortaHttpClient {
     }
 
     private static volatile ProxyConfig proxyConfig = new ProxyConfig(false, "socks5", "", 0, "", "");
+    private static volatile OkHttpClient rootClient;
     private static volatile OkHttpClient baseClient;
     private static volatile OkHttpClient streamClient;
     private static volatile OkHttpClient otaClient;
     private static final SocketFactory ANTI_DPI_SOCKET_FACTORY = new AntiDpiSocketFactory();
 
     private VortaHttpClient() {}
+
+    private static OkHttpClient getRootClient() {
+        OkHttpClient local = rootClient;
+        if (local != null) return local;
+        synchronized (VortaHttpClient.class) {
+            if (rootClient == null) {
+                ConnectionPool sharedPool = new ConnectionPool(8, 2, TimeUnit.MINUTES);
+                OkHttpClient bootstrap = new OkHttpClient.Builder()
+                    .connectionPool(sharedPool)
+                    .connectTimeout(6, TimeUnit.SECONDS)
+                    .readTimeout(6, TimeUnit.SECONDS)
+                    .writeTimeout(6, TimeUnit.SECONDS)
+                    .retryOnConnectionFailure(true)
+                    .build();
+
+                Dns cfDns = new CloudflareDoHDns(bootstrap);
+
+                rootClient = bootstrap.newBuilder()
+                    .dns(cfDns)
+                    .followRedirects(true)
+                    .followSslRedirects(true)
+                    .retryOnConnectionFailure(true)
+                    .connectTimeout(15, TimeUnit.SECONDS)
+                    .readTimeout(25, TimeUnit.SECONDS)
+                    .build();
+            }
+            return rootClient;
+        }
+    }
 
     static synchronized void configureProxy(
         boolean enabled,
@@ -81,6 +113,7 @@ final class VortaHttpClient {
 
         if (next.isActive() && "socks5".equals(next.type) && !next.username.isEmpty()) {
             final String expectedHost = next.host.toLowerCase(Locale.ROOT);
+            final int expectedPort = next.port;
             final String user = next.username;
             final char[] passChars = next.password.toCharArray();
             Authenticator.setDefault(new Authenticator() {
@@ -88,9 +121,11 @@ final class VortaHttpClient {
                 protected PasswordAuthentication getPasswordAuthentication() {
                     String reqHost = getRequestingHost() != null ? getRequestingHost().toLowerCase(Locale.ROOT) : "";
                     String reqProto = getRequestingProtocol() != null ? getRequestingProtocol().toUpperCase(Locale.ROOT) : "";
-                    boolean hostMatch = !reqHost.isEmpty() && reqHost.equals(expectedHost);
+                    int reqPort = getRequestingPort();
                     boolean isSocks = reqProto.startsWith("SOCKS") || getRequestorType() == RequestorType.PROXY;
-                    if (hostMatch || isSocks) {
+                    boolean hostOk = reqHost.isEmpty() || reqHost.equals(expectedHost);
+                    boolean portOk = reqPort <= 0 || reqPort == expectedPort;
+                    if (isSocks && hostOk && portOk) {
                         return new PasswordAuthentication(user, passChars);
                     }
                     return null;
@@ -100,6 +135,10 @@ final class VortaHttpClient {
             Authenticator.setDefault(null);
         }
 
+        OkHttpClient root = rootClient;
+        if (root != null) {
+            root.connectionPool().evictAll();
+        }
         baseClient = null;
         streamClient = null;
         otaClient = null;
@@ -208,22 +247,7 @@ final class VortaHttpClient {
         if (local != null) return local;
         synchronized (VortaHttpClient.class) {
             if (baseClient == null) {
-                OkHttpClient bootstrap = new OkHttpClient.Builder()
-                    .connectTimeout(6, TimeUnit.SECONDS)
-                    .readTimeout(6, TimeUnit.SECONDS)
-                    .writeTimeout(6, TimeUnit.SECONDS)
-                    .retryOnConnectionFailure(true)
-                    .build();
-
-                Dns cfDns = new CloudflareDoHDns(bootstrap);
-
-                OkHttpClient.Builder baseBuilder = bootstrap.newBuilder()
-                    .dns(cfDns)
-                    .followRedirects(true)
-                    .followSslRedirects(true)
-                    .retryOnConnectionFailure(true)
-                    .connectTimeout(15, TimeUnit.SECONDS)
-                    .readTimeout(25, TimeUnit.SECONDS);
+                OkHttpClient.Builder baseBuilder = getRootClient().newBuilder();
 
                 ProxyConfig cfg = proxyConfig;
                 if (cfg.isActive()) {

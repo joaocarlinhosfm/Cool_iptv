@@ -137,7 +137,8 @@ export class VirtualChannelView {
 
     if (focus) {
       const target = this.spacer.querySelector(`[data-ch-index="${itemIndex}"]`);
-      if (target) target.focus({ preventScroll: true });
+      const focusTarget = target?.querySelector('[data-ch-main="true"]') || target;
+      if (focusTarget) focusTarget.focus({ preventScroll: true });
     }
   }
 

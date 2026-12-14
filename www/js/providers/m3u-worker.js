@@ -329,6 +329,63 @@ self.onmessage = async (event) => {
     db = await openWorkerDb();
     const parser = createParserState(db, profileId, batchSize);
 
+    if (type === 'parse_url') {
+      const targetUrl = String(event.data.url || '');
+      const res = await fetch(targetUrl);
+      if (!res.ok) {
+        throw new Error(`Falha ao ler ficheiro M3U (HTTP ${res.status}).`);
+      }
+      const totalBytes = Number(event.data.sizeBytes) || Number(res.headers.get('content-length')) || 0;
+      if (res.body && typeof res.body.getReader === 'function') {
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder('utf-8');
+        let leftover = '';
+        let loaded = 0;
+        let sawExt = false;
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          if (!value || value.byteLength === 0) continue;
+          loaded += value.byteLength;
+          const chunk = decoder.decode(value, { stream: true });
+          if (!sawExt && chunk.includes('#EXT')) sawExt = true;
+          const combined = leftover + chunk;
+          const lines = combined.split(/\r?\n/);
+          leftover = lines.pop() || '';
+          const pct = totalBytes > 0 ? Math.min(91, Math.round((loaded / totalBytes) * 91)) : 50;
+          for (let i = 0; i < lines.length; i++) {
+            await parser.processLine(lines[i], pct);
+          }
+        }
+        const tail = leftover + decoder.decode();
+        if (tail) {
+          if (!sawExt && tail.includes('#EXT')) sawExt = true;
+          await parser.processLine(tail, 92);
+        }
+        if (!sawExt) {
+          throw new Error('O link devolveu conteúdo inválido (não parece uma lista M3U).');
+        }
+      } else {
+        const text = await res.text();
+        if (!text || !text.includes('#EXT')) {
+          throw new Error('O link devolveu conteúdo inválido (não parece uma lista M3U).');
+        }
+        const totalLen = text.length || 1;
+        let start = 0;
+        while (start < text.length) {
+          let end = text.indexOf('\n', start);
+          if (end === -1) end = text.length;
+          const pct = Math.min(91, Math.round((end / totalLen) * 91));
+          await parser.processLine(text.slice(start, end), pct);
+          start = end + 1;
+        }
+      }
+      await parser.finish();
+      db.close();
+      return;
+    }
+
     if (type === 'parse_text') {
       const text = event.data.text || '';
       const totalLen = text.length || 1;

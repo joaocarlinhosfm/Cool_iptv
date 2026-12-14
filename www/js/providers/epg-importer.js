@@ -2,7 +2,7 @@
  * Orquestrador EPG XMLTV (v2.7) — Não-destrutivo, zero-copy Transferable e patchProfile atómico
  */
 
-import { httpGetText } from '../core/http.js';
+import { httpDownloadToLocalUrl, httpGetText } from '../core/http.js';
 import { countProfileStats, openDatabase, patchProfile } from '../core/db.js';
 
 const EPG_AUTO_TTL_MS = 6 * 3600 * 1000;
@@ -21,16 +21,20 @@ export async function syncProfileEpg(profile, onProgress = () => {}, { allowedTv
   }
 
   onProgress({ title: 'Guia EPG XMLTV', detail: 'A descarregar programação (48h)...', percent: 12 });
-  const xmlText = await httpGetText(epgUrl, { timeoutMs: 85000 });
+  const localDl = await httpDownloadToLocalUrl(epgUrl, { timeoutMs: 85000 });
+  let xmlText = '';
 
-  if (!xmlText || (!xmlText.includes('<programme') && !xmlText.includes('<tv'))) {
-    throw new Error('O ficheiro EPG não contém dados XMLTV válidos.');
+  if (!localDl) {
+    xmlText = await httpGetText(epgUrl, { timeoutMs: 85000 });
+    if (!xmlText || (!xmlText.includes('<programme') && !xmlText.includes('<tv'))) {
+      throw new Error('O ficheiro EPG não contém dados XMLTV válidos.');
+    }
   }
 
   onProgress({ title: 'Guia EPG XMLTV', detail: 'A processar programação...', percent: 22 });
   await openDatabase();
 
-  return new Promise((resolve, reject) => {
+  const runWorker = () => new Promise((resolve, reject) => {
     const worker = new Worker('js/providers/epg-worker.js');
 
     worker.onmessage = async (event) => {
@@ -81,10 +85,18 @@ export async function syncProfileEpg(profile, onProgress = () => {}, { allowedTv
     worker.postMessage({
       profileId: profile.id,
       xmlText,
+      xmlUrl: localDl ? localDl.url : '',
+      sizeBytes: localDl ? localDl.sizeBytes : 0,
       allowedTvgKeys: Array.isArray(allowedTvgKeys) && allowedTvgKeys.length > 0 ? allowedTvgKeys : null,
       batchSize: 1500
     });
   });
+
+  try {
+    return await runWorker();
+  } finally {
+    if (localDl) await localDl.cleanup();
+  }
 }
 
 function fmtHour(ts) {

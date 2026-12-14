@@ -18,10 +18,12 @@ public class MainActivity extends BridgeActivity {
         if (window != null) {
             int darkBg = Color.parseColor("#0A0A0B");
             window.getDecorView().setBackgroundColor(darkBg);
-            window.setSoftInputMode(
-                WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
-                    | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN
-            );
+            if (PlayerSession.isTvDevice(this)) {
+                window.setSoftInputMode(
+                    WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
+                        | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN
+                );
+            }
             if (Build.VERSION.SDK_INT < 35) {
                 window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
                 window.setStatusBarColor(darkBg);

@@ -187,7 +187,6 @@ public class ExoPlayerActivity extends AppCompatActivity {
 
     private int playToken = 0;
     private int reconnectAttempt = 0;
-    private String streamTechInfo = "";
 
     private final Map<String, Boolean> toggledFavorites = new HashMap<>();
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -827,6 +826,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
             handler.removeCallbacks(diagRefreshRunnable);
         handler.removeCallbacks(vodProgressRunnable);
         handler.removeCallbacks(toastHideRunnable);
+        handler.removeCallbacks(unlockBtnHideRunnable);
         } else {
             applyImmersiveMode();
             if (diagVisible) {
@@ -1084,7 +1084,6 @@ public class ExoPlayerActivity extends AppCompatActivity {
 
         final int token = ++playToken;
         reconnectAttempt = 0;
-        streamTechInfo = "";
         cancelPendingTimers();
 
         currentUrl = resolveUrlForItem(item);
@@ -1295,44 +1294,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
     }
 
     private void refreshStreamTechInfo() {
-        if (player == null) return;
-        List<String> parts = new ArrayList<>();
-
-        VideoSize vs = player.getVideoSize();
-        if (vs.width > 0 && vs.height > 0) {
-            parts.add(vs.height + "p");
-        }
-
-        Tracks tracks = player.getCurrentTracks();
-        String videoCodec = "";
-        float fps = 0f;
-        String audioCodec = "";
-
-        for (Tracks.Group g : tracks.getGroups()) {
-            if (!g.isSelected()) continue;
-            for (int i = 0; i < g.length; i++) {
-                if (!g.isTrackSelected(i)) continue;
-                Format f = g.getTrackFormat(i);
-                if (g.getType() == C.TRACK_TYPE_VIDEO) {
-                    if (f.frameRate > 0) fps = f.frameRate;
-                    videoCodec = prettyMime(f.sampleMimeType);
-                } else if (g.getType() == C.TRACK_TYPE_AUDIO) {
-                    audioCodec = prettyMime(f.sampleMimeType);
-                }
-            }
-        }
-
-        if (fps > 0) parts.add(Math.round(fps) + "fps");
-        if (!videoCodec.isEmpty()) parts.add(videoCodec);
-        if (!audioCodec.isEmpty()) parts.add(audioCodec);
-
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < parts.size(); i++) {
-            if (i > 0) sb.append(" · ");
-            sb.append(parts.get(i));
-        }
-        streamTechInfo = sb.toString();
-        if (diagVisible && !isInPipModeSafe()) {
+        if (player != null && diagVisible && !isInPipModeSafe()) {
             updateDiagnosticsHud();
         }
     }
@@ -1943,11 +1905,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         cancelPendingTimers();
-        handler.removeCallbacks(osdHideRunnable);
-        handler.removeCallbacks(gestureHideRunnable);
-        handler.removeCallbacks(diagRefreshRunnable);
-        handler.removeCallbacks(vodProgressRunnable);
-        handler.removeCallbacks(toastHideRunnable);
+        handler.removeCallbacksAndMessages(null);
         if (player != null) {
             player.stop();
             player.release();

@@ -123,6 +123,7 @@ export function patchChannelRowNode(btn, ch, { isFav, isPlaying, isSelected, epg
     const wasActive = favEl.classList.contains('active');
     if (wasActive !== isFav) {
       favEl.classList.toggle('active', isFav);
+      favEl.setAttribute('aria-pressed', isFav ? 'true' : 'false');
       favEl.innerHTML = isFav ? starSvg : starOutlineSvg;
     }
   }

@@ -39,7 +39,7 @@ body.tv-mode .field-box:focus-within {
 }
 
 /* Indicação visual de campo de texto em modo navegação (teclado fechado até premir OK) */
-body.tv-mode .field-box:focus-within:not(.is-tv-editing)::after {
+body.tv-layout.tv-mode .field-box:focus-within:not(.is-tv-editing)::after {
   content: "OK · Editar";
   position: absolute;
   top: -11px;
@@ -55,13 +55,13 @@ body.tv-mode .field-box:focus-within:not(.is-tv-editing)::after {
 }
 
 /* Indicação visual quando o utilizador abriu o campo para digitar */
-body.tv-mode .field-box.is-tv-editing {
+body.tv-layout.tv-mode .field-box.is-tv-editing {
   outline: 2.5px solid var(--accent) !important;
   outline-offset: 2px !important;
   border-color: var(--accent) !important;
 }
 
-body.tv-mode .field-box.is-tv-editing::after {
+body.tv-layout.tv-mode .field-box.is-tv-editing::after {
   content: "A editar · Voltar";
   position: absolute;
   top: -11px;
@@ -105,6 +105,7 @@ body.tv-mode [data-focus-group="true"].is-focus-group-active {
 }
 
 body.tv-mode .ch-list-row:focus,
+body.tv-mode .ch-list-row:focus-within,
 body.tv-mode .menu-item:focus {
   background: var(--surface-2) !important;
   color: var(--text) !important;

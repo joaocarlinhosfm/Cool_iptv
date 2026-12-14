@@ -8,6 +8,7 @@ import { logWarn } from '../core/logger.js';
  */
 
 import { httpGetPublicJson } from '../core/http.js';
+import { MATCH_OBS_TTL_MS, runWithConcurrency } from '../core/utils.js';
 import { getArtworkCacheByKey, pruneLegacyArtworkCache, putArtworkCacheBatch } from '../core/db.js';
 import { canonicalTeamKey, getLeagueByEspnSlug } from './sports-matcher.js';
 import { getCachedStadiumPhoto, fetchStadiumPhotosForMatches } from './sports-stadiums.js';
@@ -27,16 +28,15 @@ import {
 export { getCachedStadiumPhoto, fetchStadiumPhotosForMatches, computeBoxscoreDelta, buildMatchActivitySeries };
 
 const SCOREBOARD_TTL_MS = 60 * 1000;
-const SCHEDULE_CACHE_KEY = '__espn_schedule_v7__';
+const SCHEDULE_CACHE_KEY = '__espn_schedule_v8__';
 const SUMMARY_LIVE_TTL_MS = 30 * 1000;
 const SUMMARY_STATIC_TTL_MS = 10 * 60 * 1000;
 const summaryCacheMap = new Map();
 const summaryInFlightMap = new Map();
 const MATCH_OBS_PREFIX = '__vorta_match_obs_v1__:';
-const MATCH_OBS_TTL_MS = 7 * 24 * 3600 * 1000;
 const matchObsMemoryMap = new Map();
 const stickyEventsByMatchId = new Map();
-const MAX_CONCURRENT_REQUESTS = 4;
+const MAX_CONCURRENT_REQUESTS = 6;
 const MAX_SUMMARY_CACHE_ENTRIES = 60;
 const MAX_OBS_CACHE_ENTRIES = 60;
 const MAX_STICKY_EVENTS_ENTRIES = 80;
@@ -165,26 +165,6 @@ function formatScoreDetail(ev, homeScore, awayScore) {
     state,
     clock
   };
-}
-
-async function runWithConcurrency(items, maxConcurrency, workerFn) {
-  const results = new Array(items.length);
-  let nextIdx = 0;
-
-  async function runWorker() {
-    while (nextIdx < items.length) {
-      const idx = nextIdx++;
-      results[idx] = await workerFn(items[idx], idx);
-    }
-  }
-
-  const workers = [];
-  const count = Math.min(maxConcurrency, items.length);
-  for (let i = 0; i < count; i++) {
-    workers.push(runWorker());
-  }
-  await Promise.all(workers);
-  return results;
 }
 
 async function fetchSingleDaySlug(slug, dateStr) {
@@ -454,6 +434,25 @@ export async function fetchEspnSchedule(
    ============================================================================ */
 
 
+const STAT_LABELS_PT = {
+  possessionPct: 'Posse de Bola (%)',
+  totalShots: 'Remates Totais',
+  shotsOnTarget: 'Remates Enquadrados',
+  shotPct: 'Precisão de Remate (%)',
+  wonCorners: 'Cantos',
+  foulsCommitted: 'Faltas Cometidas',
+  offsides: 'Foras de Jogo',
+  saves: 'Defesas do Guarda-Redes',
+  totalPasses: 'Passes Totais',
+  accuratePasses: 'Passes Certos',
+  passPct: 'Eficácia de Passe (%)',
+  yellowCards: 'Cartões Amarelos',
+  redCards: 'Cartões Vermelhos',
+  tackles: 'Desarmes',
+  interceptions: 'Interceções',
+  clearances: 'Alívios'
+};
+
 const STAT_PRIORITY_KEYS = [
   'possessionPct',
   'totalShots',
@@ -496,7 +495,7 @@ async function persistMatchObservation(obsRecord) {
   }
 }
 
-function normalizeMatchSummary(raw, leagueSlug, eventId, savedObs = null) {
+export function normalizeMatchSummary(raw, leagueSlug, eventId, savedObs = null) {
   const header = raw?.header || {};
   const comp = header?.competitions?.[0] || {};
   const competitors = Array.isArray(comp?.competitors) ? comp.competitors : [];

@@ -1,4 +1,4 @@
-# VORTA — Arquitetura Técnica (`v2.29.2`)
+# VORTA — Arquitetura Técnica (`v2.30.1`)
 
 ## 1. Visão Geral das Camadas
 A aplicação é uma SPA Vanilla ES Modules executada dentro de uma WebView Capacitor 6, comunicando com um plugin nativo Android (`NativePlayerPlugin`) para reprodução Media3/FFmpeg, encriptação no `AndroidKeyStore`, atualizações OTA e tema das barras de sistema.
@@ -9,7 +9,7 @@ www/index.html + www/js/theme-init.js
         ├── www/js/core/
         │     ├── db.js          (IndexedDB vorta_db v3 + ponte KeyStore)
         │     ├── focus.js       (Motor espacial D-Pad 5-vias + Focus Groups)
-        │     ├── http.js        (CapacitorHttp com fallback UA + fetch público)
+        │     ├── http.js        (OkHttp DoH/Proxy nativo + download streaming p/ cache + fallback fetch)
         │     ├── themes.js      (Automático/Claro/Escuro + sync barras nativas)
         │     ├── network.js     (Ponte WireGuard .conf, Proxy SOCKS5/HTTP e teste de ligação)
 │     ├── ota-updater.js (Verificação version.json + SHA-256 OTA)
@@ -31,7 +31,7 @@ www/index.html + www/js/theme-init.js
 ```
 
 ## 2. Base de Dados Local (`vorta_db` v3)
-- `profiles`: Metadados de contas (palavras-passe, `tmdbToken` e `rdAddons` são cifrados no `AndroidKeyStore` em Android).
+- `profiles`: Metadados de contas (palavras-passe, `tmdbToken`, `rdAddons`, `network.wgConfig` e `network.proxyPass` são cifrados no `AndroidKeyStore` em Android).
 - `categories` & `channels`: Índices `by_profile` e `by_profile_cat`.
 - `epg`: Programas XMLTV indexados por `by_profile_tvg`.
 - `user_state`: Favoritos e histórico de canais.
@@ -45,8 +45,10 @@ Injetada automaticamente no projeto Capacitor por `scripts/patch-android.js`:
 - `MainActivity.java`: Regista `NativePlayerPlugin` e configura fundo escuro inicial `#0A0A0B`.
 - `AntiDpiSocketFactory.java`: `SocketFactory` nativa com `TCP_NODELAY` que fragmenta o primeiro pacote de cada ligação remota — dividindo o domínio SNI no `ClientHello` TLS e o cabeçalho `Host:` em pedidos HTTP/1.1 — com bypass automático para `localhost`/LAN.
 - `VortaWireGuardManager.java`: Gestor nativo `GoBackend` (`com.wireguard.android:tunnel`) com sanitização de `.conf` e *split-tunnel* (`IncludedApplications = com.vorta.tv`).
-- `VortaHttpClient.java`: Singleton `OkHttpClient` com **Cloudflare 1.1.1.1 DoH** + `AntiDpiSocketFactory` + **Proxy SOCKS5/HTTP** (com autenticação e *hot-reload*), partilhado por Media3, APIs e OTA.
-- `NativePlayerPlugin.java`: Expõe `getDeviceInfo`, `getAppVersion`, `httpGet` (OkHttp + 1.1.1.1 DoH em pool de 6 threads), `downloadAndInstallUpdate` (OkHttp + `AtomicBoolean` + allowlist GitHub + SHA-256), `play`, `openExternal`, `setKeepAwake`, `setFullscreen`, `setSystemBarsTheme`, `setSecret`/`getSecret`/`deleteSecret` (AES-256-GCM).
+- `VortaHttpClient.java`: Pool único partilhado (`ROOT_CLIENT` + `ConnectionPool`) com **Cloudflare 1.1.1.1 DoH**, `AntiDpiSocketFactory` (Android 10+, desativado em OTA/Proxy) e **Proxy SOCKS5/HTTP** com autenticação isolada e *hot-reload*.
+- `VortaKeyStore.java`: Encriptação AES-256-GCM sobre `AndroidKeyStore` + `SharedPreferences`.
+- `VortaOtaManager.java`: Transferências OTA sobre OkHttp com `AtomicBoolean`, allowlist GitHub, verificação **SHA-256** e *fallback* de permissões Android TV.
+- `NativePlayerPlugin.java`: Ponte Capacitor delegando em `VortaHttpClient`, `VortaWireGuardManager`, `VortaKeyStore` e `VortaOtaManager`, expondo ainda `httpGet` (com teto 16 MB anti-OOM), `downloadToCache`/`deleteCacheFile` (streaming 128 MB para M3U/EPG) e `showKeyboard`/`hideKeyboard`.
 - `PlayerSession.java`: Transferência *thread-safe* e encapsulada da sessão de reprodução para `ExoPlayerActivity`.
 - `ExoPlayerActivity.java` + `PlayerAdapters.java` + `PlayerGestureController.java`: Leitor Media3 + FFmpeg com tema VORTA Minimal (`#0A0A0B`/`#141416`/`#3DDC97`, botões circulares 44dp, cápsula Play e foco TV 3dp), adaptadores ViewHolder, gestos táteis e `onNewIntent()`.
 

@@ -1,4 +1,4 @@
-import { escapeHtml } from '../../core/utils.js';
+import { PLAY_SVG, SEARCH_SVG, STAR_OUTLINE_SVG, STAR_SVG, escapeHtml } from '../../core/utils.js';
 /**
  * Workspace Unificado VORTA (v2.23.0 — Sistema Minimalista)
  * 5 separadores principais:
@@ -46,12 +46,8 @@ import {
   testNativeNetwork
 } from '../../core/network.js';
 
-const STAR_SVG = `<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><polygon points="12 2.8 14.9 8.7 21.4 9.6 16.7 14.2 17.8 20.6 12 17.5 6.2 20.6 7.3 14.2 2.6 9.6 9.1 8.7 12 2.8"/></svg>`;
-const STAR_OUTLINE_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><polygon points="12 2.8 14.9 8.7 21.4 9.6 16.7 14.2 17.8 20.6 12 17.5 6.2 20.6 7.3 14.2 2.6 9.6 9.1 8.7 12 2.8"/></svg>`;
 const CLOCK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>`;
-const PLAY_SVG = `<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
 const FILTER_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 5 21 5 14 13 14 19 10 21 10 13 3 5"/></svg>`;
-const SEARCH_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><line x1="16" y1="16" x2="20.5" y2="20.5"/></svg>`;
 
 
 function getLastCatKey(profileId) {
@@ -802,11 +798,9 @@ export async function renderWorkspaceView(container, profile, ctx) {
       const cleanName = cleanChTitle(ch.name);
       const initials = cleanName.slice(0, 3).toUpperCase();
 
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `ch-list-row${isPlaying ? ' is-playing' : ''}${isSelected ? ' is-selected' : ''}`;
-      btn.dataset.focusable = 'true';
-      btn.dataset.chIndex = String(idx);
+      const row = document.createElement('div');
+      row.className = `ch-list-row${isPlaying ? ' is-playing' : ''}${isSelected ? ' is-selected' : ''}`;
+      row.dataset.chIndex = String(idx);
 
       const primaryTitle = epg?.current?.title || epg?.next?.title || cleanName;
       const subText = epg?.current
@@ -815,33 +809,35 @@ export async function renderWorkspaceView(container, profile, ctx) {
         ? `${cleanName} · ${epg.next.time}`
         : 'Emissão em direto';
 
-      btn.innerHTML = `
-        <div class="ch-logo-tile">
-          <span class="ch-row-num">${idx + 1}</span>
-          ${
-            ch.logo
-              ? `<img decoding="async" src="${escapeHtml(ch.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer"
-                      data-img-fallback="next" />
-                 <span class="ch-tile-fallback" style="display:none">${escapeHtml(initials)}</span>`
-              : `<span class="ch-tile-fallback">${escapeHtml(initials)}</span>`
-          }
-        </div>
-        <div class="ch-list-body">
-          <div class="ch-title-line">
-            <span class="live-dot${isPlaying ? '' : ' hidden'}"></span>
-            <span class="ch-prog-title">${escapeHtml(primaryTitle)}</span>
+      row.innerHTML = `
+        <button type="button" class="ch-row-main" data-ch-main="true" data-focusable="true">
+          <div class="ch-logo-tile">
+            <span class="ch-row-num">${idx + 1}</span>
+            ${
+              ch.logo
+                ? `<img decoding="async" src="${escapeHtml(ch.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer"
+                        data-img-fallback="next" />
+                   <span class="ch-tile-fallback" style="display:none">${escapeHtml(initials)}</span>`
+                : `<span class="ch-tile-fallback">${escapeHtml(initials)}</span>`
+            }
           </div>
-          <div class="ch-sub-meta">${escapeHtml(subText)}</div>
-          <div class="ch-inline-epg-track${epg?.current ? '' : ' hidden'}">
-            <div class="ch-inline-epg-fill" style="width:${epg?.current ? epg.current.progressPct : 0}%"></div>
+          <div class="ch-list-body">
+            <div class="ch-title-line">
+              <span class="live-dot${isPlaying ? '' : ' hidden'}"></span>
+              <span class="ch-prog-title">${escapeHtml(primaryTitle)}</span>
+            </div>
+            <div class="ch-sub-meta">${escapeHtml(subText)}</div>
+            <div class="ch-inline-epg-track${epg?.current ? '' : ' hidden'}">
+              <div class="ch-inline-epg-fill" style="width:${epg?.current ? epg.current.progressPct : 0}%"></div>
+            </div>
           </div>
-        </div>
-        <span class="ch-fav-btn ${isFav ? 'active' : ''}" data-fav-btn="true" title="Favorito">
+        </button>
+        <button type="button" class="ch-fav-btn ${isFav ? 'active' : ''}" data-fav-btn="true" data-focusable="true" aria-label="Favorito" aria-pressed="${isFav ? 'true' : 'false'}" title="Favorito">
           ${isFav ? STAR_SVG : STAR_OUTLINE_SVG}
-        </span>
+        </button>
       `;
 
-      return btn;
+      return row;
     },
 
     renderGridCard: (ch, idx) => {
@@ -850,11 +846,9 @@ export async function renderWorkspaceView(container, profile, ctx) {
       const epg = buildEpg(ch);
       const initials = (ch.name || '?').slice(0, 2).toUpperCase();
 
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `ch-card${isPlaying ? ' is-playing' : ''}`;
-      btn.dataset.focusable = 'true';
-      btn.dataset.chIndex = String(idx);
+      const card = document.createElement('div');
+      card.className = `ch-card${isPlaying ? ' is-playing' : ''}`;
+      card.dataset.chIndex = String(idx);
 
       const epgLine = epg?.current
         ? `${epg.current.timeRange} · ${epg.current.title}`
@@ -862,32 +856,35 @@ export async function renderWorkspaceView(container, profile, ctx) {
         ? `${epg.next.time} · ${epg.next.title}`
         : '';
 
-      btn.innerHTML = `
-        <div class="ch-card-top">
-          <div class="ch-card-logo">
-            ${
-              ch.logo
-                ? `<img decoding="async" src="${escapeHtml(ch.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-img-fallback="remove" />`
-                : escapeHtml(initials)
-            }
+      card.innerHTML = `
+        <button type="button" class="ch-card-main" data-ch-main="true" data-focusable="true">
+          <div class="ch-card-top">
+            <div class="ch-card-logo">
+              ${
+                ch.logo
+                  ? `<img decoding="async" src="${escapeHtml(ch.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-img-fallback="remove" />`
+                  : escapeHtml(initials)
+              }
+            </div>
+            <div class="ch-card-corner">
+              <span class="live-dot${isPlaying ? '' : ' hidden'}"></span>
+            </div>
           </div>
-          <div class="ch-card-corner">
-            <span class="live-dot${isPlaying ? '' : ' hidden'}"></span>
-            <span class="ch-fav-btn ${isFav ? 'active' : ''}" data-fav-btn="true" title="Favorito">
-              ${isFav ? STAR_SVG : STAR_OUTLINE_SVG}
-            </span>
-          </div>
-        </div>
 
-        <div class="ch-card-bottom">
-          <div class="ch-name">${escapeHtml(ch.name)}</div>
-          <div class="ch-epg-text${epgLine ? '' : ' hidden'}">${escapeHtml(epgLine)}</div>
-        </div>
+          <div class="ch-card-bottom">
+            <div class="ch-name">${escapeHtml(ch.name)}</div>
+            <div class="ch-epg-text${epgLine ? '' : ' hidden'}">${escapeHtml(epgLine)}</div>
+          </div>
+        </button>
+
+        <button type="button" class="ch-fav-btn ch-card-fav ${isFav ? 'active' : ''}" data-fav-btn="true" data-focusable="true" aria-label="Favorito" aria-pressed="${isFav ? 'true' : 'false'}" title="Favorito">
+          ${isFav ? STAR_SVG : STAR_OUTLINE_SVG}
+        </button>
 
         <div class="ch-edge-progress${epg?.current ? '' : ' hidden'}"><div class="ch-edge-progress-fill" style="width:${epg?.current ? epg.current.progressPct : 0}%"></div></div>
       `;
 
-      return btn;
+      return card;
     }
   });
 
@@ -919,15 +916,25 @@ export async function renderWorkspaceView(container, profile, ctx) {
       }
     }
 
-    if (!active || active.dataset.chIndex === undefined) return false;
-    const idx = Number(active.dataset.chIndex);
+    const rowEl = active ? active.closest('[data-ch-index]') : null;
+    if (!rowEl) return false;
+    const idx = Number(rowEl.dataset.chIndex);
     if (Number.isNaN(idx)) return false;
 
     const cols = vview.columns;
     const total = currentChannels.length;
+    const isFavFocus = active.dataset.favBtn === 'true';
 
-    if (event.key === 'ArrowRight' && cols > 1) {
-      if (idx + 1 < total && (idx + 1) % cols !== 0) {
+    if (event.key === 'ArrowRight') {
+      if (!isFavFocus) {
+        const favBtn = rowEl.querySelector('[data-fav-btn="true"]');
+        if (favBtn && cols === 1) {
+          event.preventDefault();
+          favBtn.focus({ preventScroll: true });
+          return true;
+        }
+      }
+      if (cols > 1 && idx + 1 < total && (idx + 1) % cols !== 0) {
         event.preventDefault();
         vview.scrollToItemIndex(idx + 1, { focus: true });
         return true;
@@ -935,6 +942,14 @@ export async function renderWorkspaceView(container, profile, ctx) {
     }
 
     if (event.key === 'ArrowLeft') {
+      if (isFavFocus) {
+        const mainBtn = rowEl.querySelector('[data-ch-main="true"]');
+        if (mainBtn) {
+          event.preventDefault();
+          mainBtn.focus({ preventScroll: true });
+          return true;
+        }
+      }
       if (cols > 1 && idx % cols !== 0) {
         event.preventDefault();
         vview.scrollToItemIndex(idx - 1, { focus: true });

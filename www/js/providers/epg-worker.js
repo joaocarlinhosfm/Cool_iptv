@@ -140,7 +140,7 @@ function stripDomainKey(k) {
 }
 
 self.onmessage = async (event) => {
-  const { profileId, xmlText = '', allowedTvgKeys = null, batchSize = 1500 } = event.data;
+  const { profileId, xmlText = '', xmlUrl = '', sizeBytes = 0, allowedTvgKeys = null, batchSize = 1500 } = event.data || {};
   let db = null;
 
   try {
@@ -164,73 +164,126 @@ self.onmessage = async (event) => {
       }
     }
 
-    const totalLen = xmlText.length || 1;
     const writtenIds = new Set();
     let batch = [];
     let count = 0;
-    let pos = 0;
 
-    while (pos < totalLen) {
-      const startTag = xmlText.indexOf('<programme', pos);
-      if (startTag === -1) break;
+    async function processProgrammeBuffer(buf, progressPct, isFinal) {
+      let pos = 0;
+      const len = buf.length;
 
-      const headerEnd = xmlText.indexOf('>', startTag + 10);
-      if (headerEnd === -1) break;
+      while (pos < len) {
+        const startTag = buf.indexOf('<programme', pos);
+        if (startTag === -1) {
+          if (isFinal) return '';
+          return len > 16 ? buf.slice(len - 16) : buf;
+        }
 
-      const closeTag = xmlText.indexOf('</programme>', headerEnd + 1);
-      if (closeTag === -1) break;
+        const headerEnd = buf.indexOf('>', startTag + 10);
+        if (headerEnd === -1) {
+          return isFinal ? '' : buf.slice(startTag);
+        }
 
-      pos = closeTag + 12;
+        const closeTag = buf.indexOf('</programme>', headerEnd + 1);
+        if (closeTag === -1) {
+          return isFinal ? '' : buf.slice(startTag);
+        }
 
-      const header = xmlText.slice(startTag + 10, headerEnd);
-      const rawChannel = extractAttr(header, 'channel');
-      if (!rawChannel) continue;
+        pos = closeTag + 12;
 
-      const tvgKey = decodeXmlEntities(rawChannel).toLowerCase();
-      if (useFilter && !allowedExact.has(tvgKey)) {
-        const bare = stripDomainKey(tvgKey);
-        if (!allowedBare.has(bare)) continue;
+        const header = buf.slice(startTag + 10, headerEnd);
+        const rawChannel = extractAttr(header, 'channel');
+        if (!rawChannel) continue;
+
+        const tvgKey = decodeXmlEntities(rawChannel).toLowerCase();
+        if (useFilter && !allowedExact.has(tvgKey)) {
+          const bare = stripDomainKey(tvgKey);
+          if (!allowedBare.has(bare)) continue;
+        }
+
+        const rawStart = extractAttr(header, 'start');
+        const rawStop = extractAttr(header, 'stop');
+        if (!rawStart || !rawStop) continue;
+
+        const startTs = parseXmltvTime(rawStart);
+        const endTs = parseXmltvTime(rawStop);
+        if (!startTs || !endTs || endTs < minWindow || startTs > maxWindow) continue;
+
+        const inner = buf.slice(headerEnd + 1, closeTag);
+        const title = decodeXmlEntities(extractTagInner(inner, 'title'));
+        if (!title) continue;
+
+        const rawDesc = decodeXmlEntities(extractTagInner(inner, 'desc'));
+        const desc = rawDesc.length > 260 ? rawDesc.slice(0, 260) : rawDesc;
+        const category = decodeXmlEntities(extractTagInner(inner, 'category'));
+        const icon = decodeXmlEntities(extractIconSrc(inner));
+
+        count += 1;
+        const recId = `${profileId}:${tvgKey}:${startTs}`;
+        writtenIds.add(recId);
+
+        batch.push({
+          id: recId,
+          profileId,
+          tvgKey,
+          startTs,
+          endTs,
+          title,
+          desc,
+          category,
+          icon
+        });
+
+        if (batch.length >= batchSize) {
+          await workerBulkPut(db, 'epg', batch);
+          batch = [];
+          self.postMessage({ type: 'progress', count, progress: Math.min(93, progressPct) });
+        }
       }
 
-      const rawStart = extractAttr(header, 'start');
-      const rawStop = extractAttr(header, 'stop');
-      if (!rawStart || !rawStop) continue;
+      return '';
+    }
 
-      const startTs = parseXmltvTime(rawStart);
-      const endTs = parseXmltvTime(rawStop);
-      if (!startTs || !endTs || endTs < minWindow || startTs > maxWindow) continue;
-
-      const inner = xmlText.slice(headerEnd + 1, closeTag);
-      const title = decodeXmlEntities(extractTagInner(inner, 'title'));
-      if (!title) continue;
-
-      const rawDesc = decodeXmlEntities(extractTagInner(inner, 'desc'));
-      const desc = rawDesc.length > 260 ? rawDesc.slice(0, 260) : rawDesc;
-      const category = decodeXmlEntities(extractTagInner(inner, 'category'));
-      const icon = decodeXmlEntities(extractIconSrc(inner));
-
-      count += 1;
-      const recId = `${profileId}:${tvgKey}:${startTs}`;
-      writtenIds.add(recId);
-
-      batch.push({
-        id: recId,
-        profileId,
-        tvgKey,
-        startTs,
-        endTs,
-        title,
-        desc,
-        category,
-        icon
-      });
-
-      if (batch.length >= batchSize) {
-        await workerBulkPut(db, 'epg', batch);
-        batch = [];
-        const pct = Math.min(93, Math.round((pos / totalLen) * 93));
-        self.postMessage({ type: 'progress', count, progress: pct });
+    if (xmlUrl) {
+      const res = await fetch(xmlUrl);
+      if (!res.ok) {
+        throw new Error(`Falha ao ler EPG XMLTV (HTTP ${res.status}).`);
       }
+      const totalBytes = Number(sizeBytes) || Number(res.headers.get('content-length')) || 0;
+      if (res.body && typeof res.body.getReader === 'function') {
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder('utf-8');
+        let leftover = '';
+        let loaded = 0;
+        let sawXml = false;
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          if (!value || value.byteLength === 0) continue;
+          loaded += value.byteLength;
+          const chunk = decoder.decode(value, { stream: true });
+          if (!sawXml && (chunk.includes('<programme') || chunk.includes('<tv'))) sawXml = true;
+          const pct = totalBytes > 0 ? Math.min(93, Math.round((loaded / totalBytes) * 93)) : 55;
+          leftover = await processProgrammeBuffer(leftover + chunk, pct, false);
+        }
+        const tail = leftover + decoder.decode();
+        if (tail) {
+          if (!sawXml && (tail.includes('<programme') || tail.includes('<tv'))) sawXml = true;
+          await processProgrammeBuffer(tail, 93, true);
+        }
+        if (!sawXml) {
+          throw new Error('O ficheiro EPG não contém dados XMLTV válidos.');
+        }
+      } else {
+        const text = await res.text();
+        if (!text || (!text.includes('<programme') && !text.includes('<tv'))) {
+          throw new Error('O ficheiro EPG não contém dados XMLTV válidos.');
+        }
+        await processProgrammeBuffer(text, 80, true);
+      }
+    } else {
+      await processProgrammeBuffer(xmlText, 80, true);
     }
 
     if (batch.length > 0) {

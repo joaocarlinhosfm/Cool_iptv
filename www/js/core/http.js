@@ -1,5 +1,5 @@
 /**
- * Cliente HTTP unificado VORTA (v2.25.0):
+ * Cliente HTTP unificado VORTA (v2.30.0):
  * - No Android APK, TODAS as chamadas (Xtream, M3U, EPG, ESPN, TMDB, Real-Debrid, OpenSubtitles, OTA)
  *   passam automaticamente por NativePlayer.httpGet com DNS Cloudflare 1.1.1.1 (DNS-over-HTTPS) sempre ativo.
  * - Mantém User-Agent VLC padrão com retry automático Chrome Android em HTTP 401/403 para listas IPTV.
@@ -255,4 +255,62 @@ export async function httpGetText(url, { timeoutMs = 65000 } = {}) {
   } finally {
     clearTimeout(timer);
   }
+}
+
+async function nativeDownloadToCacheDirect(nativeHttp, url, timeoutMs, userAgent) {
+  const res = await nativeHttp.downloadToCache({
+    url,
+    connectTimeout: 20000,
+    readTimeout: timeoutMs,
+    headers: {
+      Accept: 'text/plain, application/xml, text/xml, application/x-mpegURL, */*',
+      'User-Agent': userAgent
+    }
+  });
+  if (res.status < 200 || res.status >= 300 || !res.filePath) {
+    const err = new Error(`Falha ao transferir ficheiro (HTTP ${res.status})`);
+    err.httpStatus = res.status;
+    throw err;
+  }
+  return res;
+}
+
+/**
+ * Descarrega ficheiros grandes (M3U / EPG XMLTV) diretamente para disco em streaming nativo
+ * (OkHttp + 1.1.1.1 DoH + Proxy) sem materializar a string inteira na heap nem no bridge JSON.
+ * Devolve { url, sizeBytes, cleanup() } para consumo em streaming nos Web Workers, ou null fora do APK.
+ */
+export async function httpDownloadToLocalUrl(url, { timeoutMs = 85000 } = {}) {
+  const nativeHttp = getNativeDohHttp();
+  const convertFileSrc = typeof window !== 'undefined' ? window.Capacitor?.convertFileSrc : null;
+  if (!nativeHttp || typeof nativeHttp.downloadToCache !== 'function' || typeof convertFileSrc !== 'function') {
+    return null;
+  }
+
+  let res;
+  try {
+    res = await nativeDownloadToCacheDirect(nativeHttp, url, timeoutMs, VLC_UA);
+  } catch (err) {
+    if (err?.httpStatus === 401 || err?.httpStatus === 403) {
+      res = await nativeDownloadToCacheDirect(nativeHttp, url, timeoutMs, BROWSER_UA);
+    } else {
+      throw err;
+    }
+  }
+
+  const filePath = res.filePath;
+  const localUrl = convertFileSrc(filePath);
+  return {
+    url: localUrl,
+    sizeBytes: Number(res.sizeBytes) || 0,
+    cleanup: async () => {
+      if (typeof nativeHttp.deleteCacheFile === 'function') {
+        try {
+          await nativeHttp.deleteCacheFile({ filePath });
+        } catch {
+          // Ficheiro temporário já removido
+        }
+      }
+    }
+  };
 }

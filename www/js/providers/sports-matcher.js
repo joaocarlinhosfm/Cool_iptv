@@ -382,9 +382,47 @@ function teamsLookEqual(nameA, nameB) {
   return tokA.some((t) => tokB.has(t));
 }
 
+const LEAGUE_PRIORITY_MAP = {
+  champions: 0,
+  liga_portugal: 1,
+  europa_league: 2,
+  premier_league: 3,
+  la_liga: 4,
+  serie_a: 5,
+  bundesliga: 6,
+  ligue_1: 7,
+  conference_league: 8,
+  taca_portugal: 9,
+  taca_liga: 10,
+  selecoes: 11
+};
+
+export function getLeaguePriority(leagueId, leagueName = '') {
+  if (leagueId && LEAGUE_PRIORITY_MAP[leagueId] !== undefined) {
+    return LEAGUE_PRIORITY_MAP[leagueId];
+  }
+  const norm = normalizeText(leagueName);
+  for (let i = 0; i < LEAGUE_CATALOG.length; i++) {
+    const l = LEAGUE_CATALOG[i];
+    if (normalizeText(l.name) === norm && LEAGUE_PRIORITY_MAP[l.id] !== undefined) {
+      return LEAGUE_PRIORITY_MAP[l.id];
+    }
+  }
+  return 50;
+}
+
 function getDefaultSportsPrefs() {
   return {
-    leagues: ['liga_portugal', 'champions'],
+    leagues: [
+      'liga_portugal',
+      'champions',
+      'europa_league',
+      'premier_league',
+      'la_liga',
+      'serie_a',
+      'bundesliga',
+      'ligue_1'
+    ],
     teams: [],
     customTerms: []
   };

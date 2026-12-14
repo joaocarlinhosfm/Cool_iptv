@@ -1,10 +1,8 @@
-import { escapeHtml } from '../../core/utils.js';
+import { BACK_SVG, PLAY_SVG, escapeHtml } from '../../core/utils.js';
 import { getCinemaStates, saveCinemaProgress, toggleCinemaWatchlist } from '../../core/db.js';
 import { CinemaEngine } from '../../providers/cinema-engine.js';
 import { PlayerManager } from '../../player/player-manager.js';
 
-const PLAY_SVG = `<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
-const BACK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>`;
 
 export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChanged, toast }) {
   const overlayEl = document.createElement('section');

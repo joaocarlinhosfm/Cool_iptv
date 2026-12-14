@@ -2,7 +2,7 @@
  * Orquestrador de importação M3U (v2.7.1) — não-destrutivo e patchProfile atómico
  */
 
-import { httpGetText } from '../core/http.js';
+import { httpDownloadToLocalUrl, httpGetText } from '../core/http.js';
 import { countProfileStats, openDatabase, patchProfile } from '../core/db.js';
 
 function runWorkerImport(payload, profile, onProgress) {
@@ -67,6 +67,20 @@ export async function importM3uFromUrl(profile, onProgress = () => {}) {
     detail: 'A descarregar lista remota...',
     percent: 10
   });
+
+  const localDl = await httpDownloadToLocalUrl(profile.m3uUrl, { timeoutMs: 85000 });
+  if (localDl) {
+    try {
+      await openDatabase();
+      return await runWorkerImport(
+        { type: 'parse_url', url: localDl.url, sizeBytes: localDl.sizeBytes, profileId: profile.id, batchSize: 1500 },
+        profile,
+        onProgress
+      );
+    } finally {
+      await localDl.cleanup();
+    }
+  }
 
   const text = await httpGetText(profile.m3uUrl);
   if (!text || !text.includes('#EXT')) {
