@@ -79,7 +79,7 @@ ul {
 .screen {
   flex: 1;
   width: 100%;
-  padding: calc(32px + env(safe-area-inset-top, 0px)) var(--pad-x) 36px;
+  padding: calc(32px + env(safe-area-inset-top, 0)) var(--pad-x) 32px;
 }
 
 .title {
@@ -101,7 +101,7 @@ ul {
   font-size: var(--fs-small);
   font-weight: 600;
   color: var(--text-2);
-  margin: 0 0 10px;
+  margin: 0 0 8px;
 }
 
 .icon {

@@ -1,10 +1,10 @@
-/* VORTA v2.22.0 · Composição dos Ecrãs Minimalistas (Mobile + Android TV) */
+/* VORTA v2.32.0 · Composição dos Ecrãs Minimalistas (Mobile + Android TV) */
 
 .profile {
   display: flex;
   flex-direction: column;
-  gap: 28px;
-  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  gap: 24px;
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0));
 }
 
 .profile-side {
@@ -20,8 +20,8 @@
 .welcome {
   display: flex;
   flex-direction: column;
-  gap: 36px;
-  padding-top: calc(32px + env(safe-area-inset-top, 0px));
+  gap: 32px;
+  padding-top: calc(32px + env(safe-area-inset-top, 0));
 }
 
 .brand {
@@ -44,8 +44,8 @@
 .split {
   display: flex;
   flex-direction: column;
-  gap: 28px;
-  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  gap: 24px;
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0));
 }
 
 .split-aside .title {
@@ -141,14 +141,14 @@ body.in-profile-tab .main-content {
   .nav-links {
     display: flex;
     align-items: center;
-    gap: 2px;
+    gap: 8px;
   }
 
   .nav-tab {
     flex: none;
     flex-direction: row;
-    min-height: 38px;
-    padding: 0 13px;
+    min-height: 40px;
+    padding: 0 12px;
     border-radius: 0;
     border-bottom: 2px solid transparent;
     font-size: 14.5px;
@@ -183,7 +183,7 @@ body.in-profile-tab .main-content {
   }
 
   .screen {
-    padding-top: 18px;
+    padding-top: 24px;
     padding-bottom: 32px;
   }
 
@@ -211,7 +211,7 @@ body.in-profile-tab .main-content {
 
   .account .btn {
     flex: 1 1 100%;
-    min-height: 38px;
+    min-height: 40px;
     font-size: var(--fs-small);
   }
 
@@ -222,20 +222,29 @@ body.in-profile-tab .main-content {
   }
 
   .segmented-btn {
-    min-height: 36px;
+    min-height: 40px;
     font-size: 13px;
-    padding: 0 10px;
+    padding: 0 12px;
   }
 
   .tab-item {
-    min-height: 38px;
-    padding: 0 14px;
+    min-height: 40px;
+    padding: 0 16px;
     font-size: 13.5px;
   }
 
+  .choice-item {
+    min-height: 40px;
+    padding: 0 12px;
+  }
+
+  .btn-compact {
+    min-height: var(--ctl-h);
+  }
+
   .row {
-    min-height: 46px;
-    padding: 0 14px;
+    min-height: 48px;
+    padding: 0 16px;
     border-bottom: 0;
     border-radius: var(--r-md);
     font-size: 14.5px;
@@ -259,7 +268,7 @@ body.in-profile-tab .main-content {
   .welcome {
     display: grid;
     grid-template-columns: 320px 1fr;
-    column-gap: 36px;
+    column-gap: 32px;
     align-items: center;
     min-height: calc(100vh - 54px);
     padding-top: 0;
@@ -272,30 +281,30 @@ body.in-profile-tab .main-content {
   .welcome .title {
     font-size: 26px;
     line-height: 1.18;
-    margin-top: 14px;
+    margin-top: 12px;
   }
 
   .welcome .lead {
     font-size: 14px;
     line-height: 1.45;
-    margin-top: 10px;
+    margin-top: 8px;
   }
 
   .methods {
-    gap: 10px;
+    gap: 12px;
   }
 
   .method {
-    min-height: 70px;
+    min-height: 72px;
     padding: 12px 16px;
-    gap: 14px;
+    gap: 16px;
     border-radius: var(--r-lg);
   }
 
   .method-icon {
-    width: 42px;
-    height: 42px;
-    border-radius: var(--r-sm);
+    width: 44px;
+    height: 44px;
+    border-radius: 4px;
   }
 
   .method-title {
@@ -314,9 +323,9 @@ body.in-profile-tab .main-content {
   .split {
     display: grid;
     grid-template-columns: 270px 1fr;
-    column-gap: 36px;
+    column-gap: 32px;
     min-height: calc(100vh - 90px);
-    padding-bottom: 28px;
+    padding-bottom: 32px;
   }
 
   .split-aside {
@@ -325,7 +334,7 @@ body.in-profile-tab .main-content {
   }
 
   .split-aside .title {
-    margin-top: 10px;
+    margin-top: 8px;
   }
 
   .split-aside .lead {
@@ -343,6 +352,8 @@ body.in-profile-tab .main-content {
 
   .split-main {
     align-self: center;
+    width: 100%;
+    max-width: 560px;
   }
 
   .dropzone {

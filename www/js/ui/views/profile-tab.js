@@ -431,16 +431,18 @@ export function renderProfileTab(containerEl, {
               </div>
 
               <div id="pt-proxy-fields" class="form${isProxyVisible ? '' : ' hidden'}">
-                <div class="field">
-                  <label for="pt-px-host">Servidor (IP ou domínio)</label>
-                  <div class="field-box">
-                    <input id="pt-px-host" type="text" value="${escapeHtml(draftNet.proxyHost)}" placeholder="Ex.: 127.0.0.1 ou proxy.exemplo.com" autocapitalize="off" autocorrect="off" spellcheck="false" data-focusable="true" />
+                <div class="field-row">
+                  <div class="field flex-1">
+                    <label for="pt-px-host">Servidor (IP ou domínio)</label>
+                    <div class="field-box">
+                      <input id="pt-px-host" type="text" value="${escapeHtml(draftNet.proxyHost)}" placeholder="Ex.: 127.0.0.1 ou proxy.exemplo.com" autocapitalize="off" autocorrect="off" spellcheck="false" data-focusable="true" />
+                    </div>
                   </div>
-                </div>
-                <div class="field">
-                  <label for="pt-px-port">Porta</label>
-                  <div class="field-box">
-                    <input id="pt-px-port" type="number" min="1" max="65535" value="${escapeHtml(String(draftNet.proxyPort))}" placeholder="1080" data-focusable="true" />
+                  <div class="field field-port">
+                    <label for="pt-px-port">Porta</label>
+                    <div class="field-box">
+                      <input id="pt-px-port" type="number" min="1" max="65535" value="${escapeHtml(String(draftNet.proxyPort))}" placeholder="1080" data-focusable="true" />
+                    </div>
                   </div>
                 </div>
                 <div class="field">
@@ -461,7 +463,7 @@ export function renderProfileTab(containerEl, {
               </div>
 
               <div class="subview-actions">
-                <button type="submit" class="btn btn-primary btn-block" data-focusable="true">Guardar proxy</button>
+                <button type="submit" class="btn btn-invert btn-block" data-focusable="true">Guardar proxy</button>
                 <button id="pt-net-test" type="button" class="btn btn-secondary" data-focusable="true">Testar ligação</button>
               </div>
             </form>

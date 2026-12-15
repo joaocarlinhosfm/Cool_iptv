@@ -1,8 +1,8 @@
 {
   "name": "vorta-tv",
-  "version": "2.30.1",
+  "version": "2.32.0",
   "private": true,
-  "description": "VORTA - TV em Direto & Cinema (v2.30.1: Correcao critica da edicao de campos de texto na Android TV e telemovel — sem fecho automatico ao premir OK)",
+  "description": "VORTA - TV em Direto & Cinema (v2.32.0: UI Fases 3 e 4 — separacao limpa sem bordas redundantes, raios concentricos, max 2 niveis de aninhamento, 1 CTA primario por ecra e escala 4-pt completa)",
   "scripts": {
     "test": "node --test tests/core.test.mjs",
     "android:prepare": "npx cap add android && npx cap sync android && node scripts/patch-android.js",

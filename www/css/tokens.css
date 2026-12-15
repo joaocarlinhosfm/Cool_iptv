@@ -1,4 +1,4 @@
-/* VORTA v2.23.0 · Tokens de design minimalistas (Escuro, Claro e Automático) + Inter offline */
+/* VORTA v2.32.0 · Tokens de design minimalistas (Escuro, Claro e Automático) + Inter offline */
 
 @font-face {
   font-family: 'Inter';
@@ -34,10 +34,10 @@
   --invert-bg: #f2f2f3;
   --invert-ink: #0a0a0b;
 
-  --r-sm: 10px;
+  --r-sm: 8px;
   --r-md: 12px;
-  --r-lg: 18px;
-  --r-xl: 22px;
+  --r-lg: 16px;
+  --r-xl: 24px;
 
   /* Disciplina tipográfica: 3 degraus de corpo (>= 13px) + Display/H1 */
   --fs-title: 28px;
@@ -48,8 +48,8 @@
 
   --ctl-h: 48px;
   --tap: 44px;
-  --pad-x: 20px;
-  --gap: 18px;
+  --pad-x: 16px;
+  --gap: 16px;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --dur: 170ms;
   --font: 'Inter', system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -96,7 +96,7 @@
 
 @media (prefers-color-scheme: light) {
   :root:not([data-theme]) {
-    --bg: #fafafa;
+    --bg: #f2f2f5;
     --surface: #ffffff;
     --surface-2: #ececf0;
     --line: #e4e4e8;
@@ -108,7 +108,7 @@
     --focus: #111113;
     --invert-bg: #111113;
     --invert-ink: #fafafa;
-    --bg-deep-rgb: 250, 250, 250;
+    --bg-deep-rgb: 242, 242, 245;
     --surface-glass-rgb: 255, 255, 255;
     --accent-rgb: 10, 122, 75;
     --accent-cyan-rgb: 10, 122, 75;
@@ -141,7 +141,7 @@
 }
 
 :root[data-theme="light"] {
-  --bg: #fafafa;
+  --bg: #f2f2f5;
   --surface: #ffffff;
   --surface-2: #ececf0;
   --line: #e4e4e8;
@@ -152,7 +152,7 @@
   --focus: #111113;
   --invert-bg: #111113;
   --invert-ink: #fafafa;
-  --bg-deep-rgb: 250, 250, 250;
+  --bg-deep-rgb: 242, 242, 245;
   --surface-glass-rgb: 255, 255, 255;
   --accent-rgb: 10, 122, 75;
   --accent-cyan-rgb: 10, 122, 75;
@@ -172,12 +172,12 @@
     --fs-body: 14px;
     --fs-small: 12.5px;
     --ctl-h: 40px;
-    --tap: 38px;
+    --tap: 40px;
     --pad-x: 32px;
-    --gap: 12px;
+    --gap: 16px;
     --r-sm: 8px;
-    --r-md: 11px;
-    --r-lg: 14px;
+    --r-md: 12px;
+    --r-lg: 16px;
     --r-xl: 16px;
   }
 }

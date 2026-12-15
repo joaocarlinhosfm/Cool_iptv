@@ -423,7 +423,7 @@ public class NativePlayerPlugin extends Plugin {
         activity.runOnUiThread(() -> {
             Window window = activity.getWindow();
             if (window != null) {
-                int bgColor = Color.parseColor(isLight ? "#FAFAFA" : "#0A0A0B");
+                int bgColor = Color.parseColor(isLight ? "#F2F2F5" : "#0A0A0B");
                 window.getDecorView().setBackgroundColor(bgColor);
                 if (Build.VERSION.SDK_INT < 35) {
                     window.setStatusBarColor(bgColor);

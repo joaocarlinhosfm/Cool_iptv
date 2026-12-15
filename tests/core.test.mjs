@@ -892,3 +892,93 @@ test('Correção edição de campos de texto na Android TV e telemóvel (v2.30.1
   assert.equal(nppSrc.includes('WindowInsetsCompat.Type.ime()'), true);
   assert.equal(nppSrc.includes('SHOW_FORCED'), false);
 });
+
+test('UI Layout & Composition Fases 1 e 2 (v2.31.0): escala 4-pt, larguras, alvos 44px, gaps >= 8px, ótica Play e formulário Proxy', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  const tok = fs.readFileSync(new URL('www/css/tokens.css', rootDir), 'utf8');
+  assert.equal(tok.includes('--pad-x: 16px;'), true);
+  assert.equal(tok.includes('--gap: 16px;'), true);
+  assert.equal(tok.includes('--r-sm: 8px;'), true);
+  assert.equal(tok.includes('--r-lg: 16px;'), true);
+  assert.equal(tok.includes('--r-xl: 24px;'), true);
+
+  const comp = fs.readFileSync(new URL('www/css/components.css', rootDir), 'utf8');
+  assert.equal(comp.includes('max-width: 560px;'), true);
+  assert.equal(comp.includes('.btn:has(> svg:first-child)'), true);
+  assert.equal(comp.includes('padding: 0 24px 0 16px;'), true);
+  assert.equal(comp.includes('.field-row'), true);
+  assert.equal(comp.includes('flex: 0 0 120px;'), true);
+
+  const sc = fs.readFileSync(new URL('www/css/screens.css', rootDir), 'utf8');
+  assert.equal(sc.includes('max-width: 560px;'), true);
+
+  const lcss = fs.readFileSync(new URL('www/css/layout.css', rootDir), 'utf8');
+  assert.equal(lcss.includes('max-width: 1280px;'), true);
+  assert.equal(lcss.includes('max-width: 1640px;'), false);
+  assert.equal(lcss.includes('grid-template-columns: 240px minmax(0, 1fr) !important;'), true);
+  assert.equal(lcss.includes('grid-template-columns: 186px'), false);
+  assert.match(lcss, /\.ch-fav-btn\s*\{\s*width:\s*44px;\s*height:\s*44px;/);
+  assert.match(lcss, /\.hero-dot\s*\{\s*min-width:\s*44px;\s*min-height:\s*44px;/);
+  assert.equal(lcss.includes('.custom-term-row input'), false);
+
+  const playXml = fs.readFileSync(new URL('scripts/native-templates/ic_vorta_play.xml', rootDir), 'utf8');
+  assert.equal(playXml.includes('M8.5,4.8L20.5,12L8.5,19.2Z'), true);
+  const html = fs.readFileSync(new URL('www/index.html', rootDir), 'utf8');
+  assert.equal(html.includes('points="8.5 4.8 20.5 12 8.5 19.2"'), true);
+
+  const ptSrc = fs.readFileSync(new URL('www/js/ui/views/profile-tab.js', rootDir), 'utf8');
+  assert.equal(ptSrc.includes('class="field-row"'), true);
+  assert.equal(ptSrc.includes('class="field field-port"'), true);
+});
+
+test('UI Layout & Composition Fases 3 e 4 (v2.32.0): sem bordas redundantes, raios concêntricos, max 2 níveis, 1 CTA primário e escala 4-pt 100%', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  // 1. Tema claro com contraste de fundo (#f2f2f5 vs #ffffff) sem precisar de borda
+  const tok = fs.readFileSync(new URL('www/css/tokens.css', rootDir), 'utf8');
+  assert.equal(tok.includes('--bg: #f2f2f5;'), true);
+
+  // 2. Bordas redundantes removidas em cartões/modais/dock nativo com fundo distinto
+  const comp = fs.readFileSync(new URL('www/css/components.css', rootDir), 'utf8');
+  assert.match(comp, /\.card\s*\{\s*background:\s*var\(--surface\);\s*border:\s*0;/);
+  assert.match(comp, /\.method\s*\{[^}]*border:\s*1px solid transparent;/);
+  assert.match(comp, /\.method-icon\s*\{[^}]*border-radius:\s*calc\(var\(--r-xl\)\s*-\s*16px\);/);
+
+  const theme = fs.readFileSync(new URL('www/css/theme.css', rootDir), 'utf8');
+  assert.match(theme, /\.glass-modal\s*\{[^}]*border:\s*0;/);
+
+  const dockXml = fs.readFileSync(new URL('scripts/native-templates/vorta_glass_dock.xml', rootDir), 'utf8');
+  assert.equal(dockXml.includes('<stroke'), false);
+  assert.equal(dockXml.includes('24dp'), true);
+
+  // 3. Máximo 2 níveis de aninhamento (faixas planas dentro de cartões/heróis e painel Cinema sem caixa exterior)
+  const lcss = fs.readFileSync(new URL('www/css/layout.css', rootDir), 'utf8');
+  assert.match(lcss, /\.mc-stream-bar\s*\{\s*background:\s*transparent !important;\s*border:\s*0 !important;/);
+  assert.match(lcss, /\.match-card-channel\s*\{\s*background:\s*transparent !important;\s*border:\s*0 !important;/);
+
+  const ccss = fs.readFileSync(new URL('www/css/cinema.css', rootDir), 'utf8');
+  assert.match(ccss, /\.cin-streams-panel\s*\{[^}]*background:\s*transparent;\s*border:\s*0;/);
+
+  // 4. 1 único CTA primário por ecrã em VPN e Proxy e na grelha de Jogos
+  const ptSrc = fs.readFileSync(new URL('www/js/ui/views/profile-tab.js', rootDir), 'utf8');
+  assert.equal(ptSrc.includes('btn-invert btn-block" data-focusable="true">Guardar proxy'), true);
+
+  const mtSrc = fs.readFileSync(new URL('www/js/ui/views/matches.js', rootDir), 'utf8');
+  assert.equal(mtSrc.includes("isLiveNow ? 'btn-primary' : 'btn-invert'"), false);
+
+  // 5. Escala estrita de 4 pontos (4,8,12,16,24,32,48,64,96,128) em todos os padding/margin/gap CSS
+  const allowed = new Set([0, 4, 8, 12, 16, 24, 32, 48, 64, 96, 128]);
+  for (const cf of ['base.css', 'theme.css', 'components.css', 'screens.css', 'cinema.css', 'tv-focus.css', 'layout.css']) {
+    const src = fs.readFileSync(new URL(`www/css/${cf}`, rootDir), 'utf8');
+    for (const line of src.split(/\r?\n/)) {
+      const m = line.match(/^\s*(?:padding(?:-(?:top|right|bottom|left))?|margin(?:-(?:top|right|bottom|left))?|(?:row-|column-)?gap)\s*:\s*([^;]+);/);
+      if (!m) continue;
+      for (const pm of m[1].matchAll(/(-?\d+(?:\.\d+)?)px\b/g)) {
+        const val = Number(pm[1]);
+        if (val === -1) continue; // hairline overlap em tabs
+        assert.equal(allowed.has(Math.abs(val)), true, `Valor off-scale ${val}px em ${cf}: ${line.trim()}`);
+      }
+    }
+  }
+});

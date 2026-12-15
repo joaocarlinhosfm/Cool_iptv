@@ -488,7 +488,7 @@ export function renderMatchesSection(containerEl, {
                    </div>
 
                    <div class="match-card-footer">
-                     <button type="button" class="btn ${isLiveNow ? 'btn-primary' : 'btn-invert'} btn-compact btn-pill btn-block" data-watch-idx="${idx}" data-focusable="true" data-group-default="true">
+                     <button type="button" class="btn btn-invert btn-compact btn-pill btn-block" data-watch-idx="${idx}" data-focusable="true" data-group-default="true">
                        ${PLAY_SVG}<span>${isLiveNow ? 'Ver jogo' : 'Abrir canal'}</span>
                      </button>
                    </div>`

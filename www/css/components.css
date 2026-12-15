@@ -1,4 +1,4 @@
-/* VORTA v2.22.0 · Sistema Unificado de Botões, Menus e Controlos de Seleção */
+/* VORTA v2.32.0 · Sistema Unificado de Botões, Menus e Controlos de Seleção */
 
 /* ----------------------------------------------------------------------------
    1. OS 5 PRIMITIVOS DE BOTÃO (.btn-primary, .btn-secondary, .btn-ghost, .btn-danger, .icon-btn)
@@ -9,13 +9,17 @@
   justify-content: center;
   gap: 8px;
   min-height: var(--ctl-h);
-  padding: 0 20px;
+  padding: 0 24px;
   border-radius: var(--r-md);
   font-size: var(--fs-body);
   font-weight: 600;
   line-height: 1;
   white-space: nowrap;
   flex-shrink: 0;
+}
+
+.btn:has(> svg:first-child) {
+  padding: 0 24px 0 16px;
 }
 
 .btn svg {
@@ -53,8 +57,16 @@
   font-size: var(--fs-small);
 }
 
+.btn-compact:has(> svg:first-child) {
+  padding: 0 16px 0 12px;
+}
+
 .btn-compact.btn-pill {
-  padding: 0 20px;
+  padding: 0 24px;
+}
+
+.btn-compact.btn-pill:has(> svg:first-child) {
+  padding: 0 24px 0 16px;
 }
 
 .btn-primary {
@@ -130,8 +142,8 @@
 .btn-link {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  min-height: 36px;
+  gap: 8px;
+  min-height: 44px;
   padding: 0 8px;
   margin-right: -8px;
   border-radius: var(--r-sm);
@@ -156,11 +168,11 @@
   min-height: var(--tap);
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   color: var(--text-2);
   font-size: var(--fs-body);
   font-weight: 500;
-  padding: 0 10px 0 2px;
+  padding: 0 8px 0 4px;
   border-radius: var(--r-sm);
 }
 
@@ -261,11 +273,11 @@
 .segmented {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
   padding: 4px;
   border-radius: var(--r-md);
   background: var(--surface);
-  border: 1px solid var(--line);
+  border: 0;
   max-width: 100%;
   overflow-x: auto;
   scrollbar-width: none;
@@ -285,9 +297,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  min-height: 40px;
-  padding: 0 14px;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
   border-radius: calc(var(--r-md) - 4px);
   font-size: var(--fs-small);
   font-weight: 600;
@@ -308,7 +320,7 @@
 .tabs-strip {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   overflow-x: auto;
   border-bottom: 1px solid var(--line);
   scrollbar-width: none;
@@ -321,7 +333,7 @@
 .tabs-strip-equal {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 4px;
+  gap: 8px;
 }
 
 .tab-item {
@@ -330,7 +342,7 @@
   align-items: center;
   justify-content: center;
   min-height: 44px;
-  padding: 0 14px;
+  padding: 0 16px;
   border-bottom: 2.5px solid transparent;
   margin-bottom: -1px;
   font-size: var(--fs-small);
@@ -355,9 +367,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  min-height: 40px;
-  padding: 0 14px;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
   border-radius: var(--r-sm);
   background: var(--surface);
   border: 1px solid var(--line-strong);
@@ -395,19 +407,19 @@
 .menu-list {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
   padding: 8px;
 }
 
 .menu-item {
   width: 100%;
   min-height: 46px;
-  padding: 10px 14px;
+  padding: 8px 12px;
   border-radius: var(--r-sm);
   border-left: 3px solid transparent;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   font-size: var(--fs-small);
   font-weight: 500;
   color: var(--text-2);
@@ -446,7 +458,7 @@
 
 .menu-divider {
   height: 1px;
-  margin: 8px 6px;
+  margin: 8px 4px;
   background: var(--line);
 }
 
@@ -454,9 +466,29 @@
    4. CAMPOS DE FORMULÁRIO E STEPPER
    ---------------------------------------------------------------------------- */
 .form {
+  width: 100%;
+  max-width: 560px;
   display: flex;
   flex-direction: column;
   gap: var(--gap);
+}
+
+.field-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+
+@media (min-width: 600px) {
+  .field-row {
+    flex-direction: row;
+    align-items: flex-end;
+  }
+
+  .field-port {
+    flex: 0 0 120px;
+    width: 120px;
+  }
 }
 
 .field {
@@ -476,7 +508,7 @@
   align-items: center;
   gap: 8px;
   min-height: var(--ctl-h);
-  padding: 0 14px;
+  padding: 0 12px;
   border-radius: var(--r-md);
   background: var(--surface);
   border: 1px solid var(--line-strong);
@@ -526,7 +558,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 4px;
   min-height: 140px;
   padding: 16px;
   border: 2px dashed var(--line-strong);
@@ -581,7 +613,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  margin-top: 6px;
+  margin-top: 8px;
 }
 
 /* ----------------------------------------------------------------------------
@@ -589,7 +621,7 @@
    ---------------------------------------------------------------------------- */
 .card {
   background: var(--surface);
-  border: 1px solid var(--line);
+  border: 0;
   border-radius: var(--r-xl);
 }
 
@@ -597,7 +629,7 @@
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 20px;
+  padding: 16px;
 }
 
 .avatar {
@@ -630,7 +662,7 @@
 .account-sub {
   font-size: var(--fs-small);
   color: var(--text-2);
-  margin-top: 2px;
+  margin-top: 4px;
 }
 
 .account .btn {
@@ -646,8 +678,8 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 58px;
-  padding: 0 6px;
+  min-height: 56px;
+  padding: 0;
   border-bottom: 1px solid var(--line);
   font-size: var(--fs-body);
   font-weight: 500;
@@ -682,12 +714,12 @@
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
   min-height: 88px;
   padding: 16px;
-  border-radius: var(--r-lg);
+  border-radius: var(--r-xl);
   background: var(--surface);
-  border: 1px solid var(--line);
+  border: 1px solid transparent;
   color: var(--text);
 }
 
@@ -698,7 +730,7 @@
 .method-icon {
   width: 44px;
   height: 44px;
-  border-radius: var(--r-sm);
+  border-radius: calc(var(--r-xl) - 16px);
   background: var(--surface-2);
   color: var(--text);
   display: grid;
@@ -711,7 +743,7 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
 }
 
 .method-title {
@@ -748,10 +780,10 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 14px 16px;
+  padding: 12px 16px;
   border-radius: var(--r-lg);
   background: var(--surface);
-  border: 1px solid var(--line);
+  border: 0;
 }
 
 .profile-item-main {
@@ -759,14 +791,14 @@
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 14px;
-  border-radius: var(--r-sm);
+  gap: 12px;
+  border-radius: 4px;
 }
 
 .profile-item-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   flex: none;
 }
 
@@ -780,7 +812,7 @@
   bottom: 0;
   z-index: var(--z-nav);
   display: flex;
-  padding: 4px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+  padding: 4px 8px calc(4px + env(safe-area-inset-bottom, 0));
   background: var(--bg);
   border-top: 1px solid var(--line);
 }
@@ -853,7 +885,7 @@
 .meta-live {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   font-size: var(--fs-small);
   font-weight: 600;
   color: var(--accent-text);

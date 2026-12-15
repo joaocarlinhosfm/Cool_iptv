@@ -1,11 +1,11 @@
 /**
- * Utilitários e ícones partilhados VORTA (v2.30.1)
+ * Utilitários e ícones partilhados VORTA (v2.32.0)
  */
 
-export const APP_VERSION = '2.30.1';
+export const APP_VERSION = '2.32.0';
 export const MATCH_OBS_TTL_MS = 7 * 24 * 3600 * 1000;
 
-export const PLAY_SVG = `<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
+export const PLAY_SVG = `<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="8 4.8 20 12 8 19.2 8 4.8"/></svg>`;
 export const BACK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>`;
 export const REFRESH_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>`;
 export const SEARCH_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><line x1="16" y1="16" x2="20.5" y2="20.5"/></svg>`;
