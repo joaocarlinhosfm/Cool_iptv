@@ -24,7 +24,7 @@ import {
 import { loadXtreamLiveChannels, syncAllXtreamLiveChannels } from '../../providers/xtream-adapter.js';
 import { getEpgNowNext, shouldAutoSyncEpg, syncProfileEpg } from '../../providers/epg-importer.js';
 import { buildMatchesFromEspn, getRequiredEspnSlugs, getSportsPrefs } from '../../providers/sports-matcher.js';
-import { didLastScheduleFetchFail, fetchEspnSchedule, fetchStadiumPhotosForMatches, getCachedEspnSchedule } from '../../providers/sports-artwork.js';
+import { didLastScheduleFetchFail, fetchEspnSchedule, fetchStadiumPhotosForMatches, getCachedEspnSchedule, getLastScheduleError } from '../../providers/sports-artwork.js';
 import { renderHomeView } from './home.js';
 import { cleanChTitle, buildMobileChannelHeroHtml, buildTvChannelHeaderHtml, buildTvChannelDetailHtml, patchChannelRowNode } from './channels-panel.js';
 import { renderProfileTab } from './profile-tab.js';
@@ -91,7 +91,6 @@ export async function renderWorkspaceView(container, profile, ctx) {
   let matchedGames = [];
   let matchesFilter = 'all';
   let matchesDayFilter = 'today';
-  let userPickedDayManually = false;
   let playingChannelId = null;
   let epgMap = new Map();
   let epgLoadedFromDb = false;
@@ -520,6 +519,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
       profile: activeProfile,
       isLoadingGames,
       fetchFailed: didLastScheduleFetchFail(),
+      fetchError: getLastScheduleError(),
       filter: matchesFilter,
       dayFilter: matchesDayFilter,
       onFilterChange: (nextFilter) => {
@@ -581,10 +581,12 @@ export async function renderWorkspaceView(container, profile, ctx) {
       todayStart.setHours(0, 0, 0, 0);
       const t0 = todayStart.getTime();
       const dayMs = 24 * 3600 * 1000;
-      const hasToday = matchedGames.some((m) => m.startTs >= t0 && m.startTs < t0 + dayMs);
-      if (!hasToday) {
-        const hasTomorrow = matchedGames.some((m) => m.startTs >= t0 + dayMs && m.startTs < t0 + 2 * dayMs);
-        matchesDayFilter = hasTomorrow ? 'tomorrow' : 'all';
+      const hasOnOffset = (off) => matchedGames.some((m) => m.startTs >= t0 + off * dayMs && m.startTs < t0 + (off + 1) * dayMs);
+      if (!hasOnOffset(0)) {
+        if (hasOnOffset(1)) matchesDayFilter = 'tomorrow';
+        else if (hasOnOffset(2)) matchesDayFilter = 'day2';
+        else if (hasOnOffset(3)) matchesDayFilter = 'day3';
+        else matchesDayFilter = 'all';
       }
     }
 

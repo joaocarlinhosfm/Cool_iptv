@@ -66,7 +66,7 @@ function buildDayTabs(nowTs) {
     { key: 'tomorrow', label: 'Amanhã', offset: 1 },
     { key: 'day2', label: `${weekdays[d2.getDay()]} ${d2.getDate()}`, offset: 2 },
     { key: 'day3', label: `${weekdays[d3.getDay()]} ${d3.getDate()}`, offset: 3 },
-    { key: 'all', label: 'Todos os Dias', offset: null }
+    { key: 'all', label: 'Próximos dias', offset: null }
   ];
 }
 
@@ -163,6 +163,7 @@ export function renderMatchesSection(containerEl, {
   profile,
   isLoadingGames,
   fetchFailed = false,
+  fetchError = '',
   filter = 'all',
   dayFilter = 'today',
   onFilterChange,
@@ -329,10 +330,10 @@ export function renderMatchesSection(containerEl, {
       ? 'Sem jogos a decorrer neste momento'
       : `Sem jogos agendados para ${activeDayObj.label}`;
     const emptyDesc = fetchFailed
-      ? 'Verifica a ligação à internet e toca em Tentar Novamente.'
+      ? `Sem resposta da ESPN${fetchError ? ` (${fetchError})` : ''}. Verifica a ligação/proxy e toca em Tentar.`
       : (matches || []).length > 0 && activeDayObj.key !== 'all'
-      ? `Tens ${(matches || []).length} jogos nos restantes dias. Toca em "Todos os Dias" para ver o calendário completo.`
-      : 'Não há jogos oficiais agendados para os filtros selecionados. Podes adicionar mais ligas ou atualizar.';
+      ? `Tens ${(matches || []).length} jogos agendados noutros dias. Toca em "Próximos dias" para ver o calendário completo.`
+      : 'Não há jogos oficiais agendados para os filtros selecionados. Ativa as 8 ligas principais em "Gerir equipas" ou atualiza.';
     gridEl.innerHTML = `
       <div class="matches-empty-glass">
         <h3>${escapeHtml(emptyTitle)}</h3>
@@ -340,7 +341,7 @@ export function renderMatchesSection(containerEl, {
         <div class="matches-empty-btns">
           ${
             (matches || []).length > 0 && activeDayObj.key !== 'all'
-              ? `<button type="button" class="btn btn-primary" data-mday="all" data-focusable="true">Todos os dias</button>`
+              ? `<button type="button" class="btn btn-primary" data-mday="all" data-focusable="true">Próximos dias</button>`
               : `<button type="button" class="btn btn-primary" data-matches-action="prefs" data-focusable="true">Gerir equipas</button>
                  <button type="button" class="btn btn-ghost" data-matches-action="refresh" data-focusable="true">${fetchFailed ? 'Tentar' : 'Atualizar'}</button>`
           }

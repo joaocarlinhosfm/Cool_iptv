@@ -60,6 +60,24 @@ if (fs.existsSync(variablesGradlePath)) {
 // 2. Patch AndroidManifest.xml (HTTP cleartext + Banner Android TV + ExoPlayerActivity)
 let manifest = fs.readFileSync(manifestPath, 'utf8');
 
+if (/android:allowBackup="[^"]*"/.test(manifest)) {
+  manifest = manifest.replace(/android:allowBackup="[^"]*"/, 'android:allowBackup="false"');
+} else {
+  manifest = manifest.replace(
+    '<application',
+    '<application\n        android:allowBackup="false"'
+  );
+}
+
+if (/android:fullBackupContent="[^"]*"/.test(manifest)) {
+  manifest = manifest.replace(/android:fullBackupContent="[^"]*"/, 'android:fullBackupContent="false"');
+} else {
+  manifest = manifest.replace(
+    '<application',
+    '<application\n        android:fullBackupContent="false"'
+  );
+}
+
 if (!manifest.includes('android:usesCleartextTraffic')) {
   manifest = manifest.replace(
     '<application',
@@ -122,17 +140,7 @@ if (!manifest.includes('ExoPlayerActivity')) {
   manifest = manifest.replace('</application>', activityDecl);
 }
 
-manifest = manifest.replace('android:allowBackup="true"', 'android:allowBackup="false"');
-assertPatched(manifest.includes('android:allowBackup="false"'), 'allowBackup não foi desativado no AndroidManifest.xml.');
-
 fs.writeFileSync(manifestPath, manifest, 'utf8');
-
-// 2b. O APK não usa o leitor web: retirar o CDN da CSP
-const apkIndex = path.join(androidMainDir, 'assets', 'public', 'index.html');
-if (fs.existsSync(apkIndex)) {
-  const html = fs.readFileSync(apkIndex, 'utf8').replace(' https://cdn.jsdelivr.net', '');
-  fs.writeFileSync(apkIndex, html, 'utf8');
-}
 
 // 3. Patch android/app/build.gradle (Core Library Desugaring + Media3 1.3.1 + FFmpeg 1.3.1+2)
 if (!fs.existsSync(appGradlePath)) {
@@ -144,7 +152,7 @@ let gradle = fs.readFileSync(appGradlePath, 'utf8');
 
 // 3a. Atualizar versionCode (automático por build) e versionName (de package.json)
 const pkgJson = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
-const appVersionName = pkgJson.version || '2.33.0';
+const appVersionName = pkgJson.version || '2.33.2';
 const runNum = parseInt(process.env.GITHUB_RUN_NUMBER || '1', 10);
 const appVersionCode = 100 + (Number.isFinite(runNum) && runNum > 0 ? runNum : 1);
 
@@ -376,4 +384,17 @@ for (const density of ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi']) {
   }
 }
 
-console.log('VORTA Android configurado com sucesso: Identidade, Banner TV, Desugaring, Espelho Maven e Media3 + FFmpeg.');
+// 6. Endurecer CSP no bundle Android (remover https://cdn.jsdelivr.net de script-src no APK nativo)
+const androidIndexHtml = path.join(androidMainDir, 'assets', 'public', 'index.html');
+if (fs.existsSync(androidIndexHtml)) {
+  const rawHtml = fs.readFileSync(androidIndexHtml, 'utf8');
+  const hardenedHtml = rawHtml.replace(
+    /script-src\s+'self'\s+https:\/\/cdn\.jsdelivr\.net/g,
+    "script-src 'self'"
+  );
+  if (hardenedHtml !== rawHtml) {
+    fs.writeFileSync(androidIndexHtml, hardenedHtml, 'utf8');
+  }
+}
+
+console.log('VORTA Android configurado com sucesso: Identidade, Banner TV, allowBackup=false, CSP estrita, Desugaring e Media3 + FFmpeg.');

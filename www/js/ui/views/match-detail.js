@@ -1,6 +1,6 @@
 import { BACK_SVG, PLAY_SVG, REFRESH_SVG, escapeHtml, teamInitials } from '../../core/utils.js';
 import { formatCleanChannelDisplayName, formatMatchCountdown, groupMatchSourcesByChannel } from '../../providers/sports-matcher.js';
-import { fetchMatchSummary, hexToRgba } from '../../providers/sports-artwork.js';
+import { fetchMatchSummary, getLastSummaryError, hexToRgba } from '../../providers/sports-artwork.js';
 
 const BALL_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><polygon points="12 7.2 15.8 10 14.3 14.4 9.7 14.4 8.2 10" fill="currentColor" stroke="none"/><line x1="12" y1="7.2" x2="12" y2="2.8"/><line x1="15.8" y1="10" x2="20.4" y2="8.5"/><line x1="14.3" y1="14.4" x2="17.8" y2="19"/><line x1="9.7" y1="14.4" x2="6.2" y2="19"/><line x1="8.2" y1="10" x2="3.6" y2="8.5"/></svg>`;
 const SUB_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9h12m0 0-3.2-3.2M17 9l-3.2 3.2" stroke="#22c55e"/><path d="M19 15H7m0 0 3.2-3.2M7 15l3.2 3.2" stroke="#ef4444"/></svg>`;
@@ -360,13 +360,86 @@ function buildStatsTabHtml(summary, match) {
   const stats = summary?.stats || [];
 
   if (stats.length === 0) {
-    return `
+    const preCards = [];
+    const hForm = summary?.form?.home || [];
+    const aForm = summary?.form?.away || [];
+    const hRec = match.homeRecord || '';
+    const aRec = match.awayRecord || '';
+    if (hRec || aRec) {
+      preCards.push(`
+        <div class="mc-card">
+          <div class="mc-card-head">
+            <h4>Registo na Época</h4>
+            <span class="subtle-tag">Pré-Jogo</span>
+          </div>
+          <div class="mc-stats-list">
+            <div class="mc-stat-row">
+              <div class="mc-stat-top">
+                <span class="mc-stat-val">${escapeHtml(hRec || '—')}</span>
+                <span class="mc-stat-lbl">V-E-D</span>
+                <span class="mc-stat-val">${escapeHtml(aRec || '—')}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      `);
+    }
+    if (hForm.length > 0 || aForm.length > 0) {
+      const renderPills = (arr) =>
+        arr
+          .map((g) => {
+            const cls = g.result === 'W' ? 'is-win' : g.result === 'L' ? 'is-loss' : 'is-draw';
+            const lbl = g.result === 'W' ? 'V' : g.result === 'L' ? 'D' : 'E';
+            return `<span class="mc-form-pill ${cls}" title="${escapeHtml(`${g.opponent} ${g.score}`)}">${lbl}</span>`;
+          })
+          .join('');
+      preCards.push(`
+        <div class="mc-card">
+          <div class="mc-card-head">
+            <h4>Forma Recente</h4>
+            <span class="subtle-tag">Últimos 5 jogos</span>
+          </div>
+          <div class="mc-form-grid">
+            <div class="mc-form-row">
+              <span class="mc-form-team">${escapeHtml(art.homeName || match.homeTeam)}</span>
+              <div class="mc-form-pills">${renderPills(hForm) || '<span class="muted-sm">—</span>'}</div>
+            </div>
+            <div class="mc-form-row">
+              <span class="mc-form-team">${escapeHtml(art.awayName || match.awayTeam)}</span>
+              <div class="mc-form-pills">${renderPills(aForm) || '<span class="muted-sm">—</span>'}</div>
+            </div>
+          </div>
+        </div>
+      `);
+    }
+    const h2h = summary?.h2h || [];
+    if (h2h.length > 0) {
+      preCards.push(`
+        <div class="mc-card">
+          <div class="mc-card-head"><h4>Confronto Direto (H2H)</h4></div>
+          <div class="mc-h2h-list">
+            ${h2h
+              .map(
+                (g) => `
+                  <div class="mc-h2h-row">
+                    <span class="mc-h2h-date">${escapeHtml(g.date)}</span>
+                    <span class="mc-h2h-teams">${escapeHtml(g.homeName)} <strong>${escapeHtml(g.score)}</strong> ${escapeHtml(g.awayName)}</span>
+                  </div>
+                `
+              )
+              .join('')}
+          </div>
+        </div>
+      `);
+    }
+    preCards.push(`
       <div class="mc-card">
         <div class="mc-empty-note">
-          As estatísticas comparativas (posse de bola, remates, cantos, passes) ficam disponíveis durante e após o jogo.
+          As estatísticas ao vivo (posse de bola, remates, cantos, passes) ficam disponíveis a partir do pontapé de saída.
         </div>
       </div>
-    `;
+    `);
+    return preCards.join('');
   }
 
   const rowsHtml = stats
@@ -662,6 +735,7 @@ export function createMatchDetailController(hostEl, { onWatchMatch }) {
       return `
         <div class="mc-card mc-loading-box">
           <span>Não foi possível carregar as estatísticas e eventos deste jogo.</span>
+          ${getLastSummaryError() ? `<span class="muted-sm">${escapeHtml(getLastSummaryError())}</span>` : ''}
           <button type="button" class="btn btn-secondary btn-compact" data-mc-action="refresh" data-focusable="true">
             ${REFRESH_SVG}<span>Tentar novamente</span>
           </button>

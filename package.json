@@ -1,8 +1,8 @@
 {
   "name": "vorta-tv",
-  "version": "2.33.0",
+  "version": "2.33.2",
   "private": true,
-  "description": "VORTA - TV em Direto & Cinema (v2.33.0: Limpeza total de codigo morto Fases 1-3, consolidacao de layout.css/tokens.css sem overrides duplicados e sincronizacao de documentacao)",
+  "description": "VORTA - TV em Direto & Cinema (v2.33.2: Calendario ESPN mensal YYYYMM com 10 dias de jogos futuros, DNS sistema-primeiro para APIs publicas, acesso direto ao Centro de Jogo no Inicio e estatisticas pre-jogo)",
   "scripts": {
     "test": "node --test tests/core.test.mjs",
     "android:prepare": "npx cap add android && npx cap sync android && node scripts/patch-android.js",

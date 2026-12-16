@@ -104,6 +104,8 @@ export async function bulkPut(storeName, records) {
 }
 
 
+const failedHydrationProfiles = new Set();
+
 function getNativeSecretBridge() {
   const np = typeof window !== 'undefined' ? window.Capacitor?.Plugins?.NativePlayer : null;
   if (np && typeof np.setSecret === 'function' && typeof np.getSecret === 'function') {
@@ -116,134 +118,154 @@ function secretKeyForProfile(profileId) {
   return `profile_cred_${profileId}`;
 }
 
-async function readProfileSecret(bridge, profileId) {
-  try {
-    const res = await bridge.getSecret({ key: secretKeyForProfile(profileId) });
-    return res?.value ? JSON.parse(res.value) : null;
-  } catch (err) {
-    logWarn('db.hydrateSecret', err);
-    return null;
-  }
+export function isSensitiveUrl(url) {
+  if (typeof url !== 'string') return false;
+  const trimmed = url.trim();
+  if (!trimmed) return false;
+  return /:\/\/[^/\s@]+:[^/\s@]+@|[?&](?:password|pass|pwd|token|auth|api_?key|secret|username|user)=/i.test(trimmed);
 }
 
-function mergeSecrets(profile, secret) {
-  const merged = {
-    ...profile,
-    password: profile.password || secret.password || '',
-    epgUrl: profile.epgUrl || secret.epgUrl || '',
-    m3uUrl: profile.m3uUrl || secret.m3uUrl || '',
-    tmdbToken: profile.tmdbToken || secret.tmdbToken || '',
-    rdAddons: profile.rdAddons?.length ? profile.rdAddons : (secret.rdAddons || [])
-  };
-  if (profile.network || secret.wgConfig || secret.proxyPass) {
-    merged.network = {
-      ...(profile.network || {}),
-      wgConfig: profile.network?.wgConfig || secret.wgConfig || '',
-      proxyPass: profile.network?.proxyPass || secret.proxyPass || ''
-    };
-  }
-  return merged;
-}
-
-async function sealProfileForStorage(input) {
-  if (!input) return input;
-  const { secretsUnavailable, ...rest } = input;
-  let profile = rest;
-  if (!profile || !profile.id) return profile;
-  const bridge = getNativeSecretBridge();
-  if (!bridge) return profile;
-
-  // Cofre ilegível na última leitura: nunca apagar o segredo já guardado
-  if (secretsUnavailable) {
-    const old = await readProfileSecret(bridge, profile.id);
-    if (old) profile = mergeSecrets(profile, old);
-  }
-
-  const hasM3u = Boolean(profile.m3uUrl);
-  const hasPass = Boolean(profile.password);
-  const hasSensitiveEpg = typeof profile.epgUrl === 'string' && /password=/i.test(profile.epgUrl);
-  const hasTmdb = Boolean(profile.tmdbToken);
-  const hasRdAddons = Array.isArray(profile.rdAddons) && profile.rdAddons.length > 0;
-  const hasWgConf = Boolean(profile.network?.wgConfig);
-  const hasProxyPass = Boolean(profile.network?.proxyPass);
-  if (!hasPass && !hasSensitiveEpg && !hasTmdb && !hasRdAddons && !hasWgConf && !hasProxyPass && !hasM3u) {
-    if (secretsUnavailable) return profile;
-    if (profile.hasSecureCreds && typeof bridge.deleteSecret === 'function') {
-      try {
-        await bridge.deleteSecret({ key: secretKeyForProfile(profile.id) });
-      } catch (err) { logWarn('db.deleteSecret', err); }
-      return { ...profile, hasSecureCreds: false };
-    }
+function stripRuntimeSecretFlags(profile) {
+  if (!profile || !Object.prototype.hasOwnProperty.call(profile, '_secretsLoadFailed')) {
     return profile;
   }
-
-  try {
-    const payload = JSON.stringify({
-      password: profile.password || '',
-      epgUrl: hasSensitiveEpg ? profile.epgUrl : '',
-      m3uUrl: profile.m3uUrl || '',
-      tmdbToken: profile.tmdbToken || '',
-      rdAddons: hasRdAddons ? profile.rdAddons : [],
-      wgConfig: hasWgConf ? profile.network.wgConfig : '',
-      proxyPass: hasProxyPass ? profile.network.proxyPass : ''
-    });
-    const res = await bridge.setSecret({ key: secretKeyForProfile(profile.id), value: payload });
-    if (res?.stored) {
-      const sanitized = { ...profile, hasSecureCreds: true };
-      if (hasPass) sanitized.password = '';
-      if (hasM3u) sanitized.m3uUrl = '';
-      if (hasSensitiveEpg) sanitized.epgUrl = '';
-      if (hasTmdb) sanitized.tmdbToken = '';
-      if (hasRdAddons) sanitized.rdAddons = [];
-      if (hasWgConf || hasProxyPass) {
-        sanitized.network = {
-          ...(profile.network || {}),
-          wgConfig: '',
-          proxyPass: ''
-        };
-      }
-      return sanitized;
-    }
-  } catch (err) {
-    logWarn('db.sealSecret', err);
-  }
-  // Falha fechada: nunca gravar credenciais em texto simples
-  throw new Error('Não foi possível guardar as credenciais em segurança neste dispositivo.');
+  const clean = { ...profile };
+  delete clean._secretsLoadFailed;
+  return clean;
 }
 
-async function hydrateProfileFromKeystore(profile) {
+export async function sealProfileForStorage(profile, { bridge = getNativeSecretBridge() } = {}) {
   if (!profile || !profile.id) return profile;
-  const bridge = getNativeSecretBridge();
+  const cleanProfile = stripRuntimeSecretFlags(profile);
+  if (!bridge) return cleanProfile;
+
+  const hasPass = Boolean(cleanProfile.password);
+  const hasM3uUrl = typeof cleanProfile.m3uUrl === 'string' && cleanProfile.m3uUrl.trim().length > 0;
+  const hasSensitiveEpg = isSensitiveUrl(cleanProfile.epgUrl);
+  const hasTmdb = Boolean(cleanProfile.tmdbToken);
+  const hasRdAddons = Array.isArray(cleanProfile.rdAddons) && cleanProfile.rdAddons.length > 0;
+  const hasWgConf = Boolean(cleanProfile.network?.wgConfig);
+  const hasProxyPass = Boolean(cleanProfile.network?.proxyPass);
+  const hasAnySecret = hasPass || hasM3uUrl || hasSensitiveEpg || hasTmdb || hasRdAddons || hasWgConf || hasProxyPass;
+
+  const hydrationHadFailed = Boolean(profile._secretsLoadFailed || failedHydrationProfiles.has(cleanProfile.id));
+
+  if (!hasAnySecret) {
+    // Nunca apagar segredos no KeyStore se a leitura anterior falhou (evita perda definitiva de credenciais)
+    if (hydrationHadFailed && cleanProfile.hasSecureCreds) {
+      return { ...cleanProfile, hasSecureCreds: true };
+    }
+    if (cleanProfile.hasSecureCreds && typeof bridge.deleteSecret === 'function') {
+      try {
+        await bridge.deleteSecret({ key: secretKeyForProfile(cleanProfile.id) });
+      } catch (err) {
+        logWarn('db.deleteSecret', err);
+      }
+      failedHydrationProfiles.delete(cleanProfile.id);
+      return { ...cleanProfile, hasSecureCreds: false };
+    }
+    return cleanProfile;
+  }
+
+  let res;
+  try {
+    const payload = JSON.stringify({
+      password: cleanProfile.password || '',
+      m3uUrl: hasM3uUrl ? cleanProfile.m3uUrl : '',
+      epgUrl: hasSensitiveEpg ? cleanProfile.epgUrl : '',
+      tmdbToken: cleanProfile.tmdbToken || '',
+      rdAddons: hasRdAddons ? cleanProfile.rdAddons : [],
+      wgConfig: hasWgConf ? cleanProfile.network.wgConfig : '',
+      proxyPass: hasProxyPass ? cleanProfile.network.proxyPass : ''
+    });
+    res = await bridge.setSecret({ key: secretKeyForProfile(cleanProfile.id), value: payload });
+  } catch (err) {
+    logWarn('db.sealSecret', err);
+    throw new Error('Falha ao encriptar credenciais no Android KeyStore. Gravação cancelada por segurança.');
+  }
+
+  if (!res?.stored) {
+    logWarn('db.sealSecret', 'KeyStore setSecret returned stored=false');
+    throw new Error('O Android KeyStore não conseguiu guardar as credenciais encriptadas. Gravação cancelada.');
+  }
+
+  failedHydrationProfiles.delete(cleanProfile.id);
+  const sanitized = { ...cleanProfile, hasSecureCreds: true };
+  if (hasPass) sanitized.password = '';
+  if (hasM3uUrl) sanitized.m3uUrl = '';
+  if (hasSensitiveEpg) sanitized.epgUrl = '';
+  if (hasTmdb) sanitized.tmdbToken = '';
+  if (hasRdAddons) sanitized.rdAddons = [];
+  if (hasWgConf || hasProxyPass) {
+    sanitized.network = {
+      ...(cleanProfile.network || {}),
+      wgConfig: '',
+      proxyPass: ''
+    };
+  }
+  return sanitized;
+}
+
+export async function hydrateProfileFromKeystore(profile, { bridge = getNativeSecretBridge() } = {}) {
+  if (!profile || !profile.id) return profile;
   if (!bridge) return profile;
 
-  const hasPlain =
+  // Migração automática: se ainda houver segredos em texto simples no IndexedDB em Android, mover para KeyStore
+  const hasLegacyPlain =
     Boolean(profile.password) ||
-    Boolean(profile.m3uUrl) ||
-    (typeof profile.epgUrl === 'string' && /password=/i.test(profile.epgUrl)) ||
+    (typeof profile.m3uUrl === 'string' && profile.m3uUrl.trim().length > 0) ||
+    isSensitiveUrl(profile.epgUrl) ||
     Boolean(profile.tmdbToken) ||
     (Array.isArray(profile.rdAddons) && profile.rdAddons.length > 0) ||
     Boolean(profile.network?.wgConfig) ||
     Boolean(profile.network?.proxyPass);
-
-  // Ler o cofre ANTES de migrar, para não o substituir por dados parciais
-  let full = profile;
-  if (profile.hasSecureCreds) {
-    const secret = await readProfileSecret(bridge, profile.id);
-    if (!secret) return { ...profile, secretsUnavailable: true };
-    full = mergeSecrets(profile, secret);
-  }
-
-  if (hasPlain) {
+  if (hasLegacyPlain) {
     try {
-      const sealed = await sealProfileForStorage(full);
-      const db = await openDatabase();
-      const tx = db.transaction('profiles', 'readwrite');
-      tx.objectStore('profiles').put(sealed);
-      await txDone(tx);
-      full = { ...full, hasSecureCreds: true };
-    } catch (err) { logWarn('db.migratePlainSecret', err); }
+      const sealed = await sealProfileForStorage(profile, { bridge });
+      if (sealed.hasSecureCreds && sealed !== profile) {
+        const db = await openDatabase();
+        const tx = db.transaction('profiles', 'readwrite');
+        tx.objectStore('profiles').put(sealed);
+        await txDone(tx);
+      }
+    } catch (err) {
+      logWarn('db.migratePlainSecret', err);
+    }
+    return profile;
   }
-  return full;
+
+  if (!profile.hasSecureCreds) return profile;
+  try {
+    const res = await bridge.getSecret({ key: secretKeyForProfile(profile.id) });
+    if (res?.failed || !res?.value) {
+      failedHydrationProfiles.add(profile.id);
+      logWarn('db.hydrateSecret', `Falha ao ler credenciais encriptadas do perfil ${profile.id} (failed=${Boolean(res?.failed)})`);
+      return { ...profile, _secretsLoadFailed: true };
+    }
+    const parsed = JSON.parse(res.value);
+    failedHydrationProfiles.delete(profile.id);
+    const hydratedNet =
+      profile.network || parsed.wgConfig || parsed.proxyPass
+        ? {
+            ...(profile.network || {}),
+            wgConfig: parsed.wgConfig || profile.network?.wgConfig || '',
+            proxyPass: parsed.proxyPass || profile.network?.proxyPass || ''
+          }
+        : profile.network;
+    return {
+      ...stripRuntimeSecretFlags(profile),
+      password: parsed.password || profile.password || '',
+      m3uUrl: parsed.m3uUrl || profile.m3uUrl || '',
+      epgUrl: parsed.epgUrl || profile.epgUrl || '',
+      tmdbToken: parsed.tmdbToken || profile.tmdbToken || '',
+      rdAddons: Array.isArray(parsed.rdAddons) ? parsed.rdAddons : (profile.rdAddons || []),
+      ...(hydratedNet ? { network: hydratedNet } : {})
+    };
+  } catch (err) {
+    failedHydrationProfiles.add(profile.id);
+    logWarn('db.hydrateSecret', err);
+    return { ...profile, _secretsLoadFailed: true };
+  }
 }
 
 export async function saveProfile(profile) {
@@ -289,7 +311,7 @@ export async function patchProfile(profileId, patch = {}, fallbackProfile = null
   const writeTx = db.transaction('profiles', 'readwrite');
   writeTx.objectStore('profiles').put(toStore);
   await txDone(writeTx);
-  return updated;
+  return stripRuntimeSecretFlags(updated);
 }
 
 /**
@@ -374,6 +396,7 @@ export async function clearCategoryChannels(profileId, categoryId) {
 
 
 export async function deleteProfile(profileId) {
+  failedHydrationProfiles.delete(profileId);
   const range = IDBKeyRange.only(profileId);
   await deleteByIndex('categories', 'by_profile', range);
   await deleteByIndex('channels', 'by_profile', range);
@@ -403,18 +426,15 @@ export async function getAllChannels(profileId) {
   const db = await openDatabase();
   const tx = db.transaction('channels', 'readonly');
   const index = tx.objectStore('channels').index('by_profile');
-  const all = await reqToPromise(index.getAll(IDBKeyRange.only(profileId)));
-  return all.sort(byPlaylistOrder);
+  return reqToPromise(index.getAll(IDBKeyRange.only(profileId)));
 }
-
-const byPlaylistOrder = (a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0);
 
 export async function getChannelsByCategory(profileId, categoryId, limit = 10000) {
   const db = await openDatabase();
   const tx = db.transaction('channels', 'readonly');
   const index = tx.objectStore('channels').index('by_profile_cat');
-  const all = await reqToPromise(index.getAll(IDBKeyRange.only([profileId, categoryId])));
-  return (all || []).sort(byPlaylistOrder).slice(0, limit);
+  const all = await reqToPromise(index.getAll(IDBKeyRange.only([profileId, categoryId]), limit));
+  return all || [];
 }
 
 export async function searchChannels(profileId, queryText, limit = 300) {

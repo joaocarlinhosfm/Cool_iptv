@@ -300,17 +300,26 @@ function pickFeaturedChannels(allChannels, dominantRegion = '') {
 function pickHeroMatches(matches, nowTs) {
   if (!matches || matches.length === 0) return [];
   const horizon48h = nowTs + 48 * 3600 * 1000;
-  const activePool = matches.filter(
+  const nearPool = matches.filter(
     (m) => !m.isFinished && (m.isNow || m.artwork?.liveScore?.state === 'in' || m.startTs <= horizon48h)
   );
-  return activePool.slice(0, 6);
+  if (nearPool.length > 0) return nearPool.slice(0, 6);
+  const horizon10d = nowTs + 10 * 24 * 3600 * 1000;
+  return matches
+    .filter((m) => !m.isFinished && m.startTs >= nowTs - 3 * 3600 * 1000 && m.startTs <= horizon10d)
+    .slice(0, 6);
 }
 
 function pickTodayMatches(matches, nowTs) {
   if (!matches || matches.length === 0) return [];
   const horizon36h = nowTs + 36 * 3600 * 1000;
+  const nearPool = matches.filter(
+    (m) => !m.isFinished && (m.isNow || m.artwork?.liveScore?.state === 'in' || m.startTs <= horizon36h)
+  );
+  if (nearPool.length > 0) return nearPool.slice(0, 12);
+  const horizon10d = nowTs + 10 * 24 * 3600 * 1000;
   return matches
-    .filter((m) => !m.isFinished && (m.isNow || m.artwork?.liveScore?.state === 'in' || m.startTs <= horizon36h))
+    .filter((m) => !m.isFinished && m.startTs >= nowTs - 3 * 3600 * 1000 && m.startTs <= horizon10d)
     .slice(0, 12);
 }
 
@@ -440,6 +449,7 @@ export function renderHomeView(containerEl, {
   playingChannelId,
   onWatchChannel,
   onWatchMatch,
+  onOpenMatchDetail,
   onToggleFavorite,
   onOpenTab,
   onOpenCategory,
@@ -674,10 +684,11 @@ export function renderHomeView(containerEl, {
                       ? `<button type="button" class="btn btn-primary btn-pill" data-hero-watch="${idx}" data-focusable="true">
                            ${PLAY_SVG}<span>${isLiveNow ? 'Ver agora' : 'Abrir canal'}</span>
                          </button>`
-                      : `<button type="button" class="btn btn-primary btn-pill" data-home-action="open-games" data-focusable="true">
-                           Ver jogos
-                         </button>`
+                      : ''
                   }
+                  <button type="button" class="btn ${primaryCh ? 'btn-secondary' : 'btn-primary'} btn-pill" data-hero-detail="${idx}" data-focusable="true">
+                    Centro de jogo
+                  </button>
                 </div>
               </div>
             </article>
@@ -723,11 +734,14 @@ export function renderHomeView(containerEl, {
                     ? `<button type="button" class="btn btn-primary btn-pill" data-hero-watch="${idx}" data-focusable="true" data-group-default="true">
                          ${PLAY_SVG}<span>${isLiveNow ? 'Ver agora' : 'Abrir canal'}</span>
                        </button>
+                       <button type="button" class="btn btn-secondary btn-pill" data-hero-detail="${idx}" data-focusable="true">
+                         Centro de jogo
+                       </button>
                        <button type="button" class="icon-btn is-over-media${isPrimaryFav ? ' is-active' : ''}" data-hero-fav="${idx}" data-focusable="true" aria-label="Favorito">
                          ${isPrimaryFav ? STAR_FILLED_SVG : STAR_OUTLINE_SVG}
                        </button>`
-                    : `<button type="button" class="btn btn-primary btn-pill" data-home-action="open-games" data-focusable="true" data-group-default="true">
-                         Ver jogos
+                    : `<button type="button" class="btn btn-primary btn-pill" data-hero-detail="${idx}" data-focusable="true" data-group-default="true">
+                         Centro de jogo
                        </button>`
                 }
               </div>
@@ -1019,13 +1033,26 @@ export function renderHomeView(containerEl, {
         return;
       }
 
+      const detailBtn = event.target.closest('[data-hero-detail]');
+      if (detailBtn) {
+        const mIdx = Number(detailBtn.dataset.heroDetail);
+        const match = st.heroMatches?.[mIdx];
+        if (match) st.callbacks.onOpenMatchDetail?.(match);
+        return;
+      }
+
       const todayBtn = event.target.closest('[data-today-idx]');
       if (todayBtn) {
         const m = st.todayMatches?.[Number(todayBtn.dataset.todayIdx)];
-        if (m?.sources?.length > 0) {
-          st.callbacks.onWatchMatch?.(m);
-        } else {
-          st.callbacks.onOpenTab?.('games');
+        if (m) {
+          const isLive = Boolean(m.isNow || m.artwork?.liveScore?.state === 'in');
+          if (isLive && m.sources?.length > 0) {
+            st.callbacks.onWatchMatch?.(m);
+          } else if (m.leagueSlug && !String(m.id).startsWith('custom:')) {
+            st.callbacks.onOpenMatchDetail?.(m);
+          } else {
+            st.callbacks.onOpenTab?.('games');
+          }
         }
         return;
       }

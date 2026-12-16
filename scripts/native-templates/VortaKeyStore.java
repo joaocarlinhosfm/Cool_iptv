@@ -16,10 +16,23 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 
 /**
- * Cofre de credenciais AES-256-GCM sobre AndroidKeyStore (VORTA v2.30.0).
- * Extraído de NativePlayerPlugin para isolamento de responsabilidades e null-safety.
+ * Cofre de credenciais AES-256-GCM sobre AndroidKeyStore (VORTA v2.33.1).
+ * Distingue explicitamente ausência de segredo (found=false) de falha de decifragem (failed=true)
+ * para nunca provocar perda silenciosa de credenciais em gravações subsequentes.
  */
 final class VortaKeyStore {
+
+    static final class ReadResult {
+        final String value;
+        final boolean found;
+        final boolean failed;
+
+        ReadResult(String value, boolean found, boolean failed) {
+            this.value = value != null ? value : "";
+            this.found = found;
+            this.failed = failed;
+        }
+    }
 
     private static final String TAG = "VORTA-KS";
     private static final String KEYSTORE_ALIAS = "vorta_cred_aes_gcm_v1";
@@ -64,34 +77,40 @@ final class VortaKeyStore {
 
         SharedPreferences prefs = context.getApplicationContext()
             .getSharedPreferences(SECURE_PREFS_NAME, Context.MODE_PRIVATE);
-        prefs.edit().putString(key.trim(), payload).apply();
-        return true;
+        return prefs.edit().putString(key.trim(), payload).commit();
     }
 
-    static String getSecret(Context context, String key) {
-        if (context == null || key == null || key.trim().isEmpty()) {
-            return "";
+    static ReadResult readSecret(Context context, String key) {
+        if (context == null) {
+            return new ReadResult("", false, true);
+        }
+        if (key == null || key.trim().isEmpty()) {
+            return new ReadResult("", false, false);
         }
         try {
             SharedPreferences prefs = context.getApplicationContext()
                 .getSharedPreferences(SECURE_PREFS_NAME, Context.MODE_PRIVATE);
-            String payload = prefs.getString(key.trim(), "");
-            if (payload == null || payload.isEmpty() || !payload.contains(":")) {
-                return "";
+            String payload = prefs.getString(key.trim(), null);
+            if (payload == null || payload.isEmpty()) {
+                return new ReadResult("", false, false);
+            }
+            if (!payload.contains(":")) {
+                return new ReadResult("", true, true);
             }
             String[] parts = payload.split(":", 2);
             byte[] iv = Base64.decode(parts[0], Base64.NO_WRAP);
             byte[] encrypted = Base64.decode(parts[1], Base64.NO_WRAP);
             SecretKey secretKey = getOrCreateAesKey();
             if (secretKey == null) {
-                return "";
+                return new ReadResult("", true, true);
             }
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
             cipher.init(Cipher.DECRYPT_MODE, secretKey, new GCMParameterSpec(128, iv));
-            return new String(cipher.doFinal(encrypted), StandardCharsets.UTF_8);
+            String plain = new String(cipher.doFinal(encrypted), StandardCharsets.UTF_8);
+            return new ReadResult(plain, true, false);
         } catch (Exception e) {
             Log.w(TAG, "KeyStore decrypt failed for key=" + key, e);
-            return "";
+            return new ReadResult("", true, true);
         }
     }
 

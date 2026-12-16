@@ -471,8 +471,11 @@ public class NativePlayerPlugin extends Plugin {
     @PluginMethod
     public void getSecret(PluginCall call) {
         final String key = call.getString("key", "").trim();
+        VortaKeyStore.ReadResult res = VortaKeyStore.readSecret(getContext(), key);
         JSObject ret = new JSObject();
-        ret.put("value", VortaKeyStore.getSecret(getContext(), key));
+        ret.put("value", res.value);
+        ret.put("found", res.found);
+        ret.put("failed", res.failed);
         call.resolve(ret);
     }
 

@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import { escapeHtml, runWithConcurrency, teamInitials } from '../www/js/core/utils.js';
 import { DEFAULT_THEME_ID, VORTA_THEMES, normalizeThemeId, resolveEffectiveIsLight } from '../www/js/core/themes.js';
+import { hydrateProfileFromKeystore, isSensitiveUrl, sealProfileForStorage } from '../www/js/core/db.js';
 import { isAdultText, detectDominantRegion, scoreCategoryForHome } from '../www/js/ui/views/home.js';
 import { buildMatchActivitySeries, computeBoxscoreDelta, normalizeMatchSummary } from '../www/js/providers/sports-artwork.js';
 import { normalizeAddonUrls, parseRdStream } from '../www/js/providers/cinema-engine.js';
@@ -1117,4 +1118,134 @@ test('Limpeza de Código Morto & Consolidação CSS Fases 1–3 (v2.33.0): zero 
   const ccss = fs.readFileSync(new URL('www/css/cinema.css', rootDir), 'utf8');
   assert.equal(ccss.includes('--glass-'), false);
   assert.equal(ccss.includes('!important'), false);
+});
+
+test('Segurança KeyStore, m3uUrl, allowBackup=false, CSP APK e tema minimal (v2.33.1)', async () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  // 1. Tema 'minimal' mapeado para 'dark' em themes.js e theme-init.js
+  assert.equal(normalizeThemeId('minimal'), 'dark');
+  const tiSrc = fs.readFileSync(new URL('www/js/theme-init.js', rootDir), 'utf8');
+  assert.equal(tiSrc.includes("mode === 'minimal'"), true);
+
+  // 2. Deteção de URLs sensíveis (epgUrl com credenciais)
+  assert.equal(isSensitiveUrl('http://host/xmltv.php?username=u&password=p'), true);
+  assert.equal(isSensitiveUrl('http://user:pass@host/epg.xml'), true);
+  assert.equal(isSensitiveUrl('https://host/epg.xml?token=abc'), true);
+  assert.equal(isSensitiveUrl('https://epg.public.org/pt.xml'), false);
+
+  // 3. Cifra de m3uUrl + epgUrl sensível + password + hidratação simétrica
+  const store = new Map();
+  let deleteCalls = 0;
+  const mockBridge = {
+    async setSecret({ key, value }) {
+      store.set(key, value);
+      return { stored: true };
+    },
+    async getSecret({ key }) {
+      return { value: store.get(key) || '', found: store.has(key), failed: false };
+    },
+    async deleteSecret({ key }) {
+      deleteCalls += 1;
+      store.delete(key);
+    }
+  };
+
+  const rawProfile = {
+    id: 'm3u_sec_1',
+    name: 'Minha Lista',
+    m3uUrl: 'http://srv.example.com/get.php?username=joao&password=segredo',
+    epgUrl: 'http://srv.example.com/xmltv.php?username=joao&password=segredo',
+    password: 'pw',
+    tmdbToken: 'tok123'
+  };
+  const sealed = await sealProfileForStorage(rawProfile, { bridge: mockBridge });
+  assert.equal(sealed.hasSecureCreds, true);
+  assert.equal(sealed.m3uUrl, '');
+  assert.equal(sealed.epgUrl, '');
+  assert.equal(sealed.password, '');
+  assert.equal(sealed.tmdbToken, '');
+
+  const hydrated = await hydrateProfileFromKeystore(sealed, { bridge: mockBridge });
+  assert.equal(hydrated.m3uUrl, rawProfile.m3uUrl);
+  assert.equal(hydrated.epgUrl, rawProfile.epgUrl);
+  assert.equal(hydrated.password, 'pw');
+  assert.equal(hydrated.tmdbToken, 'tok123');
+
+  // 4. Se getSecret falhar, NUNCA apaga o segredo ao gravar de novo o perfil
+  const failingReadBridge = {
+    async setSecret({ key, value }) {
+      store.set(key, value);
+      return { stored: true };
+    },
+    async getSecret() {
+      return { value: '', found: true, failed: true };
+    },
+    async deleteSecret({ key }) {
+      deleteCalls += 1;
+      store.delete(key);
+    }
+  };
+  const brokenHydrated = await hydrateProfileFromKeystore(sealed, { bridge: failingReadBridge });
+  assert.equal(brokenHydrated._secretsLoadFailed, true);
+  assert.equal(brokenHydrated.hasSecureCreds, true);
+
+  const reSaved = await sealProfileForStorage({ ...brokenHydrated, lastSync: 12345 }, { bridge: failingReadBridge });
+  assert.equal(deleteCalls, 0, 'deleteSecret NUNCA pode ser chamado após falha de leitura do KeyStore');
+  assert.equal(reSaved.hasSecureCreds, true);
+  assert.equal('_secretsLoadFailed' in reSaved, false);
+  assert.equal(store.has('profile_cred_m3u_sec_1'), true);
+
+  // 5. Se setSecret falhar (erro ou stored=false), lança erro em vez de gravar em texto simples
+  const failingWriteBridge = {
+    async setSecret() { return { stored: false }; },
+    async getSecret() { return { value: '', found: false, failed: false }; }
+  };
+  await assert.rejects(
+    () => sealProfileForStorage(rawProfile, { bridge: failingWriteBridge }),
+    /Android KeyStore/
+  );
+
+  // 6. VortaKeyStore.java + NativePlayerPlugin.java expõem ReadResult (found/failed)
+  const ksSrc = fs.readFileSync(new URL('scripts/native-templates/VortaKeyStore.java', rootDir), 'utf8');
+  assert.match(ksSrc, /static ReadResult readSecret\(/);
+  const nppSrc = fs.readFileSync(new URL('scripts/native-templates/NativePlayerPlugin.java', rootDir), 'utf8');
+  assert.equal(nppSrc.includes('ret.put("failed", res.failed);'), true);
+
+  // 7. patch-android.js impõe allowBackup="false" e remove cdn.jsdelivr.net da CSP no APK
+  const patchSrc = fs.readFileSync(new URL('scripts/patch-android.js', rootDir), 'utf8');
+  assert.equal(patchSrc.includes('android:allowBackup="false"'), true);
+  assert.equal(patchSrc.includes('android:fullBackupContent="false"'), true);
+  assert.equal(patchSrc.includes("script-src 'self'"), true);
+});
+
+test('Calendário ESPN mensal (YYYYMM), 10 dias futuros, DNS sistema-primeiro e Centro de Jogo no Início (v2.33.2)', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  // 1. VortaHttpClient usa SYSTEM_FIRST_DNS em getPublicApiClient (sem bloquear ESPN por 1.1.1.1 lento)
+  const vhcSrc = fs.readFileSync(new URL('scripts/native-templates/VortaHttpClient.java', rootDir), 'utf8');
+  assert.equal(vhcSrc.includes('SYSTEM_FIRST_DNS'), true);
+  assert.match(vhcSrc, /getPublicApiClient[\s\S]*\.dns\(SYSTEM_FIRST_DNS\)/);
+
+  // 2. sports-artwork.js usa pedidos mensais YYYYMM, fallback /all e expõe erros de diagnóstico
+  const saSrc = fs.readFileSync(new URL('www/js/providers/sports-artwork.js', rootDir), 'utf8');
+  assert.match(saSrc, /function getScheduleMonthStrings\(/);
+  assert.equal(saSrc.includes('/apis/site/v2/sports/soccer/all/scoreboard'), true);
+  assert.equal(saSrc.includes('/apis/site/v2/sports/soccer/all/summary'), true);
+  assert.equal(saSrc.includes('export function getLastScheduleError()'), true);
+  assert.equal(saSrc.includes('export function getLastSummaryError()'), true);
+
+  // 3. Horizonte de 10 dias em sports-matcher.js
+  const smSrc = fs.readFileSync(new URL('www/js/providers/sports-matcher.js', rootDir), 'utf8');
+  assert.equal(smSrc.includes('10 * 24 * 3600 * 1000'), true);
+
+  // 4. Início tem acesso direto ao Centro de Jogo e fallback de 10 dias no Hero
+  const hmSrc = fs.readFileSync(new URL('www/js/ui/views/home.js', rootDir), 'utf8');
+  assert.equal(hmSrc.includes('data-hero-detail='), true);
+  assert.equal(hmSrc.includes('onOpenMatchDetail'), true);
+
+  // 5. Centro de Jogo mostra forma recente/H2H/registo na aba Estatísticas antes do pontapé de saída
+  const mdSrc = fs.readFileSync(new URL('www/js/ui/views/match-detail.js', rootDir), 'utf8');
+  assert.equal(mdSrc.includes('Registo na Época'), true);
+  assert.equal(mdSrc.includes('getLastSummaryError()'), true);
 });

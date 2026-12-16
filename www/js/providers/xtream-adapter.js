@@ -88,7 +88,6 @@ function mapXtreamLiveEntry(profile, categoryId, entry, idx) {
   const tvgId = String(entry.epg_channel_id || '').trim();
   return {
     id: `${profile.id}:live:${streamId}`,
-    sortOrder: idx,
     profileId: profile.id,
     categoryId,
     streamId,

@@ -1,7 +1,7 @@
 import { logWarn } from '../core/logger.js';
 /**
  * Motor Oficial de Calendário, Emblemas e Resultados em Direto via ESPN (VORTA v2.33.0)
- * - Corrige HTTP 400 da ESPN ao usar pedidos diários individuais (?dates=YYYYMMDD) em vez de intervalo
+ * - Usa pedidos mensais (?dates=YYYYMM) com fallback automático para jornada ativa (?limit=100), diário e /all
  * - Carregamento progressivo em 2 fases: Hoje + Amanhã primeiro (rápido), depois Dias +2 e +3
  * - Fallback automático de host (site.api.espn.com -> site.web.api.espn.com)
  * - Pool de concorrência limitado a 4 pedidos HTTPS simultâneos + cache O(1) no IndexedDB
@@ -108,9 +108,19 @@ let inFlightExtraPromise = null;
 let inFlightExtraKey = '';
 let didPruneLegacy = false;
 let lastFetchFailed = false;
+let lastScheduleError = '';
+let lastSummaryError = '';
 
 export function didLastScheduleFetchFail() {
   return lastFetchFailed;
+}
+
+export function getLastScheduleError() {
+  return lastScheduleError;
+}
+
+export function getLastSummaryError() {
+  return lastSummaryError;
 }
 
 function formatEspnDate(dateObj) {
@@ -120,11 +130,17 @@ function formatEspnDate(dateObj) {
   return `${y}${m}${d}`;
 }
 
-function getScheduleDateStrings(nowMs) {
-  const base = new Date(nowMs);
-  base.setHours(12, 0, 0, 0);
-  const offsets = [0, 1, -1, 2, 3]; // Fase 1: Hoje, Amanhã | Fase 2: Ontem, +2d, +3d
-  return offsets.map((offset) => formatEspnDate(new Date(base.getTime() + offset * 24 * 3600 * 1000)));
+function getScheduleMonthStrings(nowMs) {
+  const d = new Date(nowMs);
+  const ym = (dt) => `${dt.getFullYear()}${String(dt.getMonth() + 1).padStart(2, '0')}`;
+  const months = [ym(d)];
+  if (d.getDate() === 1) {
+    months.unshift(ym(new Date(d.getFullYear(), d.getMonth() - 1, 15)));
+  }
+  if (d.getDate() >= 21) {
+    months.push(ym(new Date(d.getFullYear(), d.getMonth() + 1, 15)));
+  }
+  return Array.from(new Set(months));
 }
 
 function sanitizeHexColor(raw) {
@@ -170,36 +186,74 @@ function formatScoreDetail(ev, homeScore, awayScore) {
   };
 }
 
-async function fetchSingleDaySlug(slug, dateStr) {
-  const path = `/apis/site/v2/sports/soccer/${slug}/scoreboard`;
+async function fetchEspnPathWithHostFallback(path, params, timeoutMs = 12000) {
   try {
-    const data = await httpGetPublicJson(`https://site.api.espn.com${path}`, {
-      params: { dates: dateStr, limit: 100 },
-      timeoutMs: 10000
-    });
-    return {
-      ok: true,
-      slug,
-      apiLeagueName: data?.leagues?.[0]?.name || '',
-      events: Array.isArray(data?.events) ? data.events : []
-    };
-  } catch {
+    return await httpGetPublicJson(`https://site.api.espn.com${path}`, { params, timeoutMs });
+  } catch (err1) {
     try {
-      const data = await httpGetPublicJson(`https://site.web.api.espn.com${path}`, {
-        params: { dates: dateStr, limit: 100 },
-        timeoutMs: 10000
-      });
-      return {
-        ok: true,
-        slug,
-        apiLeagueName: data?.leagues?.[0]?.name || '',
-        events: Array.isArray(data?.events) ? data.events : []
-      };
-    } catch (err) {
-      logWarn('sportsArtwork.scoreboard', `${slug}/${dateStr}: ${err?.message || err}`);
-      return { ok: false, slug, apiLeagueName: '', events: [] };
+      return await httpGetPublicJson(`https://site.web.api.espn.com${path}`, { params, timeoutMs });
+    } catch (err2) {
+      const msg = err2?.message || err1?.message || 'Erro de rede';
+      throw new Error(msg);
     }
   }
+}
+
+async function fetchSlugScheduleWindow(slug, months, fallbackDates) {
+  const path = `/apis/site/v2/sports/soccer/${encodeURIComponent(slug)}/scoreboard`;
+  const mergedRaw = [];
+  let apiLeagueName = '';
+  let anyOk = false;
+  let errMsg = '';
+
+  // 1. Tentar pedidos mensais (?dates=YYYYMM) — devolve todos os jogos do mês numa única chamada!
+  for (let i = 0; i < months.length; i++) {
+    try {
+      const data = await fetchEspnPathWithHostFallback(path, { dates: months[i], limit: 200 }, 12000);
+      anyOk = true;
+      if (!apiLeagueName && data?.leagues?.[0]?.name) apiLeagueName = data.leagues[0].name;
+      if (Array.isArray(data?.events)) {
+        for (let e = 0; e < data.events.length; e++) mergedRaw.push(data.events[e]);
+      }
+    } catch (err) {
+      errMsg = err?.message || String(err);
+    }
+  }
+
+  // 2. Fallback: jornada atual/próxima sem parâmetro dates (?limit=100)
+  if (!anyOk || mergedRaw.length === 0) {
+    try {
+      const data = await fetchEspnPathWithHostFallback(path, { limit: 100 }, 10000);
+      anyOk = true;
+      if (!apiLeagueName && data?.leagues?.[0]?.name) apiLeagueName = data.leagues[0].name;
+      if (Array.isArray(data?.events)) {
+        for (let e = 0; e < data.events.length; e++) mergedRaw.push(data.events[e]);
+      }
+    } catch (err) {
+      if (!errMsg) errMsg = err?.message || String(err);
+    }
+  }
+
+  // 3. Fallback diário para hoje/amanhã caso o pedido mensal tenha falhado com HTTP 400
+  if (!anyOk && Array.isArray(fallbackDates) && fallbackDates.length > 0) {
+    for (let i = 0; i < fallbackDates.length; i++) {
+      try {
+        const data = await fetchEspnPathWithHostFallback(path, { dates: fallbackDates[i], limit: 100 }, 10000);
+        anyOk = true;
+        if (!apiLeagueName && data?.leagues?.[0]?.name) apiLeagueName = data.leagues[0].name;
+        if (Array.isArray(data?.events)) {
+          for (let e = 0; e < data.events.length; e++) mergedRaw.push(data.events[e]);
+        }
+      } catch (err) {
+        errMsg = err?.message || String(err);
+      }
+    }
+  }
+
+  if (!anyOk && errMsg) {
+    logWarn('sportsArtwork.scoreboard', `${slug}: ${errMsg}`);
+  }
+  return { ok: anyOk, slug, apiLeagueName, events: mergedRaw, error: anyOk ? '' : errMsg };
 }
 
 function parseSettledBatch(settled, targetList, seenIds) {
@@ -291,13 +345,14 @@ function parseSettledBatch(settled, targetList, seenIds) {
 
 function mergeEventsById(baseList, incomingList, nowMs = Date.now()) {
   const minTs = nowMs - 36 * 3600 * 1000;
+  const maxTs = nowMs + 11 * 24 * 3600 * 1000;
   const byId = new Map();
   const addList = (list) => {
     if (!Array.isArray(list)) return;
     for (let i = 0; i < list.length; i++) {
       const ev = list[i];
       if (!ev || !ev.id) continue;
-      if (ev.startTs && ev.startTs < minTs) continue;
+      if (ev.startTs && (ev.startTs < minTs || ev.startTs > maxTs)) continue;
       byId.set(ev.id, ev);
     }
   };
@@ -328,9 +383,8 @@ export async function getCachedEspnSchedule() {
 }
 
 /**
- * Descarrega os jogos oficiais da ESPN dia a dia (?dates=YYYYMMDD) em 2 fases isoladas:
- *  Fase 1: Hoje + Amanhã (notifica onPartialUpdate imediatamente)
- *  Fase 2: Ontem + Dias +2 e +3 (funde por ID no calendário sem sobrescrever Fase 1)
+ * Descarrega os jogos oficiais da ESPN (ontem até +10 dias) em 1 chamada mensal por liga (?dates=YYYYMM),
+ * com fallback automático para jornada ativa (?limit=100), diário e /soccer/all/scoreboard.
  */
 export async function fetchEspnSchedule(
   slugs,
@@ -341,24 +395,18 @@ export async function fetchEspnSchedule(
 
   const slugsKey = cleanSlugs.join(',');
   const now = Date.now();
-  const baseFresh =
+  const isFresh =
     !force &&
     !lastFetchFailed &&
     lastFetchedAt > 0 &&
     slugsKey === lastFetchedSlugsKey &&
     now - lastFetchedAt < SCOREBOARD_TTL_MS;
-  const extraFresh =
-    !includeExtraDays ||
-    (!force &&
-      lastFetchedExtraAt > 0 &&
-      slugsKey === lastFetchedExtraSlugsKey &&
-      now - lastFetchedExtraAt < SCOREBOARD_TTL_MS * 5);
 
-  if (baseFresh && extraFresh) {
+  if (isFresh) {
     return cachedEvents;
   }
 
-  if (!includeExtraDays && inFlightBasePromise && slugsKey === inFlightBaseKey && !force) {
+  if (inFlightBasePromise && slugsKey === inFlightBaseKey && !force) {
     return inFlightBasePromise;
   }
   if (includeExtraDays && inFlightExtraPromise && slugsKey === inFlightExtraKey && !force) {
@@ -366,64 +414,55 @@ export async function fetchEspnSchedule(
   }
 
   const runPromise = (async () => {
-    const dates = getScheduleDateStrings(now); // [Hoje, Amanhã, Ontem, +2d, +3d]
-    const phase1Tasks = [];
-    const phase2Tasks = [];
+    const months = getScheduleMonthStrings(now);
+    const baseDay = new Date(now);
+    baseDay.setHours(12, 0, 0, 0);
+    const fallbackDates = [0, 1, 2, 3, -1].map((off) =>
+      formatEspnDate(new Date(baseDay.getTime() + off * 24 * 3600 * 1000))
+    );
 
-    for (let i = 0; i < cleanSlugs.length; i++) {
-      const slug = cleanSlugs[i];
-      if (!baseFresh || force) {
-        phase1Tasks.push({ slug, dateStr: dates[0] });
-        phase1Tasks.push({ slug, dateStr: dates[1] });
-      }
-      if (includeExtraDays && (!extraFresh || force)) {
-        phase2Tasks.push({ slug, dateStr: dates[2] });
-        phase2Tasks.push({ slug, dateStr: dates[3] });
-        phase2Tasks.push({ slug, dateStr: dates[4] });
-      }
-    }
+    const settled = await runWithConcurrency(cleanSlugs, MAX_CONCURRENT_REQUESTS, (slug) =>
+      fetchSlugScheduleWindow(slug, months, fallbackDates)
+    );
 
     const fetched = [];
     const seenIds = new Set();
+    let totalOk = parseSettledBatch(settled, fetched, seenIds);
+    const firstErr = settled.find((r) => !r.ok && r.error)?.error || '';
 
-    let ok1 = 0;
-    if (phase1Tasks.length > 0) {
-      const settled1 = await runWithConcurrency(phase1Tasks, MAX_CONCURRENT_REQUESTS, ({ slug, dateStr }) =>
-        fetchSingleDaySlug(slug, dateStr)
-      );
-      ok1 = parseSettledBatch(settled1, fetched, seenIds);
-
-      if (ok1 > 0) {
-        cachedEvents = mergeEventsById(cachedEvents, fetched, Date.now());
-        lastFetchedAt = Date.now();
-        lastFetchedSlugsKey = slugsKey;
-        if (cachedEvents.length > 0 && typeof onPartialUpdate === 'function') {
-          try {
-            onPartialUpdate([...cachedEvents]);
-          } catch (err) { logWarn('sportsArtwork', err); }
+    // Fallback global (/soccer/all/scoreboard) se todas as ligas individuais falharem
+    if (totalOk === 0) {
+      try {
+        const allData = await fetchEspnPathWithHostFallback('/apis/site/v2/sports/soccer/all/scoreboard', {
+          dates: fallbackDates[0],
+          limit: 100
+        }, 12000);
+        if (Array.isArray(allData?.events)) {
+          totalOk = parseSettledBatch(
+            [{ ok: true, slug: 'all', apiLeagueName: 'Futebol', events: allData.events }],
+            fetched,
+            seenIds
+          );
         }
+      } catch (allErr) {
+        logWarn('sportsArtwork.allFallback', allErr);
       }
     }
 
-    let ok2 = 0;
-    if (phase2Tasks.length > 0) {
-      const fetched2 = [];
-      const settled2 = await runWithConcurrency(phase2Tasks, MAX_CONCURRENT_REQUESTS, ({ slug, dateStr }) =>
-        fetchSingleDaySlug(slug, dateStr)
-      );
-      ok2 = parseSettledBatch(settled2, fetched2, seenIds);
-      if (ok2 > 0) {
-        cachedEvents = mergeEventsById(cachedEvents, fetched2, Date.now());
-        lastFetchedExtraAt = Date.now();
-        lastFetchedExtraSlugsKey = slugsKey;
-      }
-    }
-
-    const totalAttempted = phase1Tasks.length + phase2Tasks.length;
-    const totalOk = ok1 + ok2;
-    lastFetchFailed = totalAttempted > 0 && totalOk === 0;
+    lastFetchFailed = cleanSlugs.length > 0 && totalOk === 0;
+    lastScheduleError = lastFetchFailed ? (firstErr || 'Sem resposta da ESPN') : '';
 
     if (!lastFetchFailed && totalOk > 0) {
+      cachedEvents = mergeEventsById(cachedEvents, fetched, Date.now());
+      lastFetchedAt = Date.now();
+      lastFetchedSlugsKey = slugsKey;
+      lastFetchedExtraAt = lastFetchedAt;
+      lastFetchedExtraSlugsKey = slugsKey;
+      if (cachedEvents.length > 0 && typeof onPartialUpdate === 'function') {
+        try {
+          onPartialUpdate([...cachedEvents]);
+        } catch (err) { logWarn('sportsArtwork', err); }
+      }
       try {
         await putArtworkCacheBatch([
           { key: SCHEDULE_CACHE_KEY, events: cachedEvents, updatedAt: Date.now() }
@@ -437,17 +476,6 @@ export async function fetchEspnSchedule(
 
     return cachedEvents;
   })();
-
-  if (includeExtraDays) {
-    inFlightExtraKey = slugsKey;
-    inFlightExtraPromise = runPromise.finally(() => {
-      if (inFlightExtraPromise === runPromise) {
-        inFlightExtraPromise = null;
-        inFlightExtraKey = '';
-      }
-    });
-    return inFlightExtraPromise;
-  }
 
   inFlightBaseKey = slugsKey;
   inFlightBasePromise = runPromise.finally(() => {
@@ -899,20 +927,23 @@ export async function fetchMatchSummary(leagueSlug, eventId, { force = false } =
   }
 
   const path = `/apis/site/v2/sports/soccer/${encodeURIComponent(slug)}/summary`;
+  const allPath = '/apis/site/v2/sports/soccer/all/summary';
   const reqPromise = (async () => {
     try {
+      lastSummaryError = '';
       const [data, savedObs] = await Promise.all([
         (async () => {
           try {
-            return await httpGetPublicJson(`https://site.api.espn.com${path}`, {
-              params: { event: id },
-              timeoutMs: 10000
-            });
-          } catch {
-            return await httpGetPublicJson(`https://site.web.api.espn.com${path}`, {
-              params: { event: id },
-              timeoutMs: 10000
-            });
+            return await fetchEspnPathWithHostFallback(path, { event: id }, 12000);
+          } catch (primaryErr) {
+            if (slug !== 'all') {
+              try {
+                return await fetchEspnPathWithHostFallback(allPath, { event: id }, 12000);
+              } catch (fallbackErr) {
+                throw fallbackErr || primaryErr;
+              }
+            }
+            throw primaryErr;
           }
         })(),
         loadMatchObservation(slug, id)
@@ -926,7 +957,8 @@ export async function fetchMatchSummary(leagueSlug, eventId, { force = false } =
       }
       return summary;
     } catch (err) {
-      logWarn('sportsArtwork.summary', err);
+      lastSummaryError = err?.message || 'Erro de rede ao contactar a ESPN';
+      logWarn('sportsArtwork.summary', `${slug}/${id}: ${lastSummaryError}`);
       return cached || null;
     } finally {
       summaryInFlightMap.delete(cacheKey);

@@ -1,4 +1,4 @@
-# VORTA — Arquitetura Técnica (`v2.33.0`)
+# VORTA — Arquitetura Técnica (`v2.33.2`)
 
 ## 1. Visão Geral das Camadas
 A aplicação é uma SPA Vanilla ES Modules executada dentro de uma WebView Capacitor 6, comunicando com um plugin nativo Android (`NativePlayerPlugin`) para reprodução Media3/FFmpeg, encriptação no `AndroidKeyStore`, atualizações OTA e tema das barras de sistema.
@@ -31,7 +31,7 @@ www/index.html + www/js/theme-init.js
 ```
 
 ## 2. Base de Dados Local (`vorta_db` v3)
-- `profiles`: Metadados de contas (palavras-passe, `tmdbToken`, `rdAddons`, `network.wgConfig` e `network.proxyPass` são cifrados no `AndroidKeyStore` em Android).
+- `profiles`: Metadados de contas (`password`, `m3uUrl`, `epgUrl` com credenciais, `tmdbToken`, `rdAddons`, `network.wgConfig` e `network.proxyPass` são cifrados no `AndroidKeyStore` em Android sem fallback em texto simples; `allowBackup="false"` protege contra restauros sem chave).
 - `categories` & `channels`: Índices `by_profile` e `by_profile_cat`.
 - `epg`: Programas XMLTV indexados por `by_profile_tvg`.
 - `user_state`: Favoritos e histórico de canais.

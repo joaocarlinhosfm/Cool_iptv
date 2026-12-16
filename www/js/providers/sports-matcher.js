@@ -1039,7 +1039,7 @@ export function buildMatchesFromEspn({
 
   const channelIndex = getOrBuildChannelIndex(channels || [], favoritesSet);
   const shiftMs = (Number(shiftHours) || 0) * 3600000;
-  const maxHorizon = nowTs + 5 * 24 * 3600 * 1000;
+  const maxHorizon = nowTs + 10 * 24 * 3600 * 1000;
 
   // Pré-indexação única do EPG para todo o lote de jogos (evita O(E * P))
   const sortedEpg = buildSortedEpgEntries(epgMap, channelIndex, shiftMs, nowTs - 2 * 3600000, maxHorizon);

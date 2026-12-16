@@ -277,8 +277,7 @@ function createParserState(db, profileId, batchSize) {
         logo: meta.logo,
         tvgId: meta.tvgId,
         tvgKey: tvgLower,
-        streamUrl: line,
-        sortOrder: writtenChannelIds.size
+        streamUrl: line
       };
 
       if (!lookupByStableKey.has(baseHash)) lookupByStableKey.set(baseHash, rec);

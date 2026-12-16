@@ -35,8 +35,6 @@ export function isElementInsideOtherFocusGroup(el, activeGroup = null) {
 export function resolveSpatialCandidate(candidates, activeEntry, direction, { inTopNav = false } = {}) {
   if (!Array.isArray(candidates) || candidates.length === 0 || !activeEntry) return null;
 
-  if (inTopNav && direction === 'ArrowUp') return null;
-
   const from = activeEntry.rect;
   const fromLeft = from.left;
   const fromRight = from.left + from.width;
@@ -731,9 +729,7 @@ class FocusManager {
     }
 
     const inTopNav = Boolean(active && active.closest('#app-nav'));
-    // Cima: percorrer primeiro o conteúdo; a barra superior só quando não houver nada acima
-    const pool = direction === 'ArrowUp' && !inTopNav ? candidates.filter((c) => !c.inTopNav) : candidates;
-    let bestEl = resolveSpatialCandidate(pool, activeEntry, direction, { inTopNav });
+    let bestEl = resolveSpatialCandidate(candidates, activeEntry, direction, { inTopNav });
 
     // Sem armadilhas: se estiver num grupo e não houver candidato nessa direção, sair do grupo e procurar no ecrã exterior
     if (!bestEl && activeGroup) {

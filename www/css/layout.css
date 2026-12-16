@@ -3154,7 +3154,7 @@
 }
 
 .match-ch-origin {
-  font-size: max(12px, var(--tv-min-font, 0px));
+  font-size: 12px;
   font-weight: 600;
   color: var(--text-2);
   flex-shrink: 0;

@@ -17,8 +17,8 @@ export const VORTA_THEMES = [
 const VALID_THEME_IDS = new Set(['auto', 'light', 'dark']);
 
 export function normalizeThemeId(rawId) {
-  let id = String(rawId || '').trim().toLowerCase();
-  if (id === 'minimal') id = 'dark';
+  const id = String(rawId || '').trim().toLowerCase();
+  if (id === 'minimal') return 'dark';
   return VALID_THEME_IDS.has(id) ? id : DEFAULT_THEME_ID;
 }
 

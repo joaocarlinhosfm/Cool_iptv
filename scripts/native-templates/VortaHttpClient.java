@@ -324,10 +324,21 @@ final class VortaHttpClient {
      * usa DNS Cloudflare 1.1.1.1 + proxy (se ativo), mas SEM fragmentação Anti-DPI que causa
      * rejeição/timeout de handshake TLS em CDNs públicas.
      */
+    private static final Dns SYSTEM_FIRST_DNS = hostname -> {
+        try {
+            List<InetAddress> sys = Dns.SYSTEM.lookup(hostname);
+            if (sys != null && !sys.isEmpty()) return sys;
+        } catch (UnknownHostException ignored) {
+            // Fallback imediato para Cloudflare DoH caso o DNS da rede falhe
+        }
+        return getRootClient().dns().lookup(hostname);
+    };
+
     static OkHttpClient getPublicApiClient(int connectTimeoutMs, int readTimeoutMs) {
         int safeConnect = Math.max(4000, Math.min(30000, connectTimeoutMs));
         int safeRead = Math.max(5000, Math.min(60000, readTimeoutMs));
         return getBaseClient().newBuilder()
+            .dns(SYSTEM_FIRST_DNS)
             .socketFactory(SocketFactory.getDefault())
             .connectTimeout(safeConnect, TimeUnit.MILLISECONDS)
             .readTimeout(safeRead, TimeUnit.MILLISECONDS)
