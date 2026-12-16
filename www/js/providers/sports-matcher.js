@@ -1,5 +1,5 @@
 /**
- * Motor de Ligas, Equipas e Mapeamento de Canais IPTV (VORTA v1.5 — Alta Performance)
+ * Motor de Ligas, Equipas e Mapeamento de Canais IPTV (VORTA v2.33.0 — Alta Performance)
  * Otimizações:
  *  - Regexes pré-compilados no arranque (zero new RegExp em loops)
  *  - Memoização de canonicalTeamKey()
@@ -411,18 +411,20 @@ export function getLeaguePriority(leagueId, leagueName = '') {
   return 50;
 }
 
+export const TOP_LEAGUE_IDS = [
+  'liga_portugal',
+  'champions',
+  'europa_league',
+  'premier_league',
+  'la_liga',
+  'serie_a',
+  'bundesliga',
+  'ligue_1'
+];
+
 function getDefaultSportsPrefs() {
   return {
-    leagues: [
-      'liga_portugal',
-      'champions',
-      'europa_league',
-      'premier_league',
-      'la_liga',
-      'serie_a',
-      'bundesliga',
-      'ligue_1'
-    ],
+    leagues: [...TOP_LEAGUE_IDS],
     teams: [],
     customTerms: []
   };

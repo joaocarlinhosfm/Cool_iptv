@@ -27,11 +27,11 @@ import okhttp3.Response;
 import okhttp3.dnsoverhttps.DnsOverHttps;
 
 /**
- * Cliente HTTP nativo unificado da VORTA (v2.30.0) com:
+ * Cliente HTTP nativo unificado da VORTA (v2.32.1) com:
  * - Pool único partilhado (ROOT_CLIENT + ConnectionPool + Dispatcher) sem vazamento de threads ao trocar proxy
  * - DNS Cloudflare 1.1.1.1 (DNS-over-HTTPS) sempre ativo por defeito
- * - Anti-DPI nativo por fragmentação TCP/SNI e HTTP Host: (Android 10+) quando sem proxy
- * - Suporte opcional a Proxy SOCKS5 e HTTP (com autenticação isolada) aplicado a Media3, APIs e OTA
+ * - Anti-DPI TCP/SNI apenas em streams/IPTV (Android 10+, desativado em APIs públicas HTTPS, OTA e sob Proxy)
+ * - Suporte opcional a Proxy SOCKS5 e HTTP (com autenticação isolada) sem evictAll redundante
  */
 final class VortaHttpClient {
 
@@ -59,6 +59,19 @@ final class VortaHttpClient {
 
         boolean isActive() {
             return enabled && !host.isEmpty() && port >= 1 && port <= 65535;
+        }
+
+        boolean sameAs(ProxyConfig other) {
+            if (other == null) return false;
+            boolean thisOn = isActive();
+            boolean otherOn = other.isActive();
+            if (!thisOn && !otherOn) return true;
+            return thisOn == otherOn
+                && port == other.port
+                && type.equals(other.type)
+                && host.equalsIgnoreCase(other.host)
+                && username.equals(other.username)
+                && password.equals(other.password);
         }
     }
 
@@ -109,6 +122,9 @@ final class VortaHttpClient {
         String password
     ) {
         ProxyConfig next = new ProxyConfig(enabled, type, host, port, username, password);
+        if (next.sameAs(proxyConfig)) {
+            return;
+        }
         proxyConfig = next;
 
         if (next.isActive() && "socks5".equals(next.type) && !next.username.isEmpty()) {
@@ -296,6 +312,23 @@ final class VortaHttpClient {
         int safeConnect = Math.max(4000, Math.min(60000, connectTimeoutMs));
         int safeRead = Math.max(5000, Math.min(120000, readTimeoutMs));
         return getBaseClient().newBuilder()
+            .connectTimeout(safeConnect, TimeUnit.MILLISECONDS)
+            .readTimeout(safeRead, TimeUnit.MILLISECONDS)
+            .followRedirects(true)
+            .followSslRedirects(true)
+            .build();
+    }
+
+    /**
+     * Cliente dedicado para APIs públicas HTTPS (ESPN, TMDB, Wikipedia, TheSportsDB, version.json):
+     * usa DNS Cloudflare 1.1.1.1 + proxy (se ativo), mas SEM fragmentação Anti-DPI que causa
+     * rejeição/timeout de handshake TLS em CDNs públicas.
+     */
+    static OkHttpClient getPublicApiClient(int connectTimeoutMs, int readTimeoutMs) {
+        int safeConnect = Math.max(4000, Math.min(30000, connectTimeoutMs));
+        int safeRead = Math.max(5000, Math.min(60000, readTimeoutMs));
+        return getBaseClient().newBuilder()
+            .socketFactory(SocketFactory.getDefault())
             .connectTimeout(safeConnect, TimeUnit.MILLISECONDS)
             .readTimeout(safeRead, TimeUnit.MILLISECONDS)
             .followRedirects(true)

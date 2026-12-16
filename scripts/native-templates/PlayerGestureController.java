@@ -11,7 +11,7 @@ import android.view.ViewConfiguration;
 import android.view.WindowManager;
 
 /**
- * Controlador de gestos táteis para o leitor móvel (v2.28.0):
+ * Controlador de gestos táteis para o leitor móvel (v2.33.0):
  * - Brilho à esquerda, Volume à direita, toque simples alterna OSD.
  * - Suporta bloqueio de ecrã e sincronização direta com as barras verticais laterais.
  */

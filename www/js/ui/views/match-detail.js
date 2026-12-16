@@ -1,6 +1,6 @@
 import { BACK_SVG, PLAY_SVG, REFRESH_SVG, escapeHtml, teamInitials } from '../../core/utils.js';
 import { formatCleanChannelDisplayName, formatMatchCountdown, groupMatchSourcesByChannel } from '../../providers/sports-matcher.js';
-import { fetchMatchSummary, getCachedStadiumPhoto, hexToRgba } from '../../providers/sports-artwork.js';
+import { fetchMatchSummary, hexToRgba } from '../../providers/sports-artwork.js';
 
 const BALL_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><polygon points="12 7.2 15.8 10 14.3 14.4 9.7 14.4 8.2 10" fill="currentColor" stroke="none"/><line x1="12" y1="7.2" x2="12" y2="2.8"/><line x1="15.8" y1="10" x2="20.4" y2="8.5"/><line x1="14.3" y1="14.4" x2="17.8" y2="19"/><line x1="9.7" y1="14.4" x2="6.2" y2="19"/><line x1="8.2" y1="10" x2="3.6" y2="8.5"/></svg>`;
 const SUB_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9h12m0 0-3.2-3.2M17 9l-3.2 3.2" stroke="#22c55e"/><path d="M19 15H7m0 0 3.2-3.2M7 15l3.2 3.2" stroke="#ef4444"/></svg>`;
@@ -95,7 +95,10 @@ function buildActivityBarsHtml(summary, match, selectedMin = null) {
     </div>
   `;
 
-  if (!summary || summary.state === 'pre') {
+  const matchIsLiveOrPost = Boolean(
+    match?.isNow || match?.isFinished || match?.artwork?.liveScore?.state === 'in' || match?.artwork?.liveScore?.state === 'post'
+  );
+  if ((!summary && !matchIsLiveOrPost) || summary?.state === 'pre') {
     return `
       <div class="mc-card mc-momentum-card">
         <div class="mc-card-head">
@@ -580,6 +583,7 @@ export function createMatchDetailController(hostEl, { onWatchMatch }) {
   let activeSummary = null;
   let activeTab = 'summary'; // 'summary' | 'stats' | 'lineups' | 'info'
   let isLoadingSummary = false;
+  let summaryLoadFailed = false;
   let livePollTimer = null;
   let openToken = 0;
   let openerEl = null;
@@ -654,6 +658,16 @@ export function createMatchDetailController(hostEl, { onWatchMatch }) {
         </div>
       `;
     }
+    if (summaryLoadFailed && !activeSummary) {
+      return `
+        <div class="mc-card mc-loading-box">
+          <span>Não foi possível carregar as estatísticas e eventos deste jogo.</span>
+          <button type="button" class="btn btn-secondary btn-compact" data-mc-action="refresh" data-focusable="true">
+            ${REFRESH_SVG}<span>Tentar novamente</span>
+          </button>
+        </div>
+      `;
+    }
     if (activeTab === 'stats') return buildStatsTabHtml(activeSummary, m);
     if (activeTab === 'lineups') return buildLineupsTabHtml(activeSummary, m);
     if (activeTab === 'info') return buildInfoTabHtml(activeSummary, m);
@@ -666,9 +680,6 @@ export function createMatchDetailController(hostEl, { onWatchMatch }) {
     const art = m.artwork || {};
     const liveScore = getLiveScoreView(m);
     const isLiveNow = Boolean(m.isNow || liveScore?.state === 'in');
-    const homeGlow = hexToRgba(art.homeColor, 0.34);
-    const awayGlow = hexToRgba(art.awayColor, 0.34);
-    const stadiumUrl = getCachedStadiumPhoto(art.homeName || m.homeTeam, m.venueName) || 'assets/tv-stadium-bg.webp';
 
     const channelOptions =
       Array.isArray(m.channelOptions) && m.channelOptions.length > 0
@@ -686,11 +697,7 @@ export function createMatchDetailController(hostEl, { onWatchMatch }) {
 
     overlayEl.innerHTML = `
       <div class="mc-shell">
-        <header class="mc-hero" style="--home-glow:${homeGlow};--away-glow:${awayGlow};">
-          <div class="mc-hero-bg" aria-hidden="true">
-            <img decoding="async" src="${escapeHtml(stadiumUrl)}" alt="" data-img-fallback="stadium" />
-            <div class="mc-hero-vignette"></div>
-          </div>
+        <header class="mc-hero">
 
           <div class="mc-hero-top">
             <button type="button" class="btn-back" data-mc-action="close" data-focusable="true">
@@ -805,6 +812,7 @@ export function createMatchDetailController(hostEl, { onWatchMatch }) {
     }
     const token = openToken;
     isLoadingSummary = true;
+    summaryLoadFailed = false;
     patchDynamicRegions();
 
     const data = await fetchMatchSummary(activeMatch.leagueSlug, activeMatch.id, { force });
@@ -812,9 +820,12 @@ export function createMatchDetailController(hostEl, { onWatchMatch }) {
     isLoadingSummary = false;
     if (data) {
       activeSummary = data;
+      summaryLoadFailed = false;
       if (data.state === 'post' || data.completed) {
         stopPolling();
       }
+    } else if (!activeSummary) {
+      summaryLoadFailed = true;
     }
     patchDynamicRegions();
   }
@@ -891,6 +902,7 @@ export function createMatchDetailController(hostEl, { onWatchMatch }) {
       stopPolling();
       activeMatch = match;
       activeSummary = null;
+      summaryLoadFailed = false;
       selectedActivityMinute = null;
       activeTab = 'summary';
       overlayEl.classList.remove('hidden');

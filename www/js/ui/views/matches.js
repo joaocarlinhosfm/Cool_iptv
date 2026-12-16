@@ -1,7 +1,7 @@
 import { PLAY_SVG, REFRESH_SVG, escapeHtml, teamInitials } from '../../core/utils.js';
 import { focusManager } from '../../core/focus.js';
 /**
- * Hub de Jogos & Seletor "O Meu Futebol" (VORTA v2.11.0 — Liquid Obsidian Glass)
+ * Hub de Jogos & Seletor "O Meu Futebol" (VORTA v2.33.0 — Minimalista)
  * - Faixa seletora de dias (Ontem · Hoje · Amanhã · +2d · +3d · Todos)
  * - Filtros rápidos (Todos · ● A Dar · As Minhas Equipas)
  * - Agrupamento limpo por competição com indicador de cartão vermelho (🟥)
@@ -12,6 +12,7 @@ import { focusManager } from '../../core/focus.js';
 import {
   LEAGUE_CATALOG,
   TEAM_CATALOG,
+  TOP_LEAGUE_IDS,
   formatCleanChannelDisplayName,
   formatMatchCountdown,
   getLeaguePriority,
@@ -19,7 +20,6 @@ import {
   groupMatchSourcesByChannel,
   normalizeText
 } from '../../providers/sports-matcher.js';
-import { getCachedStadiumPhoto, hexToRgba } from '../../providers/sports-artwork.js';
 
 function buildBadgeHtml(badgeUrl, teamName, sizeClass = 'team-crest') {
   const initials = escapeHtml(teamInitials(teamName));
@@ -37,13 +37,6 @@ function buildBadgeHtml(badgeUrl, teamName, sizeClass = 'team-crest') {
       <span class="crest-fallback">${initials}</span>
     </div>
   `;
-}
-
-function buildGlassGlowStyle(artwork) {
-  if (!artwork) return '';
-  const homeGlow = hexToRgba(artwork.homeColor, 0.22);
-  const awayGlow = hexToRgba(artwork.awayColor, 0.22);
-  return `--home-glow:${homeGlow};--away-glow:${awayGlow};`;
 }
 
 function formatMatchChannelSummary(options, fallbackChannel) {
@@ -84,7 +77,7 @@ function computeMatchStructureSig(list, extraKey = '') {
     const p = m.sources?.[0];
     const art = m.artwork || {};
     parts.push(
-      `${m.id}|${m.matchMode}|${p?.id || ''}|${(m.sources || []).length}|${art.homeBadge || ''}|${art.awayBadge || ''}|${m.isNow ? 1 : 0}|${m.isFinished ? 1 : 0}|${art.liveScore ? 1 : 0}|${m.homeRedCards || 0}|${m.awayRedCards || 0}|${getCachedStadiumPhoto(art.homeName || m.homeTeam, m.venueName) ? 1 : 0}`
+      `${m.id}|${m.matchMode}|${p?.id || ''}|${(m.sources || []).length}|${art.homeBadge || ''}|${art.awayBadge || ''}|${m.isNow ? 1 : 0}|${m.isFinished ? 1 : 0}|${art.liveScore ? 1 : 0}|${m.homeRedCards || 0}|${m.awayRedCards || 0}`
     );
   }
   return parts.join('~');
@@ -378,11 +371,7 @@ export function renderMatchesSection(containerEl, {
         const score = art.liveScore;
         const isLiveNow = Boolean(m.isNow || score?.state === 'in');
         const isFinished = Boolean(m.isFinished || score?.state === 'post');
-        const glowStyle = buildGlassGlowStyle(art);
         const canOpenDetail = Boolean(m.leagueSlug && !String(m.id).startsWith('custom:'));
-        const stadiumUrl = hasMatchup
-          ? getCachedStadiumPhoto(art.homeName || m.homeTeam, m.venueName) || 'assets/tv-stadium-bg.webp'
-          : '';
 
         const dStart = new Date(m.startTs);
         const kickoffTime = `${String(dStart.getHours()).padStart(2, '0')}:${String(dStart.getMinutes()).padStart(2, '0')}`;
@@ -409,18 +398,7 @@ export function renderMatchesSection(containerEl, {
         const hasGroupActions = Boolean(primary || canOpenDetail);
         const isDirectOnly = Boolean((!primary && canOpenDetail) || (primary && !canOpenDetail));
         return `${leagueHeaderHtml}
-          <article class="match-glass-card has-club-glow ${hasMatchup ? 'has-poster-fullbleed' : ''} ${isLiveNow ? 'is-live' : ''} ${canOpenDetail ? 'is-clickable' : ''}" style="${glowStyle}" data-match-idx="${idx}" ${canOpenDetail ? 'data-open-detail="true"' : ''} ${hasGroupActions ? 'tabindex="0" data-focus-group="true"' : ''} ${isDirectOnly ? 'data-focus-direct="true"' : ''}>
-            ${
-              hasMatchup
-                ? `<div class="match-poster-bg" aria-hidden="true">
-                     <img decoding="async" class="match-poster-stadium" src="${escapeHtml(stadiumUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-img-fallback="stadium" />
-                     <div class="match-poster-glow"></div>
-                     <div class="match-poster-scrim"></div>
-                   </div>`
-                : art.epgIcon
-                ? `<img decoding="async" class="match-bg-poster" src="${escapeHtml(art.epgIcon)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-img-fallback="remove" />`
-                : ''
-            }
+          <article class="match-glass-card ${isLiveNow ? 'is-live' : ''} ${canOpenDetail ? 'is-clickable' : ''}" data-match-idx="${idx}" ${canOpenDetail ? 'data-open-detail="true"' : ''} ${hasGroupActions ? 'tabindex="0" data-focus-group="true"' : ''} ${isDirectOnly ? 'data-focus-direct="true"' : ''}>
 
             <div class="match-card-top">
               <div class="match-time-wrap">
@@ -587,6 +565,7 @@ export function createSportsPrefsModal(modalEl) {
   const btnClose = modalEl.querySelector('#btn-sports-close');
   const searchInput = modalEl.querySelector('#sports-filter-input');
   const leaguesWrap = modalEl.querySelector('#sports-leagues-chips');
+  const btnTop8 = modalEl.querySelector('#btn-sports-top8');
   const teamsWrap = modalEl.querySelector('#sports-teams-chips');
   const customInput = modalEl.querySelector('#sports-custom-input');
   const btnAddCustom = modalEl.querySelector('#btn-sports-add-custom');
@@ -680,6 +659,10 @@ export function createSportsPrefsModal(modalEl) {
     filterDebounceTimer = setTimeout(paintChips, 150);
   });
 
+  btnTop8?.addEventListener('click', () => {
+    TOP_LEAGUE_IDS.forEach((id) => draft.leagues.add(id));
+    paintChips();
+  });
   btnAddCustom.addEventListener('click', addCustomTerm);
   customInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {

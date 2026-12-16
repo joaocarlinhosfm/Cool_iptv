@@ -1,5 +1,5 @@
 /**
- * Ponto de entrada VORTA (v2.23.0 — Sistema Minimalista Unificado)
+ * Ponto de entrada VORTA (v2.33.0 — Sistema Minimalista Unificado)
  * - Navegação unificada (#app-nav) com 5 separadores (Início · Jogos · Cinema · Canais · Perfil)
  * - Barra inferior no telemóvel (< 900px) e barra de topo na Android TV (>= 900px)
  */

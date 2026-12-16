@@ -1,5 +1,5 @@
 /**
- * Sistema de Atualizações OTA (Over-the-Air) VORTA via GitHub Releases (v2.7.1)
+ * Sistema de Atualizações OTA (Over-the-Air) VORTA via GitHub Releases (v2.33.0)
  * - Verifica version.json da release 'latest'
  * - Valida integridade SHA-256 e permissão canRequestPackageInstalls() no Android nativo
  */

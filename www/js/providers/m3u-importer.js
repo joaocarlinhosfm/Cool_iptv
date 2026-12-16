@@ -1,5 +1,5 @@
 /**
- * Orquestrador de importação M3U (v2.7.1) — não-destrutivo e patchProfile atómico
+ * Orquestrador de importação M3U (v2.33.0) — não-destrutivo e patchProfile atómico
  */
 
 import { httpDownloadToLocalUrl, httpGetText } from '../core/http.js';

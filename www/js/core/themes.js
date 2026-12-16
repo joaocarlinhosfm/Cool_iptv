@@ -1,11 +1,10 @@
 /**
- * Motor de Tema Unificado VORTA (v2.23.0 — Sistema Minimalista)
+ * Motor de Tema Unificado VORTA (v2.33.0 — Sistema Minimalista)
  * 3 modos: Automático (segue o Android; na Android TV assume Escuro), Claro e Escuro.
  * Sincroniza automaticamente as barras de sistema nativas do Android via NativePlayer.setSystemBarsTheme.
  */
 
 const THEME_STORAGE_KEY = 'vorta-theme';
-const LEGACY_STORAGE_KEY = 'vorta_theme_id';
 
 export const DEFAULT_THEME_ID = 'auto';
 
@@ -15,21 +14,18 @@ export const VORTA_THEMES = [
   { id: 'dark', name: 'Escuro' }
 ];
 
-const LEGACY_DARK_THEMES = new Set(['obsidian', 'emerald', 'cinema', 'amethyst', 'graphite', 'minimal']);
 const VALID_THEME_IDS = new Set(['auto', 'light', 'dark']);
 
 export function normalizeThemeId(rawId) {
-  const id = String(rawId || '').trim().toLowerCase();
-  if (VALID_THEME_IDS.has(id)) return id;
-  if (LEGACY_DARK_THEMES.has(id)) return 'dark';
-  return DEFAULT_THEME_ID;
+  let id = String(rawId || '').trim().toLowerCase();
+  if (id === 'minimal') id = 'dark';
+  return VALID_THEME_IDS.has(id) ? id : DEFAULT_THEME_ID;
 }
 
 export function getSavedThemeId() {
   try {
     if (typeof localStorage !== 'undefined') {
-      const raw = localStorage.getItem(THEME_STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
-      return normalizeThemeId(raw);
+      return normalizeThemeId(localStorage.getItem(THEME_STORAGE_KEY));
     }
   } catch {
     return DEFAULT_THEME_ID;
@@ -75,7 +71,6 @@ export function applyTheme(themeId, { persist = true } = {}) {
     try {
       if (typeof localStorage !== 'undefined') {
         localStorage.setItem(THEME_STORAGE_KEY, normalized);
-        localStorage.removeItem(LEGACY_STORAGE_KEY);
       }
     } catch {
       // Ignore storage quota / private mode failures

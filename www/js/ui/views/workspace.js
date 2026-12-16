@@ -1,6 +1,6 @@
 import { PLAY_SVG, SEARCH_SVG, STAR_OUTLINE_SVG, STAR_SVG, escapeHtml } from '../../core/utils.js';
 /**
- * Workspace Unificado VORTA (v2.23.0 — Sistema Minimalista)
+ * Workspace Unificado VORTA (v2.33.0 — Sistema Minimalista)
  * 5 separadores principais:
  *  - Início: Hero dinâmico + Continuar a Ver + Jogos Hoje + Favoritos + Categorias Rápidas
  *  - Jogos: Calendário oficial ESPN + Centro de Jogo + ligação rigorosa aos canais IPTV
@@ -91,6 +91,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
   let matchedGames = [];
   let matchesFilter = 'all';
   let matchesDayFilter = 'today';
+  let userPickedDayManually = false;
   let playingChannelId = null;
   let epgMap = new Map();
   let epgLoadedFromDb = false;
@@ -526,6 +527,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
         paintMatchesView();
       },
       onDayFilterChange: (nextDay) => {
+        userPickedDayManually = true;
         matchesDayFilter = nextDay;
         if (matchesFilter === 'live') matchesFilter = 'all';
         const needsExtra = ['yesterday', 'day2', 'day3', 'all'].includes(nextDay);
@@ -561,11 +563,6 @@ export async function renderWorkspaceView(container, profile, ctx) {
       }
     } else if (activeTab === 'games') {
       paintMatchesView();
-      if (matchedGames.length > 0) {
-        fetchStadiumPhotosForMatches(matchedGames, () => {
-          if (!destroyed && activeTab === 'games') paintMatchesView();
-        }, 28);
-      }
     }
   }
 
@@ -578,6 +575,19 @@ export async function renderWorkspaceView(container, profile, ctx) {
       sportsPrefs: getSportsPrefs(activeProfile),
       shiftHours: activeProfile.preferences?.epgShiftHours || 0
     });
+
+    if (!userPickedDayManually && matchesDayFilter === 'today' && matchedGames.length > 0) {
+      const todayStart = new Date();
+      todayStart.setHours(0, 0, 0, 0);
+      const t0 = todayStart.getTime();
+      const dayMs = 24 * 3600 * 1000;
+      const hasToday = matchedGames.some((m) => m.startTs >= t0 && m.startTs < t0 + dayMs);
+      if (!hasToday) {
+        const hasTomorrow = matchedGames.some((m) => m.startTs >= t0 + dayMs && m.startTs < t0 + 2 * dayMs);
+        matchesDayFilter = hasTomorrow ? 'tomorrow' : 'all';
+      }
+    }
+
     paintMatchesSurfaces();
   }
 
@@ -615,10 +625,10 @@ export async function renderWorkspaceView(container, profile, ctx) {
         if (!destroyed && passToken === gamesLoadToken) {
           latestEspnEvents = freshEvents;
           if (includeExtraDays) extraDaysLoaded = true;
-          isLoadingGames = false;
-          rebuildMatchesSync();
         }
-      } catch {
+      } catch (err) {
+        logWarn('workspace.recomputeMatches', err);
+      } finally {
         if (!destroyed && passToken === gamesLoadToken) {
           isLoadingGames = false;
           rebuildMatchesSync();
@@ -1205,8 +1215,6 @@ export async function renderWorkspaceView(container, profile, ctx) {
       paintHome();
       ctx.setNavScrolled?.(homePanelEl.scrollTop > 16);
       recomputeMatches();
-  applyNativeProxy(activeProfile.network).catch((err) => logWarn('workspace.initProxy', err));
-  getNativeWireGuardStatus().then((st) => { wgStatus = st; }).catch((err) => logWarn('workspace.wgStatus', err));
       if (isTvLayout && !destroyed && activeTab === 'home') {
         focusManager.restoreTabFocus('home', '#ws-home-panel [data-focusable="true"], #ws-home-panel [data-focus-group="true"]');
       }
@@ -1380,6 +1388,8 @@ export async function renderWorkspaceView(container, profile, ctx) {
   if (document.body.classList.contains('tv-layout')) {
     focusManager.restoreTabFocus('home', '#ws-home-panel [data-focusable="true"], #ws-home-panel [data-focus-group="true"]');
   }
+  await applyNativeProxy(activeProfile.network).catch((err) => logWarn('workspace.initProxy', err));
+  getNativeWireGuardStatus().then((st) => { wgStatus = st; }).catch((err) => logWarn('workspace.wgStatus', err));
   recomputeMatches();
 
   // Carregar EPG do IndexedDB em segundo plano (descarta expirados) e só depois verificar auto-sync

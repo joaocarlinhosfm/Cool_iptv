@@ -122,7 +122,17 @@ if (!manifest.includes('ExoPlayerActivity')) {
   manifest = manifest.replace('</application>', activityDecl);
 }
 
+manifest = manifest.replace('android:allowBackup="true"', 'android:allowBackup="false"');
+assertPatched(manifest.includes('android:allowBackup="false"'), 'allowBackup não foi desativado no AndroidManifest.xml.');
+
 fs.writeFileSync(manifestPath, manifest, 'utf8');
+
+// 2b. O APK não usa o leitor web: retirar o CDN da CSP
+const apkIndex = path.join(androidMainDir, 'assets', 'public', 'index.html');
+if (fs.existsSync(apkIndex)) {
+  const html = fs.readFileSync(apkIndex, 'utf8').replace(' https://cdn.jsdelivr.net', '');
+  fs.writeFileSync(apkIndex, html, 'utf8');
+}
 
 // 3. Patch android/app/build.gradle (Core Library Desugaring + Media3 1.3.1 + FFmpeg 1.3.1+2)
 if (!fs.existsSync(appGradlePath)) {
@@ -134,7 +144,7 @@ let gradle = fs.readFileSync(appGradlePath, 'utf8');
 
 // 3a. Atualizar versionCode (automático por build) e versionName (de package.json)
 const pkgJson = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
-const appVersionName = pkgJson.version || '2.32.0';
+const appVersionName = pkgJson.version || '2.33.0';
 const runNum = parseInt(process.env.GITHUB_RUN_NUMBER || '1', 10);
 const appVersionCode = 100 + (Number.isFinite(runNum) && runNum > 0 ? runNum : 1);
 

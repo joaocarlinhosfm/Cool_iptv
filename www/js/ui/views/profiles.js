@@ -1,5 +1,5 @@
 /**
- * Ecrã de Configuração Inicial, Perfis Guardados e Formulários (VORTA v2.20.0 — Minimalista)
+ * Ecrã de Configuração Inicial, Perfis Guardados e Formulários (VORTA v2.33.0 — Minimalista)
  */
 
 import { deleteProfile, getProfiles, saveProfile } from '../../core/db.js';

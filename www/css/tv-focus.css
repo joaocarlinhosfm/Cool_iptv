@@ -1,4 +1,4 @@
-/* Foco 10-Foot UI unificado (VORTA v2.29.0): anel sólido 2.5px, scroll-margin e guarda de teclado */
+/* Foco 10-Foot UI unificado (VORTA v2.33.0): anel sólido 2.5px, scroll-margin e guarda de teclado */
 
 body.tv-mode [data-focusable="true"],
 body.tv-mode [data-focus-group="true"],
@@ -46,7 +46,7 @@ body.tv-layout.tv-mode .field-box:focus-within:not(.is-tv-editing)::after {
   right: 10px;
   padding: 4px 8px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: max(11px, var(--tv-min-font, 0px));
   font-weight: 700;
   color: var(--invert-ink);
   background: var(--invert-bg);
@@ -68,7 +68,7 @@ body.tv-layout.tv-mode .field-box.is-tv-editing::after {
   right: 10px;
   padding: 4px 8px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: max(11px, var(--tv-min-font, 0px));
   font-weight: 700;
   color: var(--accent-ink);
   background: var(--accent);
@@ -88,7 +88,7 @@ body.tv-mode [data-focus-group="true"]:not([data-focus-direct="true"]):focus::af
   transform: translateX(-50%);
   padding: 4px 8px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: max(11px, var(--tv-min-font, 0px));
   font-weight: 700;
   color: var(--invert-ink);
   background: var(--invert-bg);
@@ -140,3 +140,23 @@ body.tv-mode .choice-item.is-subtle:focus {
     transform: none !important;
   }
 }
+
+/* Modo TV compacto */
+body.tv-layout .nav { min-height: 44px; }
+body.tv-layout .ch-list-row { height: 48px; min-height: 0; padding-top: 2px; padding-bottom: 2px; }
+body.tv-layout .ch-row-main { min-height: 0; height: 42px; }
+body.tv-layout .ch-logo-tile { width: 52px; height: 40px; min-height: 0; }
+body.tv-layout .menu-item { min-height: 36px; height: 36px; }
+body.tv-layout .fb-hero-slide { height: 160px; min-height: 0; }
+body.tv-layout .home-ch-card { height: 112px; min-height: 0; }
+body.tv-layout .a1-ch-visual { height: 36px; min-height: 0; }
+body.tv-layout .home-rail-section { margin-bottom: 0; }
+body.tv-layout .home-rail-head { min-height: 32px; }
+
+/* Legibilidade e margens de segurança (só TV) */
+body.tv-layout { --tv-min-font: 14px; --fs-small: 14px; --fs-nav: 14px; --fs-body: 16px; }
+body.tv-layout:not(.in-profiles-view) .nav { padding-left: 48px; padding-right: 48px; }
+body.tv-layout:not(.in-profiles-view) .tv-workspace { padding-left: 48px; padding-right: 48px; }
+body.tv-layout .a1-ch-meta * { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.2; }
+body.tv-layout .home-ch-card { height: 128px; }
+body.tv-layout .tv-channel-detail * { max-width: none; }

@@ -1,7 +1,7 @@
 import { PLAY_SVG, STAR_OUTLINE_SVG, escapeHtml, teamInitials } from '../../core/utils.js';
 import { focusManager } from '../../core/focus.js';
 /**
- * Ecrã Principal "Início" VORTA (v2.9.0 — Layout Netflix: Hero de Jogos + Faixas Curadas de Categorias)
+ * Ecrã Principal "Início" VORTA (v2.33.0 — Hero de Jogos + Faixas Curadas de Categorias)
  * - Hero Full-Bleed no topo com os jogos do dia (estádio fundido em #04060A, emblemas, placar/hora, CTA direto)
  * - Faixa "Jogos Hoje" em pílulas compactas
  * - Faixa "Continuar a Ver" (quando existe histórico) ou "Canais em Destaque"
@@ -12,7 +12,7 @@ import { focusManager } from '../../core/focus.js';
 
 import { getEpgNowNext } from '../../providers/epg-importer.js';
 import { formatCleanChannelDisplayName, formatMatchCountdown, groupMatchSourcesByChannel } from '../../providers/sports-matcher.js';
-import { getCachedStadiumPhoto, hexToRgba } from '../../providers/sports-artwork.js';
+import { getCachedStadiumPhoto } from '../../providers/sports-artwork.js';
 
 function cleanChannelLabel(rawName) {
   return String(rawName || '')
@@ -603,8 +603,6 @@ export function renderHomeView(containerEl, {
         const score = art.liveScore;
         const tInfo = formatMatchCountdown(m.startTs, m.endTs, nowTs);
         const isLiveNow = Boolean(m.isNow || score?.state === 'in');
-        const homeGlow = hexToRgba(art.homeColor, 0.36);
-        const awayGlow = hexToRgba(art.awayColor, 0.36);
         const dStart = new Date(m.startTs);
         const kickoffTime = `${String(dStart.getHours()).padStart(2, '0')}:${String(dStart.getMinutes()).padStart(2, '0')}`;
         const chOpts =
@@ -615,7 +613,6 @@ export function renderHomeView(containerEl, {
         const isPrimaryFav = primaryCh && favoritesSet ? favoritesSet.has(primaryCh.id) : false;
 
         const stadiumUrl = getCachedStadiumPhoto(art.homeName || m.homeTeam, m.venueName) || 'assets/tv-stadium-bg.webp';
-        const leagueTheme = m.leagueId || 'football';
         const cleanChName =
           chOpts.length > 2
             ? `${chOpts[0].label} +${chOpts.length - 1} canais`
@@ -630,10 +627,9 @@ export function renderHomeView(containerEl, {
           const tvCenterSub = score?.clock || tInfo.countdown || '';
 
           return `
-            <article class="fb-hero-slide tv-hero-slide${isLiveNow ? ' is-live' : ''}" data-hero-slide="${idx}" data-league-theme="${escapeHtml(leagueTheme)}" style="--home-glow:${homeGlow};--away-glow:${awayGlow};">
+            <article class="fb-hero-slide tv-hero-slide${isLiveNow ? ' is-live' : ''}" data-hero-slide="${idx}">
               <div class="fb-hero-backdrop" aria-hidden="true">
                 <img decoding="async" class="fb-hero-stadium tv-hero-stadium" src="${escapeHtml(stadiumUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-img-fallback="stadium" />
-                <div class="fb-hero-beams"></div>
                 <div class="fb-hero-vignette tv-hero-vignette"></div>
                 <div class="tv-hero-watermark">VORTA</div>
               </div>
@@ -701,11 +697,9 @@ export function renderHomeView(containerEl, {
           : `${kickoffTime}${cleanChName ? ` · ${cleanChName}` : ''}`;
 
         return `
-          <article class="fb-hero-slide a1-hero-slide${isLiveNow ? ' is-live' : ''}" data-hero-slide="${idx}" data-league-theme="${escapeHtml(leagueTheme)}" style="--home-glow:${homeGlow};--away-glow:${awayGlow};">
+          <article class="fb-hero-slide a1-hero-slide${isLiveNow ? ' is-live' : ''}" data-hero-slide="${idx}">
             <div class="fb-hero-backdrop" aria-hidden="true">
               <img decoding="async" class="fb-hero-stadium" src="${escapeHtml(stadiumUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-img-fallback="stadium" />
-              <div class="fb-hero-beams"></div>
-              <div class="fb-hero-pattern"></div>
               <div class="fb-hero-vignette a1-hero-vignette"></div>
             </div>
 
@@ -771,7 +765,6 @@ export function renderHomeView(containerEl, {
       <section class="fb-hero-carousel-wrap">
         <article class="fb-hero-slide a1-hero-slide fb-hero-fallback">
           <div class="fb-hero-backdrop" aria-hidden="true">
-            <div class="fb-hero-beams"></div>
             <div class="fb-hero-vignette a1-hero-vignette"></div>
           </div>
           <div class="fb-hero-inner a1-hero-inner">
@@ -794,7 +787,6 @@ export function renderHomeView(containerEl, {
       <section class="fb-hero-carousel-wrap">
         <article class="fb-hero-slide a1-hero-slide fb-hero-fallback">
           <div class="fb-hero-backdrop" aria-hidden="true">
-            <div class="fb-hero-beams"></div>
             <div class="fb-hero-vignette a1-hero-vignette"></div>
           </div>
           <div class="fb-hero-inner a1-hero-inner">

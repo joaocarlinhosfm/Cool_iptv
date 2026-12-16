@@ -1,5 +1,5 @@
 /**
- * Motor de navegação espacial D-Pad e guarda de teclado Android TV (VORTA v2.29.0)
+ * Motor de navegação espacial D-Pad e guarda de teclado Android TV (VORTA v2.33.0)
  * - Guarda de teclado TV: mantém <input>/<textarea> em modo navegação (readOnly + inputMode=none)
  *   para o teclado virtual NUNCA abrir sozinho ao passar com o comando; só abre ao premir OK/Enter
  *   e fecha imediatamente com Voltar/Escape ou Enter (em campos de 1 linha), preservando o foco.
@@ -34,6 +34,8 @@ export function isElementInsideOtherFocusGroup(el, activeGroup = null) {
 
 export function resolveSpatialCandidate(candidates, activeEntry, direction, { inTopNav = false } = {}) {
   if (!Array.isArray(candidates) || candidates.length === 0 || !activeEntry) return null;
+
+  if (inTopNav && direction === 'ArrowUp') return null;
 
   const from = activeEntry.rect;
   const fromLeft = from.left;
@@ -729,7 +731,9 @@ class FocusManager {
     }
 
     const inTopNav = Boolean(active && active.closest('#app-nav'));
-    let bestEl = resolveSpatialCandidate(candidates, activeEntry, direction, { inTopNav });
+    // Cima: percorrer primeiro o conteúdo; a barra superior só quando não houver nada acima
+    const pool = direction === 'ArrowUp' && !inTopNav ? candidates.filter((c) => !c.inTopNav) : candidates;
+    let bestEl = resolveSpatialCandidate(pool, activeEntry, direction, { inTopNav });
 
     // Sem armadilhas: se estiver num grupo e não houver candidato nessa direção, sair do grupo e procurar no ecrã exterior
     if (!bestEl && activeGroup) {

@@ -53,7 +53,8 @@ public class NativePlayerPlugin extends Plugin {
     private static final int MAX_HTTP_GET_BYTES = 16 * 1024 * 1024;
     private static final long MAX_DOWNLOAD_CACHE_BYTES = 128L * 1024L * 1024L;
     private static final String CACHE_DL_PREFIX = "vorta-dl-";
-    private static final ExecutorService HTTP_EXECUTOR = Executors.newFixedThreadPool(6);
+    private static final ExecutorService HTTP_EXECUTOR = Executors.newFixedThreadPool(8);
+    private static final ExecutorService PUBLIC_API_EXECUTOR = Executors.newFixedThreadPool(12);
     private static final ExecutorService VPN_EXECUTOR = Executors.newSingleThreadExecutor();
     private volatile String pendingWgConfig = "";
     private volatile boolean pendingWgAppOnly = true;
@@ -137,15 +138,19 @@ public class NativePlayerPlugin extends Plugin {
         final JSObject headersObj = call.getObject("headers");
         final int connectTimeoutMs = call.getInt("connectTimeout", 15000);
         final int readTimeoutMs = call.getInt("readTimeout", 25000);
+        final boolean publicApi = Boolean.TRUE.equals(call.getBoolean("publicApi", false));
+        final ExecutorService targetPool = publicApi ? PUBLIC_API_EXECUTOR : HTTP_EXECUTOR;
 
-        HTTP_EXECUTOR.execute(() -> {
+        targetPool.execute(() -> {
             try {
                 Request.Builder reqBuilder = new Request.Builder()
                     .url(targetUrl)
                     .get();
                 applyHeaders(reqBuilder, headersObj);
 
-                OkHttpClient client = VortaHttpClient.getApiClient(connectTimeoutMs, readTimeoutMs);
+                OkHttpClient client = publicApi
+                    ? VortaHttpClient.getPublicApiClient(connectTimeoutMs, readTimeoutMs)
+                    : VortaHttpClient.getApiClient(connectTimeoutMs, readTimeoutMs);
                 try (Response response = client.newCall(reqBuilder.build()).execute()) {
                     String bodyStr = readBoundedUtf8(response.body(), MAX_HTTP_GET_BYTES);
                     JSObject ret = new JSObject();
@@ -613,15 +618,15 @@ public class NativePlayerPlugin extends Plugin {
 
     @PluginMethod
     public void testNetworkConnection(PluginCall call) {
-        HTTP_EXECUTOR.execute(() -> {
+        PUBLIC_API_EXECUTOR.execute(() -> {
             long t0 = System.currentTimeMillis();
             try {
                 Request req = new Request.Builder()
                     .url("https://1.1.1.1/cdn-cgi/trace")
-                    .header("User-Agent", "VORTA-NetTest/2.30")
+                    .header("User-Agent", "VORTA-NetTest/2.33")
                     .get()
                     .build();
-                OkHttpClient client = VortaHttpClient.getApiClient(8000, 10000);
+                OkHttpClient client = VortaHttpClient.getPublicApiClient(8000, 10000);
                 try (Response res = client.newCall(req).execute()) {
                     long latencyMs = Math.max(1L, System.currentTimeMillis() - t0);
                     String txt = readBoundedUtf8(res.body(), 65536);

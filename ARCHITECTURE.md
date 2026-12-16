@@ -1,4 +1,4 @@
-# VORTA — Arquitetura Técnica (`v2.32.0`)
+# VORTA — Arquitetura Técnica (`v2.33.0`)
 
 ## 1. Visão Geral das Camadas
 A aplicação é uma SPA Vanilla ES Modules executada dentro de uma WebView Capacitor 6, comunicando com um plugin nativo Android (`NativePlayerPlugin`) para reprodução Media3/FFmpeg, encriptação no `AndroidKeyStore`, atualizações OTA e tema das barras de sistema.
@@ -45,14 +45,14 @@ Injetada automaticamente no projeto Capacitor por `scripts/patch-android.js`:
 - `MainActivity.java`: Regista `NativePlayerPlugin` e configura fundo escuro inicial `#0A0A0B`.
 - `AntiDpiSocketFactory.java`: `SocketFactory` nativa com `TCP_NODELAY` que fragmenta o primeiro pacote de cada ligação remota — dividindo o domínio SNI no `ClientHello` TLS e o cabeçalho `Host:` em pedidos HTTP/1.1 — com bypass automático para `localhost`/LAN.
 - `VortaWireGuardManager.java`: Gestor nativo `GoBackend` (`com.wireguard.android:tunnel`) com sanitização de `.conf` e *split-tunnel* (`IncludedApplications = com.vorta.tv`).
-- `VortaHttpClient.java`: Pool único partilhado (`ROOT_CLIENT` + `ConnectionPool`) com **Cloudflare 1.1.1.1 DoH**, `AntiDpiSocketFactory` (Android 10+, desativado em OTA/Proxy) e **Proxy SOCKS5/HTTP** com autenticação isolada e *hot-reload*.
+- `VortaHttpClient.java`: Pool único partilhado (`ROOT_CLIENT` + `ConnectionPool`) com **Cloudflare 1.1.1.1 DoH**, `AntiDpiSocketFactory` restrito a streams/IPTV (Android 10+), `getPublicApiClient()` sem fragmentação para ESPN/TMDB/Wikipedia/OTA e **Proxy SOCKS5/HTTP** com comparação idempotente.
 - `VortaKeyStore.java`: Encriptação AES-256-GCM sobre `AndroidKeyStore` + `SharedPreferences`.
 - `VortaOtaManager.java`: Transferências OTA sobre OkHttp com `AtomicBoolean`, allowlist GitHub, verificação **SHA-256** e *fallback* de permissões Android TV.
 - `NativePlayerPlugin.java`: Ponte Capacitor delegando em `VortaHttpClient`, `VortaWireGuardManager`, `VortaKeyStore` e `VortaOtaManager`, expondo ainda `httpGet` (com teto 16 MB anti-OOM), `downloadToCache`/`deleteCacheFile` (streaming 128 MB para M3U/EPG) e `showKeyboard`/`hideKeyboard`.
 - `PlayerSession.java`: Transferência *thread-safe* e encapsulada da sessão de reprodução para `ExoPlayerActivity`.
-- `ExoPlayerActivity.java` + `PlayerAdapters.java` + `PlayerGestureController.java`: Leitor Media3 + FFmpeg com tema VORTA Minimal (`#0A0A0B`/`#141416`/`#3DDC97`, botões circulares 44dp, cápsula Play e foco TV 3dp), adaptadores ViewHolder, gestos táteis e `onNewIntent()`.
+- `ExoPlayerActivity.java` + `PlayerAdapters.java` + `PlayerGestureController.java`: Leitor Media3 + FFmpeg com OSD minimalista de 4 zonas, barras táteis de brilho/volume, cadeado de ecrã, spinner integrado no Play/Pausa, adaptadores ViewHolder, gestos táteis e `onNewIntent()`.
 
 ## 4. Sistema de Design CSS (`www/css/`)
 - `tokens.css`: Fonte `Inter` offline (`.woff2`), paletas Escuro/Claro/Automático, escala tipográfica de 3 degraus e escala semântica `--z-*`.
 - `base.css`, `components.css`, `screens.css`: Reset, 5 primitivos de botão (`.btn-primary`, `.btn-invert`, `.btn-secondary`, `.btn-ghost`, `.btn-danger`, `.icon-btn`), controlos `.segmented`, `.tabs-strip`, `.menu-list` e layouts `welcome`/`split`/`profile`.
-- `theme.css`, `layout.css`, `cinema.css`, `tv-focus.css`: Estilos das vistas de conteúdo e anel de foco 10-Foot UI (zero `backdrop-filter`, zero `transition: all`).
+- `theme.css`, `layout.css`, `cinema.css`, `tv-focus.css`: Estilos consolidados das vistas de conteúdo com fonte única por seletor, tokens canónicos (zero aliases legados), escala 4-pt a 100% e anel de foco 10-Foot UI (zero `backdrop-filter`, zero `transition: all`).

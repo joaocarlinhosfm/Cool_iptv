@@ -351,7 +351,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
     }
 
     private boolean isInPipModeSafe() {
-        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode();
+        return isInPictureInPictureMode();
     }
 
     private void bindViews() {

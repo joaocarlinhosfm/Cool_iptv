@@ -1,5 +1,5 @@
 /**
- * Renderização dos painéis de Canais (VORTA v2.24.0)
+ * Renderização dos painéis de Canais (VORTA v2.33.0)
  * Extraído de workspace.js: Hero móvel de canais, cabeçalho TV, barra EPG TV e patch incremental de linha.
  */
 
@@ -30,7 +30,6 @@ export function buildMobileChannelHeroHtml({ target, epg, isFav, starSvg, starOu
 
   return `
     <div class="mch-stage-card">
-      <div class="mch-stage-bg" aria-hidden="true"></div>
 
       <div class="mch-stage-top">
         <span class="meta-live"><span class="live-dot"></span>Em direto</span>

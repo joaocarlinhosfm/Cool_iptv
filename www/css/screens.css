@@ -1,4 +1,4 @@
-/* VORTA v2.32.0 · Composição dos Ecrãs Minimalistas (Mobile + Android TV) */
+/* VORTA v2.33.0 · Composição dos Ecrãs Minimalistas (Mobile + Android TV) */
 
 .profile {
   display: flex;
@@ -176,7 +176,7 @@ body.in-profile-tab .main-content {
   .nav-clock:not(.hidden) {
     display: block;
     margin-left: auto;
-    font-size: 13.5px;
+    font-size: max(13.5px, var(--tv-min-font, 0px));
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     color: var(--text-2);
@@ -223,14 +223,14 @@ body.in-profile-tab .main-content {
 
   .segmented-btn {
     min-height: 40px;
-    font-size: 13px;
+    font-size: max(13px, var(--tv-min-font, 0px));
     padding: 0 12px;
   }
 
   .tab-item {
     min-height: 40px;
     padding: 0 16px;
-    font-size: 13.5px;
+    font-size: max(13.5px, var(--tv-min-font, 0px));
   }
 
   .choice-item {
@@ -251,7 +251,7 @@ body.in-profile-tab .main-content {
   }
 
   .row-value {
-    font-size: 13px;
+    font-size: max(13px, var(--tv-min-font, 0px));
   }
 
   .row .icon-chev {
@@ -260,8 +260,7 @@ body.in-profile-tab .main-content {
   }
 
   .row:focus,
-  .row:focus-visible,
-  .row.is-focused {
+  .row:focus-visible {
     background: var(--surface);
   }
 
@@ -312,7 +311,7 @@ body.in-profile-tab .main-content {
   }
 
   .method-desc {
-    font-size: 12.5px;
+    font-size: max(12.5px, var(--tv-min-font, 0px));
   }
 
   .method .icon-chev {
@@ -338,7 +337,7 @@ body.in-profile-tab .main-content {
   }
 
   .split-aside .lead {
-    font-size: 13.5px;
+    font-size: max(13.5px, var(--tv-min-font, 0px));
     line-height: 1.45;
     margin-top: 8px;
   }
@@ -346,7 +345,7 @@ body.in-profile-tab .main-content {
   .split-aside .hint {
     display: block;
     margin-top: auto;
-    font-size: 12.5px;
+    font-size: max(12.5px, var(--tv-min-font, 0px));
     color: var(--text-2);
   }
 

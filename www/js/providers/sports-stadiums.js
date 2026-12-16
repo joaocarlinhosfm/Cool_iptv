@@ -1,5 +1,5 @@
 /**
- * Resolução e cache persistente de fotografias de estádios (VORTA v2.24.0)
+ * Resolução e cache persistente de fotografias de estádios (VORTA v2.33.0)
  * Extraído de sports-artwork.js — Wikipedia / Wikimedia + TheSportsDB + IndexedDB cache.
  */
 

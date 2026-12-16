@@ -63,7 +63,7 @@ test('VORTA_THEMES expõe os 3 modos minimalistas (auto, light, dark) e migra te
   assert.equal(normalizeThemeId('auto'), 'auto');
   assert.equal(normalizeThemeId('LIGHT'), 'light');
   assert.equal(normalizeThemeId('dark'), 'dark');
-  assert.equal(normalizeThemeId('obsidian'), 'dark');
+  assert.equal(normalizeThemeId('desconhecido'), 'auto');
   assert.equal(normalizeThemeId('minimal'), 'dark');
   assert.equal(normalizeThemeId('desconhecido'), DEFAULT_THEME_ID);
   assert.equal(normalizeThemeId(null), DEFAULT_THEME_ID);
@@ -492,7 +492,7 @@ test('Auditoria Pacote 1 (v2.23.0): OTA thread-safe, IndexedDB resiliente, XSS f
 
   assert.equal(resolveEffectiveIsLight('light'), true);
   assert.equal(resolveEffectiveIsLight('dark'), false);
-  assert.equal(resolveEffectiveIsLight('obsidian'), false);
+  assert.equal(resolveEffectiveIsLight('auto'), false);
 
   const nppSrc = fs.readFileSync(new URL('scripts/native-templates/NativePlayerPlugin.java', rootDir), 'utf8');
   const otaMgrSrc = fs.readFileSync(new URL('scripts/native-templates/VortaOtaManager.java', rootDir), 'utf8');
@@ -916,7 +916,7 @@ test('UI Layout & Composition Fases 1 e 2 (v2.31.0): escala 4-pt, larguras, alvo
   const lcss = fs.readFileSync(new URL('www/css/layout.css', rootDir), 'utf8');
   assert.equal(lcss.includes('max-width: 1280px;'), true);
   assert.equal(lcss.includes('max-width: 1640px;'), false);
-  assert.equal(lcss.includes('grid-template-columns: 240px minmax(0, 1fr) !important;'), true);
+  assert.equal(lcss.includes('grid-template-columns: 240px minmax(0, 1fr);'), true);
   assert.equal(lcss.includes('grid-template-columns: 186px'), false);
   assert.match(lcss, /\.ch-fav-btn\s*\{\s*width:\s*44px;\s*height:\s*44px;/);
   assert.match(lcss, /\.hero-dot\s*\{\s*min-width:\s*44px;\s*min-height:\s*44px;/);
@@ -954,8 +954,8 @@ test('UI Layout & Composition Fases 3 e 4 (v2.32.0): sem bordas redundantes, rai
 
   // 3. Máximo 2 níveis de aninhamento (faixas planas dentro de cartões/heróis e painel Cinema sem caixa exterior)
   const lcss = fs.readFileSync(new URL('www/css/layout.css', rootDir), 'utf8');
-  assert.match(lcss, /\.mc-stream-bar\s*\{\s*background:\s*transparent !important;\s*border:\s*0 !important;/);
-  assert.match(lcss, /\.match-card-channel\s*\{\s*background:\s*transparent !important;\s*border:\s*0 !important;/);
+  assert.match(lcss, /\.mc-stream-bar\s*\{[^}]*background:\s*transparent;[^}]*border:\s*0;/);
+  assert.match(lcss, /\.match-card-channel\s*\{[^}]*background:\s*transparent;[^}]*border:\s*0;/);
 
   const ccss = fs.readFileSync(new URL('www/css/cinema.css', rootDir), 'utf8');
   assert.match(ccss, /\.cin-streams-panel\s*\{[^}]*background:\s*transparent;\s*border:\s*0;/);
@@ -981,4 +981,140 @@ test('UI Layout & Composition Fases 3 e 4 (v2.32.0): sem bordas redundantes, rai
       }
     }
   }
+});
+
+test('Correções Jogos, Estatísticas, Rede ESPN e Tema Claro (v2.32.1): B1–B8', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  // B1 & B2: getPublicApiClient sem Anti-DPI + pool dedicado + ProxyConfig.sameAs
+  const clientSrc = fs.readFileSync(new URL('scripts/native-templates/VortaHttpClient.java', rootDir), 'utf8');
+  assert.match(clientSrc, /static OkHttpClient getPublicApiClient\(/);
+  assert.match(clientSrc, /boolean sameAs\(ProxyConfig other\)/);
+
+  const nppSrc = fs.readFileSync(new URL('scripts/native-templates/NativePlayerPlugin.java', rootDir), 'utf8');
+  assert.equal(nppSrc.includes('PUBLIC_API_EXECUTOR'), true);
+  assert.equal(nppSrc.includes('call.getBoolean("publicApi", false)'), true);
+  assert.equal(nppSrc.includes('VortaHttpClient.getPublicApiClient('), true);
+
+  const httpSrc = fs.readFileSync(new URL('www/js/core/http.js', rootDir), 'utf8');
+  assert.equal(httpSrc.includes('{ publicApi: true }'), true);
+
+  // B2: applyNativeProxy fora de selectTab('home') e no arranque antes de recomputeMatches()
+  const wsSrc = fs.readFileSync(new URL('www/js/ui/views/workspace.js', rootDir), 'utf8');
+  const homeTabSlice = wsSrc.slice(wsSrc.indexOf("if (tab === 'home')"), wsSrc.indexOf("} else if (tab === 'games')"));
+  assert.equal(homeTabSlice.includes('applyNativeProxy'), false, 'applyNativeProxy não deve correr dentro de selectTab(home)');
+  assert.equal(wsSrc.includes('await applyNativeProxy(activeProfile.network)'), true);
+
+  // B3 & B8: Promessas isoladas Base/Extra + mergeEventsById + TTL DB
+  const saSrc = fs.readFileSync(new URL('www/js/providers/sports-artwork.js', rootDir), 'utf8');
+  assert.equal(saSrc.includes('SCHEDULE_DB_TTL_MS'), true);
+  assert.match(saSrc, /function mergeEventsById\(/);
+  assert.equal(saSrc.includes('inFlightBasePromise'), true);
+  assert.equal(saSrc.includes('inFlightExtraPromise'), true);
+
+  // B4: Fallback competitors[].statistics e união de chaves casa/fora em normalizeMatchSummary
+  const fallbackRaw = {
+    header: {
+      competitions: [
+        {
+          status: { displayClock: '60\'', type: { state: 'in', completed: false } },
+          competitors: [
+            {
+              homeAway: 'home',
+              score: '1',
+              team: { id: '10', shortDisplayName: 'Benfica', displayName: 'SL Benfica' },
+              statistics: [{ name: 'possessionPct', displayValue: '62%' }]
+            },
+            {
+              homeAway: 'away',
+              score: '0',
+              team: { id: '20', shortDisplayName: 'Braga', displayName: 'SC Braga' },
+              statistics: [
+                { name: 'possessionPct', displayValue: '38%' },
+                { name: 'saves', displayValue: '4' }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    boxscore: { teams: [] }
+  };
+  const { summary } = normalizeMatchSummary(fallbackRaw, 'por.1', '888888');
+  assert.equal(summary.stats.length, 2);
+  assert.equal(summary.stats[0].label, 'Posse de Bola (%)');
+  assert.equal(summary.stats[1].label, 'Defesas do Guarda-Redes');
+  assert.equal(summary.stats[1].awayDisplay, '4');
+
+  const mdSrc = fs.readFileSync(new URL('www/js/ui/views/match-detail.js', rootDir), 'utf8');
+  assert.equal(mdSrc.includes('summaryLoadFailed'), true);
+  assert.equal(mdSrc.includes('Tentar novamente'), true);
+
+  // B5: Botão rápido "8 ligas principais"
+  const html = fs.readFileSync(new URL('www/index.html', rootDir), 'utf8');
+  assert.equal(html.includes('id="btn-sports-top8"'), true);
+
+  // B6 & B7: Sem .custom-term-row input nem #ffffff em .mc-stat-val
+  const lcss = fs.readFileSync(new URL('www/css/layout.css', rootDir), 'utf8');
+  assert.equal(lcss.includes('.custom-term-row input'), false);
+  assert.match(lcss, /\.mc-stat-val\s*\{[^}]*color:\s*var\(--text\);/);
+  assert.match(lcss, /\.a1-hero-dots\s*\{[^}]*pointer-events:\s*none;/);
+});
+
+test('Limpeza de Código Morto & Consolidação CSS Fases 1–3 (v2.33.0): zero markup/CSS morto, zero CapacitorHttp, zero aliases legados', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  // Fase 1: zero estádios/glows invisíveis em Jogos e Centro de Jogo + zero markup morto
+  const wsSrc = fs.readFileSync(new URL('www/js/ui/views/workspace.js', rootDir), 'utf8');
+  assert.equal(wsSrc.includes('fetchStadiumPhotosForMatches(matchedGames, () => {\n          if (!destroyed && activeTab === \'games\')'), false);
+
+  const mtSrc = fs.readFileSync(new URL('www/js/ui/views/matches.js', rootDir), 'utf8');
+  for (const dead of ['buildGlassGlowStyle', 'has-club-glow', 'has-poster-fullbleed', 'match-poster-bg', 'match-bg-poster']) {
+    assert.equal(mtSrc.includes(dead), false, `matches.js ainda contém ${dead}`);
+  }
+
+  const mdSrc = fs.readFileSync(new URL('www/js/ui/views/match-detail.js', rootDir), 'utf8');
+  assert.equal(mdSrc.includes('mc-hero-bg'), false);
+  assert.equal(mdSrc.includes('getCachedStadiumPhoto'), false);
+
+  const hmSrc = fs.readFileSync(new URL('www/js/ui/views/home.js', rootDir), 'utf8');
+  for (const dead of ['fb-hero-beams', 'fb-hero-pattern', 'data-league-theme']) {
+    assert.equal(hmSrc.includes(dead), false, `home.js ainda contém ${dead}`);
+  }
+
+  const cpSrc = fs.readFileSync(new URL('www/js/ui/views/channels-panel.js', rootDir), 'utf8');
+  assert.equal(cpSrc.includes('mch-stage-bg'), false);
+
+  const exoSrc = fs.readFileSync(new URL('scripts/native-templates/ExoPlayerActivity.java', rootDir), 'utf8');
+  assert.equal(exoSrc.includes('Build.VERSION_CODES.N'), false);
+
+  const exoXml = fs.readFileSync(new URL('scripts/native-templates/activity_exo_player.xml', rootDir), 'utf8');
+  assert.equal(exoXml.includes('exo_root'), false);
+  assert.equal(exoXml.includes('exo_bottom_actions'), false);
+
+  // Fase 2: zero CapacitorHttp e zero temas legados
+  const httpSrc = fs.readFileSync(new URL('www/js/core/http.js', rootDir), 'utf8');
+  assert.equal(httpSrc.includes('CapacitorHttp'), false);
+  assert.equal(httpSrc.includes('capHttp'), false);
+
+  const themesSrc = fs.readFileSync(new URL('www/js/core/themes.js', rootDir), 'utf8');
+  assert.equal(themesSrc.includes('obsidian'), false);
+  assert.equal(themesSrc.includes('vorta_theme_id'), false);
+
+  // Fase 3: zero aliases legados em tokens.css e layout.css/cinema.css + zero seletores mortos + redução drástica de !important
+  const tokSrc = fs.readFileSync(new URL('www/css/tokens.css', rootDir), 'utf8');
+  for (const alias of ['--bg-deep', '--glass-surface', '--glass-card-surface', '--glass-border', '--accent-cyan', '--radius-xl', '--text-dim']) {
+    assert.equal(tokSrc.includes(alias), false, `tokens.css ainda contém alias legado ${alias}`);
+  }
+
+  const lcss = fs.readFileSync(new URL('www/css/layout.css', rootDir), 'utf8');
+  for (const deadSel of ['.profiles-grid', '.tv-clock', '.is-focused', '.has-club-glow', '.match-poster-bg', '.mc-hero-bg', '.mch-stage-bg', '.fb-hero-beams', 'pulseGlass']) {
+    assert.equal(lcss.includes(deadSel), false, `layout.css ainda contém seletor morto ${deadSel}`);
+  }
+  const impCount = (lcss.match(/!important/g) || []).length;
+  assert.equal(impCount < 40, true, `layout.css tem demasiados !important (${impCount})`);
+
+  const ccss = fs.readFileSync(new URL('www/css/cinema.css', rootDir), 'utf8');
+  assert.equal(ccss.includes('--glass-'), false);
+  assert.equal(ccss.includes('!important'), false);
 });

@@ -1,4 +1,4 @@
-/* VORTA v2.22.0 · Base minimalista, tipografia Inter única e foco visível */
+/* VORTA v2.33.0 · Base minimalista, tipografia Inter única e foco visível */
 *, *::before, *::after {
   box-sizing: border-box;
 }
@@ -142,8 +142,7 @@ ul {
   outline: none;
 }
 
-:focus-visible,
-.is-focused {
+:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 3px;
 }
