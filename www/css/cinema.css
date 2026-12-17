@@ -283,6 +283,7 @@
 }
 
 .cin-card-progress {
+  display: block;
   position: absolute;
   left: 0;
   right: 0;
@@ -292,6 +293,7 @@
 }
 
 .cin-card-progress-fill {
+  display: block;
   height: 100%;
   background: linear-gradient(90deg, var(--accent), var(--accent-text));
 }
@@ -307,6 +309,7 @@
 }
 
 .cin-poster-sub {
+  display: block;
   font-size: 0.73rem;
   color: var(--text-2);
 }
@@ -496,6 +499,7 @@
 }
 
 .cin-stream-name {
+  display: block;
   font-size: 0.83rem;
   font-weight: 600;
   white-space: nowrap;
@@ -504,11 +508,13 @@
 }
 
 .cin-stream-meta {
+  display: block;
   font-size: 0.76rem;
   color: var(--text-2);
 }
 
 .cin-stream-status {
+  display: block;
   font-size: 0.72rem;
   color: var(--accent-text);
 }

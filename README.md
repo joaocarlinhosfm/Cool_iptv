@@ -1,18 +1,18 @@
 # VORTA — TV em Direto, Futebol & Cinema (Android & Android TV)
 
-Aplicação híbrida de IPTV, acompanhamento desportivo em direto e catálogo Cinema/Séries (TMDB + Real-Debrid), desenhada num sistema visual minimalista unificado (**Automático**, **Claro** e **Escuro**) para **Android Mobile** e **Android TV (10-Foot UI)**.
+Aplicação híbrida de IPTV, acompanhamento desportivo em direto e catálogo Cinema/Séries (TMDB + Real-Debrid), desenhada na identidade **Broadcast Nórdico** (**Automático**, **Claro** `#EEF2F6`/`#0369A1` e **Escuro Noturno** `#0B0F14`/`#4CC9F0`) para **Android Mobile** e **Android TV (10-Foot UI)**.
 
 ## Funcionalidades Principais
-- **TV em Direto & EPG XMLTV:** Suporte para **Xtream Codes**, **Link M3U** e **Ficheiro local (.m3u/.m3u8)**, com parsing em Web Workers dedicados, lista virtualizada de canais e guia EPG com ajuste de fuso horário.
-- **Jogos & Centro de Jogo:** Calendário oficial ESPN com resultados ao vivo, gráfico de atividade minuto-a-minuto, estatísticas, onzes e associação automática ao canal de transmissão em maior qualidade (4K/FHD/FH/HD).
+- **Configuração Inicial Guiada:** Assistente em 4 passos no primeiro arranque (**Clubes favoritos → Competições favoritas → Fonte IPTV → Dados da conta**) com emblemas oficiais e pré-seleção automática de ligas e taças, reutilizável em 2 passos em **Perfil → O Meu Futebol**.
+- **TV em Direto & EPG XMLTV:** Suporte para **Xtream Codes**, **Link M3U** e **Ficheiro local (.m3u/.m3u8)**, com parsing *streaming* em Web Workers dedicados, lista virtualizada de canais e guia EPG com ajuste de fuso horário.
+- **Jogos & Centro de Jogo:** Calendário oficial ESPN (21 competições no catálogo, 11 ativas por defeito incluindo **Liga Portugal**, **Taça de Portugal**, **Taça da Liga**, **Champions**, **Liga Europa** e **Conference League**) agrupado por competição em cartões colapsáveis, abertura direta do canal em 1 toque e Centro de Jogo completo (atividade minuto-a-minuto, estatísticas, forma recente, H2H e onzes).
 - **Cinema & Séries (VOD):** Catálogo TMDB com integração de addons Real-Debrid (formato Stremio), legendas automáticas em português e retoma de reprodução.
-- **Leitor Nativo Android:** Media3 ExoPlayer (`1.3.1`) com descodificador **FFmpeg** para áudio (AC3, EAC3, DTS, MP2), Picture-in-Picture, OSD dedicado para comando D-Pad e controlo tátil de brilho/volume.
-- **DNS Cloudflare 1.1.1.1 (DoH) + Anti-DPI seletivo:** Resolução DNS encriptada (`https://cloudflare-dns.com/dns-query`) ativa em toda a app; fragmentação TCP/SNI (`AntiDpiSocketFactory`, Android 10+) aplicada a streams e servidores IPTV sem afetar APIs públicas HTTPS (ESPN, TMDB, Wikipedia) nem OTA, com bypass automático para redes locais/LAN.
-- **WireGuard (.conf) & Proxy SOCKS5/HTTP nativos:** Importação de configurações WireGuard (ex.: Proton VPN Free) com *split-tunnel* exclusivo para a VORTA (`com.wireguard.android:tunnel`) e suporte a Proxy SOCKS5/HTTP com autenticação sobre o `VortaHttpClient` (Media3 + APIs + OTA), tudo guardado com encriptação **Android KeyStore**.
-- **Segurança & OTA:** Credenciais e tokens cifrados em **AES-256-GCM** no `AndroidKeyStore`, CSP sem scripts inline e atualizações OTA via GitHub Releases com verificação obrigatória **SHA-256**.
+- **Leitor Nativo Android:** Media3 ExoPlayer (`1.3.1`) com descodificador **FFmpeg** para áudio (AC3, EAC3, DTS, MP2), Picture-in-Picture, OSD Broadcast Nórdico para D-Pad e controlo tátil de brilho/volume.
+- **Rede & Privacidade:** DNS Cloudflare `1.1.1.1` (DoH) + fragmentação Anti-DPI seletiva (Android 10+) para streams/IPTV; `SYSTEM_FIRST_DNS` sem Anti-DPI em pool dedicado para APIs públicas HTTPS (ESPN, TMDB, Wikipedia); suporte nativo a **WireGuard (.conf)** (*split-tunnel* `com.vorta.tv`) e **Proxy SOCKS5/HTTP**.
+- **Segurança & OTA:** Credenciais (`password`, `m3uUrl`, `epgUrl` sensível, tokens e VPN/Proxy) cifradas em **AES-256-GCM** no `AndroidKeyStore` sem fallback em texto simples, `allowBackup="false"`, CSP estrita (`script-src 'self'` no APK) e atualizações OTA via GitHub Releases com verificação obrigatória **SHA-256** e limite máximo de 150 MB.
 
 ## Stack Técnica
-- **Frontend:** Vanilla HTML5, CSS3 (tokens minimalistas + fonte `Inter` offline em `.woff2`), JavaScript ES Modules (zero frameworks).
+- **Frontend:** Vanilla HTML5, CSS3 (escala estrita 4-pt, tokens canónicos + fonte `Inter` offline em `.woff2`), JavaScript ES Modules (zero frameworks).
 - **Persistência:** IndexedDB (`vorta_db` v3) + `AndroidKeyStore` (nativo).
 - **Empacotamento:** Capacitor 6 + Gradle (Java 17) + GitHub Actions CI/CD.
 

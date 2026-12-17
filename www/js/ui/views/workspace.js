@@ -105,7 +105,6 @@ export async function renderWorkspaceView(container, profile, ctx) {
   let gamesLoadToken = 0;
   let isLoadingGames = false;
   let latestEspnEvents = [];
-  let extraDaysLoaded = false;
   let userPickedDayManually = false;
 
   container.innerHTML = `
@@ -536,20 +535,13 @@ export async function renderWorkspaceView(container, profile, ctx) {
         userPickedDayManually = true;
         matchesDayFilter = nextDay;
         if (matchesFilter === 'live') matchesFilter = 'all';
-        const needsExtra = ['yesterday', 'day2', 'day3', 'all'].includes(nextDay);
-        if (needsExtra && !extraDaysLoaded) {
-          isLoadingGames = true;
-        }
         paintMatchesView();
-        if (needsExtra) {
-          recomputeMatches({ includeExtraDays: true });
-        }
       },
       onWatchMatch: (match) => openMatchWatch(match),
       onOpenMatchDetail: (match) => matchDetailCtrl.open(match),
       onOpenPrefs: openSportsPrefsModal,
       onRefreshGames: async () => {
-        await recomputeMatches({ forceScoreboard: true, includeExtraDays: ['yesterday', 'day2', 'day3', 'all'].includes(matchesDayFilter) });
+        await recomputeMatches({ forceScoreboard: true });
         ctx.toast('Jogos e resultados atualizados');
       }
     });
@@ -599,7 +591,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
     paintMatchesSurfaces();
   }
 
-  async function recomputeMatches({ forceScoreboard = false, includeExtraDays = false } = {}) {
+  async function recomputeMatches({ forceScoreboard = false } = {}) {
     if (destroyed) return;
     const passToken = ++gamesLoadToken;
     await ensureAllChannelsLoaded();
@@ -616,13 +608,12 @@ export async function renderWorkspaceView(container, profile, ctx) {
 
     if (slugs.length > 0) {
       isLoadingGames = true;
-      if (activeTab === 'games' && (matchedGames.length === 0 || (includeExtraDays && !extraDaysLoaded))) {
+      if (activeTab === 'games' && matchedGames.length === 0) {
         paintMatchesView();
       }
       try {
         const freshEvents = await fetchEspnSchedule(slugs, {
           force: forceScoreboard,
-          includeExtraDays,
           onPartialUpdate: (partialEvents) => {
             if (!destroyed && passToken === gamesLoadToken && partialEvents.length > 0) {
               latestEspnEvents = partialEvents;
@@ -632,7 +623,6 @@ export async function renderWorkspaceView(container, profile, ctx) {
         });
         if (!destroyed && passToken === gamesLoadToken) {
           latestEspnEvents = freshEvents;
-          if (includeExtraDays) extraDaysLoaded = true;
         }
       } catch (err) {
         logWarn('workspace.recomputeMatches', err);
@@ -829,7 +819,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
 
       row.innerHTML = `
         <button type="button" class="ch-row-main" data-ch-main="true" data-focusable="true">
-          <div class="ch-logo-tile">
+          <span class="ch-logo-tile">
             <span class="ch-row-num">${idx + 1}</span>
             ${
               ch.logo
@@ -838,17 +828,17 @@ export async function renderWorkspaceView(container, profile, ctx) {
                    <span class="ch-tile-fallback" style="display:none">${escapeHtml(initials)}</span>`
                 : `<span class="ch-tile-fallback">${escapeHtml(initials)}</span>`
             }
-          </div>
-          <div class="ch-list-body">
-            <div class="ch-title-line">
+          </span>
+          <span class="ch-list-body">
+            <span class="ch-title-line">
               <span class="live-dot${isPlaying ? '' : ' hidden'}"></span>
               <span class="ch-prog-title">${escapeHtml(primaryTitle)}</span>
-            </div>
-            <div class="ch-sub-meta">${escapeHtml(subText)}</div>
-            <div class="ch-inline-epg-track${epg?.current ? '' : ' hidden'}">
-              <div class="ch-inline-epg-fill" style="width:${epg?.current ? epg.current.progressPct : 0}%"></div>
-            </div>
-          </div>
+            </span>
+            <span class="ch-sub-meta">${escapeHtml(subText)}</span>
+            <span class="ch-inline-epg-track${epg?.current ? '' : ' hidden'}">
+              <span class="ch-inline-epg-fill" style="width:${epg?.current ? epg.current.progressPct : 0}%"></span>
+            </span>
+          </span>
         </button>
         <button type="button" class="ch-fav-btn ${isFav ? 'active' : ''}" data-fav-btn="true" data-focusable="true" aria-label="Favorito" aria-pressed="${isFav ? 'true' : 'false'}" title="Favorito">
           ${isFav ? STAR_SVG : STAR_OUTLINE_SVG}
@@ -876,23 +866,23 @@ export async function renderWorkspaceView(container, profile, ctx) {
 
       card.innerHTML = `
         <button type="button" class="ch-card-main" data-ch-main="true" data-focusable="true">
-          <div class="ch-card-top">
-            <div class="ch-card-logo">
+          <span class="ch-card-top">
+            <span class="ch-card-logo">
               ${
                 ch.logo
                   ? `<img decoding="async" src="${escapeHtml(ch.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-img-fallback="remove" />`
                   : escapeHtml(initials)
               }
-            </div>
-            <div class="ch-card-corner">
+            </span>
+            <span class="ch-card-corner">
               <span class="live-dot${isPlaying ? '' : ' hidden'}"></span>
-            </div>
-          </div>
+            </span>
+          </span>
 
-          <div class="ch-card-bottom">
-            <div class="ch-name">${escapeHtml(ch.name)}</div>
-            <div class="ch-epg-text${epgLine ? '' : ' hidden'}">${escapeHtml(epgLine)}</div>
-          </div>
+          <span class="ch-card-bottom">
+            <span class="ch-name">${escapeHtml(ch.name)}</span>
+            <span class="ch-epg-text${epgLine ? '' : ' hidden'}">${escapeHtml(epgLine)}</span>
+          </span>
         </button>
 
         <button type="button" class="ch-fav-btn ch-card-fav ${isFav ? 'active' : ''}" data-fav-btn="true" data-focusable="true" aria-label="Favorito" aria-pressed="${isFav ? 'true' : 'false'}" title="Favorito">
@@ -914,8 +904,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
       else if (activeTab === 'home') paintHome();
     }
     if (hasLiveGames || activeTab === 'games' || activeTab === 'home') {
-      const needExtra = activeTab === 'games' && ['yesterday', 'day2', 'day3', 'all'].includes(matchesDayFilter);
-      recomputeMatches({ forceScoreboard: hasLiveGames, includeExtraDays: needExtra });
+      recomputeMatches({ forceScoreboard: hasLiveGames });
     }
   }, 60000);
 

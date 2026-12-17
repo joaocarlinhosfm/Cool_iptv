@@ -55,25 +55,25 @@ export function createCinemaController(panelEl, { onOpenDetail, onOpenProfileSet
 
     return `
       <button type="button" class="cin-poster-card" data-cin-open="${item.type}:${item.tmdbId}" data-focusable="true">
-        <div class="cin-poster-media">
+        <span class="cin-poster-media">
           ${
             item.poster
               ? `<img decoding="async" src="${escapeHtml(item.poster)}" alt="${escapeHtml(item.title)}" loading="lazy" data-img-fallback="next" />
-                 <div class="cin-poster-fallback" style="display:none">${escapeHtml(item.title)}</div>`
-              : `<div class="cin-poster-fallback">${escapeHtml(item.title)}</div>`
+                 <span class="cin-poster-fallback" style="display:none">${escapeHtml(item.title)}</span>`
+              : `<span class="cin-poster-fallback">${escapeHtml(item.title)}</span>`
           }
-          <div class="cin-poster-badges">
+          <span class="cin-poster-badges">
             ${item.rating ? `<span class="cin-rate-badge">★ ${escapeHtml(item.rating)}</span>` : ''}
             <span class="cin-type-badge">${badgeType}</span>
-          </div>
+          </span>
           ${
             showProgress && item.progressPct > 0
-              ? `<div class="cin-card-progress"><div class="cin-card-progress-fill" style="width:${item.progressPct}%"></div></div>`
+              ? `<span class="cin-card-progress"><span class="cin-card-progress-fill" style="width:${item.progressPct}%"></span></span>`
               : ''
           }
-        </div>
-        <div class="cin-poster-title">${escapeHtml(item.title)}</div>
-        ${epTag ? `<div class="cin-poster-sub">${escapeHtml(epTag)}</div>` : ''}
+        </span>
+        <span class="cin-poster-title">${escapeHtml(item.title)}</span>
+        ${epTag ? `<span class="cin-poster-sub">${escapeHtml(epTag)}</span>` : ''}
       </button>
     `;
   }

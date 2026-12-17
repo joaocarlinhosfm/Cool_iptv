@@ -331,7 +331,7 @@ function buildA1ChannelCardHtml(ch, idx, railKey, epg, isPlaying) {
 
   return `
     <button type="button" class="home-ch-card a1-ch-card${isPlaying ? ' is-playing' : ''}" data-home-rail="${escapeHtml(railKey)}" data-home-idx="${idx}" data-focusable="true">
-      <div class="a1-ch-visual">
+      <span class="a1-ch-visual">
         ${
           ch.logo
             ? `<img decoding="async" src="${escapeHtml(ch.logo)}" alt="${escapeHtml(cleanName)}" loading="lazy" referrerpolicy="no-referrer"
@@ -339,14 +339,14 @@ function buildA1ChannelCardHtml(ch, idx, railKey, epg, isPlaying) {
                <span class="home-ch-fallback" style="display:none">${initials}</span>`
             : `<span class="home-ch-fallback">${initials}</span>`
         }
-      </div>
-      <div class="a1-ch-meta">
+      </span>
+      <span class="a1-ch-meta">
         <span class="meta-live"><span class="live-dot"></span>Direto</span>
-        <div class="a1-ch-program" data-home-epg>${escapeHtml(epgTitle)}</div>
-      </div>
-      <div class="ch-edge-progress${epg?.current ? '' : ' hidden'}" data-home-prog-wrap>
-        <div class="ch-edge-progress-fill" data-home-prog-fill style="width:${progressPct}%"></div>
-      </div>
+        <span class="a1-ch-program" data-home-epg>${escapeHtml(epgTitle)}</span>
+      </span>
+      <span class="ch-edge-progress${epg?.current ? '' : ' hidden'}" data-home-prog-wrap>
+        <span class="ch-edge-progress-fill" data-home-prog-fill style="width:${progressPct}%"></span>
+      </span>
     </button>
   `;
 }

@@ -123,11 +123,11 @@ export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChange
         return `
           <button type="button" class="cin-stream-card" data-cd-stream="${idx}" data-focusable="true">
             <span class="cin-rd-badge ${st.cached ? 'is-cached' : ''}">${st.cached ? 'RD+' : 'RD'}</span>
-            <div class="cin-stream-body">
-              <div class="cin-stream-name">${escapeHtml(st.filename)}</div>
-              <div class="cin-stream-meta">${escapeHtml(metaParts.join(' · '))}</div>
-              <div class="cin-stream-status">${st.cached ? 'Instantâneo (Em Cache)' : 'Disponível via Real-Debrid'}</div>
-            </div>
+            <span class="cin-stream-body">
+              <span class="cin-stream-name">${escapeHtml(st.filename)}</span>
+              <span class="cin-stream-meta">${escapeHtml(metaParts.join(' · '))}</span>
+              <span class="cin-stream-status">${st.cached ? 'Instantâneo (Em Cache)' : 'Disponível via Real-Debrid'}</span>
+            </span>
           </button>
         `;
       })

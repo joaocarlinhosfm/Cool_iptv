@@ -1522,13 +1522,19 @@ public class ExoPlayerActivity extends AppCompatActivity {
     }
 
     private void openInExternalPlayer() {
-        if (currentUrl == null || currentUrl.isEmpty()) return;
+        if (currentUrl == null) return;
+        String safeUrl = currentUrl.trim();
+        String lowerUrl = safeUrl.toLowerCase(Locale.ROOT);
+        if (!(lowerUrl.startsWith("http://") || lowerUrl.startsWith("https://"))) {
+            showGlassToast("URL de stream inválido.");
+            return;
+        }
         if (player != null) {
             player.pause();
         }
         try {
             Intent intent = new Intent(Intent.ACTION_VIEW);
-            intent.setDataAndType(Uri.parse(currentUrl), "video/*");
+            intent.setDataAndType(Uri.parse(safeUrl), "video/*");
             JSONObject item = getCurrentItem();
             if (item != null) {
                 intent.putExtra("title", item.optString("name", ""));

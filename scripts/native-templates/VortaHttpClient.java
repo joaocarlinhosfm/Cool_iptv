@@ -27,9 +27,9 @@ import okhttp3.Response;
 import okhttp3.dnsoverhttps.DnsOverHttps;
 
 /**
- * Cliente HTTP nativo unificado da VORTA (v2.32.1) com:
+ * Cliente HTTP nativo unificado da VORTA (v2.36.2) com:
  * - Pool único partilhado (ROOT_CLIENT + ConnectionPool + Dispatcher) sem vazamento de threads ao trocar proxy
- * - DNS Cloudflare 1.1.1.1 (DNS-over-HTTPS) sempre ativo por defeito
+ * - DNS Cloudflare 1.1.1.1 (DoH) para IPTV/streams e SYSTEM_FIRST_DNS (DNS do sistema com fallback DoH) para APIs públicas
  * - Anti-DPI TCP/SNI apenas em streams/IPTV (Android 10+, desativado em APIs públicas HTTPS, OTA e sob Proxy)
  * - Suporte opcional a Proxy SOCKS5 e HTTP (com autenticação isolada) sem evictAll redundante
  */
@@ -321,8 +321,8 @@ final class VortaHttpClient {
 
     /**
      * Cliente dedicado para APIs públicas HTTPS (ESPN, TMDB, Wikipedia, TheSportsDB, version.json):
-     * usa DNS Cloudflare 1.1.1.1 + proxy (se ativo), mas SEM fragmentação Anti-DPI que causa
-     * rejeição/timeout de handshake TLS em CDNs públicas.
+     * usa SYSTEM_FIRST_DNS (DNS da rede com fallback DoH 1.1.1.1) + proxy (se ativo),
+     * mas SEM fragmentação Anti-DPI que causa rejeição/timeout de handshake TLS em CDNs públicas.
      */
     private static final Dns SYSTEM_FIRST_DNS = hostname -> {
         try {

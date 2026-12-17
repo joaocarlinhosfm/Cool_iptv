@@ -183,14 +183,14 @@ export function renderOnboardingPickerStep(containerEl, {
         const sub = item.country || item.group || '';
         return `
           <button type="button" class="ob-card${isSelected ? ' is-selected' : ''}" data-ob-id="${escapeHtml(item.id)}" aria-pressed="${isSelected ? 'true' : 'false'}" data-focusable="true">
-            <div class="ob-card-top">
+            <span class="ob-card-top">
               ${buildItemEmblemHtml(item.logoUrl || '', item.name, !isClubs)}
               <span class="ob-check" aria-hidden="true">${isSelected ? CHECK_SVG : ''}</span>
-            </div>
-            <div class="ob-card-meta">
+            </span>
+            <span class="ob-card-meta">
               <span class="ob-card-name">${escapeHtml(item.name)}</span>
               ${sub ? `<span class="ob-card-sub">${escapeHtml(sub)}</span>` : ''}
-            </div>
+            </span>
           </button>
         `;
       })
@@ -234,6 +234,13 @@ export function renderOnboardingPickerStep(containerEl, {
   if (firstCard && document.body.classList.contains('tv-layout')) {
     firstCard.focus({ preventScroll: true });
   }
+
+  return {
+    cleanup: () => {
+      clearTimeout(filterTimer);
+      filterTimer = null;
+    }
+  };
 }
 
 /**
@@ -256,8 +263,15 @@ export function createSportsWizardOverlay(hostEl, { onOpenLegacyCustom } = {}) {
   let preservedCustomTerms = [];
   let onSaveCb = null;
   let openerEl = null;
+  let stepHandle = null;
+
+  function cleanupStep() {
+    if (stepHandle?.cleanup) stepHandle.cleanup();
+    stepHandle = null;
+  }
 
   function close() {
+    cleanupStep();
     if (overlayEl.classList.contains('hidden')) return false;
     overlayEl.classList.add('hidden');
     overlayEl.innerHTML = '';
@@ -291,8 +305,9 @@ export function createSportsWizardOverlay(hostEl, { onOpenLegacyCustom } = {}) {
   }
 
   function paintLeagues() {
+    cleanupStep();
     step = 'leagues';
-    renderOnboardingPickerStep(overlayEl, {
+    stepHandle = renderOnboardingPickerStep(overlayEl, {
       mode: 'leagues',
       stepNumber: 2,
       totalSteps: 2,
@@ -319,8 +334,9 @@ export function createSportsWizardOverlay(hostEl, { onOpenLegacyCustom } = {}) {
   }
 
   function paintClubs() {
+    cleanupStep();
     step = 'clubs';
-    renderOnboardingPickerStep(overlayEl, {
+    stepHandle = renderOnboardingPickerStep(overlayEl, {
       mode: 'clubs',
       stepNumber: 1,
       totalSteps: 2,
@@ -362,6 +378,7 @@ export function createSportsWizardOverlay(hostEl, { onOpenLegacyCustom } = {}) {
     handleBack,
     isOpen: () => !overlayEl.classList.contains('hidden'),
     destroy: () => {
+      cleanupStep();
       overlayEl.remove();
     }
   };

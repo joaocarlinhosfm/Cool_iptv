@@ -10,18 +10,7 @@ import { buildMatchActivitySeries, computeBoxscoreDelta, normalizeMatchSummary }
 import { normalizeAddonUrls, parseRdStream } from '../www/js/providers/cinema-engine.js';
 import { isElementInsideOtherFocusGroup, isTextEditableInput, resolveSpatialCandidate } from '../www/js/core/focus.js';
 import { groupMatchesByCompetition, sortMatchesForDisplay } from '../www/js/ui/views/matches.js';
-import {
-  buildMatchesFromEspn,
-  buildOnboardingSportsPrefs,
-  canonicalChannelIdentityKey,
-  formatCleanChannelDisplayName,
-  getLeaguePriority,
-  getOnboardingTeams,
-  getSportsPrefs,
-  groupMatchSourcesByChannel,
-  LEAGUE_CATALOG,
-  suggestLeaguesForTeams
-} from '../www/js/providers/sports-matcher.js';
+import { LEAGUE_CATALOG, buildMatchesFromEspn, buildOnboardingSportsPrefs, canonicalChannelIdentityKey, formatCleanChannelDisplayName, getLeaguePriority, getOnboardingTeams, getSportsPrefs, groupMatchSourcesByChannel, suggestLeaguesForTeams } from '../www/js/providers/sports-matcher.js';
 
 function loadWorkerFunctions(filePath, fnNames) {
   const src = fs.readFileSync(filePath, 'utf8');
@@ -1021,8 +1010,8 @@ test('Correções Jogos, Estatísticas, Rede ESPN e Tema Claro (v2.32.1): B1–B
   const saSrc = fs.readFileSync(new URL('www/js/providers/sports-artwork.js', rootDir), 'utf8');
   assert.equal(saSrc.includes('SCHEDULE_DB_TTL_MS'), true);
   assert.match(saSrc, /function mergeEventsById\(/);
-  assert.equal(saSrc.includes('inFlightBasePromise'), true);
-  assert.equal(saSrc.includes('inFlightExtraPromise'), true);
+  assert.equal(saSrc.includes('inFlightSchedulePromise'), true);
+  assert.equal(saSrc.includes('inFlightExtraPromise'), false);
 
   // B4: Fallback competitors[].statistics e união de chaves casa/fora em normalizeMatchSummary
   const fallbackRaw = {
@@ -1240,7 +1229,7 @@ test('Calendário ESPN mensal (YYYYMM), 10 dias futuros, DNS sistema-primeiro e 
 
   // 2. sports-artwork.js usa pedidos mensais YYYYMM, fallback /all e expõe erros de diagnóstico
   const saSrc = fs.readFileSync(new URL('www/js/providers/sports-artwork.js', rootDir), 'utf8');
-  assert.match(saSrc, /function getScheduleMonthStrings\(/);
+  assert.match(saSrc, /function getScheduleRangeString\(/);
   assert.equal(saSrc.includes('/apis/site/v2/sports/soccer/all/scoreboard'), true);
   assert.equal(saSrc.includes('/apis/site/v2/sports/soccer/all/summary'), true);
   assert.equal(saSrc.includes('export function getLastScheduleError()'), true);
@@ -1264,15 +1253,15 @@ test('Calendário ESPN mensal (YYYYMM), 10 dias futuros, DNS sistema-primeiro e 
 test('Correção crítica Jogos, fallback diário ESPN e callback Centro de Jogo no Início (v2.33.3)', () => {
   const rootDir = new URL('../', import.meta.url);
 
-  // 1. workspace.js declara explicitamente extraDaysLoaded e userPickedDayManually (sem ReferenceError)
+  // 1. workspace.js declara explicitamente userPickedDayManually e removeu extraDaysLoaded obsoleto
   const wsSrc = fs.readFileSync(new URL('www/js/ui/views/workspace.js', rootDir), 'utf8');
-  assert.match(wsSrc, /\blet\s+extraDaysLoaded\s*=\s*false;/);
+  assert.equal(wsSrc.includes('extraDaysLoaded'), false);
   assert.match(wsSrc, /\blet\s+userPickedDayManually\s*=\s*false;/);
 
   // 2. sports-artwork.js executa fallback diário (ontem até +6d) sempre que YYYYMM não devolve eventos
   const saSrc = fs.readFileSync(new URL('www/js/providers/sports-artwork.js', rootDir), 'utf8');
-  assert.equal(saSrc.includes('if (!monthlyGotEvents && Array.isArray(fallbackDates)'), true);
-  assert.equal(saSrc.includes('[0, 1, 2, 3, 4, 5, 6, -1]'), true);
+  assert.equal(saSrc.includes('if (!invalidSlugStatus && (!rangeHttpOk || mergedRaw.length === 0)'), true);
+  assert.equal(saSrc.includes('[0, 1, 2, 3, -1]'), true);
 
   // 3. home.js guarda onOpenMatchDetail nos dois objetos callbacks (update incremental e mount inicial)
   const hmSrc = fs.readFileSync(new URL('www/js/ui/views/home.js', rootDir), 'utf8');
@@ -1316,7 +1305,7 @@ test('Jogos agrupados por competição em cartões colapsáveis + clique direto 
   // 3. Extração de leagueLogo em sports-artwork.js e propagação em sports-matcher.js
   const saSrc = fs.readFileSync(new URL('www/js/providers/sports-artwork.js', rootDir), 'utf8');
   assert.match(saSrc, /function extractEspnLeagueLogo\(/);
-  assert.equal(saSrc.includes('__espn_schedule_v9__'), true);
+  assert.equal(saSrc.includes('__espn_schedule_v10__'), true);
 
   const smSrc = fs.readFileSync(new URL('www/js/providers/sports-matcher.js', rootDir), 'utf8');
   assert.equal(smSrc.includes("leagueLogo: ev.leagueLogo || ''"), true);
@@ -1325,7 +1314,7 @@ test('Jogos agrupados por competição em cartões colapsáveis + clique direto 
   const mtSrc = fs.readFileSync(new URL('www/js/ui/views/matches.js', rootDir), 'utf8');
   assert.equal(mtSrc.includes('data-toggle-comp='), true);
   assert.equal(mtSrc.includes('class="match-row-main"'), true);
-  assert.equal(mtSrc.includes('class="match-row-stats"'), true);
+  assert.equal(mtSrc.includes('class="match-row-play'), true);
   assert.equal(mtSrc.includes('data-watch-idx='), true);
 });
 
@@ -1450,4 +1439,109 @@ test('Conference League, Taças PT ativas por defeito e 9 novas competições no
   const obSrc = fs.readFileSync(new URL('www/js/ui/views/onboarding.js', rootDir), 'utf8');
   assert.equal(obSrc.includes('initialTeamsSet'), true);
   assert.equal(obSrc.includes('ob-btn-top-leagues'), true);
+});
+
+test('Auditoria Deep Code Analysis Fase 1 + F6 + Docs (v2.36.2): ESPN sem amplificação, OTA 150MB, openInExternalPlayer, cleanup onboarding e HTML5 válido em botões', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  // F1 & F5: sports-artwork.js distingue monthlyHttpOk de falha HTTP e removeu 2-phase morto
+  const saSrc = fs.readFileSync(new URL('www/js/providers/sports-artwork.js', rootDir), 'utf8');
+  assert.equal(saSrc.includes('let rangeHttpOk = false;'), true);
+  assert.equal(saSrc.includes('lastFetchedExtraAt'), false);
+  assert.equal(saSrc.includes('inFlightExtraPromise'), false);
+
+  const wsSrc = fs.readFileSync(new URL('www/js/ui/views/workspace.js', rootDir), 'utf8');
+  assert.equal(wsSrc.includes('includeExtraDays'), false);
+  assert.equal(wsSrc.includes('extraDaysLoaded'), false);
+
+  // F3: VortaOtaManager limita tamanho máximo do APK transferido (150 MB)
+  const otaSrc = fs.readFileSync(new URL('scripts/native-templates/VortaOtaManager.java', rootDir), 'utf8');
+  assert.equal(otaSrc.includes('MAX_OTA_APK_BYTES'), true);
+
+  // F7: ExoPlayerActivity valida http:// ou https:// antes de abrir leitor externo
+  const exoSrc = fs.readFileSync(new URL('scripts/native-templates/ExoPlayerActivity.java', rootDir), 'utf8');
+  assert.match(exoSrc, /openInExternalPlayer\(\)[\s\S]{0,400}startsWith\("http:\/\/"\)/);
+
+  // F4: onboarding.js devolve cleanup() e profiles.js só aplica draft no primeiro arranque
+  const obSrc = fs.readFileSync(new URL('www/js/ui/views/onboarding.js', rootDir), 'utf8');
+  assert.equal(obSrc.includes('clearTimeout(filterTimer);'), true);
+  assert.equal(obSrc.includes('function cleanupStep()'), true);
+
+  const profSrc = fs.readFileSync(new URL('www/js/ui/views/profiles.js', rootDir), 'utf8');
+  assert.equal(profSrc.includes('cachedProfiles.length === 0 ?'), true);
+  assert.equal(profSrc.includes('cleanupOnboardingStep()'), true);
+
+  // F6: Zero elementos <div> aninhados dentro de <button> em toda a app (HTML5 válido)
+  const viewFiles = [
+    'www/index.html',
+    'www/js/ui/views/onboarding.js',
+    'www/js/ui/views/cinema.js',
+    'www/js/ui/views/cinema-detail.js',
+    'www/js/ui/views/home.js',
+    'www/js/ui/views/search-tab.js',
+    'www/js/ui/views/workspace.js',
+    'www/js/ui/views/matches.js'
+  ];
+  for (const rel of viewFiles) {
+    const src = fs.readFileSync(new URL(rel, rootDir), 'utf8');
+    const btnMatches = src.match(/<button\b[^>]*>[\s\S]*?<\/button>/g) || [];
+    for (const block of btnMatches) {
+      assert.equal(/<div\b/i.test(block), false, `<div> proibido dentro de <button> em ${rel}`);
+    }
+  }
+
+  // Docs sync: ARCHITECTURE.md & README.md refletem Broadcast Nórdico #0B0F14 e onboarding.js
+  const archSrc = fs.readFileSync(new URL('ARCHITECTURE.md', rootDir), 'utf8');
+  assert.equal(archSrc.includes('#0B0F14'), true);
+  assert.equal(archSrc.includes('onboarding'), true);
+  assert.equal(archSrc.includes('#0A0A0B'), false);
+
+  const readmeSrc = fs.readFileSync(new URL('README.md', rootDir), 'utf8');
+  assert.equal(readmeSrc.includes('Broadcast Nórdico'), true);
+  assert.equal(readmeSrc.includes('Conference League'), true);
+});
+
+test('Conference League garantida (range YYYYMMDD-YYYYMMDD + migração de perfis antigos) e acesso direto ao Centro de Jogo + botão Play (v2.36.3)', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  // 1. Perfis antigos (sem version: 2) com Champions/Liga Europa recebem automaticamente Conference League e Taças PT
+  const legacyProfile = {
+    preferences: {
+      sports: {
+        leagues: ['liga_portugal', 'champions', 'europa_league', 'premier_league'],
+        teams: [],
+        customTerms: []
+      }
+    }
+  };
+  const migrated = getSportsPrefs(legacyProfile);
+  assert.equal(migrated.leagues.includes('conference_league'), true);
+  assert.equal(migrated.leagues.includes('taca_portugal'), true);
+  assert.equal(migrated.leagues.includes('taca_liga'), true);
+
+  // 2. Perfis explicitamente guardados com version: 2 respeitam a remoção manual de Conference League
+  const explicitOptOut = {
+    preferences: {
+      sports: {
+        version: 2,
+        leagues: ['liga_portugal', 'champions'],
+        teams: [],
+        customTerms: []
+      }
+    }
+  };
+  const preserved = getSportsPrefs(explicitOptOut);
+  assert.equal(preserved.leagues.includes('conference_league'), false);
+
+  // 3. sports-artwork.js usa intervalo exato YYYYMMDD-YYYYMMDD + verificação explícita de hoje + cache v10
+  const saSrc = fs.readFileSync(new URL('www/js/providers/sports-artwork.js', rootDir), 'utf8');
+  assert.match(saSrc, /function getScheduleRangeString\(/);
+  assert.equal(saSrc.includes('__espn_schedule_v10__'), true);
+  assert.equal(saSrc.includes('dates: fallbackDates[0]'), true);
+
+  // 4. matches.js: linha abre Centro de Jogo (data-detail-idx) + botão Play dedicado à direita (data-watch-idx) + zero <div> em mainInnerHtml
+  const mtSrc = fs.readFileSync(new URL('www/js/ui/views/matches.js', rootDir), 'utf8');
+  assert.equal(mtSrc.includes('const mainActionAttr = canOpenDetail\n              ? `data-detail-idx="${idx}"`'), true);
+  assert.equal(mtSrc.includes('class="match-row-play${isLiveNow ? \' is-live\' : \'\'}" data-watch-idx="${idx}"'), true);
+  assert.equal(mtSrc.includes('<div class="match-row-grid">'), false);
 });

@@ -205,6 +205,12 @@ export async function renderProfilesView(container, ctx) {
   const onboardingTeams = new Set(pendingSaved?.teams || []);
   const onboardingLeagues = new Set(pendingSaved?.leagues || []);
   let leaguesInitializedFromTeams = Boolean(pendingSaved?.leagues?.length);
+  let activeOnboardingHandle = null;
+
+  function cleanupOnboardingStep() {
+    if (activeOnboardingHandle?.cleanup) activeOnboardingHandle.cleanup();
+    activeOnboardingHandle = null;
+  }
 
   function getOnboardingSportsForNewProfile() {
     return buildOnboardingSportsPrefs({
@@ -218,8 +224,9 @@ export async function renderProfilesView(container, ctx) {
   }
 
   function paintOnboardingClubs() {
+    cleanupOnboardingStep();
     step = 'onboarding_clubs';
-    renderOnboardingPickerStep(container, {
+    activeOnboardingHandle = renderOnboardingPickerStep(container, {
       mode: 'clubs',
       stepNumber: 1,
       totalSteps: 4,
@@ -247,8 +254,9 @@ export async function renderProfilesView(container, ctx) {
   }
 
   function paintOnboardingLeagues() {
+    cleanupOnboardingStep();
     step = 'onboarding_leagues';
-    renderOnboardingPickerStep(container, {
+    activeOnboardingHandle = renderOnboardingPickerStep(container, {
       mode: 'leagues',
       stepNumber: 2,
       totalSteps: 4,
@@ -270,6 +278,7 @@ export async function renderProfilesView(container, ctx) {
   }
 
   function paintMethodPicker() {
+    cleanupOnboardingStep();
     const hasProfiles = cachedProfiles.length > 0;
     const isFirstRun = !hasProfiles;
     step = 'picker';
@@ -349,7 +358,7 @@ export async function renderProfilesView(container, ctx) {
             status: authInfo.status,
             expiresAt: authInfo.expiresAt,
             maxConnections: authInfo.maxConnections,
-            preferences: { liveFormat: 'm3u8', epgShiftHours: 0, sports: getOnboardingSportsForNewProfile() },
+            preferences: cachedProfiles.length === 0 ? { liveFormat: 'm3u8', epgShiftHours: 0, sports: getOnboardingSportsForNewProfile() } : { liveFormat: 'm3u8', epgShiftHours: 0 },
             createdAt: Date.now(),
             lastSync: null,
             epgLastSync: null,
@@ -414,7 +423,7 @@ export async function renderProfilesView(container, ctx) {
           status: 'Local',
           expiresAt: null,
           maxConnections: null,
-          preferences: { epgShiftHours: 0, sports: getOnboardingSportsForNewProfile() },
+          preferences: cachedProfiles.length === 0 ? { epgShiftHours: 0, sports: getOnboardingSportsForNewProfile() } : { epgShiftHours: 0 },
           createdAt: Date.now(),
           lastSync: null,
           epgLastSync: null,
@@ -441,6 +450,7 @@ export async function renderProfilesView(container, ctx) {
   }
 
   function paintProfilesList() {
+    cleanupOnboardingStep();
     step = 'list';
     const canReturnToTv = Boolean(ctx.hasLastProfile?.());
 
@@ -601,6 +611,6 @@ export async function renderProfilesView(container, ctx) {
 
   return {
     closeModal: handleBackStep,
-    cleanup: () => {}
+    cleanup: () => cleanupOnboardingStep()
   };
 }

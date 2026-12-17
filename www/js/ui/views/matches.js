@@ -1,11 +1,11 @@
-import { REFRESH_SVG, escapeHtml, teamInitials } from '../../core/utils.js';
+import { PLAY_SVG, REFRESH_SVG, escapeHtml, teamInitials } from '../../core/utils.js';
 import { focusManager } from '../../core/focus.js';
 /**
- * Hub de Jogos & Seletor "O Meu Futebol" (VORTA v2.34.0 — Agrupado por Competição)
+ * Hub de Jogos & Seletor "O Meu Futebol" (VORTA v2.36.3 — Agrupado por Competição)
  * - Jogos agrupados em cartões colapsáveis por competição dentro do seu dia (sem fragmentação)
  * - Linhas compactas (Equipa Casa + emblema | Placar/Minuto ou Hora/Canal | emblema + Equipa Fora)
- * - Tocar na linha abre logo o canal IPTV (ou Centro de Jogo se sem canal)
- * - Botão discreto de estatísticas à direita abre diretamente o Centro de Jogo (estatísticas, atividade, onzes)
+ * - Tocar na linha abre o Centro de Jogo (estatísticas, atividade, onzes e botão Ver em direto)
+ * - Botão ▶ à direita abre diretamente o canal de TV em 1 toque
  */
 
 import {
@@ -21,7 +21,6 @@ import {
 } from '../../providers/sports-matcher.js';
 
 const TUNE_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2" fill="currentColor"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2" fill="currentColor"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="11" cy="18" r="2" fill="currentColor"/></svg>`;
-const STATS_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><line x1="6" y1="20" x2="6" y2="11"/><line x1="12" y1="20" x2="12" y2="5"/><line x1="18" y1="20" x2="18" y2="14"/></svg>`;
 const CHEV_UP_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>`;
 
 const MONTHS_PT = [
@@ -230,8 +229,8 @@ function captureMatchesFocus(containerEl, prevState) {
     const mIdx = Number(row.dataset.matchIdx);
     const matchId = prevState?.flatMatches?.[mIdx]?.id || '';
     if (matchId) {
-      if (active.dataset.detailIdx !== undefined) return { kind: 'detail', matchId };
-      return { kind: 'watch', matchId };
+      if (active.dataset.watchIdx !== undefined) return { kind: 'watch', matchId };
+      return { kind: 'detail', matchId };
     }
   }
   return null;
@@ -256,8 +255,8 @@ function restoreMatchesFocus(containerEl, snap, flatMatches) {
       const row = containerEl.querySelector(`[data-match-idx="${newIdx}"]`);
       if (row) {
         target =
-          snap.kind === 'detail'
-            ? row.querySelector('[data-detail-idx]') || row.querySelector('.match-row-main')
+          snap.kind === 'watch'
+            ? row.querySelector('[data-watch-idx]') || row.querySelector('.match-row-main')
             : row.querySelector('.match-row-main');
       }
     }
@@ -510,10 +509,10 @@ export function renderMatchesSection(containerEl, {
             const dStart = new Date(m.startTs);
             const kickoffTime = `${String(dStart.getHours()).padStart(2, '0')}:${String(dStart.getMinutes()).padStart(2, '0')}`;
 
-            const mainActionAttr = primary
-              ? `data-watch-idx="${idx}"`
-              : canOpenDetail
+            const mainActionAttr = canOpenDetail
               ? `data-detail-idx="${idx}"`
+              : primary
+              ? `data-watch-idx="${idx}"`
               : '';
 
             const homeRedHtml = m.homeRedCards > 0 ? '<span class="mr-red-dot" title="Cartão vermelho"></span>' : '';
@@ -533,37 +532,37 @@ export function renderMatchesSection(containerEl, {
 
             const mainInnerHtml = hasMatchup
               ? `
-                <div class="match-row-grid">
-                  <div class="mr-team is-home">
+                <span class="match-row-grid">
+                  <span class="mr-team is-home">
                     <span class="mr-name">${escapeHtml(art.homeName)}</span>
                     ${buildCrestHtml(art.homeBadge, art.homeName)}
-                  </div>
-                  <div class="mr-center">
-                    <div class="mr-score-line${isLiveNow ? ' is-live' : ''}">${centerTopHtml}</div>
+                  </span>
+                  <span class="mr-center">
+                    <span class="mr-score-line${isLiveNow ? ' is-live' : ''}">${centerTopHtml}</span>
                     ${centerSubHtml}
-                  </div>
-                  <div class="mr-team is-away">
+                  </span>
+                  <span class="mr-team is-away">
                     ${buildCrestHtml(art.awayBadge, art.awayName)}
                     <span class="mr-name">${escapeHtml(art.awayName)}</span>
-                  </div>
-                </div>
+                  </span>
+                </span>
               `
               : `
-                <div class="match-row-custom">
+                <span class="match-row-custom">
                   <span class="mr-custom-title">${escapeHtml(m.title)}</span>
                   <span class="mr-sub">${escapeHtml(channelShort || kickoffTime)}</span>
-                </div>
+                </span>
               `;
 
             return `
               <div class="match-comp-row${isLiveNow ? ' is-live' : ''}" data-match-idx="${idx}">
-                <button type="button" class="match-row-main" ${mainActionAttr} data-focusable="true" aria-label="${escapeHtml(m.title)}${channelShort ? ` · ${channelShort}` : ''}">
+                <button type="button" class="match-row-main" ${mainActionAttr} data-focusable="true" aria-label="Centro de jogo: ${escapeHtml(m.title)}">
                   ${mainInnerHtml}
                 </button>
                 ${
-                  canOpenDetail
-                    ? `<button type="button" class="match-row-stats" data-detail-idx="${idx}" data-focusable="true" aria-label="Centro de jogo" title="Estatísticas e onzes">
-                         ${STATS_SVG}
+                  primary && canOpenDetail
+                    ? `<button type="button" class="match-row-play${isLiveNow ? ' is-live' : ''}" data-watch-idx="${idx}" data-focusable="true" aria-label="Ver ${escapeHtml(m.title)} em ${escapeHtml(channelShort || 'TV')}" title="${escapeHtml(channelShort ? `Ver em ${channelShort}` : 'Abrir canal')}">
+                         ${PLAY_SVG}
                        </button>`
                     : ''
                 }
@@ -778,6 +777,7 @@ export function createSportsPrefsModal(modalEl) {
   btnClose.addEventListener('click', close);
   btnSave.addEventListener('click', async () => {
     const result = {
+      version: 2,
       leagues: Array.from(draft.leagues),
       teams: Array.from(draft.teams),
       customTerms: [...draft.customTerms]

@@ -260,6 +260,7 @@ display: flex;
 }
 
 .ch-name {
+  display: block;
 font-size: 0.92rem;
   font-weight: 600;
   color: var(--text);
@@ -269,6 +270,7 @@ font-size: 0.92rem;
 }
 
 .ch-epg-text {
+  display: block;
 font-size: 0.76rem;
   color: var(--text-2);
   white-space: nowrap;
@@ -303,6 +305,7 @@ color: var(--fav);
 }
 
 .ch-edge-progress {
+  display: block;
 position: absolute;
   left: 12px;
   right: 12px;
@@ -312,6 +315,7 @@ position: absolute;
 }
 
 .ch-edge-progress-fill {
+  display: block;
 height: 100%;
   background: linear-gradient(90deg, var(--accent), var(--accent-text));
   box-shadow: 0 0 8px rgba(var(--accent-rgb), 0.65);
@@ -1107,6 +1111,7 @@ display: flex;
 }
 
 .home-ch-name {
+  display: block;
 white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1117,6 +1122,7 @@ white-space: nowrap;
 }
 
 .home-ch-epg {
+  display: block;
 font-size: 0.74rem;
   white-space: nowrap;
   overflow: hidden;
@@ -1585,6 +1591,7 @@ display: flex;
 }
 
 .a1-ch-program {
+  display: block;
 font-size: 0.86rem;
   font-weight: 600;
   white-space: nowrap;
@@ -1709,6 +1716,7 @@ font-size: 0.94rem;
 }
 
 .ch-sub-meta {
+  display: block;
 font-size: 0.76rem;
   font-weight: 500;
   color: rgba(148, 163, 184, 0.82);
@@ -1718,6 +1726,7 @@ font-size: 0.76rem;
 }
 
 .ch-inline-epg-track {
+  display: block;
 width: 100%;
   max-width: 170px;
   height: 4px;
@@ -1728,6 +1737,7 @@ width: 100%;
 }
 
 .ch-inline-epg-fill {
+  display: block;
 height: 100%;
   border-radius: 999px;
   background: linear-gradient(90deg, var(--accent-text) 0%, var(--accent-text) 100%);
@@ -3986,25 +3996,36 @@ grid-template-columns: repeat(5, minmax(0, 1fr));
   text-overflow: ellipsis;
 }
 
-.match-row-stats {
+.match-row-play {
   width: 44px;
   height: 44px;
-  border-radius: var(--r-sm);
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text);
   display: inline-grid;
   place-items: center;
-  color: var(--text-2);
   flex-shrink: 0;
-  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease);
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease), transform 140ms var(--ease);
 }
 
-.match-row-stats svg {
-  width: 18px;
-  height: 18px;
+.match-row-play svg {
+  width: 16px;
+  height: 16px;
 }
 
-.match-row-stats:hover {
-  background: var(--bg);
-  color: var(--text);
+.match-row-play:hover {
+  background: var(--invert-bg);
+  color: var(--invert-ink);
+}
+
+.match-row-play.is-live {
+  background: rgba(var(--accent-rgb), 0.18);
+  color: var(--accent-text);
+}
+
+.match-row-play.is-live:hover {
+  background: var(--accent);
+  color: var(--accent-ink);
 }
 
 .skel-comp-row {

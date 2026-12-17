@@ -105,7 +105,7 @@ export function renderSearchTab(containerEl, {
         const initials = escapeHtml((ch.name || 'TV').slice(0, 3).toUpperCase());
         return `
           <button type="button" class="home-ch-card tv-search-card" data-search-idx="${idx}" data-focusable="true">
-            <div class="home-ch-visual">
+            <span class="home-ch-visual">
               ${
                 ch.logo
                   ? `<img decoding="async" src="${escapeHtml(ch.logo)}" alt="${escapeHtml(ch.name)}" loading="lazy" referrerpolicy="no-referrer"
@@ -113,14 +113,14 @@ export function renderSearchTab(containerEl, {
                      <span class="home-ch-fallback" style="display:none">${initials}</span>`
                   : `<span class="home-ch-fallback">${initials}</span>`
               }
-            </div>
-            <div class="home-ch-info">
-              <div class="home-ch-name">${escapeHtml(ch.name)}</div>
-              <div class="home-ch-epg${epgTitle ? '' : ' hidden'}">${escapeHtml(epgTitle)}</div>
-            </div>
-            <div class="ch-edge-progress${epg?.current ? '' : ' hidden'}">
-              <div class="ch-edge-progress-fill" style="width:${epg?.current ? epg.current.progressPct : 0}%"></div>
-            </div>
+            </span>
+            <span class="home-ch-info">
+              <span class="home-ch-name">${escapeHtml(ch.name)}</span>
+              <span class="home-ch-epg${epgTitle ? '' : ' hidden'}">${escapeHtml(epgTitle)}</span>
+            </span>
+            <span class="ch-edge-progress${epg?.current ? '' : ' hidden'}">
+              <span class="ch-edge-progress-fill" style="width:${epg?.current ? epg.current.progressPct : 0}%"></span>
+            </span>
           </button>
         `;
       })

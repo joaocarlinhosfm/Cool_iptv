@@ -42,6 +42,7 @@ final class VortaOtaManager {
 
     private static final String TAG = "VORTA-OTA";
     private static final String EXPECTED_OTA_REPO = "__VORTA_EXPECTED_OTA_REPO__";
+    private static final long MAX_OTA_APK_BYTES = 150L * 1024L * 1024L;
     private static final ExecutorService OTA_EXECUTOR = Executors.newSingleThreadExecutor();
     private static final AtomicBoolean otaInProgress = new AtomicBoolean(false);
 
@@ -212,6 +213,10 @@ final class VortaOtaManager {
                 }
 
                 long totalBytes = body.contentLength();
+                if (totalBytes > MAX_OTA_APK_BYTES) {
+                    call.reject("Ficheiro OTA excede o tamanho máximo permitido (150 MB).");
+                    return;
+                }
                 if (apkFile.exists()) {
                     apkFile.delete();
                 }
@@ -226,9 +231,12 @@ final class VortaOtaManager {
                 int lastPct = -1;
 
                 while ((read = in.read(buffer)) != -1) {
+                    downloaded += read;
+                    if (downloaded > MAX_OTA_APK_BYTES) {
+                        throw new IllegalStateException("Transferência OTA excedeu o limite máximo (150 MB).");
+                    }
                     out.write(buffer, 0, read);
                     digest.update(buffer, 0, read);
-                    downloaded += read;
                     int pct = totalBytes > 0
                         ? (int) Math.min(99, (downloaded * 100L) / totalBytes)
                         : 50;

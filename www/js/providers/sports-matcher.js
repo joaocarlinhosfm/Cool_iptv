@@ -577,8 +577,11 @@ export const TOP_LEAGUE_IDS = [
   'ligue_1'
 ];
 
+const SPORTS_PREFS_VERSION = 2;
+
 function getDefaultSportsPrefs() {
   return {
+    version: SPORTS_PREFS_VERSION,
     leagues: [...TOP_LEAGUE_IDS],
     teams: [],
     customTerms: []
@@ -610,6 +613,7 @@ export function buildOnboardingSportsPrefs({ teams = [], leagues = [], customTer
   const finalLeagues = validLeagues.length > 0 ? validLeagues : suggestLeaguesForTeams(cleanTeams);
   const cleanCustom = Array.from(new Set((customTerms || []).map((t) => String(t || '').trim()).filter(Boolean)));
   return {
+    version: SPORTS_PREFS_VERSION,
     leagues: finalLeagues,
     teams: cleanTeams,
     customTerms: cleanCustom
@@ -619,8 +623,30 @@ export function buildOnboardingSportsPrefs({ teams = [], leagues = [], customTer
 export function getSportsPrefs(profile) {
   const saved = profile?.preferences?.sports;
   if (!saved) return getDefaultSportsPrefs();
+
+  const savedLeagues = Array.isArray(saved.leagues) ? saved.leagues.slice() : [];
+  // Migração suave para perfis anteriores à v2.36.3: ativar automaticamente Conference League e Taças PT
+  // se o perfil já seguia provas europeias ou Liga Portugal e ainda não foi gravado com version >= 2.
+  if (Number(saved.version || 0) < SPORTS_PREFS_VERSION && savedLeagues.length > 0) {
+    const leagueSet = new Set(savedLeagues);
+    if (leagueSet.has('champions') || leagueSet.has('europa_league')) {
+      leagueSet.add('conference_league');
+    }
+    if (leagueSet.has('liga_portugal')) {
+      leagueSet.add('taca_portugal');
+      leagueSet.add('taca_liga');
+    }
+    return {
+      version: SPORTS_PREFS_VERSION,
+      leagues: Array.from(leagueSet),
+      teams: Array.isArray(saved.teams) ? saved.teams : [],
+      customTerms: Array.isArray(saved.customTerms) ? saved.customTerms : []
+    };
+  }
+
   return {
-    leagues: Array.isArray(saved.leagues) ? saved.leagues : [],
+    version: Number(saved.version || SPORTS_PREFS_VERSION),
+    leagues: savedLeagues,
     teams: Array.isArray(saved.teams) ? saved.teams : [],
     customTerms: Array.isArray(saved.customTerms) ? saved.customTerms : []
   };

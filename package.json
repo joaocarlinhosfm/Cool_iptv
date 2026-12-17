@@ -1,8 +1,8 @@
 {
   "name": "vorta-tv",
-  "version": "2.36.1",
+  "version": "2.36.3",
   "private": true,
-  "description": "VORTA - TV em Direto & Cinema (v2.36.1: Conference League e Taca de Portugal/Liga ativas por defeito, 9 novas competicoes no catalogo e auto-sugestao de ligas no assistente)",
+  "description": "VORTA - TV em Direto & Cinema (v2.36.3: Intervalo exato ESPN YYYYMMDD-YYYYMMDD para Conference League, migracao automatica de perfis antigos e clique no jogo abre Centro de Jogo com botao Play direto ao lado)",
   "scripts": {
     "test": "node --test tests/core.test.mjs",
     "android:prepare": "npx cap add android && npx cap sync android && node scripts/patch-android.js",
