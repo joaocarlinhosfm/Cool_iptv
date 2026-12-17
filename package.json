@@ -1,8 +1,8 @@
 {
   "name": "vorta-tv",
-  "version": "2.36.3",
+  "version": "2.36.4",
   "private": true,
-  "description": "VORTA - TV em Direto & Cinema (v2.36.3: Intervalo exato ESPN YYYYMMDD-YYYYMMDD para Conference League, migracao automatica de perfis antigos e clique no jogo abre Centro de Jogo com botao Play direto ao lado)",
+  "description": "VORTA - TV em Direto & Cinema (v2.36.4: Corrigir ecra cinzento ao abrir Centro de Jogo em jogos terminados ou ao vivo)",
   "scripts": {
     "test": "node --test tests/core.test.mjs",
     "android:prepare": "npx cap add android && npx cap sync android && node scripts/patch-android.js",

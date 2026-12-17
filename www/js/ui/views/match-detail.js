@@ -112,7 +112,7 @@ function buildActivityBarsHtml(summary, match, selectedMin = null) {
     `;
   }
 
-  const activity = summary.activity || { series: [], activeMinutes: [], hasRealData: false, totalActions: 0, liveDeltasCount: 0 };
+  const activity = summary?.activity || { series: [], activeMinutes: [], hasRealData: false, totalActions: 0, liveDeltasCount: 0 };
   if (!activity.hasRealData || !Array.isArray(activity.series) || activity.series.length === 0) {
     return `
       <div class="mc-card mc-momentum-card">
@@ -160,7 +160,7 @@ function buildActivityBarsHtml(summary, match, selectedMin = null) {
     .join('');
 
   const halfPct = ((45 / maxMin) * 100).toFixed(2);
-  const keyEvents = (summary.events || []).filter(
+  const keyEvents = (summary?.events || []).filter(
     (ev) => ['goal', 'penalty', 'own-goal', 'red'].includes(ev.kind) && ev.minute > 0 && (ev.side === 'home' || ev.side === 'away')
   );
 
@@ -276,7 +276,7 @@ function buildTimelineTabHtml(summary, match, selectedMin = null) {
   const chunks = [];
 
   if (summary?.completed) {
-    const scoreStr = summary.homeScore !== '' && summary.awayScore !== '' ? ` · ${summary.homeScore} - ${summary.awayScore}` : '';
+    const scoreStr = summary?.homeScore !== '' && summary?.awayScore !== '' ? ` · ${summary.homeScore} - ${summary.awayScore}` : '';
     chunks.push(`<div class="mc-tl-divider"><span>Final${escapeHtml(scoreStr)}</span></div>`);
   }
 
@@ -977,11 +977,12 @@ export function createMatchDetailController(hostEl, { onWatchMatch }) {
       activeMatch = match;
       activeSummary = null;
       summaryLoadFailed = false;
+      isLoadingSummary = Boolean(match.leagueSlug && !String(match.id).startsWith('custom:'));
       selectedActivityMinute = null;
       activeTab = 'summary';
+      mountShell();
       overlayEl.classList.remove('hidden');
       overlayEl.scrollTop = 0;
-      mountShell();
 
       // Focar elemento inicial para D-Pad na Android TV
       const initialFocus =

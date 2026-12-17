@@ -1545,3 +1545,22 @@ test('Conference League garantida (range YYYYMMDD-YYYYMMDD + migração de perfi
   assert.equal(mtSrc.includes('class="match-row-play${isLiveNow ? \' is-live\' : \'\'}" data-watch-idx="${idx}"'), true);
   assert.equal(mtSrc.includes('<div class="match-row-grid">'), false);
 });
+
+test('Centro de Jogo em jogos terminados ou ao vivo nunca rebenta com summary null (v2.36.4)', () => {
+  const rootDir = new URL('../', import.meta.url);
+  const mdSrc = fs.readFileSync(new URL('www/js/ui/views/match-detail.js', rootDir), 'utf8');
+
+  // 1. Nenhuma desreferência direta summary.activity ou summary.events sem optional chaining
+  assert.equal(mdSrc.includes('summary.activity'), false, 'buildActivityBarsHtml deve usar summary?.activity');
+  assert.equal(mdSrc.includes('summary.events'), false, 'buildActivityBarsHtml deve usar summary?.events');
+  assert.equal(mdSrc.includes('const activity = summary?.activity ||'), true);
+
+  // 2. open() define isLoadingSummary e monta o shell antes de remover .hidden
+  assert.equal(
+    mdSrc.includes("isLoadingSummary = Boolean(match.leagueSlug && !String(match.id).startsWith('custom:'));"),
+    true
+  );
+  const mountIdx = mdSrc.indexOf('mountShell();');
+  const showIdx = mdSrc.indexOf("overlayEl.classList.remove('hidden');");
+  assert.equal(mountIdx > 0 && showIdx > mountIdx, true, 'mountShell() deve correr antes de mostrar overlayEl');
+});
