@@ -375,6 +375,7 @@ class FocusManager {
       document.querySelector('#confirm-modal:not(.hidden)') ||
       document.querySelector('#match-channel-modal:not(.hidden)') ||
       document.querySelector('#sports-modal:not(.hidden)') ||
+      document.querySelector('#ws-sports-wizard:not(.hidden)') ||
       document.querySelector('#player-overlay:not(.hidden)') ||
       document.querySelector('#ws-match-detail:not(.hidden)') ||
       document.querySelector('#ws-cinema-detail:not(.hidden)') ||

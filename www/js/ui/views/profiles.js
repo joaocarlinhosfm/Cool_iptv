@@ -1,11 +1,19 @@
 /**
- * Ecrã de Configuração Inicial, Perfis Guardados e Formulários (VORTA v2.33.0 — Minimalista)
+ * Ecrã de Configuração Inicial, Perfis Guardados e Formulários (VORTA v2.36.0 — Configuração Inicial Guiada)
  */
 
 import { deleteProfile, getProfiles, saveProfile } from '../../core/db.js';
 import { escapeHtml } from '../../core/utils.js';
 import { authenticateXtream, syncXtreamLiveCategories } from '../../providers/xtream-adapter.js';
 import { importM3uFromFile, importM3uFromUrl } from '../../providers/m3u-importer.js';
+import { buildOnboardingSportsPrefs, suggestLeaguesForTeams } from '../../providers/sports-matcher.js';
+import {
+  buildOnboardingDotsHtml,
+  clearPendingOnboardingSports,
+  readPendingOnboardingSports,
+  renderOnboardingPickerStep,
+  savePendingOnboardingSports
+} from './onboarding.js';
 
 function createId(prefix) {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -25,14 +33,19 @@ function getProfileInitial(name) {
   return (clean[0] || 'V').toUpperCase();
 }
 
-function buildWelcomePickerHtml({ showBackToProfiles = false } = {}) {
+function buildWelcomePickerHtml({ showBackToProfiles = false, isFirstRun = false } = {}) {
   return `
-    <div class="screen welcome">
+    <div class="screen welcome${isFirstRun ? ' is-guided-step' : ''}">
+      ${isFirstRun ? buildOnboardingDotsHtml(3, 4) : ''}
       <div>
         ${
           showBackToProfiles
             ? `<button type="button" id="btn-welcome-back" class="btn-back" data-focusable="true" style="margin-bottom:16px">
                  <svg class="icon" aria-hidden="true"><use href="#i-back"/></svg>Voltar aos perfis
+               </button><br>`
+            : isFirstRun
+            ? `<button type="button" id="btn-welcome-back-ob" class="btn-back" data-focusable="true" style="margin-bottom:16px">
+                 <svg class="icon" aria-hidden="true"><use href="#i-back"/></svg>Competições
                </button><br>`
             : ''
         }
@@ -76,9 +89,10 @@ function buildWelcomePickerHtml({ showBackToProfiles = false } = {}) {
   `;
 }
 
-function buildXtreamFormHtml() {
+function buildXtreamFormHtml({ isFirstRun = false } = {}) {
   return `
-    <div class="screen split">
+    <div class="screen split${isFirstRun ? ' is-guided-step' : ''}">
+      ${isFirstRun ? buildOnboardingDotsHtml(4, 4) : ''}
       <div class="split-aside">
         <button type="button" id="btn-source-back" class="btn-back" data-focusable="true">
           <svg class="icon" aria-hidden="true"><use href="#i-back"/></svg>Voltar
@@ -122,10 +136,11 @@ function buildXtreamFormHtml() {
   `;
 }
 
-function buildM3uFormHtml(mode) {
+function buildM3uFormHtml(mode, { isFirstRun = false } = {}) {
   const isFile = mode === 'm3u_file';
   return `
-    <div class="screen split">
+    <div class="screen split${isFirstRun ? ' is-guided-step' : ''}">
+      ${isFirstRun ? buildOnboardingDotsHtml(4, 4) : ''}
       <div class="split-aside">
         <button type="button" id="btn-source-back" class="btn-back" data-focusable="true">
           <svg class="icon" aria-hidden="true"><use href="#i-back"/></svg>Voltar
@@ -186,15 +201,90 @@ function buildM3uFormHtml(mode) {
 export async function renderProfilesView(container, ctx) {
   let step = 'list';
   let cachedProfiles = [];
+  const pendingSaved = readPendingOnboardingSports();
+  const onboardingTeams = new Set(pendingSaved?.teams || []);
+  const onboardingLeagues = new Set(pendingSaved?.leagues || []);
+  let leaguesInitializedFromTeams = Boolean(pendingSaved?.leagues?.length);
+
+  function getOnboardingSportsForNewProfile() {
+    return buildOnboardingSportsPrefs({
+      teams: Array.from(onboardingTeams),
+      leagues: Array.from(onboardingLeagues)
+    });
+  }
+
+  function persistOnboardingDraft() {
+    savePendingOnboardingSports(getOnboardingSportsForNewProfile());
+  }
+
+  function paintOnboardingClubs() {
+    step = 'onboarding_clubs';
+    renderOnboardingPickerStep(container, {
+      mode: 'clubs',
+      stepNumber: 1,
+      totalSteps: 4,
+      selectedTeams: onboardingTeams,
+      selectedLeagues: onboardingLeagues,
+      showBack: false,
+      skipLabel: 'Saltar',
+      ctaLabel: 'Continuar',
+      onSkip: () => {
+        persistOnboardingDraft();
+        paintMethodPicker();
+      },
+      onContinue: () => {
+        if (!leaguesInitializedFromTeams || onboardingLeagues.size === 0) {
+          onboardingLeagues.clear();
+          suggestLeaguesForTeams(Array.from(onboardingTeams)).forEach((lid) => onboardingLeagues.add(lid));
+          leaguesInitializedFromTeams = true;
+        } else {
+          suggestLeaguesForTeams(Array.from(onboardingTeams)).forEach((lid) => onboardingLeagues.add(lid));
+        }
+        persistOnboardingDraft();
+        paintOnboardingLeagues();
+      }
+    });
+  }
+
+  function paintOnboardingLeagues() {
+    step = 'onboarding_leagues';
+    renderOnboardingPickerStep(container, {
+      mode: 'leagues',
+      stepNumber: 2,
+      totalSteps: 4,
+      selectedTeams: onboardingTeams,
+      selectedLeagues: onboardingLeagues,
+      showBack: true,
+      skipLabel: 'Saltar',
+      ctaLabel: 'Continuar',
+      onBack: paintOnboardingClubs,
+      onSkip: () => {
+        persistOnboardingDraft();
+        paintMethodPicker();
+      },
+      onContinue: () => {
+        persistOnboardingDraft();
+        paintMethodPicker();
+      }
+    });
+  }
 
   function paintMethodPicker() {
     const hasProfiles = cachedProfiles.length > 0;
+    const isFirstRun = !hasProfiles;
     step = 'picker';
-    container.innerHTML = buildWelcomePickerHtml({ showBackToProfiles: hasProfiles });
+    container.innerHTML = buildWelcomePickerHtml({
+      showBackToProfiles: hasProfiles,
+      isFirstRun
+    });
 
     const backBtn = container.querySelector('#btn-welcome-back');
     if (backBtn) {
       backBtn.addEventListener('click', () => paintProfilesList());
+    }
+    const backObBtn = container.querySelector('#btn-welcome-back-ob');
+    if (backObBtn) {
+      backObBtn.addEventListener('click', () => paintOnboardingLeagues());
     }
 
     container.querySelectorAll('[data-pick-method]').forEach((btn) => {
@@ -207,7 +297,8 @@ export async function renderProfilesView(container, ctx) {
 
   function paintForm(method) {
     step = method;
-    container.innerHTML = method === 'xtream' ? buildXtreamFormHtml() : buildM3uFormHtml(method);
+    const isFirstRun = cachedProfiles.length === 0;
+    container.innerHTML = method === 'xtream' ? buildXtreamFormHtml({ isFirstRun }) : buildM3uFormHtml(method, { isFirstRun });
 
     const backBtn = container.querySelector('#btn-source-back');
     if (backBtn) {
@@ -258,7 +349,7 @@ export async function renderProfilesView(container, ctx) {
             status: authInfo.status,
             expiresAt: authInfo.expiresAt,
             maxConnections: authInfo.maxConnections,
-            preferences: { liveFormat: 'm3u8', epgShiftHours: 0 },
+            preferences: { liveFormat: 'm3u8', epgShiftHours: 0, sports: getOnboardingSportsForNewProfile() },
             createdAt: Date.now(),
             lastSync: null,
             epgLastSync: null,
@@ -268,6 +359,7 @@ export async function renderProfilesView(container, ctx) {
           await saveProfile(profile);
           const synced = await syncXtreamLiveCategories(profile, (p) => ctx.setLoading(true, p));
 
+          clearPendingOnboardingSports();
           ctx.setLoading(false);
           await ctx.openProfile(synced);
         } catch (err) {
@@ -322,7 +414,7 @@ export async function renderProfilesView(container, ctx) {
           status: 'Local',
           expiresAt: null,
           maxConnections: null,
-          preferences: { epgShiftHours: 0 },
+          preferences: { epgShiftHours: 0, sports: getOnboardingSportsForNewProfile() },
           createdAt: Date.now(),
           lastSync: null,
           epgLastSync: null,
@@ -335,6 +427,7 @@ export async function renderProfilesView(container, ctx) {
           ? await importM3uFromFile(profile, pickedFile, (p) => ctx.setLoading(true, p))
           : await importM3uFromUrl(profile, (p) => ctx.setLoading(true, p));
 
+        clearPendingOnboardingSports();
         ctx.setLoading(false);
         ctx.toast(`${res.totalChannels.toLocaleString('pt-PT')} canais importados.`);
         await ctx.openProfile(res.profile);
@@ -479,8 +572,16 @@ export async function renderProfilesView(container, ctx) {
       paintMethodPicker();
       return true;
     }
-    if (step === 'picker' && cachedProfiles.length > 0) {
-      paintProfilesList();
+    if (step === 'picker') {
+      if (cachedProfiles.length > 0) {
+        paintProfilesList();
+      } else {
+        paintOnboardingLeagues();
+      }
+      return true;
+    }
+    if (step === 'onboarding_leagues') {
+      paintOnboardingClubs();
       return true;
     }
     return false;
@@ -490,7 +591,7 @@ export async function renderProfilesView(container, ctx) {
     cachedProfiles = await getProfiles();
     ctx.setHeaderContext('');
     if (cachedProfiles.length === 0) {
-      paintMethodPicker();
+      paintOnboardingClubs();
     } else {
       paintProfilesList();
     }

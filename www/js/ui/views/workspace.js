@@ -31,6 +31,7 @@ import { renderProfileTab } from './profile-tab.js';
 import { renderSearchTab } from './search-tab.js';
 import { renderMatchesSection } from './matches.js';
 import { createMatchDetailController } from './match-detail.js';
+import { createSportsWizardOverlay } from './onboarding.js';
 import { createCinemaController } from './cinema.js';
 import { createCinemaDetailController } from './cinema-detail.js';
 import { VirtualChannelView } from '../virtual-channels.js';
@@ -157,6 +158,9 @@ export async function renderWorkspaceView(container, profile, ctx) {
   const matchesPanelEl = container.querySelector('#ws-matches-panel');
   const cinemaPanelEl = container.querySelector('#ws-cinema-panel');
   const matchDetailCtrl = createMatchDetailController(container, { onWatchMatch: (match) => openMatchWatch(match) });
+  const sportsWizardCtrl = createSportsWizardOverlay(container, {
+    onOpenLegacyCustom: (snapshot, onSave) => ctx.openSportsPrefs(snapshot, onSave)
+  });
   const cinemaDetailCtrl = createCinemaDetailController(container, {
     onPlayVod: (payload) => ctx.player.openVod(payload),
     onStatesChanged: () => cinemaCtrl.refreshUserStates(),
@@ -757,7 +761,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
 
   function openSportsPrefsModal() {
     const currentPrefs = getSportsPrefs(activeProfile);
-    ctx.openSportsPrefs(currentPrefs, async (newSportsPrefs) => {
+    sportsWizardCtrl.open(currentPrefs, async (newSportsPrefs) => {
       activeProfile = await patchProfile(
         activeProfile.id,
         { preferences: { sports: newSportsPrefs } },
@@ -765,7 +769,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
       );
       await recomputeMatches({ forceScoreboard: true });
       if (activeTab === 'profile') paintProfileTab();
-      ctx.toast('Preferências de futebol guardadas');
+      ctx.toast('Clubes e competições guardados');
     });
   }
 
@@ -1419,6 +1423,8 @@ export async function renderWorkspaceView(container, profile, ctx) {
     selectTab,
     isMatchDetailOpen: () => matchDetailCtrl.isOpen(),
     closeMatchDetail: () => matchDetailCtrl.close(),
+    isSportsWizardOpen: () => sportsWizardCtrl.isOpen(),
+    handleSportsWizardBack: () => sportsWizardCtrl.handleBack(),
     isCinemaDetailOpen: () => cinemaDetailCtrl.isOpen(),
     closeProfileSubView: () => Boolean(activeTab === 'profile' && profileTabCtrl?.closeSubView?.()),
     closeCinemaDetail: () => cinemaDetailCtrl.close(),
@@ -1430,6 +1436,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
       clearTimeout(mobileSearchTimer);
       unregisterFocus();
       matchDetailCtrl.destroy();
+      sportsWizardCtrl.destroy();
       cinemaDetailCtrl.destroy();
       cinemaCtrl.destroy();
       ctx.setLiveGamesIndicator(false);

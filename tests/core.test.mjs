@@ -10,7 +10,18 @@ import { buildMatchActivitySeries, computeBoxscoreDelta, normalizeMatchSummary }
 import { normalizeAddonUrls, parseRdStream } from '../www/js/providers/cinema-engine.js';
 import { isElementInsideOtherFocusGroup, isTextEditableInput, resolveSpatialCandidate } from '../www/js/core/focus.js';
 import { groupMatchesByCompetition, sortMatchesForDisplay } from '../www/js/ui/views/matches.js';
-import { buildMatchesFromEspn, canonicalChannelIdentityKey, formatCleanChannelDisplayName, getLeaguePriority, getSportsPrefs, groupMatchSourcesByChannel } from '../www/js/providers/sports-matcher.js';
+import {
+  buildMatchesFromEspn,
+  buildOnboardingSportsPrefs,
+  canonicalChannelIdentityKey,
+  formatCleanChannelDisplayName,
+  getLeaguePriority,
+  getOnboardingTeams,
+  getSportsPrefs,
+  groupMatchSourcesByChannel,
+  LEAGUE_CATALOG,
+  suggestLeaguesForTeams
+} from '../www/js/providers/sports-matcher.js';
 
 function loadWorkerFunctions(filePath, fnNames) {
   const src = fs.readFileSync(filePath, 'utf8');
@@ -1353,4 +1364,90 @@ test('Identidade Visual Broadcast Nórdico (v2.35.0): tokens escuros/claros e si
 
   const dockXml = fs.readFileSync(new URL('scripts/native-templates/vorta_glass_dock.xml', rootDir), 'utf8');
   assert.equal(dockXml.includes('#F2131922'), true);
+});
+
+test('Configuração inicial guiada de clubes e competições favoritas (v2.36.0)', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  // 1. Catálogos enriquecidos com país e emblema oficial + ordenação destacada
+  const teams = getOnboardingTeams();
+  assert.equal(teams.length >= 25, true);
+  assert.equal(teams[0].id, 'porto');
+  assert.equal(teams[0].country, 'Portugal');
+  assert.equal(teams[0].logoUrl.includes('espncdn.com'), true);
+  assert.equal(teams.some((t) => t.id === 'sporting' && t.country === 'Portugal' && t.logoUrl.includes('2250')), true);
+  assert.equal(teams.some((t) => t.id === 'real_madrid' && t.country === 'Espanha' && t.logoUrl.includes('86')), true);
+  assert.equal(LEAGUE_CATALOG.every((l) => Boolean(l.country)), true);
+
+  // 2. Pré-seleção inteligente de ligas a partir dos clubes escolhidos
+  const suggested = suggestLeaguesForTeams(['sporting', 'real_madrid']);
+  assert.equal(suggested.includes('liga_portugal'), true);
+  assert.equal(suggested.includes('taca_portugal'), true);
+  assert.equal(suggested.includes('la_liga'), true);
+  assert.equal(suggested.includes('champions'), true);
+
+  const built = buildOnboardingSportsPrefs({ teams: ['sporting', 'inexistente'], leagues: ['liga_portugal', 'champions'] });
+  assert.deepEqual(built.teams, ['sporting']);
+  assert.deepEqual(built.leagues, ['liga_portugal', 'champions']);
+
+  // 3. Módulo onboarding.js integrado no arranque (profiles.js) e no workspace (overlay 2 passos)
+  const obSrc = fs.readFileSync(new URL('www/js/ui/views/onboarding.js', rootDir), 'utf8');
+  assert.equal(obSrc.includes('Escolhe o teu clube'), true);
+  assert.equal(obSrc.includes('Encontra o teu clube'), true);
+  assert.equal(obSrc.includes('Competições favoritas'), true);
+  assert.equal(obSrc.includes('createSportsWizardOverlay'), true);
+
+  const profSrc = fs.readFileSync(new URL('www/js/ui/views/profiles.js', rootDir), 'utf8');
+  assert.equal(profSrc.includes('paintOnboardingClubs()'), true);
+  assert.equal(profSrc.includes('getOnboardingSportsForNewProfile()'), true);
+
+  const wsSrc = fs.readFileSync(new URL('www/js/ui/views/workspace.js', rootDir), 'utf8');
+  assert.equal(wsSrc.includes('createSportsWizardOverlay'), true);
+
+  const focusSrc = fs.readFileSync(new URL('www/js/core/focus.js', rootDir), 'utf8');
+  assert.equal(focusSrc.includes('#ws-sports-wizard:not(.hidden)'), true);
+});
+
+test('Conference League, Taças PT ativas por defeito e 9 novas competições no catálogo (v2.36.1)', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  // 1. Conference League, Taça de Portugal e Taça da Liga incluídas por defeito
+  const defPrefs = getSportsPrefs({});
+  for (const lid of ['conference_league', 'taca_portugal', 'taca_liga', 'liga_portugal', 'champions', 'europa_league']) {
+    assert.equal(defPrefs.leagues.includes(lid), true, `Falta liga padrão ${lid}`);
+  }
+
+  // 2. Novas competições presentes no catálogo com país e slugs ESPN
+  const expectedIds = [
+    'liga_portugal_2',
+    'fa_cup',
+    'efl_cup',
+    'copa_del_rey',
+    'coppa_italia',
+    'dfb_pokal',
+    'eredivisie',
+    'saudi_pro_league',
+    'brasileirao'
+  ];
+  const byId = new Map(LEAGUE_CATALOG.map((l) => [l.id, l]));
+  for (const id of expectedIds) {
+    const entry = byId.get(id);
+    assert.ok(entry, `Falta competição ${id} em LEAGUE_CATALOG`);
+    assert.equal(Boolean(entry.country), true, `Falta country em ${id}`);
+    assert.equal(Array.isArray(entry.espnSlugs) && entry.espnSlugs.length > 0, true, `Falta espnSlugs em ${id}`);
+  }
+
+  // 3. Auto-sugestão inclui taças nacionais dos clubes selecionados
+  const engSuggested = suggestLeaguesForTeams(['liverpool']);
+  assert.equal(engSuggested.includes('fa_cup'), true);
+  assert.equal(engSuggested.includes('efl_cup'), true);
+  assert.equal(engSuggested.includes('conference_league'), true);
+
+  const esSuggested = suggestLeaguesForTeams(['real_madrid']);
+  assert.equal(esSuggested.includes('copa_del_rey'), true);
+
+  // 4. Assistente visual (onboarding.js) adiciona ligas de clubes recém-escolhidos e oferece atalho Principais
+  const obSrc = fs.readFileSync(new URL('www/js/ui/views/onboarding.js', rootDir), 'utf8');
+  assert.equal(obSrc.includes('initialTeamsSet'), true);
+  assert.equal(obSrc.includes('ob-btn-top-leagues'), true);
 });

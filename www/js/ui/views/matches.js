@@ -460,7 +460,7 @@ export function renderMatchesSection(containerEl, {
       ? `Sem resposta da ESPN${fetchError ? ` (${fetchError})` : ''}. Verifica a ligação/proxy e toca em Tentar.`
       : (matches || []).length > 0 && activeDayObj.key !== 'all'
       ? `Tens ${(matches || []).length} jogos agendados noutros dias. Toca em "Próximos dias" para ver o calendário completo.`
-      : 'Não há jogos oficiais agendados para os filtros selecionados. Ativa as 8 ligas principais em "Gerir equipas" ou atualiza.';
+      : 'Não há jogos oficiais agendados para os filtros selecionados. Ativa as competições principais em "Gerir equipas" ou atualiza.';
     listEl.innerHTML = `
       <div class="matches-empty-glass">
         <h3>${escapeHtml(emptyTitle)}</h3>

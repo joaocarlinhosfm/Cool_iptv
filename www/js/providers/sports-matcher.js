@@ -11,6 +11,8 @@ export const LEAGUE_CATALOG = [
   {
     id: 'liga_portugal',
     name: 'Liga Portugal',
+    country: 'Portugal',
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/14.png',
     espnSlugs: ['por.1'],
     aliases: ['liga portugal', 'liga betclic', 'primeira liga', 'liga portugal betclic', 'liga bwin'],
     rightsChannels: [
@@ -22,8 +24,24 @@ export const LEAGUE_CATALOG = [
     ]
   },
   {
+    id: 'liga_portugal_2',
+    name: 'Liga Portugal 2',
+    country: 'Portugal',
+    logoUrl: '',
+    espnSlugs: ['por.2'],
+    aliases: ['liga portugal 2', 'segunda liga', 'liga sabseg', 'liga 2', 'meu super'],
+    rightsChannels: [
+      { label: 'Sport TV 1', patterns: ['sport tv 1', 'sporttv 1', 'sporttv1', 'sport.tv 1'] },
+      { label: 'Sport TV 2', patterns: ['sport tv 2', 'sporttv 2', 'sporttv2', 'sport.tv 2'] },
+      { label: 'Sport TV 3', patterns: ['sport tv 3', 'sporttv 3', 'sporttv3', 'sport.tv 3'] },
+      { label: 'Sport TV+', patterns: ['sport tv+', 'sport tv +', 'sporttv+', 'sporttv plus', 'sport tv plus'] }
+    ]
+  },
+  {
     id: 'taca_portugal',
     name: 'Taça de Portugal',
+    country: 'Portugal',
+    logoUrl: '',
     espnSlugs: ['por.taca.portugal'],
     aliases: ['taca de portugal', 'taca portugal', 'taca de portugal placard'],
     rightsChannels: [
@@ -37,6 +55,8 @@ export const LEAGUE_CATALOG = [
   {
     id: 'taca_liga',
     name: 'Taça da Liga',
+    country: 'Portugal',
+    logoUrl: '',
     espnSlugs: ['por.taca.liga'],
     aliases: ['taca da liga', 'allianz cup'],
     rightsChannels: [
@@ -49,6 +69,8 @@ export const LEAGUE_CATALOG = [
   {
     id: 'champions',
     name: 'Champions League',
+    country: 'Europa',
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/2.png',
     espnSlugs: ['uefa.champions'],
     aliases: ['champions league', 'liga dos campeoes', 'uefa champions', 'ucl'],
     rightsChannels: [
@@ -63,6 +85,8 @@ export const LEAGUE_CATALOG = [
   {
     id: 'europa_league',
     name: 'Liga Europa',
+    country: 'Europa',
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/2310.png',
     espnSlugs: ['uefa.europa'],
     aliases: ['liga europa', 'europa league', 'uefa europa'],
     rightsChannels: [
@@ -76,6 +100,8 @@ export const LEAGUE_CATALOG = [
   {
     id: 'conference_league',
     name: 'Conference League',
+    country: 'Europa',
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/20296.png',
     espnSlugs: ['uefa.europa.conf'],
     aliases: ['conference league', 'liga conferencia', 'uefa conference'],
     rightsChannels: [
@@ -88,6 +114,8 @@ export const LEAGUE_CATALOG = [
   {
     id: 'premier_league',
     name: 'Premier League',
+    country: 'Inglaterra',
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/23.png',
     espnSlugs: ['eng.1'],
     aliases: ['premier league', 'liga inglesa', 'campeonato ingles'],
     rightsChannels: [
@@ -101,6 +129,8 @@ export const LEAGUE_CATALOG = [
   {
     id: 'la_liga',
     name: 'La Liga',
+    country: 'Espanha',
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/15.png',
     espnSlugs: ['esp.1'],
     aliases: ['la liga', 'laliga', 'liga espanhola', 'campeonato espanhol'],
     rightsChannels: [
@@ -113,6 +143,8 @@ export const LEAGUE_CATALOG = [
   {
     id: 'serie_a',
     name: 'Serie A',
+    country: 'Itália',
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/12.png',
     espnSlugs: ['ita.1'],
     aliases: ['serie a', 'liga italiana', 'calcio'],
     rightsChannels: [
@@ -125,6 +157,8 @@ export const LEAGUE_CATALOG = [
   {
     id: 'bundesliga',
     name: 'Bundesliga',
+    country: 'Alemanha',
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/10.png',
     espnSlugs: ['ger.1'],
     aliases: ['bundesliga', 'liga alema'],
     rightsChannels: [
@@ -137,6 +171,8 @@ export const LEAGUE_CATALOG = [
   {
     id: 'ligue_1',
     name: 'Ligue 1',
+    country: 'França',
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/9.png',
     espnSlugs: ['fra.1'],
     aliases: ['ligue 1', 'liga francesa'],
     rightsChannels: [
@@ -147,8 +183,113 @@ export const LEAGUE_CATALOG = [
     ]
   },
   {
+    id: 'fa_cup',
+    name: 'FA Cup',
+    country: 'Inglaterra',
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/40.png',
+    espnSlugs: ['eng.fa'],
+    aliases: ['fa cup', 'taca de inglaterra', 'emirates fa cup'],
+    rightsChannels: [
+      { label: 'Sport TV 1', patterns: ['sport tv 1', 'sporttv 1', 'sporttv1', 'sport.tv 1'] },
+      { label: 'Sport TV 2', patterns: ['sport tv 2', 'sporttv 2', 'sporttv2', 'sport.tv 2'] },
+      { label: 'Sport TV 3', patterns: ['sport tv 3', 'sporttv 3', 'sporttv3', 'sport.tv 3'] }
+    ]
+  },
+  {
+    id: 'efl_cup',
+    name: 'Carabao Cup',
+    country: 'Inglaterra',
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/41.png',
+    espnSlugs: ['eng.league_cup'],
+    aliases: ['carabao cup', 'efl cup', 'taca da liga inglesa'],
+    rightsChannels: [
+      { label: 'Sport TV 1', patterns: ['sport tv 1', 'sporttv 1', 'sporttv1', 'sport.tv 1'] },
+      { label: 'Sport TV 2', patterns: ['sport tv 2', 'sporttv 2', 'sporttv2', 'sport.tv 2'] },
+      { label: 'Sport TV 3', patterns: ['sport tv 3', 'sporttv 3', 'sporttv3', 'sport.tv 3'] }
+    ]
+  },
+  {
+    id: 'copa_del_rey',
+    name: 'Copa del Rey',
+    country: 'Espanha',
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/80.png',
+    espnSlugs: ['esp.copa_del_rey'],
+    aliases: ['copa del rey', 'taca do rei', 'taca de espanha'],
+    rightsChannels: [
+      { label: 'Sport TV 1', patterns: ['sport tv 1', 'sporttv 1', 'sporttv1', 'sport.tv 1'] },
+      { label: 'Sport TV 2', patterns: ['sport tv 2', 'sporttv 2', 'sporttv2', 'sport.tv 2'] },
+      { label: 'Sport TV 3', patterns: ['sport tv 3', 'sporttv 3', 'sporttv3', 'sport.tv 3'] }
+    ]
+  },
+  {
+    id: 'coppa_italia',
+    name: 'Coppa Italia',
+    country: 'Itália',
+    logoUrl: '',
+    espnSlugs: ['ita.coppa_italia'],
+    aliases: ['coppa italia', 'taca de italia'],
+    rightsChannels: [
+      { label: 'Sport TV 1', patterns: ['sport tv 1', 'sporttv 1', 'sporttv1', 'sport.tv 1'] },
+      { label: 'Sport TV 2', patterns: ['sport tv 2', 'sporttv 2', 'sporttv2', 'sport.tv 2'] },
+      { label: 'Sport TV 3', patterns: ['sport tv 3', 'sporttv 3', 'sporttv3', 'sport.tv 3'] }
+    ]
+  },
+  {
+    id: 'dfb_pokal',
+    name: 'DFB-Pokal',
+    country: 'Alemanha',
+    logoUrl: '',
+    espnSlugs: ['ger.dfb_pokal'],
+    aliases: ['dfb pokal', 'taca da alemanha'],
+    rightsChannels: [
+      { label: 'DAZN 1', patterns: ['dazn 1', 'dazn1', 'eleven 1', 'eleven sports 1'] },
+      { label: 'DAZN 2', patterns: ['dazn 2', 'dazn2', 'eleven 2', 'eleven sports 2'] }
+    ]
+  },
+  {
+    id: 'eredivisie',
+    name: 'Eredivisie',
+    country: 'Países Baixos',
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/11.png',
+    espnSlugs: ['ned.1'],
+    aliases: ['eredivisie', 'liga holandesa', 'liga neerlandesa'],
+    rightsChannels: [
+      { label: 'Sport TV 1', patterns: ['sport tv 1', 'sporttv 1', 'sporttv1', 'sport.tv 1'] },
+      { label: 'Sport TV 2', patterns: ['sport tv 2', 'sporttv 2', 'sporttv2', 'sport.tv 2'] },
+      { label: 'DAZN 1', patterns: ['dazn 1', 'dazn1', 'eleven 1', 'eleven sports 1'] }
+    ]
+  },
+  {
+    id: 'saudi_pro_league',
+    name: 'Liga Saudita',
+    country: 'Arábia Saudita',
+    logoUrl: '',
+    espnSlugs: ['ksa.1'],
+    aliases: ['saudi pro league', 'liga saudita', 'roshn saudi league'],
+    rightsChannels: [
+      { label: 'Sport TV 1', patterns: ['sport tv 1', 'sporttv 1', 'sporttv1', 'sport.tv 1'] },
+      { label: 'Sport TV 2', patterns: ['sport tv 2', 'sporttv 2', 'sporttv2', 'sport.tv 2'] },
+      { label: 'Sport TV 3', patterns: ['sport tv 3', 'sporttv 3', 'sporttv3', 'sport.tv 3'] }
+    ]
+  },
+  {
+    id: 'brasileirao',
+    name: 'Brasileirão',
+    country: 'Brasil',
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/85.png',
+    espnSlugs: ['bra.1'],
+    aliases: ['brasileirao', 'serie a brasil', 'campeonato brasileiro'],
+    rightsChannels: [
+      { label: 'Canal 11', patterns: ['canal 11', 'canal11'] },
+      { label: 'PFC', patterns: ['pfc', 'premiere'] },
+      { label: 'Sport TV 1', patterns: ['sport tv 1', 'sporttv 1', 'sporttv1', 'sport.tv 1'] }
+    ]
+  },
+  {
     id: 'selecoes',
     name: 'Seleções',
+    country: 'Internacional',
+    logoUrl: '',
     espnSlugs: ['uefa.nations', 'fifa.worldq.uefa', 'fifa.friendly', 'uefa.euro', 'fifa.world'],
     aliases: ['selecao portuguesa', 'liga das nacoes', 'nations league', 'euro', 'mundial'],
     rightsChannels: [
@@ -167,55 +308,57 @@ const BTV_RIGHTS_SLOT = {
 };
 
 const PT_CLUB_LEAGUES = ['liga_portugal', 'taca_portugal', 'taca_liga', 'champions', 'europa_league', 'conference_league'];
-const EN_CLUB_LEAGUES = ['premier_league', 'champions', 'europa_league', 'conference_league'];
-const ES_CLUB_LEAGUES = ['la_liga', 'champions', 'europa_league', 'conference_league'];
-const IT_CLUB_LEAGUES = ['serie_a', 'champions', 'europa_league', 'conference_league'];
-const DE_CLUB_LEAGUES = ['bundesliga', 'champions', 'europa_league', 'conference_league'];
+const EN_CLUB_LEAGUES = ['premier_league', 'fa_cup', 'efl_cup', 'champions', 'europa_league', 'conference_league'];
+const ES_CLUB_LEAGUES = ['la_liga', 'copa_del_rey', 'champions', 'europa_league', 'conference_league'];
+const IT_CLUB_LEAGUES = ['serie_a', 'coppa_italia', 'champions', 'europa_league', 'conference_league'];
+const DE_CLUB_LEAGUES = ['bundesliga', 'dfb_pokal', 'champions', 'europa_league', 'conference_league'];
 const FR_CLUB_LEAGUES = ['ligue_1', 'champions', 'europa_league', 'conference_league'];
 
 export const TEAM_CATALOG = [
   // Portugal
-  { id: 'sporting', name: 'Sporting CP', group: 'Portugal', leagueIds: PT_CLUB_LEAGUES, aliases: ['sporting cp', 'sporting lisboa', 'sporting lisbon', 'sporting clube de portugal', 'sporting', 'scp'] },
-  { id: 'benfica', name: 'SL Benfica', group: 'Portugal', leagueIds: PT_CLUB_LEAGUES, aliases: ['sl benfica', 'benfica', 'slb'] },
-  { id: 'porto', name: 'FC Porto', group: 'Portugal', leagueIds: PT_CLUB_LEAGUES, aliases: ['fc porto', 'porto', 'fcp'] },
-  { id: 'braga', name: 'SC Braga', group: 'Portugal', leagueIds: PT_CLUB_LEAGUES, aliases: ['sc braga', 'sporting de braga', 'sp braga', 'braga'] },
-  { id: 'vitoria_sc', name: 'Vitória SC', group: 'Portugal', leagueIds: PT_CLUB_LEAGUES, aliases: ['vitoria sc', 'vitoria de guimaraes', 'vitoria guimaraes', 'vit guimaraes', 'guimaraes'] },
-  { id: 'famalicao', name: 'FC Famalicão', group: 'Portugal', leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['fc famalicao', 'famalicao'] },
-  { id: 'boavista', name: 'Boavista', group: 'Portugal', leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['boavista fc', 'boavista'] },
-  { id: 'rio_ave', name: 'Rio Ave', group: 'Portugal', leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['rio ave fc', 'rio ave'] },
-  { id: 'gil_vicente', name: 'Gil Vicente', group: 'Portugal', leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['gil vicente fc', 'gil vicente'] },
-  { id: 'estoril', name: 'Estoril Praia', group: 'Portugal', leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['estoril praia', 'estoril'] },
-  { id: 'moreirense', name: 'Moreirense', group: 'Portugal', leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['moreirense fc', 'moreirense'] },
-  { id: 'santa_clara', name: 'Santa Clara', group: 'Portugal', leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['cd santa clara', 'santa clara acores', 'santa clara'] },
-  { id: 'arouca', name: 'FC Arouca', group: 'Portugal', leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['fc arouca', 'arouca'] },
-  { id: 'casa_pia', name: 'Casa Pia AC', group: 'Portugal', leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['casa pia ac', 'casa pia'] },
-  { id: 'nacional', name: 'CD Nacional', group: 'Portugal', leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['cd nacional', 'nacional da madeira', 'nacional madeira', 'nacional'] },
-  { id: 'estrela', name: 'Estrela Amadora', group: 'Portugal', leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['estrela da amadora', 'estrela amadora', 'cf estrela'] },
-  { id: 'avs', name: 'AVS', group: 'Portugal', leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['avs futebol', 'avs sad', 'aves'] },
-  { id: 'farense', name: 'SC Farense', group: 'Portugal', leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['sc farense', 'farense'] },
-  { id: 'alverca', name: 'FC Alverca', group: 'Portugal', leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['fc alverca', 'alverca'] },
-  { id: 'tondela', name: 'CD Tondela', group: 'Portugal', leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['cd tondela', 'tondela'] },
-  { id: 'vizela', name: 'FC Vizela', group: 'Portugal', leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['fc vizela', 'vizela'] },
-  { id: 'chaves', name: 'GD Chaves', group: 'Portugal', leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['gd chaves', 'chaves'] },
-  { id: 'portugal', name: 'Seleção Portugal', group: 'Portugal', leagueIds: ['selecoes'], aliases: ['selecao de portugal', 'portugal'] },
+  { id: 'sporting', name: 'Sporting CP', group: 'Portugal', country: 'Portugal', logoUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/2250.png', featuredOrder: 5, leagueIds: PT_CLUB_LEAGUES, aliases: ['sporting cp', 'sporting lisboa', 'sporting lisbon', 'sporting clube de portugal', 'sporting', 'scp'] },
+  { id: 'benfica', name: 'SL Benfica', group: 'Portugal', country: 'Portugal', logoUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/1929.png', featuredOrder: 3, leagueIds: PT_CLUB_LEAGUES, aliases: ['sl benfica', 'benfica', 'slb'] },
+  { id: 'porto', name: 'FC Porto', group: 'Portugal', country: 'Portugal', logoUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/437.png', featuredOrder: 1, leagueIds: PT_CLUB_LEAGUES, aliases: ['fc porto', 'porto', 'fcp'] },
+  { id: 'braga', name: 'SC Braga', group: 'Portugal', country: 'Portugal', logoUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/2994.png', featuredOrder: 9, leagueIds: PT_CLUB_LEAGUES, aliases: ['sc braga', 'sporting de braga', 'sp braga', 'braga'] },
+  { id: 'vitoria_sc', name: 'Vitória SC', group: 'Portugal', country: 'Portugal', logoUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/5309.png', featuredOrder: 10, leagueIds: PT_CLUB_LEAGUES, aliases: ['vitoria sc', 'vitoria de guimaraes', 'vitoria guimaraes', 'vit guimaraes', 'guimaraes'] },
+  { id: 'famalicao', name: 'FC Famalicão', group: 'Portugal', country: 'Portugal', logoUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/12698.png', featuredOrder: 30, leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['fc famalicao', 'famalicao'] },
+  { id: 'boavista', name: 'Boavista', group: 'Portugal', country: 'Portugal', logoUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/3692.png', featuredOrder: 31, leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['boavista fc', 'boavista'] },
+  { id: 'rio_ave', name: 'Rio Ave', group: 'Portugal', country: 'Portugal', logoUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/3822.png', featuredOrder: 32, leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['rio ave fc', 'rio ave'] },
+  { id: 'gil_vicente', name: 'Gil Vicente', group: 'Portugal', country: 'Portugal', logoUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/3699.png', featuredOrder: 33, leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['gil vicente fc', 'gil vicente'] },
+  { id: 'estoril', name: 'Estoril Praia', group: 'Portugal', country: 'Portugal', logoUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/12216.png', featuredOrder: 34, leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['estoril praia', 'estoril'] },
+  { id: 'moreirense', name: 'Moreirense', group: 'Portugal', country: 'Portugal', logoUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/3696.png', featuredOrder: 35, leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['moreirense fc', 'moreirense'] },
+  { id: 'santa_clara', name: 'Santa Clara', group: 'Portugal', country: 'Portugal', logoUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/12215.png', featuredOrder: 36, leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['cd santa clara', 'santa clara acores', 'santa clara'] },
+  { id: 'arouca', name: 'FC Arouca', group: 'Portugal', country: 'Portugal', logoUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/15784.png', featuredOrder: 37, leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['fc arouca', 'arouca'] },
+  { id: 'casa_pia', name: 'Casa Pia AC', group: 'Portugal', country: 'Portugal', logoUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/21581.png', featuredOrder: 38, leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['casa pia ac', 'casa pia'] },
+  { id: 'nacional', name: 'CD Nacional', group: 'Portugal', country: 'Portugal', logoUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/3472.png', featuredOrder: 39, leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['cd nacional', 'nacional da madeira', 'nacional madeira', 'nacional'] },
+  { id: 'estrela', name: 'Estrela Amadora', group: 'Portugal', country: 'Portugal', logoUrl: '', featuredOrder: 43, leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['estrela da amadora', 'estrela amadora', 'cf estrela'] },
+  { id: 'avs', name: 'AVS', group: 'Portugal', country: 'Portugal', logoUrl: '', featuredOrder: 44, leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['avs futebol', 'avs sad', 'aves'] },
+  { id: 'farense', name: 'SC Farense', group: 'Portugal', country: 'Portugal', logoUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/6006.png', featuredOrder: 40, leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['sc farense', 'farense'] },
+  { id: 'alverca', name: 'FC Alverca', group: 'Portugal', country: 'Portugal', logoUrl: '', featuredOrder: 45, leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['fc alverca', 'alverca'] },
+  { id: 'tondela', name: 'CD Tondela', group: 'Portugal', country: 'Portugal', logoUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/12706.png', featuredOrder: 41, leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['cd tondela', 'tondela'] },
+  { id: 'vizela', name: 'FC Vizela', group: 'Portugal', country: 'Portugal', logoUrl: '', featuredOrder: 46, leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['fc vizela', 'vizela'] },
+  { id: 'chaves', name: 'GD Chaves', group: 'Portugal', country: 'Portugal', logoUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/3702.png', featuredOrder: 42, leagueIds: ['liga_portugal', 'taca_portugal', 'taca_liga'], aliases: ['gd chaves', 'chaves'] },
+  { id: 'portugal', name: 'Seleção Portugal', group: 'Portugal', country: 'Seleção', logoUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/482.png', featuredOrder: 22, leagueIds: ['selecoes'], aliases: ['selecao de portugal', 'portugal'] },
 
   // Europa
-  { id: 'real_madrid', name: 'Real Madrid', group: 'Europa', leagueIds: ES_CLUB_LEAGUES, aliases: ['real madrid'] },
-  { id: 'barcelona', name: 'FC Barcelona', group: 'Europa', leagueIds: ES_CLUB_LEAGUES, aliases: ['fc barcelona', 'barcelona', 'barca'] },
-  { id: 'atletico', name: 'Atlético Madrid', group: 'Europa', leagueIds: ES_CLUB_LEAGUES, aliases: ['atletico de madrid', 'atletico madrid', 'atl madrid'] },
-  { id: 'man_city', name: 'Manchester City', group: 'Europa', leagueIds: EN_CLUB_LEAGUES, aliases: ['manchester city', 'man city'] },
-  { id: 'arsenal', name: 'Arsenal', group: 'Europa', leagueIds: EN_CLUB_LEAGUES, aliases: ['arsenal fc', 'arsenal'] },
-  { id: 'liverpool', name: 'Liverpool', group: 'Europa', leagueIds: EN_CLUB_LEAGUES, aliases: ['liverpool fc', 'liverpool'] },
-  { id: 'man_utd', name: 'Manchester Utd', group: 'Europa', leagueIds: EN_CLUB_LEAGUES, aliases: ['manchester united', 'man united', 'man utd'] },
-  { id: 'chelsea', name: 'Chelsea', group: 'Europa', leagueIds: EN_CLUB_LEAGUES, aliases: ['chelsea fc', 'chelsea'] },
-  { id: 'tottenham', name: 'Tottenham', group: 'Europa', leagueIds: EN_CLUB_LEAGUES, aliases: ['tottenham hotspur', 'tottenham', 'spurs'] },
-  { id: 'bayern', name: 'Bayern Munique', group: 'Europa', leagueIds: DE_CLUB_LEAGUES, aliases: ['bayern munique', 'bayern munich', 'fc bayern', 'bayern'] },
-  { id: 'dortmund', name: 'B. Dortmund', group: 'Europa', leagueIds: DE_CLUB_LEAGUES, aliases: ['borussia dortmund', 'dortmund', 'bvb'] },
-  { id: 'psg', name: 'PSG', group: 'Europa', leagueIds: FR_CLUB_LEAGUES, aliases: ['paris saint-germain', 'paris saint germain', 'paris sg', 'psg'] },
-  { id: 'inter', name: 'Inter Milão', group: 'Europa', leagueIds: IT_CLUB_LEAGUES, aliases: ['inter milao', 'inter milan', 'inter de milao', 'fc internazionale', 'internazionale'] },
-  { id: 'milan', name: 'AC Milan', group: 'Europa', leagueIds: IT_CLUB_LEAGUES, aliases: ['ac milan', 'milan'] },
-  { id: 'juventus', name: 'Juventus', group: 'Europa', leagueIds: IT_CLUB_LEAGUES, aliases: ['juventus', 'juve'] },
-  { id: 'napoli', name: 'Napoli', group: 'Europa', leagueIds: IT_CLUB_LEAGUES, aliases: ['ssc napoli', 'napoli', 'napoles'] }
+  { id: 'real_madrid', name: 'Real Madrid', group: 'Europa', country: 'Espanha', logoUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/86.png', featuredOrder: 2, leagueIds: ES_CLUB_LEAGUES, aliases: ['real madrid'] },
+  { id: 'barcelona', name: 'FC Barcelona', group: 'Europa', country: 'Espanha', logoUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/83.png', featuredOrder: 4, leagueIds: ES_CLUB_LEAGUES, aliases: ['fc barcelona', 'barcelona', 'barca'] },
+  { id: 'atletico', name: 'Atlético Madrid', group: 'Europa', country: 'Espanha', logoUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/1068.png', featuredOrder: 18, leagueIds: ES_CLUB_LEAGUES, aliases: ['atletico de madrid', 'atletico madrid', 'atl madrid'] },
+  { id: 'man_city', name: 'Manchester City', group: 'Europa', country: 'Inglaterra', logoUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/382.png', featuredOrder: 8, leagueIds: EN_CLUB_LEAGUES, aliases: ['manchester city', 'man city'] },
+  { id: 'arsenal', name: 'Arsenal', group: 'Europa', country: 'Inglaterra', logoUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/359.png', featuredOrder: 11, leagueIds: EN_CLUB_LEAGUES, aliases: ['arsenal fc', 'arsenal'] },
+  { id: 'liverpool', name: 'Liverpool', group: 'Europa', country: 'Inglaterra', logoUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/364.png', featuredOrder: 7, leagueIds: EN_CLUB_LEAGUES, aliases: ['liverpool fc', 'liverpool'] },
+  { id: 'man_utd', name: 'Manchester Utd', group: 'Europa', country: 'Inglaterra', logoUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/360.png', featuredOrder: 6, leagueIds: EN_CLUB_LEAGUES, aliases: ['manchester united', 'man united', 'man utd'] },
+  { id: 'chelsea', name: 'Chelsea', group: 'Europa', country: 'Inglaterra', logoUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/363.png', featuredOrder: 12, leagueIds: EN_CLUB_LEAGUES, aliases: ['chelsea fc', 'chelsea'] },
+  { id: 'tottenham', name: 'Tottenham', group: 'Europa', country: 'Inglaterra', logoUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/367.png', featuredOrder: 21, leagueIds: EN_CLUB_LEAGUES, aliases: ['tottenham hotspur', 'tottenham', 'spurs'] },
+  { id: 'bayern', name: 'Bayern Munique', group: 'Europa', country: 'Alemanha', logoUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/132.png', featuredOrder: 13, leagueIds: DE_CLUB_LEAGUES, aliases: ['bayern munique', 'bayern munich', 'fc bayern', 'bayern'] },
+  { id: 'dortmund', name: 'B. Dortmund', group: 'Europa', country: 'Alemanha', logoUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/124.png', featuredOrder: 20, leagueIds: DE_CLUB_LEAGUES, aliases: ['borussia dortmund', 'dortmund', 'bvb'] },
+  { id: 'psg', name: 'PSG', group: 'Europa', country: 'França', logoUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/160.png', featuredOrder: 14, leagueIds: FR_CLUB_LEAGUES, aliases: ['paris saint-germain', 'paris saint germain', 'paris sg', 'psg'] },
+  { id: 'inter', name: 'Inter Milão', group: 'Europa', country: 'Itália', logoUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/110.png', featuredOrder: 15, leagueIds: IT_CLUB_LEAGUES, aliases: ['inter milao', 'inter milan', 'inter de milao', 'fc internazionale', 'internazionale'] },
+  { id: 'milan', name: 'AC Milan', group: 'Europa', country: 'Itália', logoUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/103.png', featuredOrder: 16, leagueIds: IT_CLUB_LEAGUES, aliases: ['ac milan', 'milan'] },
+  { id: 'juventus', name: 'Juventus', group: 'Europa', country: 'Itália', logoUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/111.png', featuredOrder: 17, leagueIds: IT_CLUB_LEAGUES, aliases: ['juventus', 'juve'] },
+  { id: 'napoli', name: 'Napoli', group: 'Europa', country: 'Itália', logoUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/114.png', featuredOrder: 19, leagueIds: IT_CLUB_LEAGUES, aliases: ['ssc napoli', 'napoli', 'napoles'] },
+  { id: 'ajax', name: 'Ajax', group: 'Europa', country: 'Países Baixos', logoUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/139.png', featuredOrder: 23, leagueIds: ['eredivisie', 'champions', 'europa_league', 'conference_league'], aliases: ['afc ajax', 'ajax amsterdam', 'ajax'] },
+  { id: 'al_nassr', name: 'Al-Nassr', group: 'Internacional', country: 'Arábia Saudita', logoUrl: '', featuredOrder: 24, leagueIds: ['saudi_pro_league'], aliases: ['al nassr', 'al-nassr', 'cristiano ronaldo'] }
 ];
 
 const REPLAY_EXCLUDE_TERMS = [
@@ -386,15 +529,24 @@ const LEAGUE_PRIORITY_MAP = {
   champions: 0,
   liga_portugal: 1,
   europa_league: 2,
-  premier_league: 3,
-  la_liga: 4,
-  serie_a: 5,
-  bundesliga: 6,
-  ligue_1: 7,
-  conference_league: 8,
-  taca_portugal: 9,
-  taca_liga: 10,
-  selecoes: 11
+  conference_league: 3,
+  taca_portugal: 4,
+  taca_liga: 5,
+  premier_league: 6,
+  la_liga: 7,
+  serie_a: 8,
+  bundesliga: 9,
+  ligue_1: 10,
+  liga_portugal_2: 11,
+  fa_cup: 12,
+  efl_cup: 13,
+  copa_del_rey: 14,
+  coppa_italia: 15,
+  dfb_pokal: 16,
+  eredivisie: 17,
+  saudi_pro_league: 18,
+  brasileirao: 19,
+  selecoes: 20
 };
 
 export function getLeaguePriority(leagueId, leagueName = '') {
@@ -413,8 +565,11 @@ export function getLeaguePriority(leagueId, leagueName = '') {
 
 export const TOP_LEAGUE_IDS = [
   'liga_portugal',
+  'taca_portugal',
+  'taca_liga',
   'champions',
   'europa_league',
+  'conference_league',
   'premier_league',
   'la_liga',
   'serie_a',
@@ -427,6 +582,37 @@ function getDefaultSportsPrefs() {
     leagues: [...TOP_LEAGUE_IDS],
     teams: [],
     customTerms: []
+  };
+}
+
+export function getOnboardingTeams() {
+  return TEAM_CATALOG.slice().sort(
+    (a, b) => (a.featuredOrder ?? 999) - (b.featuredOrder ?? 999) || a.name.localeCompare(b.name)
+  );
+}
+
+export function suggestLeaguesForTeams(teamIds = []) {
+  const leagues = new Set(TOP_LEAGUE_IDS);
+  for (let i = 0; i < teamIds.length; i++) {
+    const team = TEAM_BY_ID.get(teamIds[i]);
+    if (team?.leagueIds) {
+      for (let j = 0; j < team.leagueIds.length; j++) {
+        leagues.add(team.leagueIds[j]);
+      }
+    }
+  }
+  return Array.from(leagues);
+}
+
+export function buildOnboardingSportsPrefs({ teams = [], leagues = [], customTerms = [] } = {}) {
+  const cleanTeams = Array.from(new Set((teams || []).filter((id) => TEAM_BY_ID.has(id))));
+  const validLeagues = Array.from(new Set((leagues || []).filter((id) => LEAGUE_BY_ID.has(id))));
+  const finalLeagues = validLeagues.length > 0 ? validLeagues : suggestLeaguesForTeams(cleanTeams);
+  const cleanCustom = Array.from(new Set((customTerms || []).map((t) => String(t || '').trim()).filter(Boolean)));
+  return {
+    leagues: finalLeagues,
+    teams: cleanTeams,
+    customTerms: cleanCustom
   };
 }
 

@@ -1,4 +1,4 @@
-/* VORTA v2.33.0 · Composição dos Ecrãs Minimalistas (Mobile + Android TV) */
+/* VORTA v2.36.0 · Composição dos Ecrãs Minimalistas (Mobile + Android TV) */
 
 .profile {
   display: flex;
@@ -370,5 +370,294 @@ body.in-profile-tab .main-content {
 
   .subview-actions {
     flex-direction: row;
+  }
+}
+
+/* ----------------------------------------------------------------------------
+   CONFIGURAÇÃO INICIAL GUIADA (VORTA v2.36.0 — Clubes e Competições Favoritas)
+   ---------------------------------------------------------------------------- */
+.ob-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-overlay);
+  background: var(--bg);
+  overflow-y: auto;
+}
+
+.ob-shell {
+  width: 100%;
+  max-width: 960px;
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: calc(16px + env(safe-area-inset-top, 0)) var(--pad-x) calc(96px + env(safe-area-inset-bottom, 0));
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ob-progress {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.ob-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+
+.ob-dot.is-done {
+  background: rgba(var(--accent-rgb), 0.45);
+}
+
+.ob-dot.is-active {
+  width: 28px;
+  background: var(--accent);
+}
+
+.welcome.is-guided-step .ob-progress,
+.split.is-guided-step .ob-progress {
+  grid-column: 1 / -1;
+}
+
+.ob-header {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.ob-header-spacer {
+  width: 44px;
+  height: 44px;
+}
+
+.ob-back-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text);
+  display: inline-grid;
+  place-items: center;
+  transition: background-color var(--dur) var(--ease);
+}
+
+.ob-back-btn:hover {
+  background: var(--surface-2);
+}
+
+.ob-title {
+  font-size: var(--fs-section);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-align: center;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ob-skip-btn {
+  margin-right: 0;
+  color: var(--text-2);
+}
+
+.ob-search-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ob-search-box {
+  flex: 1;
+  min-width: 0;
+}
+
+.ob-custom-link {
+  margin-right: 0;
+  flex-shrink: 0;
+}
+
+.ob-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ob-card {
+  position: relative;
+  width: 100%;
+  min-height: 128px;
+  padding: 16px;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  border: 1.5px solid transparent;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  text-align: left;
+  transition: background-color var(--dur) var(--ease), border-color var(--dur) var(--ease), transform 140ms var(--ease);
+}
+
+.ob-card:hover {
+  background: var(--surface-2);
+}
+
+.ob-card:active {
+  transform: scale(0.98);
+}
+
+.ob-card.is-selected {
+  background: rgba(var(--accent-rgb), 0.12);
+  border-color: var(--accent);
+}
+
+.ob-card-top {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ob-emblem {
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.ob-emblem.is-icon {
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--accent-text);
+}
+
+.ob-emblem.is-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.ob-emblem img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.ob-emblem-fallback {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.ob-check {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--accent-ink);
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  transition: background-color var(--dur) var(--ease);
+}
+
+.ob-check svg {
+  width: 14px;
+  height: 14px;
+}
+
+.ob-card.is-selected .ob-check {
+  background: var(--accent);
+}
+
+.ob-card-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ob-card-name {
+  font-size: var(--fs-body);
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ob-card-sub {
+  font-size: var(--fs-small);
+  font-weight: 400;
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ob-empty {
+  grid-column: 1 / -1;
+  padding: 32px 16px;
+  text-align: center;
+  color: var(--text-2);
+  font-size: var(--fs-body);
+}
+
+.ob-footer {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  padding: 16px var(--pad-x) calc(16px + env(safe-area-inset-bottom, 0));
+  background: linear-gradient(180deg, rgba(var(--bg-rgb), 0) 0%, rgba(var(--bg-rgb), 0.94) 36%, var(--bg) 100%);
+  display: flex;
+  justify-content: center;
+}
+
+.ob-cta {
+  max-width: 560px;
+}
+
+@media (min-width: 680px) {
+  .ob-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 900px) {
+  .ob-shell {
+    padding-top: 24px;
+    padding-bottom: 96px;
+  }
+
+  .ob-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .ob-card {
+    min-height: 112px;
+    padding: 16px;
   }
 }

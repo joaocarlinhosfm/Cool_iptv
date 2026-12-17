@@ -470,6 +470,10 @@ async function bootstrap() {
         event.preventDefault();
         return true;
       }
+      if (viewController?.handleSportsWizardBack && viewController.handleSportsWizardBack()) {
+        event.preventDefault();
+        return true;
+      }
       if (viewController?.closeProfileSubView && viewController.closeProfileSubView()) {
         event.preventDefault();
         return true;
@@ -494,6 +498,7 @@ async function bootstrap() {
         return;
       }
       if (sportsModal.close()) return;
+      if (viewController?.handleSportsWizardBack && viewController.handleSportsWizardBack()) return;
       if (viewController?.isCinemaDetailOpen && viewController.isCinemaDetailOpen()) {
         viewController.closeCinemaDetail();
         return;
