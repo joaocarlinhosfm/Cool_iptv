@@ -204,15 +204,17 @@ async function fetchSlugScheduleWindow(slug, months, fallbackDates) {
   const mergedRaw = [];
   let apiLeagueName = '';
   let anyOk = false;
+  let monthlyGotEvents = false;
   let errMsg = '';
 
-  // 1. Tentar pedidos mensais (?dates=YYYYMM) — devolve todos os jogos do mês numa única chamada!
+  // 1. Tentar pedidos mensais (?dates=YYYYMM) — devolve todos os jogos do mês numa única chamada
   for (let i = 0; i < months.length; i++) {
     try {
       const data = await fetchEspnPathWithHostFallback(path, { dates: months[i], limit: 200 }, 12000);
       anyOk = true;
       if (!apiLeagueName && data?.leagues?.[0]?.name) apiLeagueName = data.leagues[0].name;
-      if (Array.isArray(data?.events)) {
+      if (Array.isArray(data?.events) && data.events.length > 0) {
+        monthlyGotEvents = true;
         for (let e = 0; e < data.events.length; e++) mergedRaw.push(data.events[e]);
       }
     } catch (err) {
@@ -221,7 +223,7 @@ async function fetchSlugScheduleWindow(slug, months, fallbackDates) {
   }
 
   // 2. Fallback: jornada atual/próxima sem parâmetro dates (?limit=100)
-  if (!anyOk || mergedRaw.length === 0) {
+  if (!monthlyGotEvents) {
     try {
       const data = await fetchEspnPathWithHostFallback(path, { limit: 100 }, 10000);
       anyOk = true;
@@ -234,11 +236,11 @@ async function fetchSlugScheduleWindow(slug, months, fallbackDates) {
     }
   }
 
-  // 3. Fallback diário para hoje/amanhã caso o pedido mensal tenha falhado com HTTP 400
-  if (!anyOk && Array.isArray(fallbackDates) && fallbackDates.length > 0) {
-    for (let i = 0; i < fallbackDates.length; i++) {
+  // 3. Fallback diário (ontem até +6d) sempre que o pedido mensal não devolveu jogos
+  if (!monthlyGotEvents && Array.isArray(fallbackDates) && fallbackDates.length > 0) {
+    await runWithConcurrency(fallbackDates, 2, async (dateStr) => {
       try {
-        const data = await fetchEspnPathWithHostFallback(path, { dates: fallbackDates[i], limit: 100 }, 10000);
+        const data = await fetchEspnPathWithHostFallback(path, { dates: dateStr, limit: 100 }, 10000);
         anyOk = true;
         if (!apiLeagueName && data?.leagues?.[0]?.name) apiLeagueName = data.leagues[0].name;
         if (Array.isArray(data?.events)) {
@@ -247,7 +249,7 @@ async function fetchSlugScheduleWindow(slug, months, fallbackDates) {
       } catch (err) {
         errMsg = err?.message || String(err);
       }
-    }
+    });
   }
 
   if (!anyOk && errMsg) {
@@ -417,7 +419,7 @@ export async function fetchEspnSchedule(
     const months = getScheduleMonthStrings(now);
     const baseDay = new Date(now);
     baseDay.setHours(12, 0, 0, 0);
-    const fallbackDates = [0, 1, 2, 3, -1].map((off) =>
+    const fallbackDates = [0, 1, 2, 3, 4, 5, 6, -1].map((off) =>
       formatEspnDate(new Date(baseDay.getTime() + off * 24 * 3600 * 1000))
     );
 

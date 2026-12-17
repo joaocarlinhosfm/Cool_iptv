@@ -503,7 +503,7 @@ export function renderHomeView(containerEl, {
     prevState.railsByKey = railsByKey;
     prevState.categoryRails = categoryRails;
     prevState.todayMatches = todayMatches;
-    prevState.callbacks = { onWatchChannel, onWatchMatch, onToggleFavorite, onOpenTab, onOpenCategory, onOpenSpecial, onOpenSportsPrefs };
+    prevState.callbacks = { onWatchChannel, onWatchMatch, onOpenMatchDetail, onToggleFavorite, onOpenTab, onOpenCategory, onOpenSpecial, onOpenSportsPrefs };
 
     // Atualizar placares e relógios ao vivo no Hero sem destruir o DOM
     for (let idx = 0; idx < heroMatches.length; idx++) {
@@ -950,7 +950,7 @@ export function renderHomeView(containerEl, {
     railsByKey,
     categoryRails,
     todayMatches,
-    callbacks: { onWatchChannel, onWatchMatch, onToggleFavorite, onOpenTab, onOpenCategory, onOpenSpecial, onOpenSportsPrefs }
+    callbacks: { onWatchChannel, onWatchMatch, onOpenMatchDetail, onToggleFavorite, onOpenTab, onOpenCategory, onOpenSpecial, onOpenSportsPrefs }
   };
   homeStateMap.set(containerEl, stateObj);
 

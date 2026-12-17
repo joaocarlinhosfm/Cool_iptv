@@ -1249,3 +1249,22 @@ test('Calendário ESPN mensal (YYYYMM), 10 dias futuros, DNS sistema-primeiro e 
   assert.equal(mdSrc.includes('Registo na Época'), true);
   assert.equal(mdSrc.includes('getLastSummaryError()'), true);
 });
+
+test('Correção crítica Jogos, fallback diário ESPN e callback Centro de Jogo no Início (v2.33.3)', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  // 1. workspace.js declara explicitamente extraDaysLoaded e userPickedDayManually (sem ReferenceError)
+  const wsSrc = fs.readFileSync(new URL('www/js/ui/views/workspace.js', rootDir), 'utf8');
+  assert.match(wsSrc, /\blet\s+extraDaysLoaded\s*=\s*false;/);
+  assert.match(wsSrc, /\blet\s+userPickedDayManually\s*=\s*false;/);
+
+  // 2. sports-artwork.js executa fallback diário (ontem até +6d) sempre que YYYYMM não devolve eventos
+  const saSrc = fs.readFileSync(new URL('www/js/providers/sports-artwork.js', rootDir), 'utf8');
+  assert.equal(saSrc.includes('if (!monthlyGotEvents && Array.isArray(fallbackDates)'), true);
+  assert.equal(saSrc.includes('[0, 1, 2, 3, 4, 5, 6, -1]'), true);
+
+  // 3. home.js guarda onOpenMatchDetail nos dois objetos callbacks (update incremental e mount inicial)
+  const hmSrc = fs.readFileSync(new URL('www/js/ui/views/home.js', rootDir), 'utf8');
+  const cbMatches = hmSrc.match(/callbacks\s*[:=]\s*\{[^}]*onOpenMatchDetail[^}]*\}/g) || [];
+  assert.equal(cbMatches.length >= 2, true, 'onOpenMatchDetail deve constar em prevState.callbacks e stateObj.callbacks');
+});

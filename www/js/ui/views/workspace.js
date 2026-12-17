@@ -104,6 +104,8 @@ export async function renderWorkspaceView(container, profile, ctx) {
   let gamesLoadToken = 0;
   let isLoadingGames = false;
   let latestEspnEvents = [];
+  let extraDaysLoaded = false;
+  let userPickedDayManually = false;
 
   container.innerHTML = `
     <div id="tv-workspace" class="tv-workspace workspace-full-width ${sidebarCollapsed ? 'sidebar-collapsed' : ''}">
