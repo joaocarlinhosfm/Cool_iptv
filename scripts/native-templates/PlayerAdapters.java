@@ -21,9 +21,9 @@ import java.util.List;
  */
 final class PlayerAdapters {
 
-    private static final int COLOR_ACTIVE = Color.parseColor("#3DDC97");
-    private static final int COLOR_NORMAL = Color.parseColor("#F2F2F3");
-    private static final int BG_ACTIVE_ROW = Color.parseColor("#FF1E1E22");
+    private static final int COLOR_ACTIVE = Color.parseColor("#4CC9F0");
+    private static final int COLOR_NORMAL = Color.parseColor("#F1F5F9");
+    private static final int BG_ACTIVE_ROW = Color.parseColor("#FF1D2633");
 
     private PlayerAdapters() {}
 

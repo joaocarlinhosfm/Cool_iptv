@@ -11,7 +11,7 @@
         <clip>
             <shape android:shape="rectangle">
                 <size android:height="4dp" />
-                <solid android:color="#FF3DDC97" />
+                <solid android:color="#FF4CC9F0" />
                 <corners android:radius="99dp" />
             </shape>
         </clip>

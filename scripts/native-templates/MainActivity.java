@@ -16,7 +16,7 @@ public class MainActivity extends BridgeActivity {
 
         Window window = getWindow();
         if (window != null) {
-            int darkBg = Color.parseColor("#0A0A0B");
+            int darkBg = Color.parseColor("#0B0F14");
             window.getDecorView().setBackgroundColor(darkBg);
             if (PlayerSession.isTvDevice(this)) {
                 window.setSoftInputMode(

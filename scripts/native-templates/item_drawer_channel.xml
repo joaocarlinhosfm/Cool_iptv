@@ -16,7 +16,7 @@
         android:layout_height="wrap_content"
         android:gravity="center"
         android:text="1"
-        android:textColor="#FF9A9AA2"
+        android:textColor="#FF94A3B8"
         android:textSize="12sp" />
 
     <LinearLayout
@@ -33,7 +33,7 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text="Canal"
-            android:textColor="#FFF2F2F3"
+            android:textColor="#FFF1F5F9"
             android:textSize="14sp"
             android:textStyle="bold" />
 
@@ -45,7 +45,7 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text=""
-            android:textColor="#FF9A9AA2"
+            android:textColor="#FF94A3B8"
             android:textSize="12sp"
             android:visibility="gone" />
     </LinearLayout>

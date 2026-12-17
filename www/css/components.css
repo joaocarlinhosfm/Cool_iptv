@@ -118,7 +118,7 @@
 }
 
 .btn-ghost.is-over-media {
-  color: rgba(242, 242, 243, 0.88);
+  color: rgba(241, 245, 249, 0.88);
 }
 
 .btn-ghost.is-over-media:hover:not(:disabled) {
@@ -222,13 +222,13 @@
 
 .icon-btn.is-over-media {
   border-radius: 50%;
-  background: rgba(10, 10, 11, 0.72);
+  background: rgba(11, 15, 20, 0.72);
   border-color: rgba(255, 255, 255, 0.22);
-  color: #f2f2f3;
+  color: #f1f5f9;
 }
 
 .icon-btn.is-over-media:hover:not(:disabled) {
-  background: rgba(28, 28, 32, 0.88);
+  background: rgba(29, 38, 51, 0.88);
   border-color: rgba(255, 255, 255, 0.42);
   color: #ffffff;
 }

@@ -1,12 +1,11 @@
-import { PLAY_SVG, REFRESH_SVG, escapeHtml, teamInitials } from '../../core/utils.js';
+import { REFRESH_SVG, escapeHtml, teamInitials } from '../../core/utils.js';
 import { focusManager } from '../../core/focus.js';
 /**
- * Hub de Jogos & Seletor "O Meu Futebol" (VORTA v2.33.0 — Minimalista)
- * - Faixa seletora de dias (Ontem · Hoje · Amanhã · +2d · +3d · Todos)
- * - Filtros rápidos (Todos · ● A Dar · As Minhas Equipas)
- * - Agrupamento limpo por competição com indicador de cartão vermelho (🟥)
- * - Tocar no cartão abre o Centro de Jogo (Pressão do Jogo, Estatísticas, Cronologia, Onzes)
- * - Botão ▶ Ver abre imediatamente o stream no leitor nativo Media3 + FFmpeg
+ * Hub de Jogos & Seletor "O Meu Futebol" (VORTA v2.34.0 — Agrupado por Competição)
+ * - Jogos agrupados em cartões colapsáveis por competição dentro do seu dia (sem fragmentação)
+ * - Linhas compactas (Equipa Casa + emblema | Placar/Minuto ou Hora/Canal | emblema + Equipa Fora)
+ * - Tocar na linha abre logo o canal IPTV (ou Centro de Jogo se sem canal)
+ * - Botão discreto de estatísticas à direita abre diretamente o Centro de Jogo (estatísticas, atividade, onzes)
  */
 
 import {
@@ -21,29 +20,56 @@ import {
   normalizeText
 } from '../../providers/sports-matcher.js';
 
-function buildBadgeHtml(badgeUrl, teamName, sizeClass = 'team-crest') {
+const TUNE_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2" fill="currentColor"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2" fill="currentColor"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="11" cy="18" r="2" fill="currentColor"/></svg>`;
+const STATS_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><line x1="6" y1="20" x2="6" y2="11"/><line x1="12" y1="20" x2="12" y2="5"/><line x1="18" y1="20" x2="18" y2="14"/></svg>`;
+const CHEV_UP_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>`;
+
+const MONTHS_PT = [
+  'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+  'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
+];
+const MONTHS_SHORT_PT = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+const WEEKDAYS_PT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+
+function buildCrestHtml(badgeUrl, teamName) {
   const initials = escapeHtml(teamInitials(teamName));
   if (badgeUrl) {
     return `
-      <div class="${sizeClass}">
-        <img decoding="async" src="${escapeHtml(badgeUrl)}" alt="${escapeHtml(teamName)}" loading="lazy" referrerpolicy="no-referrer"
+      <span class="mr-crest">
+        <img decoding="async" src="${escapeHtml(badgeUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer"
              data-img-fallback="next" />
         <span class="crest-fallback" style="display:none">${initials}</span>
-      </div>
+      </span>
     `;
   }
   return `
-    <div class="${sizeClass}">
+    <span class="mr-crest">
       <span class="crest-fallback">${initials}</span>
-    </div>
+    </span>
   `;
 }
 
-function formatMatchChannelSummary(options, fallbackChannel) {
+function buildLeagueLogoHtml(logoUrl, leagueName) {
+  const initials = escapeHtml(teamInitials(leagueName, 'FT'));
+  if (logoUrl) {
+    return `
+      <span class="match-comp-logo">
+        <img decoding="async" src="${escapeHtml(logoUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer"
+             data-img-fallback="next" />
+        <span class="crest-fallback" style="display:none">${initials}</span>
+      </span>
+    `;
+  }
+  return `
+    <span class="match-comp-logo">
+      <span class="crest-fallback">${initials}</span>
+    </span>
+  `;
+}
+
+function formatMatchChannelShort(options, fallbackChannel) {
   if (Array.isArray(options) && options.length > 0) {
-    if (options.length === 1) return options[0].label;
-    if (options.length === 2) return `${options[0].label} · ${options[1].label}`;
-    return `${options[0].label} +${options.length - 1} canais`;
+    return options[0].label;
   }
   return formatCleanChannelDisplayName(fallbackChannel);
 }
@@ -56,18 +82,33 @@ function getDayOffsetFromNow(startTs, nowTs) {
   return Math.round((dStart.getTime() - dNow.getTime()) / (24 * 3600 * 1000));
 }
 
+function formatDaySectionLabel(offset, sampleTs) {
+  const d = new Date(sampleTs);
+  const datePart = `${d.getDate()} ${MONTHS_SHORT_PT[d.getMonth()]}`;
+  if (offset === -1) return `Ontem · ${datePart}`;
+  if (offset === 0) return `Hoje · ${datePart}`;
+  if (offset === 1) return `Amanhã · ${datePart}`;
+  return `${WEEKDAYS_PT[d.getDay()]} · ${datePart}`;
+}
+
 function buildDayTabs(nowTs) {
-  const weekdays = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
   const d2 = new Date(nowTs + 2 * 24 * 3600 * 1000);
   const d3 = new Date(nowTs + 3 * 24 * 3600 * 1000);
   return [
     { key: 'yesterday', label: 'Ontem', offset: -1 },
     { key: 'today', label: 'Hoje', offset: 0 },
     { key: 'tomorrow', label: 'Amanhã', offset: 1 },
-    { key: 'day2', label: `${weekdays[d2.getDay()]} ${d2.getDate()}`, offset: 2 },
-    { key: 'day3', label: `${weekdays[d3.getDay()]} ${d3.getDate()}`, offset: 3 },
+    { key: 'day2', label: `${WEEKDAYS_PT[d2.getDay()]} ${d2.getDate()}`, offset: 2 },
+    { key: 'day3', label: `${WEEKDAYS_PT[d3.getDay()]} ${d3.getDate()}`, offset: 3 },
     { key: 'all', label: 'Próximos dias', offset: null }
   ];
+}
+
+function formatHeroDateSubtitle(activeDayObj, filter, nowTs) {
+  if (filter === 'live') return 'Jogos a decorrer agora';
+  if (activeDayObj.offset === null) return 'Calendário dos próximos dias';
+  const target = new Date(nowTs + activeDayObj.offset * 24 * 3600 * 1000);
+  return `${MONTHS_PT[target.getMonth()]} ${target.getDate()}`;
 }
 
 function computeMatchStructureSig(list, extraKey = '') {
@@ -77,15 +118,11 @@ function computeMatchStructureSig(list, extraKey = '') {
     const p = m.sources?.[0];
     const art = m.artwork || {};
     parts.push(
-      `${m.id}|${m.matchMode}|${p?.id || ''}|${(m.sources || []).length}|${art.homeBadge || ''}|${art.awayBadge || ''}|${m.isNow ? 1 : 0}|${m.isFinished ? 1 : 0}|${art.liveScore ? 1 : 0}|${m.homeRedCards || 0}|${m.awayRedCards || 0}`
+      `${m.id}|${m.leagueId || ''}|${m.leagueLogo || ''}|${p?.id || ''}|${art.homeBadge || ''}|${art.awayBadge || ''}|${m.isNow ? 1 : 0}|${m.isFinished ? 1 : 0}|${art.liveScore ? 1 : 0}|${m.homeRedCards || 0}|${m.awayRedCards || 0}`
     );
   }
   return parts.join('~');
 }
-
-const TUNE_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2" fill="currentColor"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2" fill="currentColor"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="11" cy="18" r="2" fill="currentColor"/></svg>`;
-const STATS_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><line x1="6" y1="20" x2="6" y2="11"/><line x1="12" y1="20" x2="12" y2="5"/><line x1="18" y1="20" x2="18" y2="14"/></svg>`;
-const PIN_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>`;
 
 export function sortMatchesForDisplay(list) {
   return (list || [])
@@ -105,6 +142,80 @@ export function sortMatchesForDisplay(list) {
     .map((x) => x.m);
 }
 
+/**
+ * Agrupa jogos estritamente por competição dentro do seu dia:
+ * - Nunca divide a mesma competição em vários blocos no mesmo dia.
+ * - Competições com jogos ao vivo sobem para o topo, depois ordenadas por prioridade (Champions, Liga Portugal, Premier...).
+ * - Dentro de cada competição, jogos ordenados por estado (Ao vivo -> Agendado -> Terminado) e hora de início.
+ */
+export function groupMatchesByCompetition(list, { groupByDay = false, nowTs = Date.now() } = {}) {
+  const items = Array.isArray(list) ? list : [];
+  if (items.length === 0) return [];
+
+  const dayMap = new Map();
+  for (let i = 0; i < items.length; i++) {
+    const m = items[i];
+    const offset = groupByDay ? getDayOffsetFromNow(m.startTs, nowTs) : 0;
+    const dayKey = groupByDay ? `d:${offset}` : 'single';
+    let dayBucket = dayMap.get(dayKey);
+    if (!dayBucket) {
+      dayBucket = {
+        dayKey,
+        offset,
+        dayLabel: groupByDay ? formatDaySectionLabel(offset, m.startTs) : '',
+        compMap: new Map()
+      };
+      dayMap.set(dayKey, dayBucket);
+    }
+
+    const leagueName = m.leagueName || m.matchedLeagues?.[0] || m.matchedCustom?.[0] || 'Futebol';
+    const compId = m.leagueId || leagueName;
+    const compKey = `${dayKey}::${compId}`;
+    let comp = dayBucket.compMap.get(compKey);
+    if (!comp) {
+      comp = {
+        key: compKey,
+        leagueId: m.leagueId || '',
+        leagueName,
+        leagueLogo: m.leagueLogo || '',
+        priority: getLeaguePriority(m.leagueId, leagueName),
+        hasLive: false,
+        matches: []
+      };
+      dayBucket.compMap.set(compKey, comp);
+    }
+    if (!comp.leagueLogo && m.leagueLogo) comp.leagueLogo = m.leagueLogo;
+    if (m.isNow || m.artwork?.liveScore?.state === 'in') comp.hasLive = true;
+    comp.matches.push(m);
+  }
+
+  const orderedDays = Array.from(dayMap.values()).sort((a, b) => a.offset - b.offset);
+
+  return orderedDays.map((day) => {
+    const competitions = Array.from(day.compMap.values());
+    for (let i = 0; i < competitions.length; i++) {
+      competitions[i].matches.sort((a, b) => {
+        const liveA = a.isNow || a.artwork?.liveScore?.state === 'in';
+        const liveB = b.isNow || b.artwork?.liveScore?.state === 'in';
+        const rankA = liveA ? 0 : a.isFinished ? 2 : 1;
+        const rankB = liveB ? 0 : b.isFinished ? 2 : 1;
+        if (rankA !== rankB) return rankA - rankB;
+        return (a.startTs || 0) - (b.startTs || 0) || String(a.title || '').localeCompare(String(b.title || ''));
+      });
+    }
+    competitions.sort((a, b) => {
+      if (a.hasLive !== b.hasLive) return a.hasLive ? -1 : 1;
+      if (a.priority !== b.priority) return a.priority - b.priority;
+      return a.leagueName.localeCompare(b.leagueName);
+    });
+    return {
+      dayKey: day.dayKey,
+      dayLabel: day.dayLabel,
+      competitions
+    };
+  });
+}
+
 function captureMatchesFocus(containerEl, prevState) {
   const active = document.activeElement;
   if (!active || !containerEl.contains(active)) return null;
@@ -112,40 +223,42 @@ function captureMatchesFocus(containerEl, prevState) {
   if (active.dataset.mday) return { kind: 'mday', val: active.dataset.mday };
   if (active.dataset.mfilter) return { kind: 'mfilter', val: active.dataset.mfilter };
   if (active.dataset.matchesAction) return { kind: 'action', val: active.dataset.matchesAction };
+  if (active.dataset.toggleComp) return { kind: 'comp', val: active.dataset.toggleComp };
 
-  const card = active.closest('[data-match-idx]');
-  if (card) {
-    const mIdx = Number(card.dataset.matchIdx);
-    const matchId = prevState?.filtered?.[mIdx]?.id || '';
+  const row = active.closest('[data-match-idx]');
+  if (row) {
+    const mIdx = Number(row.dataset.matchIdx);
+    const matchId = prevState?.flatMatches?.[mIdx]?.id || '';
     if (matchId) {
-      if (active === card) return { kind: 'card', matchId };
-      if (active.dataset.watchIdx !== undefined) return { kind: 'watch', matchId };
       if (active.dataset.detailIdx !== undefined) return { kind: 'detail', matchId };
+      return { kind: 'watch', matchId };
     }
   }
   return null;
 }
 
-function restoreMatchesFocus(containerEl, snap, filtered) {
+function restoreMatchesFocus(containerEl, snap, flatMatches) {
   if (!snap) return;
   let target = null;
 
   if (snap.kind === 'mday') {
-    // If clicked from empty state ("Ver Todos os Dias"), move focus onto first match card if available
-    const firstCard = containerEl.querySelector('#matches-cards-grid .match-glass-card[data-focus-group="true"]');
-    target = firstCard || containerEl.querySelector(`[data-mday="${CSS.escape(snap.val)}"]`);
+    const firstRow = containerEl.querySelector('#matches-comp-list .match-row-main[data-focusable="true"]');
+    target = firstRow || containerEl.querySelector(`[data-mday="${CSS.escape(snap.val)}"]`);
   } else if (snap.kind === 'mfilter') {
     target = containerEl.querySelector(`[data-mfilter="${CSS.escape(snap.val)}"]`);
   } else if (snap.kind === 'action') {
     target = containerEl.querySelector(`[data-matches-action="${CSS.escape(snap.val)}"]`);
-  } else if (snap.matchId && Array.isArray(filtered)) {
-    const newIdx = filtered.findIndex((m) => m.id === snap.matchId);
+  } else if (snap.kind === 'comp') {
+    target = containerEl.querySelector(`[data-toggle-comp="${CSS.escape(snap.val)}"]`);
+  } else if (snap.matchId && Array.isArray(flatMatches)) {
+    const newIdx = flatMatches.findIndex((m) => m.id === snap.matchId);
     if (newIdx !== -1) {
-      const card = containerEl.querySelector(`[data-match-idx="${newIdx}"]`);
-      if (card) {
-        if (snap.kind === 'card') target = card;
-        else if (snap.kind === 'watch') target = card.querySelector('[data-watch-idx]') || card;
-        else if (snap.kind === 'detail') target = card.querySelector('[data-detail-idx]') || card;
+      const row = containerEl.querySelector(`[data-match-idx="${newIdx}"]`);
+      if (row) {
+        target =
+          snap.kind === 'detail'
+            ? row.querySelector('[data-detail-idx]') || row.querySelector('.match-row-main')
+            : row.querySelector('.match-row-main');
       }
     }
   }
@@ -179,7 +292,6 @@ export function renderMatchesSection(containerEl, {
   const dayTabs = buildDayTabs(nowTs);
   const activeDayObj = dayTabs.find((d) => d.key === dayFilter) || dayTabs[1];
 
-  // Filter by day first (unless live-only filter is active)
   let dayFiltered = matches || [];
   if (filter !== 'live' && activeDayObj.offset !== null) {
     dayFiltered = dayFiltered.filter((m) => getDayOffsetFromNow(m.startTs, nowTs) === activeDayObj.offset);
@@ -191,59 +303,68 @@ export function renderMatchesSection(containerEl, {
   } else if (filter === 'teams') {
     filtered = filtered.filter((m) => m.hasTeamMatch);
   }
-  filtered = sortMatchesForDisplay(filtered);
+
+  const groupByDay = filter !== 'live' && activeDayObj.offset === null;
+  const daySections = groupMatchesByCompetition(filtered, { groupByDay, nowTs });
+
+  const flatMatches = [];
+  for (let d = 0; d < daySections.length; d++) {
+    const comps = daySections[d].competitions;
+    for (let c = 0; c < comps.length; c++) {
+      const ms = comps[c].matches;
+      for (let k = 0; k < ms.length; k++) {
+        flatMatches.push(ms[k]);
+      }
+    }
+  }
 
   const liveCount = (matches || []).filter((m) => m.isNow || m.artwork?.liveScore?.state === 'in').length;
   const sig = computeMatchStructureSig(
-    filtered,
+    flatMatches,
     `${filter}|${activeDayObj.key}|${hasSelection ? 1 : 0}|${isLoadingGames ? 1 : 0}|${fetchFailed ? 1 : 0}|${(matches || []).length}|${liveCount}`
   );
   const prevState = sectionStateMap.get(containerEl);
+  const collapsedSet = prevState?.collapsedSet || new Set();
 
-  if (prevState && prevState.sig === sig && filtered.length > 0 && containerEl.querySelector('#matches-cards-grid')) {
-    prevState.filtered = filtered;
+  if (prevState && prevState.sig === sig && flatMatches.length > 0 && containerEl.querySelector('#matches-comp-list')) {
+    prevState.flatMatches = flatMatches;
     prevState.callbacks = { onFilterChange, onDayFilterChange, onWatchMatch, onOpenMatchDetail, onOpenPrefs, onRefreshGames };
 
     const refreshBtn = containerEl.querySelector('[data-matches-action="refresh"]');
     if (refreshBtn) refreshBtn.classList.toggle('is-syncing', Boolean(isLoadingGames));
 
-    for (let idx = 0; idx < filtered.length; idx++) {
-      const m = filtered[idx];
-      const card = containerEl.querySelector(`[data-match-idx="${idx}"]`);
-      if (!card) continue;
+    for (let idx = 0; idx < flatMatches.length; idx++) {
+      const m = flatMatches[idx];
+      const row = containerEl.querySelector(`[data-match-idx="${idx}"]`);
+      if (!row) continue;
 
-      const timeInfo = formatMatchCountdown(m.startTs, m.endTs, nowTs);
       const score = m.artwork?.liveScore;
       const isLiveNow = Boolean(m.isNow || score?.state === 'in');
-      card.classList.toggle('is-live', isLiveNow);
+      row.classList.toggle('is-live', isLiveNow);
 
-      const sbHome = card.querySelector('[data-score-home]');
-      const sbAway = card.querySelector('[data-score-away]');
+      const sbHome = row.querySelector('[data-score-home]');
+      const sbAway = row.querySelector('[data-score-away]');
       if (sbHome && sbAway && score) {
         sbHome.textContent = score.home;
         sbAway.textContent = score.away;
       }
 
-      const clockEl = card.querySelector('[data-arena-clock]');
+      const clockEl = row.querySelector('[data-mr-clock]');
       if (clockEl && score) {
-        clockEl.textContent = score.clock || '';
-        clockEl.classList.toggle('is-live', score.state === 'in');
-      }
-
-      const countdownEl = card.querySelector('[data-arena-countdown]');
-      if (countdownEl) {
-        countdownEl.textContent = isLiveNow ? timeInfo.label : timeInfo.sub;
-      }
-
-      const progFill = card.querySelector('.ch-edge-progress-fill');
-      if (progFill && isLiveNow) {
-        progFill.style.width = `${timeInfo.progressPct || 50}%`;
+        clockEl.textContent = score.clock || (m.isFinished ? 'Final' : '');
+        clockEl.classList.toggle('is-live', isLiveNow);
       }
     }
     return;
   }
 
   const savedScrollTop = containerEl.scrollTop;
+  const focusSnap = captureMatchesFocus(containerEl, prevState);
+
+  const heroTitle = filter === 'live' ? 'Ao vivo' : activeDayObj.label;
+  const heroSubtitle = formatHeroDateSubtitle(activeDayObj, filter, nowTs);
+  const liveActive = filter === 'live';
+  const teamsActive = filter === 'teams';
 
   const dayPillsHtml = dayTabs
     .map((d) => {
@@ -256,45 +377,44 @@ export function renderMatchesSection(containerEl, {
     })
     .join('');
 
-  const focusSnap = captureMatchesFocus(containerEl, prevState);
-
   containerEl.innerHTML = `
     <div class="matches-view">
-      <div class="tabs-strip" role="tablist" aria-label="Dias">
-        ${dayPillsHtml}
-      </div>
-
-      <div class="matches-toolbar">
-        <div class="segmented" role="radiogroup" aria-label="Filtro de jogos">
-          <button type="button" class="segmented-btn ${filter === 'all' ? 'active' : ''}" role="radio" aria-checked="${filter === 'all' ? 'true' : 'false'}" data-mfilter="all" data-focusable="true">
-            Todos (${dayFiltered.length})
-          </button>
-          <button type="button" class="segmented-btn ${filter === 'live' ? 'active' : ''}" role="radio" aria-checked="${filter === 'live' ? 'true' : 'false'}" data-mfilter="live" data-focusable="true">
-            <span class="live-dot"></span>A dar (${liveCount})
-          </button>
-          <button type="button" class="segmented-btn ${filter === 'teams' ? 'active' : ''}" role="radio" aria-checked="${filter === 'teams' ? 'true' : 'false'}" data-mfilter="teams" data-focusable="true">
-            As minhas equipas
-          </button>
+      <div class="matches-hero-bar">
+        <div class="matches-hero-headings">
+          <h1 class="matches-hero-title">${escapeHtml(heroTitle)}</h1>
+          <p class="matches-hero-date">${escapeHtml(heroSubtitle)}</p>
         </div>
 
-        <div class="matches-toolbar-right">
+        <div class="matches-hero-actions">
+          <button type="button" class="matches-live-pill${liveActive ? ' active' : ''}" aria-pressed="${liveActive ? 'true' : 'false'}" data-mfilter="${liveActive ? 'all' : 'live'}" data-focusable="true">
+            <span class="live-dot"></span><span>Ao vivo${liveCount > 0 ? ` (${liveCount})` : ''}</span>
+          </button>
           <button type="button" class="icon-btn is-surface ${isLoadingGames ? 'is-syncing' : ''}" data-matches-action="refresh" data-focusable="true" aria-label="Atualizar jogos" title="Atualizar jogos e resultados">
             ${REFRESH_SVG}
           </button>
-          <button type="button" class="btn btn-secondary btn-compact" data-matches-action="prefs" data-focusable="true">
-            ${TUNE_SVG}<span>Gerir equipas</span>
+          <button type="button" class="icon-btn is-surface" data-matches-action="prefs" data-focusable="true" aria-label="Gerir equipas e ligas" title="Gerir equipas e ligas">
+            ${TUNE_SVG}
           </button>
         </div>
       </div>
 
-      <div id="matches-cards-grid" class="matches-grid"></div>
+      <div class="matches-subbar">
+        <div class="tabs-strip" role="tablist" aria-label="Dias">
+          ${dayPillsHtml}
+        </div>
+        <button type="button" class="choice-item matches-teams-chip${teamsActive ? ' active' : ''}" aria-pressed="${teamsActive ? 'true' : 'false'}" data-mfilter="${teamsActive ? 'all' : 'teams'}" data-focusable="true">
+          As minhas equipas
+        </button>
+      </div>
+
+      <div id="matches-comp-list" class="matches-list"></div>
     </div>
   `;
 
-  const gridEl = containerEl.querySelector('#matches-cards-grid');
+  const listEl = containerEl.querySelector('#matches-comp-list');
 
   if (!hasSelection) {
-    gridEl.innerHTML = `
+    listEl.innerHTML = `
       <div class="matches-empty-glass">
         <h3>Escolhe as tuas equipas e ligas</h3>
         <p class="muted-sm">A VORTA obtém o calendário oficial de jogos, estatísticas em direto, emblemas e liga-os aos canais da tua lista IPTV.</p>
@@ -303,27 +423,34 @@ export function renderMatchesSection(containerEl, {
         </button>
       </div>
     `;
-  } else if (isLoadingGames && filtered.length === 0) {
-    gridEl.innerHTML = Array.from({ length: 6 })
+  } else if (isLoadingGames && flatMatches.length === 0) {
+    listEl.innerHTML = Array.from({ length: 2 })
       .map(
         () => `
           <div class="match-skeleton-card" aria-hidden="true">
             <div class="skel-row">
               <span class="skel-bar skel-w-28"></span>
-              <span class="skel-bar skel-w-24"></span>
+              <span class="skel-bar skel-w-20"></span>
             </div>
-            <div class="skel-arena">
+            <div class="skel-comp-row">
+              <span class="skel-bar skel-w-28"></span>
               <span class="skel-circle"></span>
               <span class="skel-bar skel-w-20"></span>
               <span class="skel-circle"></span>
+              <span class="skel-bar skel-w-28"></span>
             </div>
-            <div class="skel-bar skel-h-36"></div>
-            <div class="skel-bar skel-h-40"></div>
+            <div class="skel-comp-row">
+              <span class="skel-bar skel-w-24"></span>
+              <span class="skel-circle"></span>
+              <span class="skel-bar skel-w-20"></span>
+              <span class="skel-circle"></span>
+              <span class="skel-bar skel-w-24"></span>
+            </div>
           </div>
         `
       )
       .join('');
-  } else if (filtered.length === 0) {
+  } else if (flatMatches.length === 0) {
     const emptyTitle = fetchFailed
       ? 'Não foi possível carregar o calendário de jogos'
       : filter === 'live'
@@ -334,7 +461,7 @@ export function renderMatchesSection(containerEl, {
       : (matches || []).length > 0 && activeDayObj.key !== 'all'
       ? `Tens ${(matches || []).length} jogos agendados noutros dias. Toca em "Próximos dias" para ver o calendário completo.`
       : 'Não há jogos oficiais agendados para os filtros selecionados. Ativa as 8 ligas principais em "Gerir equipas" ou atualiza.';
-    gridEl.innerHTML = `
+    listEl.innerHTML = `
       <div class="matches-empty-glass">
         <h3>${escapeHtml(emptyTitle)}</h3>
         <p class="muted-sm">${escapeHtml(emptyDesc)}</p>
@@ -349,156 +476,128 @@ export function renderMatchesSection(containerEl, {
       </div>
     `;
   } else {
-    let lastLeague = '';
+    let flatIdx = 0;
+    const chunks = [];
 
-    gridEl.innerHTML = filtered
-      .map((m, idx) => {
-        const leagueGroup = m.leagueName || m.matchedLeagues[0] || m.matchedCustom[0] || 'Futebol';
-        const leagueHeaderHtml =
-          leagueGroup !== lastLeague
-            ? `<div class="matches-day-header"><span>${escapeHtml(leagueGroup)}</span></div>`
-            : '';
-        lastLeague = leagueGroup;
+    for (let d = 0; d < daySections.length; d++) {
+      const daySec = daySections[d];
+      if (daySec.dayLabel) {
+        chunks.push(`<div class="matches-day-header"><span>${escapeHtml(daySec.dayLabel)}</span></div>`);
+      }
 
-        const timeInfo = formatMatchCountdown(m.startTs, m.endTs, nowTs);
-        const channelOptions =
-          Array.isArray(m.channelOptions) && m.channelOptions.length > 0
-            ? m.channelOptions
-            : groupMatchSourcesByChannel(m.sources || []);
-        const primary = channelOptions[0]?.best || m.sources?.[0] || null;
-        const channelDisplayLabel = formatMatchChannelSummary(channelOptions, primary);
-        const art = m.artwork || {};
-        const hasMatchup = Boolean(art.homeName && art.awayName);
-        const score = art.liveScore;
-        const isLiveNow = Boolean(m.isNow || score?.state === 'in');
-        const isFinished = Boolean(m.isFinished || score?.state === 'post');
-        const canOpenDetail = Boolean(m.leagueSlug && !String(m.id).startsWith('custom:'));
+      for (let c = 0; c < daySec.competitions.length; c++) {
+        const comp = daySec.competitions[c];
+        const isCollapsed = collapsedSet.has(comp.key);
 
-        const dStart = new Date(m.startTs);
-        const kickoffTime = `${String(dStart.getHours()).padStart(2, '0')}:${String(dStart.getMinutes()).padStart(2, '0')}`;
+        const rowsHtml = comp.matches
+          .map((m) => {
+            const idx = flatIdx++;
+            const timeInfo = formatMatchCountdown(m.startTs, m.endTs, nowTs);
+            const channelOptions =
+              Array.isArray(m.channelOptions) && m.channelOptions.length > 0
+                ? m.channelOptions
+                : groupMatchSourcesByChannel(m.sources || []);
+            const primary = channelOptions[0]?.best || m.sources?.[0] || null;
+            const channelShort = primary ? formatMatchChannelShort(channelOptions, primary) : '';
 
-        const centerArenaHtml = score
-          ? `<div class="arena-center">
-               <div class="arena-scoreboard">
-                 <span data-score-home>${escapeHtml(score.home)}</span>
-                 <span class="score-sep">:</span>
-                 <span data-score-away>${escapeHtml(score.away)}</span>
-               </div>
-               <span class="arena-clock ${score.state === 'in' ? 'is-live' : ''}" data-arena-clock>${escapeHtml(score.clock || '')}</span>
-             </div>`
-          : `<div class="arena-center">
-               <div class="arena-kickoff">${escapeHtml(kickoffTime)}</div>
-               <span class="arena-countdown" data-arena-countdown>${escapeHtml(isLiveNow ? timeInfo.label : timeInfo.sub)}</span>
-             </div>`;
+            const art = m.artwork || {};
+            const hasMatchup = Boolean(art.homeName && art.awayName);
+            const score = art.liveScore;
+            const isLiveNow = Boolean(m.isNow || score?.state === 'in');
+            const isFinished = Boolean(m.isFinished || score?.state === 'post');
+            const canOpenDetail = Boolean(m.leagueSlug && !String(m.id).startsWith('custom:'));
 
-        const channelOriginTag =
-          m.matchMode === 'epg'
-            ? '<span class="match-ch-origin is-confirmed">EPG</span>'
-            : '';
+            const dStart = new Date(m.startTs);
+            const kickoffTime = `${String(dStart.getHours()).padStart(2, '0')}:${String(dStart.getMinutes()).padStart(2, '0')}`;
 
-        const hasGroupActions = Boolean(primary || canOpenDetail);
-        const isDirectOnly = Boolean((!primary && canOpenDetail) || (primary && !canOpenDetail));
-        return `${leagueHeaderHtml}
-          <article class="match-glass-card ${isLiveNow ? 'is-live' : ''} ${canOpenDetail ? 'is-clickable' : ''}" data-match-idx="${idx}" ${canOpenDetail ? 'data-open-detail="true"' : ''} ${hasGroupActions ? 'tabindex="0" data-focus-group="true"' : ''} ${isDirectOnly ? 'data-focus-direct="true"' : ''}>
+            const mainActionAttr = primary
+              ? `data-watch-idx="${idx}"`
+              : canOpenDetail
+              ? `data-detail-idx="${idx}"`
+              : '';
 
-            <div class="match-card-top">
-              <div class="match-time-wrap">
+            const homeRedHtml = m.homeRedCards > 0 ? '<span class="mr-red-dot" title="Cartão vermelho"></span>' : '';
+            const awayRedHtml = m.awayRedCards > 0 ? '<span class="mr-red-dot" title="Cartão vermelho"></span>' : '';
+
+            let centerTopHtml = '';
+            let centerSubHtml = '';
+            if (score) {
+              centerTopHtml = `${homeRedHtml}<span data-score-home>${escapeHtml(score.home)}</span><span class="mr-colon">:</span><span data-score-away>${escapeHtml(score.away)}</span>${awayRedHtml}`;
+              const subText = score.clock || (isFinished ? 'Final' : timeInfo.label);
+              centerSubHtml = `<span class="mr-sub${isLiveNow ? ' is-live' : ''}" data-mr-clock>${escapeHtml(subText)}</span>`;
+            } else {
+              centerTopHtml = `<span>${escapeHtml(kickoffTime)}</span>`;
+              const subText = channelShort || timeInfo.sub;
+              centerSubHtml = `<span class="mr-sub">${escapeHtml(subText)}</span>`;
+            }
+
+            const mainInnerHtml = hasMatchup
+              ? `
+                <div class="match-row-grid">
+                  <div class="mr-team is-home">
+                    <span class="mr-name">${escapeHtml(art.homeName)}</span>
+                    ${buildCrestHtml(art.homeBadge, art.homeName)}
+                  </div>
+                  <div class="mr-center">
+                    <div class="mr-score-line${isLiveNow ? ' is-live' : ''}">${centerTopHtml}</div>
+                    ${centerSubHtml}
+                  </div>
+                  <div class="mr-team is-away">
+                    ${buildCrestHtml(art.awayBadge, art.awayName)}
+                    <span class="mr-name">${escapeHtml(art.awayName)}</span>
+                  </div>
+                </div>
+              `
+              : `
+                <div class="match-row-custom">
+                  <span class="mr-custom-title">${escapeHtml(m.title)}</span>
+                  <span class="mr-sub">${escapeHtml(channelShort || kickoffTime)}</span>
+                </div>
+              `;
+
+            return `
+              <div class="match-comp-row${isLiveNow ? ' is-live' : ''}" data-match-idx="${idx}">
+                <button type="button" class="match-row-main" ${mainActionAttr} data-focusable="true" aria-label="${escapeHtml(m.title)}${channelShort ? ` · ${channelShort}` : ''}">
+                  ${mainInnerHtml}
+                </button>
                 ${
-                  isLiveNow
-                    ? `<span class="meta-live"><span class="live-dot"></span>Em direto</span>`
-                    : isFinished
-                    ? `<span class="meta-line">Terminado</span>`
-                    : `<span class="meta-line">${escapeHtml(timeInfo.label)}</span>`
+                  canOpenDetail
+                    ? `<button type="button" class="match-row-stats" data-detail-idx="${idx}" data-focusable="true" aria-label="Centro de jogo" title="Estatísticas e onzes">
+                         ${STATS_SVG}
+                       </button>`
+                    : ''
                 }
               </div>
-              ${
-                canOpenDetail && primary
-                  ? `<button type="button" class="btn-link" data-detail-idx="${idx}" data-focusable="true">${STATS_SVG}<span>Centro de jogo</span></button>`
-                  : ''
-              }
+            `;
+          })
+          .join('');
+
+        chunks.push(`
+          <section class="match-comp-card${isCollapsed ? ' is-collapsed' : ''}" data-comp-card="${escapeHtml(comp.key)}">
+            <button type="button" class="match-comp-head" data-toggle-comp="${escapeHtml(comp.key)}" aria-expanded="${isCollapsed ? 'false' : 'true'}" data-focusable="true">
+              ${buildLeagueLogoHtml(comp.leagueLogo, comp.leagueName)}
+              <span class="match-comp-title">${escapeHtml(comp.leagueName)}</span>
+              <span class="section-count">${comp.matches.length}</span>
+              <span class="match-comp-chev" aria-hidden="true">${CHEV_UP_SVG}</span>
+            </button>
+            <div class="match-comp-rows${isCollapsed ? ' hidden' : ''}">
+              ${rowsHtml}
             </div>
+          </section>
+        `);
+      }
+    }
 
-            ${
-              hasMatchup
-                ? `<div class="match-arena">
-                     <div class="arena-side">
-                       ${buildBadgeHtml(art.homeBadge, art.homeName, 'team-crest')}
-                       <span class="arena-team-name">
-                         ${escapeHtml(art.homeName)}
-                         ${m.homeRedCards > 0 ? `<span class="match-red-card-badge" title="Cartão vermelho">🟥</span>` : ''}
-                       </span>
-                     </div>
-                     ${centerArenaHtml}
-                     <div class="arena-side">
-                       ${buildBadgeHtml(art.awayBadge, art.awayName, 'team-crest')}
-                       <span class="arena-team-name">
-                         ${escapeHtml(art.awayName)}
-                         ${m.awayRedCards > 0 ? `<span class="match-red-card-badge" title="Cartão vermelho">🟥</span>` : ''}
-                       </span>
-                     </div>
-                   </div>
-                   ${
-                     m.venueName
-                       ? `<div class="match-venue-line">${PIN_SVG}<span>${escapeHtml(m.venueCity ? `${m.venueName} · ${m.venueCity}` : m.venueName)}</span></div>`
-                       : ''
-                   }`
-                : `<div class="match-card-body">
-                     <h3 class="match-card-title">${escapeHtml(m.title)}</h3>
-                     ${m.desc ? `<p class="match-card-desc">${escapeHtml(m.desc)}</p>` : ''}
-                   </div>`
-            }
-
-            ${
-              primary
-                ? `<div class="match-card-channel">
-                     <div class="match-ch-logo">
-                       ${
-                         primary.logo
-                           ? `<img decoding="async" src="${escapeHtml(primary.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-img-fallback="remove" />`
-                           : escapeHtml((channelDisplayLabel || 'TV').slice(0, 2).toUpperCase())
-                       }
-                     </div>
-                     <div class="match-ch-meta">
-                       <div class="match-ch-header">
-                         <div class="match-ch-name">${escapeHtml(channelDisplayLabel)}</div>
-                         ${channelOriginTag}
-                       </div>
-                     </div>
-                   </div>
-
-                   <div class="match-card-footer">
-                     <button type="button" class="btn btn-invert btn-compact btn-pill btn-block" data-watch-idx="${idx}" data-focusable="true" data-group-default="true">
-                       ${PLAY_SVG}<span>${isLiveNow ? 'Ver jogo' : 'Abrir canal'}</span>
-                     </button>
-                   </div>`
-                : `${
-                    canOpenDetail
-                      ? `<div class="match-card-footer">
-                           <button type="button" class="btn btn-secondary btn-compact btn-block" data-detail-idx="${idx}" data-focusable="true" data-group-default="true">
-                             ${STATS_SVG}<span>Centro de jogo</span>
-                           </button>
-                         </div>`
-                      : `<div class="match-no-channel">Canal não encontrado na tua lista IPTV</div>`
-                  }`
-            }
-
-            ${
-              isLiveNow
-                ? `<div class="ch-edge-progress"><div class="ch-edge-progress-fill" style="width:${timeInfo.progressPct || 50}%"></div></div>`
-                : ''
-            }
-          </article>
-        `;
-      })
-      .join('');
+    listEl.innerHTML = chunks.join('');
   }
 
   if (savedScrollTop > 0) containerEl.scrollTop = savedScrollTop;
-  restoreMatchesFocus(containerEl, focusSnap, filtered);
+  restoreMatchesFocus(containerEl, focusSnap, flatMatches);
 
   sectionStateMap.set(containerEl, {
     sig,
-    filtered,
+    flatMatches,
+    collapsedSet,
     callbacks: { onFilterChange, onDayFilterChange, onWatchMatch, onOpenMatchDetail, onOpenPrefs, onRefreshGames }
   });
 
@@ -528,14 +627,17 @@ export function renderMatchesSection(containerEl, {
         return;
       }
 
-      const watchBtn = event.target.closest('[data-watch-idx]');
-      if (watchBtn) {
-        event.stopPropagation();
-        const mIdx = Number(watchBtn.dataset.watchIdx);
-        const match = st.filtered[mIdx];
-        if (match) {
-          st.callbacks.onWatchMatch?.(match);
-        }
+      const toggleCompBtn = event.target.closest('[data-toggle-comp]');
+      if (toggleCompBtn) {
+        const compKey = toggleCompBtn.dataset.toggleComp;
+        const card = toggleCompBtn.closest('.match-comp-card');
+        const rows = card?.querySelector('.match-comp-rows');
+        const willCollapse = !st.collapsedSet.has(compKey);
+        if (willCollapse) st.collapsedSet.add(compKey);
+        else st.collapsedSet.delete(compKey);
+        card?.classList.toggle('is-collapsed', willCollapse);
+        rows?.classList.toggle('hidden', willCollapse);
+        toggleCompBtn.setAttribute('aria-expanded', willCollapse ? 'false' : 'true');
         return;
       }
 
@@ -543,19 +645,20 @@ export function renderMatchesSection(containerEl, {
       if (detailBtn) {
         event.stopPropagation();
         const mIdx = Number(detailBtn.dataset.detailIdx);
-        const match = st.filtered[mIdx];
+        const match = st.flatMatches?.[mIdx];
         if (match) {
           st.callbacks.onOpenMatchDetail?.(match);
         }
         return;
       }
 
-      const clickableCard = event.target.closest('[data-open-detail="true"]');
-      if (clickableCard) {
-        const mIdx = Number(clickableCard.dataset.matchIdx);
-        const match = st.filtered[mIdx];
+      const watchBtn = event.target.closest('[data-watch-idx]');
+      if (watchBtn) {
+        event.stopPropagation();
+        const mIdx = Number(watchBtn.dataset.watchIdx);
+        const match = st.flatMatches?.[mIdx];
         if (match) {
-          st.callbacks.onOpenMatchDetail?.(match);
+          st.callbacks.onWatchMatch?.(match);
         }
       }
     });

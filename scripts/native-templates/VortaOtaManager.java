@@ -174,7 +174,7 @@ final class VortaOtaManager {
                     URL url = new URL(currentUrl);
                     Request req = new Request.Builder()
                         .url(currentUrl)
-                        .header("User-Agent", "VORTA-OTA/2.33")
+                        .header("User-Agent", "VORTA-OTA/2.35")
                         .get()
                         .build();
                     response = otaClient.newCall(req).execute();

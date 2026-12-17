@@ -428,7 +428,7 @@ public class NativePlayerPlugin extends Plugin {
         activity.runOnUiThread(() -> {
             Window window = activity.getWindow();
             if (window != null) {
-                int bgColor = Color.parseColor(isLight ? "#F2F2F5" : "#0A0A0B");
+                int bgColor = Color.parseColor(isLight ? "#EEF2F6" : "#0B0F14");
                 window.getDecorView().setBackgroundColor(bgColor);
                 if (Build.VERSION.SDK_INT < 35) {
                     window.setStatusBarColor(bgColor);
@@ -626,7 +626,7 @@ public class NativePlayerPlugin extends Plugin {
             try {
                 Request req = new Request.Builder()
                     .url("https://1.1.1.1/cdn-cgi/trace")
-                    .header("User-Agent", "VORTA-NetTest/2.33")
+                    .header("User-Agent", "VORTA-NetTest/2.35")
                     .get()
                     .build();
                 OkHttpClient client = VortaHttpClient.getPublicApiClient(8000, 10000);

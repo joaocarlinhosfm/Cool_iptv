@@ -9,7 +9,7 @@ import { isAdultText, detectDominantRegion, scoreCategoryForHome } from '../www/
 import { buildMatchActivitySeries, computeBoxscoreDelta, normalizeMatchSummary } from '../www/js/providers/sports-artwork.js';
 import { normalizeAddonUrls, parseRdStream } from '../www/js/providers/cinema-engine.js';
 import { isElementInsideOtherFocusGroup, isTextEditableInput, resolveSpatialCandidate } from '../www/js/core/focus.js';
-import { sortMatchesForDisplay } from '../www/js/ui/views/matches.js';
+import { groupMatchesByCompetition, sortMatchesForDisplay } from '../www/js/ui/views/matches.js';
 import { buildMatchesFromEspn, canonicalChannelIdentityKey, formatCleanChannelDisplayName, getLeaguePriority, getSportsPrefs, groupMatchSourcesByChannel } from '../www/js/providers/sports-matcher.js';
 
 function loadWorkerFunctions(filePath, fnNames) {
@@ -544,7 +544,7 @@ test('Auditoria Pacote 2 (v2.24.0): módulos extraídos (JS + Java) e leitor nat
   const exoXml = fs.readFileSync(new URL('scripts/native-templates/activity_exo_player.xml', rootDir), 'utf8');
   assert.equal(exoXml.includes('38BDF8'), false, 'activity_exo_player.xml ainda contém azul legado #38BDF8');
   assert.equal(exoXml.includes('2563EB'), false, 'activity_exo_player.xml ainda contém azul legado #2563EB');
-  assert.equal(exoXml.includes('3DDC97'), true, 'activity_exo_player.xml deve usar acento Menta #3DDC97');
+  assert.equal(exoXml.includes('4CC9F0'), true, 'activity_exo_player.xml deve usar acento Broadcast Nórdico #4CC9F0');
 
   const btnBg = fs.readFileSync(new URL('scripts/native-templates/vorta_btn_bg.xml', rootDir), 'utf8');
   assert.equal(btnBg.includes('3dp'), true, 'vorta_btn_bg.xml deve ter anel de foco TV de 3dp');
@@ -659,7 +659,7 @@ test('Redesign do Leitor Nativo e Web (v2.28.0): 4 zonas limpas, barras brilho/v
   assert.match(exoJava, /private void refreshSideRails\(/);
   assert.equal(exoJava.includes('DecelerateInterpolator'), true);
   assert.equal(exoJava.includes('(!isVodMode || multi)'), true);
-  assert.equal(exoXml.includes('#780A0A0B'), true);
+  assert.equal(exoXml.includes('#780B0F14'), true);
   const wsSrc = fs.readFileSync(new URL('www/js/ui/views/workspace.js', rootDir), 'utf8');
   assert.match(wsSrc, /function buildEnrichedChannelPlaylist\(/);
 
@@ -936,9 +936,9 @@ test('UI Layout & Composition Fases 1 e 2 (v2.31.0): escala 4-pt, larguras, alvo
 test('UI Layout & Composition Fases 3 e 4 (v2.32.0): sem bordas redundantes, raios concêntricos, max 2 níveis, 1 CTA primário e escala 4-pt 100%', () => {
   const rootDir = new URL('../', import.meta.url);
 
-  // 1. Tema claro com contraste de fundo (#f2f2f5 vs #ffffff) sem precisar de borda
+  // 1. Tema claro com contraste de fundo (#eef2f6 vs #ffffff) sem precisar de borda
   const tok = fs.readFileSync(new URL('www/css/tokens.css', rootDir), 'utf8');
-  assert.equal(tok.includes('--bg: #f2f2f5;'), true);
+  assert.equal(tok.includes('--bg: #eef2f6;'), true);
 
   // 2. Bordas redundantes removidas em cartões/modais/dock nativo com fundo distinto
   const comp = fs.readFileSync(new URL('www/css/components.css', rootDir), 'utf8');
@@ -956,7 +956,7 @@ test('UI Layout & Composition Fases 3 e 4 (v2.32.0): sem bordas redundantes, rai
   // 3. Máximo 2 níveis de aninhamento (faixas planas dentro de cartões/heróis e painel Cinema sem caixa exterior)
   const lcss = fs.readFileSync(new URL('www/css/layout.css', rootDir), 'utf8');
   assert.match(lcss, /\.mc-stream-bar\s*\{[^}]*background:\s*transparent;[^}]*border:\s*0;/);
-  assert.match(lcss, /\.match-card-channel\s*\{[^}]*background:\s*transparent;[^}]*border:\s*0;/);
+  assert.match(lcss, /\.match-comp-card\s*\{[^}]*background:\s*var\(--surface\);[^}]*border:\s*0;/);
 
   const ccss = fs.readFileSync(new URL('www/css/cinema.css', rootDir), 'utf8');
   assert.match(ccss, /\.cin-streams-panel\s*\{[^}]*background:\s*transparent;\s*border:\s*0;/);
@@ -1267,4 +1267,90 @@ test('Correção crítica Jogos, fallback diário ESPN e callback Centro de Jogo
   const hmSrc = fs.readFileSync(new URL('www/js/ui/views/home.js', rootDir), 'utf8');
   const cbMatches = hmSrc.match(/callbacks\s*[:=]\s*\{[^}]*onOpenMatchDetail[^}]*\}/g) || [];
   assert.equal(cbMatches.length >= 2, true, 'onOpenMatchDetail deve constar em prevState.callbacks e stateObj.callbacks');
+});
+
+test('Jogos agrupados por competição em cartões colapsáveis + clique direto no canal (v2.34.0)', () => {
+  const rootDir = new URL('../', import.meta.url);
+  const now = new Date('2026-12-17T20:00:00Z').getTime();
+
+  // 1. groupMatchesByCompetition nunca divide a mesma liga no mesmo dia e sobe ligas ao vivo
+  const sample = [
+    { id: 'pt-fin', leagueId: 'liga_portugal', leagueName: 'Liga Portugal', leagueLogo: 'https://espn/pt.png', isNow: false, isFinished: true, startTs: now - 4 * 3600000, title: 'A x B' },
+    { id: 'es-pre', leagueId: 'la_liga', leagueName: 'La Liga', isNow: false, isFinished: false, startTs: now + 3600000, title: 'C x D' },
+    { id: 'conf-live', leagueId: 'conference_league', leagueName: 'Conference League', isNow: true, isFinished: false, startTs: now - 30 * 60000, title: 'Ajax x Getafe' },
+    { id: 'pt-pre', leagueId: 'liga_portugal', leagueName: 'Liga Portugal', isNow: false, isFinished: false, startTs: now + 2 * 3600000, title: 'E x F' }
+  ];
+
+  const grouped = groupMatchesByCompetition(sample, { groupByDay: false, nowTs: now });
+  assert.equal(grouped.length, 1);
+  assert.deepEqual(
+    grouped[0].competitions.map((c) => c.leagueId),
+    ['conference_league', 'liga_portugal', 'la_liga'],
+    'Liga com jogo ao vivo deve aparecer primeiro, seguida de Liga Portugal e La Liga sem repetir cabeçalhos'
+  );
+  const ptComp = grouped[0].competitions.find((c) => c.leagueId === 'liga_portugal');
+  assert.equal(ptComp.leagueLogo, 'https://espn/pt.png');
+  assert.deepEqual(ptComp.matches.map((m) => m.id), ['pt-pre', 'pt-fin']);
+
+  // 2. Agrupamento multi-dia em "Próximos dias"
+  const multiDay = [
+    { id: 'd1', leagueId: 'premier_league', leagueName: 'Premier League', isNow: false, isFinished: false, startTs: now + 25 * 3600000, title: 'X x Y' },
+    { id: 'd0', leagueId: 'liga_portugal', leagueName: 'Liga Portugal', isNow: false, isFinished: false, startTs: now + 3600000, title: 'P x Q' }
+  ];
+  const byDay = groupMatchesByCompetition(multiDay, { groupByDay: true, nowTs: now });
+  assert.equal(byDay.length, 2);
+  assert.equal(byDay[0].competitions[0].leagueId, 'liga_portugal');
+  assert.equal(byDay[1].competitions[0].leagueId, 'premier_league');
+
+  // 3. Extração de leagueLogo em sports-artwork.js e propagação em sports-matcher.js
+  const saSrc = fs.readFileSync(new URL('www/js/providers/sports-artwork.js', rootDir), 'utf8');
+  assert.match(saSrc, /function extractEspnLeagueLogo\(/);
+  assert.equal(saSrc.includes('__espn_schedule_v9__'), true);
+
+  const smSrc = fs.readFileSync(new URL('www/js/providers/sports-matcher.js', rootDir), 'utf8');
+  assert.equal(smSrc.includes("leagueLogo: ev.leagueLogo || ''"), true);
+
+  // 4. UI: clique na linha abre logo o canal (data-watch-idx) + botão irmão para Centro de Jogo (data-detail-idx) + colapsável
+  const mtSrc = fs.readFileSync(new URL('www/js/ui/views/matches.js', rootDir), 'utf8');
+  assert.equal(mtSrc.includes('data-toggle-comp='), true);
+  assert.equal(mtSrc.includes('class="match-row-main"'), true);
+  assert.equal(mtSrc.includes('class="match-row-stats"'), true);
+  assert.equal(mtSrc.includes('data-watch-idx='), true);
+});
+
+test('Identidade Visual Broadcast Nórdico (v2.35.0): tokens escuros/claros e sincronização nativa ExoPlayer', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  const tok = fs.readFileSync(new URL('www/css/tokens.css', rootDir), 'utf8');
+  // Escuro noturno (#0b0f14 / #131922 / #4cc9f0)
+  assert.equal(tok.includes('--bg: #0b0f14;'), true);
+  assert.equal(tok.includes('--surface: #131922;'), true);
+  assert.equal(tok.includes('--surface-2: #1d2633;'), true);
+  assert.equal(tok.includes('--accent: #4cc9f0;'), true);
+  assert.equal(tok.includes('--accent-ink: #06131c;'), true);
+  // Claro nórdico (#eef2f6 / #ffffff / #0369a1)
+  assert.equal(tok.includes('--bg: #eef2f6;'), true);
+  assert.equal(tok.includes('--accent: #0369a1;'), true);
+  assert.equal(tok.includes('--accent-ink: #ffffff;'), true);
+  // Zero restos da paleta anterior
+  assert.equal(tok.includes('#3ddc97'), false);
+  assert.equal(tok.includes('#0a0a0b'), false);
+
+  const ma = fs.readFileSync(new URL('scripts/native-templates/MainActivity.java', rootDir), 'utf8');
+  assert.equal(ma.includes('#0B0F14'), true);
+
+  const npp = fs.readFileSync(new URL('scripts/native-templates/NativePlayerPlugin.java', rootDir), 'utf8');
+  assert.equal(npp.includes('#EEF2F6'), true);
+  assert.equal(npp.includes('#0B0F14'), true);
+
+  const adapters = fs.readFileSync(new URL('scripts/native-templates/PlayerAdapters.java', rootDir), 'utf8');
+  assert.equal(adapters.includes('#4CC9F0'), true);
+  assert.equal(adapters.includes('#3DDC97'), false);
+
+  const btnPrimaryXml = fs.readFileSync(new URL('scripts/native-templates/vorta_btn_primary_bg.xml', rootDir), 'utf8');
+  assert.equal(btnPrimaryXml.includes('#FF4CC9F0'), true);
+  assert.equal(btnPrimaryXml.includes('3DDC97'), false);
+
+  const dockXml = fs.readFileSync(new URL('scripts/native-templates/vorta_glass_dock.xml', rootDir), 'utf8');
+  assert.equal(dockXml.includes('#F2131922'), true);
 });

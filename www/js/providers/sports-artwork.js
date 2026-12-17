@@ -29,7 +29,7 @@ export { getCachedStadiumPhoto, fetchStadiumPhotosForMatches, computeBoxscoreDel
 
 const SCOREBOARD_TTL_MS = 60 * 1000;
 const SCHEDULE_DB_TTL_MS = 12 * 3600 * 1000;
-const SCHEDULE_CACHE_KEY = '__espn_schedule_v8__';
+const SCHEDULE_CACHE_KEY = '__espn_schedule_v9__';
 const SUMMARY_LIVE_TTL_MS = 30 * 1000;
 const SUMMARY_STATIC_TTL_MS = 10 * 60 * 1000;
 const summaryCacheMap = new Map();
@@ -199,10 +199,18 @@ async function fetchEspnPathWithHostFallback(path, params, timeoutMs = 12000) {
   }
 }
 
+function extractEspnLeagueLogo(data) {
+  const logos = data?.leagues?.[0]?.logos;
+  if (!Array.isArray(logos) || logos.length === 0) return '';
+  const darkLogo = logos.find((l) => Array.isArray(l?.rel) && l.rel.includes('dark') && l.href);
+  return darkLogo?.href || logos[0]?.href || '';
+}
+
 async function fetchSlugScheduleWindow(slug, months, fallbackDates) {
   const path = `/apis/site/v2/sports/soccer/${encodeURIComponent(slug)}/scoreboard`;
   const mergedRaw = [];
   let apiLeagueName = '';
+  let apiLeagueLogo = '';
   let anyOk = false;
   let monthlyGotEvents = false;
   let errMsg = '';
@@ -213,6 +221,7 @@ async function fetchSlugScheduleWindow(slug, months, fallbackDates) {
       const data = await fetchEspnPathWithHostFallback(path, { dates: months[i], limit: 200 }, 12000);
       anyOk = true;
       if (!apiLeagueName && data?.leagues?.[0]?.name) apiLeagueName = data.leagues[0].name;
+      if (!apiLeagueLogo) apiLeagueLogo = extractEspnLeagueLogo(data);
       if (Array.isArray(data?.events) && data.events.length > 0) {
         monthlyGotEvents = true;
         for (let e = 0; e < data.events.length; e++) mergedRaw.push(data.events[e]);
@@ -228,6 +237,7 @@ async function fetchSlugScheduleWindow(slug, months, fallbackDates) {
       const data = await fetchEspnPathWithHostFallback(path, { limit: 100 }, 10000);
       anyOk = true;
       if (!apiLeagueName && data?.leagues?.[0]?.name) apiLeagueName = data.leagues[0].name;
+      if (!apiLeagueLogo) apiLeagueLogo = extractEspnLeagueLogo(data);
       if (Array.isArray(data?.events)) {
         for (let e = 0; e < data.events.length; e++) mergedRaw.push(data.events[e]);
       }
@@ -243,6 +253,7 @@ async function fetchSlugScheduleWindow(slug, months, fallbackDates) {
         const data = await fetchEspnPathWithHostFallback(path, { dates: dateStr, limit: 100 }, 10000);
         anyOk = true;
         if (!apiLeagueName && data?.leagues?.[0]?.name) apiLeagueName = data.leagues[0].name;
+      if (!apiLeagueLogo) apiLeagueLogo = extractEspnLeagueLogo(data);
         if (Array.isArray(data?.events)) {
           for (let e = 0; e < data.events.length; e++) mergedRaw.push(data.events[e]);
         }
@@ -255,14 +266,14 @@ async function fetchSlugScheduleWindow(slug, months, fallbackDates) {
   if (!anyOk && errMsg) {
     logWarn('sportsArtwork.scoreboard', `${slug}: ${errMsg}`);
   }
-  return { ok: anyOk, slug, apiLeagueName, events: mergedRaw, error: anyOk ? '' : errMsg };
+  return { ok: anyOk, slug, apiLeagueName, apiLeagueLogo, events: mergedRaw, error: anyOk ? '' : errMsg };
 }
 
 function parseSettledBatch(settled, targetList, seenIds) {
   let okCount = 0;
 
   for (let i = 0; i < settled.length; i++) {
-    const { ok, slug, apiLeagueName, events } = settled[i];
+    const { ok, slug, apiLeagueName, apiLeagueLogo = '', events } = settled[i];
     if (ok) okCount += 1;
     const leagueMeta = getLeagueByEspnSlug(slug);
 
@@ -320,6 +331,7 @@ function parseSettledBatch(settled, targetList, seenIds) {
         id: evId,
         leagueSlug: slug,
         leagueName: leagueMeta?.name || apiLeagueName || 'Futebol',
+        leagueLogo: apiLeagueLogo || '',
         startTs,
         homeName,
         awayName,
@@ -441,7 +453,7 @@ export async function fetchEspnSchedule(
         }, 12000);
         if (Array.isArray(allData?.events)) {
           totalOk = parseSettledBatch(
-            [{ ok: true, slug: 'all', apiLeagueName: 'Futebol', events: allData.events }],
+            [{ ok: true, slug: 'all', apiLeagueName: 'Futebol', apiLeagueLogo: extractEspnLeagueLogo(allData), events: allData.events }],
             fetched,
             seenIds
           );

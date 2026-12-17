@@ -1126,6 +1126,7 @@ export function buildMatchesFromEspn({
       leagueId,
       leagueSlug: ev.leagueSlug || '',
       leagueName: league?.name || ev.leagueName || 'Futebol',
+      leagueLogo: ev.leagueLogo || '',
       venueName: ev.venueName || '',
       venueCity: ev.venueCity || '',
       homeRedCards: ev.homeRedCards || 0,

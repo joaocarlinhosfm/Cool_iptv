@@ -111,18 +111,18 @@ body.in-profile-tab .main-content {
     position: fixed;
     left: 0;
     right: 0;
-    background: linear-gradient(180deg, rgba(10, 10, 11, 0.78) 0%, rgba(10, 10, 11, 0) 100%);
+    background: linear-gradient(180deg, rgba(11, 15, 20, 0.78) 0%, rgba(11, 15, 20, 0) 100%);
     border-bottom-color: transparent;
   }
 
   .app-shell.is-home-hero .nav:not(.is-scrolled) .nav-brand,
   .app-shell.is-home-hero .nav:not(.is-scrolled) .nav-tab[aria-current="page"],
   .app-shell.is-home-hero .nav:not(.is-scrolled) .nav-clock {
-    color: #f2f2f3;
+    color: #f1f5f9;
   }
 
   .app-shell.is-home-hero .nav:not(.is-scrolled) .nav-tab {
-    color: rgba(242, 242, 243, 0.76);
+    color: rgba(241, 245, 249, 0.76);
   }
 
   .app-shell.is-home-hero .nav.is-scrolled {

@@ -1228,7 +1228,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
       paintMatchesView();
       await recomputeMatches();
       if (isTvLayout && !destroyed && activeTab === 'games') {
-        focusManager.restoreTabFocus('games', '#ws-matches-panel .match-glass-card[data-focus-group="true"], #ws-matches-panel [data-focus-group="true"]');
+        focusManager.restoreTabFocus('games', '#ws-matches-panel .match-row-main[data-focusable="true"], #ws-matches-panel .match-comp-head[data-focusable="true"], #ws-matches-panel [data-focusable="true"]');
       }
     } else if (tab === 'cinema') {
       ctx.setHeaderContext('');
