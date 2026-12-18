@@ -32,7 +32,7 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text="Opção"
-            android:textColor="#FFF1F5F9"
+            android:textColor="#FFF2F5F9"
             android:textSize="14.5sp"
             android:textStyle="bold" />
 
@@ -44,7 +44,7 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text=""
-            android:textColor="#FF94A3B8"
+            android:textColor="#FFB6C2D1"
             android:textSize="12.5sp"
             android:visibility="gone" />
     </LinearLayout>
@@ -55,7 +55,7 @@
         android:layout_height="wrap_content"
         android:layout_marginLeft="10dp"
         android:text=""
-        android:textColor="#FF4CC9F0"
+        android:textColor="#FF6EC6F0"
         android:textSize="12.5sp"
         android:textStyle="bold"
         android:visibility="gone" />

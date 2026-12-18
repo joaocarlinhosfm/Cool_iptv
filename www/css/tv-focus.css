@@ -1,4 +1,4 @@
-/* Foco 10-Foot UI unificado (VORTA v2.33.0): anel sólido 2.5px, scroll-margin e guarda de teclado */
+/* Foco 10-Foot UI unificado (VORTA v2.38.0): anel sólido 2.5px, scroll-margin e guarda de teclado */
 
 body.tv-mode [data-focusable="true"],
 body.tv-mode [data-focus-group="true"],
@@ -120,13 +120,23 @@ body.tv-mode .icon-btn:focus {
 }
 
 body.tv-mode .icon-btn.is-over-media:focus {
-  background: rgba(29, 38, 51, 0.94) !important;
+  background: rgba(14, 23, 38, 0.94) !important;
   color: #ffffff !important;
 }
 
+body.tv-layout.tv-mode .nav-tab:focus,
+body.tv-layout.tv-mode .nav-search-btn:focus {
+  background: var(--invert-bg) !important;
+  color: var(--invert-ink) !important;
+}
+
 body.tv-mode .btn-primary:focus,
-body.tv-mode .btn-invert:focus {
-  transform: scale(1.02);
+body.tv-mode .btn-invert:focus,
+body.tv-layout.tv-mode .a1-today-pill:focus,
+body.tv-layout.tv-mode .a1-ch-card:focus,
+body.tv-layout.tv-mode .cin-poster-card:focus,
+body.tv-layout.tv-mode .mc-vid-poster:focus {
+  transform: scale(1.04);
 }
 
 body.tv-mode .choice-item.is-subtle:focus {
@@ -136,7 +146,11 @@ body.tv-mode .choice-item.is-subtle:focus {
 
 @media (prefers-reduced-motion: reduce) {
   body.tv-mode .btn-primary:focus,
-  body.tv-mode .btn-invert:focus {
+  body.tv-mode .btn-invert:focus,
+  body.tv-layout.tv-mode .a1-today-pill:focus,
+  body.tv-layout.tv-mode .a1-ch-card:focus,
+  body.tv-layout.tv-mode .cin-poster-card:focus,
+  body.tv-layout.tv-mode .mc-vid-poster:focus {
     transform: none !important;
   }
 }

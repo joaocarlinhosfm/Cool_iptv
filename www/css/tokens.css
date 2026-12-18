@@ -1,4 +1,4 @@
-/* VORTA v2.35.0 · Identidade Visual Broadcast Nórdico (Escuro Noturno, Claro e Automático) + Inter offline */
+/* VORTA v2.37.0 · Identidade Visual Azul-Noite Broadcast (Escuro Noturno, Claro e Automático) + Inter offline */
 
 @font-face {
   font-family: 'Inter';
@@ -19,25 +19,29 @@
 }
 
 :root {
-  --bg: #0b0f14;
-  --bg-rgb: 11, 15, 20;
-  --surface: #131922;
-  --surface-2: #1d2633;
-  --line: #1d2633;
-  --line-strong: #2c3748;
-  --text: #f1f5f9;
-  --text-2: #94a3b8;
-  --accent: #4cc9f0;
-  --accent-hover: #72d6f5;
-  --accent-ink: #06131c;
-  --accent-text: #5dd0f4;
-  --accent-rgb: 76, 201, 240;
-  --focus: #f1f5f9;
-  --invert-bg: #f1f5f9;
-  --invert-ink: #0b0f14;
+  --bg: #0a0f18;
+  --bg-rgb: 10, 15, 24;
+  --surface: #111a28;
+  --surface-2: #0e1726;
+  --nav: #0e1520;
+  --line: #1b2840;
+  --line-strong: #2b3a52;
+  --text: #f2f5f9;
+  --text-2: #b6c2d1;
+  --text-3: #9aa8ba;
+  --accent: #6ec6f0;
+  --accent-hover: #8ed5f5;
+  --accent-ink: #06121c;
+  --accent-text: #6ec6f0;
+  --accent-rgb: 110, 198, 240;
+  --live: #ff5a4e;
+  --on-live: #1a0503;
+  --focus: #f2f5f9;
+  --invert-bg: #f2f5f9;
+  --invert-ink: #0a0f18;
   --fav: #facc15;
-  --danger: #f87171;
-  --danger-hover: #fca5a5;
+  --danger: #ff5a4e;
+  --danger-hover: #ff7a70;
 
   --r-sm: 8px;
   --r-md: 12px;
@@ -75,15 +79,19 @@
     --bg-rgb: 238, 242, 246;
     --surface: #ffffff;
     --surface-2: #e3e9f0;
+    --nav: #ffffff;
     --line: #dce3ec;
     --line-strong: #c4cfdd;
     --text: #0f172a;
     --text-2: #475569;
+    --text-3: #64748b;
     --accent: #0369a1;
     --accent-hover: #0284c7;
     --accent-ink: #ffffff;
     --accent-text: #0369a1;
     --accent-rgb: 3, 105, 161;
+    --live: #dc2626;
+    --on-live: #ffffff;
     --focus: #0f172a;
     --invert-bg: #0f172a;
     --invert-ink: #f8fafc;
@@ -94,25 +102,29 @@
   }
 
   :root:not([data-theme]) body.tv-layout {
-    --bg: #0b0f14;
-    --bg-rgb: 11, 15, 20;
-    --surface: #131922;
-    --surface-2: #1d2633;
-    --line: #1d2633;
-    --line-strong: #2c3748;
-    --text: #f1f5f9;
-    --text-2: #94a3b8;
-    --accent: #4cc9f0;
-    --accent-hover: #72d6f5;
-    --accent-ink: #06131c;
-    --accent-text: #5dd0f4;
-    --accent-rgb: 76, 201, 240;
-    --focus: #f1f5f9;
-    --invert-bg: #f1f5f9;
-    --invert-ink: #0b0f14;
+    --bg: #0a0f18;
+    --bg-rgb: 10, 15, 24;
+    --surface: #111a28;
+    --surface-2: #0e1726;
+    --nav: #0e1520;
+    --line: #1b2840;
+    --line-strong: #2b3a52;
+    --text: #f2f5f9;
+    --text-2: #b6c2d1;
+    --text-3: #9aa8ba;
+    --accent: #6ec6f0;
+    --accent-hover: #8ed5f5;
+    --accent-ink: #06121c;
+    --accent-text: #6ec6f0;
+    --accent-rgb: 110, 198, 240;
+    --live: #ff5a4e;
+    --on-live: #1a0503;
+    --focus: #f2f5f9;
+    --invert-bg: #f2f5f9;
+    --invert-ink: #0a0f18;
     --fav: #facc15;
-    --danger: #f87171;
-    --danger-hover: #fca5a5;
+    --danger: #ff5a4e;
+    --danger-hover: #ff7a70;
     color-scheme: dark;
   }
 }
@@ -122,15 +134,19 @@
   --bg-rgb: 238, 242, 246;
   --surface: #ffffff;
   --surface-2: #e3e9f0;
+  --nav: #ffffff;
   --line: #dce3ec;
   --line-strong: #c4cfdd;
   --text: #0f172a;
   --text-2: #475569;
+  --text-3: #64748b;
   --accent: #0369a1;
   --accent-hover: #0284c7;
   --accent-ink: #ffffff;
   --accent-text: #0369a1;
   --accent-rgb: 3, 105, 161;
+  --live: #dc2626;
+  --on-live: #ffffff;
   --focus: #0f172a;
   --invert-bg: #0f172a;
   --invert-ink: #f8fafc;

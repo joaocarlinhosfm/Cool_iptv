@@ -38,8 +38,8 @@
   align-items: flex-end;
   padding: calc(96px + env(safe-area-inset-top, 0)) 16px 24px;
   overflow: hidden;
-  background: #0b0f14;
-  color: #f1f5f9;
+  background: #0a0f18;
+  color: #f2f5f9;
 }
 
 .cin-hero-bg {
@@ -58,7 +58,7 @@
 .cin-hero-vignette {
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, rgba(11, 15, 20, 0.92) 0%, rgba(11, 15, 20, 0.56) 55%, rgba(11, 15, 20, 0.24) 100%), linear-gradient(180deg, rgba(11, 15, 20, 0.2) 0%, rgba(11, 15, 20, 0.82) 80%, #0b0f14 100%);
+  background: linear-gradient(90deg, rgba(10, 15, 24, 0.92) 0%, rgba(10, 15, 24, 0.56) 55%, rgba(10, 15, 24, 0.24) 100%), linear-gradient(180deg, rgba(10, 15, 24, 0.2) 0%, rgba(10, 15, 24, 0.82) 80%, #0a0f18 100%);
 }
 
 .cin-hero-content {
@@ -105,7 +105,7 @@
   font-weight: 800;
   letter-spacing: -0.02em;
   line-height: 1.12;
-  color: #f1f5f9;
+  color: #f2f5f9;
 }
 
 .cin-hero-overview {
@@ -267,8 +267,8 @@
   font-weight: 700;
   padding: 4px 4px;
   border-radius: 6px;
-  background: rgba(11, 15, 20, 0.84);
-  color: #f1f5f9;
+  background: rgba(10, 15, 24, 0.84);
+  color: #f2f5f9;
   border: 1px solid rgba(255, 255, 255, 0.14);
 }
 
@@ -277,8 +277,8 @@
   font-weight: 700;
   padding: 4px 4px;
   border-radius: 6px;
-  background: rgba(11, 15, 20, 0.84);
-  color: #f1f5f9;
+  background: rgba(10, 15, 24, 0.84);
+  color: #f2f5f9;
   border: 1px solid rgba(255, 255, 255, 0.14);
 }
 
@@ -530,9 +530,9 @@
 }
 
 .cin-hero .subtle-tag {
-  background: rgba(19, 25, 34, 0.82);
+  background: rgba(17, 26, 40, 0.82);
   border-color: rgba(255, 255, 255, 0.16);
-  color: #f1f5f9;
+  color: #f2f5f9;
 }
 
 .cin-ep-item {

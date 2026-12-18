@@ -1,4 +1,4 @@
-/* VORTA v2.36.0 · Composição dos Ecrãs Minimalistas (Mobile + Android TV) */
+/* VORTA v2.38.0 · Composição dos Ecrãs Minimalistas (Mobile + Android TV) */
 
 .profile {
   display: flex;
@@ -92,14 +92,15 @@ body.in-profile-tab .main-content {
     padding: 0 !important;
   }
 
-  /* Barra superior compacta de 1 linha (54px) calibrada para Android TV */
+  /* Barra superior moderna Android TV (54px, 10-Foot UI: pílulas + relógio + pesquisa) */
   .nav {
     order: -1;
     position: sticky;
     top: 0;
     bottom: auto;
     align-items: center;
-    gap: 24px;
+    justify-content: space-between;
+    gap: 16px;
     height: 54px;
     padding: 0 var(--pad-x);
     background: var(--bg);
@@ -108,21 +109,7 @@ body.in-profile-tab .main-content {
   }
 
   .app-shell.is-home-hero .nav {
-    position: fixed;
-    left: 0;
-    right: 0;
-    background: linear-gradient(180deg, rgba(11, 15, 20, 0.78) 0%, rgba(11, 15, 20, 0) 100%);
     border-bottom-color: transparent;
-  }
-
-  .app-shell.is-home-hero .nav:not(.is-scrolled) .nav-brand,
-  .app-shell.is-home-hero .nav:not(.is-scrolled) .nav-tab[aria-current="page"],
-  .app-shell.is-home-hero .nav:not(.is-scrolled) .nav-clock {
-    color: #f1f5f9;
-  }
-
-  .app-shell.is-home-hero .nav:not(.is-scrolled) .nav-tab {
-    color: rgba(241, 245, 249, 0.76);
   }
 
   .app-shell.is-home-hero .nav.is-scrolled {
@@ -132,10 +119,11 @@ body.in-profile-tab .main-content {
 
   .nav-brand {
     display: block;
-    font-size: 16px;
+    font-size: 18px;
     font-weight: 800;
-    letter-spacing: 0.22em;
+    letter-spacing: 0.18em;
     color: var(--text);
+    flex-shrink: 0;
   }
 
   .nav-links {
@@ -148,11 +136,13 @@ body.in-profile-tab .main-content {
     flex: none;
     flex-direction: row;
     min-height: 40px;
-    padding: 0 12px;
-    border-radius: 0;
-    border-bottom: 2px solid transparent;
+    padding: 0 16px;
+    border-radius: 999px;
+    border-bottom: 0;
     font-size: 14.5px;
-    font-weight: 500;
+    font-weight: 600;
+    color: var(--text-3);
+    transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease);
   }
 
   .nav-tab::after {
@@ -160,11 +150,12 @@ body.in-profile-tab .main-content {
   }
 
   .nav-tab[aria-current="page"] {
-    font-weight: 600;
-    border-bottom-color: var(--accent);
+    background: var(--surface);
+    color: var(--text);
+    font-weight: 700;
   }
 
-  .nav .icon {
+  .nav-tab .icon {
     display: none;
   }
 
@@ -173,13 +164,43 @@ body.in-profile-tab .main-content {
     margin-left: 4px;
   }
 
+  .nav-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+
   .nav-clock:not(.hidden) {
     display: block;
-    margin-left: auto;
     font-size: 13.5px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     color: var(--text-2);
+  }
+
+  .nav-search-btn:not(.hidden) {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    color: var(--text);
+    display: inline-grid;
+    place-items: center;
+    transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease);
+  }
+
+  .nav-search-btn .icon {
+    display: block;
+    width: 18px;
+    height: 18px;
+  }
+
+  .nav-search-btn[aria-current="page"] {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-ink);
   }
 
   .screen {

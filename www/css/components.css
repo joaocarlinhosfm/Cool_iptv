@@ -222,9 +222,9 @@
 
 .icon-btn.is-over-media {
   border-radius: 50%;
-  background: rgba(11, 15, 20, 0.72);
+  background: rgba(10, 15, 24, 0.72);
   border-color: rgba(255, 255, 255, 0.22);
-  color: #f1f5f9;
+  color: #f2f5f9;
 }
 
 .icon-btn.is-over-media:hover:not(:disabled) {
@@ -332,7 +332,8 @@
 
 .tabs-strip-equal {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: 8px;
 }
 
@@ -813,7 +814,7 @@
   z-index: var(--z-nav);
   display: flex;
   padding: 4px 8px calc(4px + env(safe-area-inset-bottom, 0));
-  background: var(--bg);
+  background: var(--nav);
   border-top: 1px solid var(--line);
 }
 
@@ -821,7 +822,9 @@
   display: none;
 }
 
-.nav-clock {
+.nav-right,
+.nav-clock,
+.nav-search-btn {
   display: none;
 }
 
@@ -837,11 +840,11 @@
   align-items: center;
   justify-content: center;
   gap: 4px;
-  min-height: 54px;
+  min-height: 60px;
   border-radius: var(--r-sm);
   font-size: var(--fs-nav);
   font-weight: 500;
-  color: var(--text-2);
+  color: var(--text-3);
 }
 
 .nav-tab::after {

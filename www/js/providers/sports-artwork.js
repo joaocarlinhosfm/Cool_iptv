@@ -11,6 +11,7 @@ import { MATCH_OBS_TTL_MS, runWithConcurrency } from '../core/utils.js';
 import { getArtworkCacheByKey, pruneLegacyArtworkCache, putArtworkCacheBatch } from '../core/db.js';
 import { canonicalTeamKey, getLeagueByEspnSlug } from './sports-matcher.js';
 import { getCachedStadiumPhoto, fetchStadiumPhotosForMatches } from './sports-stadiums.js';
+import { getPlayerCoords } from './formations.js';
 import {
   parseClockMinute,
   classifyDetailEvent,
@@ -613,38 +614,221 @@ export function normalizeMatchSummary(raw, leagueSlug, eventId, savedObs = null)
   const rosters = Array.isArray(raw?.rosters) ? raw.rosters : [];
   const rosterLookup = buildRosterSideLookup(rosters, homeTeamId, awayTeamId);
 
-  function parseRosterSide(sideName, targetTeamId) {
+  function buildShortPlayerName(fullName, rawShort) {
+    const shortClean = String(rawShort || '').trim();
+    if (shortClean) return shortClean;
+    const parts = String(fullName || '').trim().split(/\s+/).filter(Boolean);
+    if (parts.length <= 1) return parts[0] || 'Jogador';
+    return `${parts[0][0]}. ${parts[parts.length - 1]}`;
+  }
+
+  function normMatchName(str) {
+    return String(str || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function detectInvertX(formation, starters) {
+    let votesInvert = 0;
+    let votesNormal = 0;
+    for (let i = 0; i < starters.length; i++) {
+      const p = starters[i];
+      const pos = String(p.position || '').toUpperCase();
+      if (!p.formationPlace || !pos) continue;
+      const { x } = getPlayerCoords(formation, p.formationPlace, { mode: 'single', invertX: false });
+      if (pos === 'LB' || pos === 'LWB' || pos === 'DL' || pos === 'LW' || pos === 'LM') {
+        if (x > 55) votesInvert += 1;
+        else if (x < 45) votesNormal += 1;
+      } else if (pos === 'RB' || pos === 'RWB' || pos === 'DR' || pos === 'RW' || pos === 'RM') {
+        if (x < 45) votesInvert += 1;
+        else if (x > 55) votesNormal += 1;
+      }
+    }
+    return votesInvert > votesNormal && votesInvert > 0;
+  }
+
+  function parseRosterSide(sideName, targetTeamId, fallbackTeamName, fallbackColor) {
     const rObj =
       rosters.find((r) => r?.homeAway === sideName || String(r?.team?.id || '') === targetTeamId) || null;
+    const teamColor = sanitizeHexColor(rObj?.team?.color) || fallbackColor;
     if (!rObj || !Array.isArray(rObj.roster)) {
-      return { formation: '', starters: [], bench: [] };
+      return {
+        teamId: targetTeamId,
+        teamName: fallbackTeamName,
+        primaryColor: teamColor,
+        formation: '',
+        invertX: false,
+        starters: [],
+        bench: []
+      };
     }
+    const formation = String(rObj.formation || '').trim();
     const starters = [];
     const bench = [];
+    let nextFallbackPlace = 1;
+
     for (let i = 0; i < rObj.roster.length; i++) {
       const entry = rObj.roster[i];
       const ath = entry?.athlete || {};
+      const fullName = ath.displayName || ath.shortName || 'Jogador';
+      const athleteId = String(ath.id || '');
+      const rawPlace = entry?.formationPlace !== undefined && entry?.formationPlace !== null && String(entry.formationPlace).trim() !== ''
+        ? String(entry.formationPlace).trim()
+        : '';
+      const isStarter = Boolean(entry?.starter);
+      const formationPlace = isStarter ? (rawPlace || String(nextFallbackPlace++)) : '';
+      const headshotHref =
+        typeof ath?.headshot === 'string'
+          ? ath.headshot
+          : String(ath?.headshot?.href || '').trim();
+
       const playerObj = {
-        name: ath.displayName || ath.shortName || 'Jogador',
+        athleteId,
+        name: fullName,
+        shortName: buildShortPlayerName(fullName, ath.shortName),
         jersey: entry?.jersey ? String(entry.jersey) : '',
         position: entry?.position?.abbreviation || '',
+        formationPlace,
+        coords: null,
+        photos: {
+          cutout: '',
+          espnHeadshot: headshotHref
+        },
         subbedIn: Boolean(entry?.subbedIn),
-        subbedOut: Boolean(entry?.subbedOut)
+        subbedOut: Boolean(entry?.subbedOut),
+        events: {
+          goals: 0,
+          ownGoals: 0,
+          assists: 0,
+          yellowCards: 0,
+          redCards: 0,
+          subOutMinute: null,
+          replacedBy: '',
+          subInMinute: null,
+          replacedPlayer: ''
+        }
       };
-      if (entry?.starter) starters.push(playerObj);
+      if (isStarter) starters.push(playerObj);
       else bench.push(playerObj);
     }
+
+    const invertX = detectInvertX(formation, starters);
+    for (let i = 0; i < starters.length; i++) {
+      const st = starters[i];
+      st.coords = getPlayerCoords(formation, st.formationPlace || String(i + 1), {
+        mode: 'single',
+        invertX
+      });
+    }
+
     return {
-      formation: rObj.formation || '',
+      teamId: targetTeamId,
+      teamName: rObj?.team?.shortDisplayName || rObj?.team?.displayName || fallbackTeamName,
+      primaryColor: teamColor,
+      formation,
+      invertX,
       starters,
       bench
     };
   }
 
+  const homePrimaryColor = sanitizeHexColor(homeComp?.team?.color) || BUILTIN_TEAM_COLORS[canonicalTeamKey(homeTeamLabel)] || '#6EC6F0';
+  const awayPrimaryColor = sanitizeHexColor(awayComp?.team?.color) || BUILTIN_TEAM_COLORS[canonicalTeamKey(awayTeamLabel)] || '#94A3B8';
+
   const lineups = {
-    home: parseRosterSide('home', homeTeamId),
-    away: parseRosterSide('away', awayTeamId)
+    available: false,
+    home: parseRosterSide('home', homeTeamId, homeTeamLabel, homePrimaryColor),
+    away: parseRosterSide('away', awayTeamId, awayTeamLabel, awayPrimaryColor)
   };
+  lineups.available = lineups.home.starters.length > 0 || lineups.away.starters.length > 0;
+
+  const playerById = new Map();
+  const playerByNormName = new Map();
+  for (const sideKey of ['home', 'away']) {
+    const allSide = [...lineups[sideKey].starters, ...lineups[sideKey].bench];
+    for (let i = 0; i < allSide.length; i++) {
+      const pl = allSide[i];
+      if (pl.athleteId) playerById.set(pl.athleteId, pl);
+      const nFull = normMatchName(pl.name);
+      const nShort = normMatchName(pl.shortName);
+      if (nFull) playerByNormName.set(`${sideKey}:${nFull}`, pl);
+      if (nShort) playerByNormName.set(`${sideKey}:${nShort}`, pl);
+    }
+  }
+
+  function findRosterPlayer(athId, rawName, sideHint) {
+    if (athId && playerById.has(String(athId))) return playerById.get(String(athId));
+    const norm = normMatchName(rawName);
+    if (!norm) return null;
+    if (sideHint && playerByNormName.has(`${sideHint}:${norm}`)) {
+      return playerByNormName.get(`${sideHint}:${norm}`);
+    }
+    const sides = sideHint ? [sideHint] : ['home', 'away'];
+    const parts = norm.split(' ').filter(Boolean);
+    const last = parts.length > 0 ? parts[parts.length - 1] : '';
+    for (let s = 0; s < sides.length; s++) {
+      const sideKey = sides[s];
+      if (playerByNormName.has(`${sideKey}:${norm}`)) return playerByNormName.get(`${sideKey}:${norm}`);
+      if (last.length >= 4) {
+        const pool = [...lineups[sideKey].starters, ...lineups[sideKey].bench];
+        const hits = pool.filter((pl) => {
+          const pn = normMatchName(pl.name);
+          return pn === last || pn.endsWith(` ${last}`);
+        });
+        if (hits.length === 1) return hits[0];
+      }
+    }
+    return null;
+  }
+
+  function applyEventToLineups({ kind, minute, side, p1Id, p1Name, p2Id, p2Name }) {
+    if (!lineups.available) return;
+    const pl1 = findRosterPlayer(p1Id, p1Name, side);
+    const pl2 = findRosterPlayer(p2Id, p2Name, side);
+
+    if (kind === 'goal' || kind === 'penalty') {
+      if (pl1) pl1.events.goals += 1;
+      if (pl2 && pl2 !== pl1) pl2.events.assists += 1;
+    } else if (kind === 'own-goal') {
+      if (pl1) pl1.events.ownGoals += 1;
+    } else if (kind === 'yellow') {
+      if (pl1) pl1.events.yellowCards += 1;
+    } else if (kind === 'red') {
+      if (pl1) pl1.events.redCards += 1;
+    } else if (kind === 'sub') {
+      let playerIn = pl1;
+      let playerOut = pl2;
+      if (pl1 && pl2) {
+        if (pl1.subbedOut && !pl2.subbedOut) {
+          playerOut = pl1;
+          playerIn = pl2;
+        } else if (pl2.subbedIn && !pl1.subbedIn) {
+          playerIn = pl2;
+          playerOut = pl1;
+        } else if (pl1.formationPlace && !pl2.formationPlace) {
+          playerOut = pl1;
+          playerIn = pl2;
+        }
+      } else if (pl1 && !pl2 && pl1.formationPlace) {
+        playerOut = pl1;
+        playerIn = null;
+      }
+      if (playerOut) {
+        playerOut.subbedOut = true;
+        if (minute > 0) playerOut.events.subOutMinute = minute;
+        if (playerIn) playerOut.events.replacedBy = playerIn.shortName || playerIn.name;
+      }
+      if (playerIn) {
+        playerIn.subbedIn = true;
+        if (minute > 0) playerIn.events.subInMinute = minute;
+        if (playerOut) playerIn.events.replacedPlayer = playerOut.shortName || playerOut.name;
+      }
+    }
+  }
 
   // 1. Timeline events: keyEvents FIRST, merged with comp.details + sticky memory (RAM & IndexedDB)
   const keyEventsParsed = [];
@@ -661,6 +845,16 @@ export function normalizeMatchSummary(raw, leagueSlug, eventId, savedObs = null)
       const rawP1 = participants[0]?.athlete?.displayName || participants[0]?.athlete?.shortName || fromText.player || '';
       const rawP2 = participants[1]?.athlete?.displayName || participants[1]?.athlete?.shortName || fromText.secondary || '';
       const reason = fromText.reason || '';
+
+      applyEventToLineups({
+        kind,
+        minute,
+        side,
+        p1Id: participants[0]?.athlete?.id ? String(participants[0].athlete.id) : '',
+        p1Name: rawP1,
+        p2Id: participants[1]?.athlete?.id ? String(participants[1].athlete.id) : '',
+        p2Name: rawP2
+      });
 
       keyEventsParsed.push({
         minute,
@@ -689,6 +883,18 @@ export function normalizeMatchSummary(raw, leagueSlug, eventId, savedObs = null)
     const rawP1 = athletes[0]?.displayName || athletes[0]?.shortName || fromText.player || '';
     const rawP2 = athletes[1]?.displayName || athletes[1]?.shortName || fromText.secondary || '';
     const reason = fromText.reason || '';
+
+    if (keyEventsParsed.length === 0) {
+      applyEventToLineups({
+        kind,
+        minute,
+        side,
+        p1Id: athletes[0]?.id ? String(athletes[0].id) : '',
+        p1Name: rawP1,
+        p2Id: athletes[1]?.id ? String(athletes[1].id) : '',
+        p2Name: rawP2
+      });
+    }
 
     detailsParsed.push({
       minute,

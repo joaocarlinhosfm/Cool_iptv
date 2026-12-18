@@ -2,7 +2,7 @@
 <html lang="pt">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self' capacitor: https: http: data: blob:; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http:; media-src 'self' blob: https: http:; connect-src 'self' https: http:; worker-src 'self' blob:; font-src 'self' data:; object-src 'none'; base-uri 'self';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' capacitor: https: http: data: blob:; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http:; media-src 'self' blob: https: http:; connect-src 'self' https: http:; worker-src 'self' blob:; font-src 'self' data:; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://www.scorebat.com; object-src 'none'; base-uri 'self';" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="color-scheme" content="dark light" />
   <title>VORTA</title>
@@ -110,7 +110,12 @@
           <span>Perfil</span>
         </button>
       </div>
-      <span id="tv-clock" class="nav-clock hidden" aria-hidden="true"></span>
+      <div class="nav-right">
+        <span id="tv-clock" class="nav-clock hidden" aria-hidden="true"></span>
+        <button id="btn-tv-search" type="button" class="nav-search-btn hidden" data-nav-tab="search" data-focusable="true" aria-label="Pesquisar" title="Pesquisar">
+          <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+        </button>
+      </div>
     </nav>
   </div>
 

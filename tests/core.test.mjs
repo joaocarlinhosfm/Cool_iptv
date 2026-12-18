@@ -7,6 +7,18 @@ import { DEFAULT_THEME_ID, VORTA_THEMES, normalizeThemeId, resolveEffectiveIsLig
 import { hydrateProfileFromKeystore, isSensitiveUrl, sealProfileForStorage } from '../www/js/core/db.js';
 import { isAdultText, detectDominantRegion, scoreCategoryForHome } from '../www/js/ui/views/home.js';
 import { buildMatchActivitySeries, computeBoxscoreDelta, normalizeMatchSummary } from '../www/js/providers/sports-artwork.js';
+import { FORMATION_COORDS, generateDynamicFormation, getPlayerCoords } from '../www/js/providers/formations.js';
+import { normalizePlayerPhotoKey, resolvePlayerAvatar } from '../www/js/providers/player-photos.js';
+import {
+  OFFICIAL_YT_CHANNELS,
+  classifyMatchVideo,
+  extractSafeEmbedUrlFromHtml,
+  findVideoForGoalEvent,
+  isSafeVideoEmbedUrl,
+  matchVideosToGame,
+  parseScoreBatResponse,
+  parseYouTubeAtomFeed
+} from '../www/js/providers/match-videos.js';
 import { normalizeAddonUrls, parseRdStream } from '../www/js/providers/cinema-engine.js';
 import { isElementInsideOtherFocusGroup, isTextEditableInput, resolveSpatialCandidate } from '../www/js/core/focus.js';
 import { groupMatchesByCompetition, sortMatchesForDisplay } from '../www/js/ui/views/matches.js';
@@ -544,7 +556,7 @@ test('Auditoria Pacote 2 (v2.24.0): módulos extraídos (JS + Java) e leitor nat
   const exoXml = fs.readFileSync(new URL('scripts/native-templates/activity_exo_player.xml', rootDir), 'utf8');
   assert.equal(exoXml.includes('38BDF8'), false, 'activity_exo_player.xml ainda contém azul legado #38BDF8');
   assert.equal(exoXml.includes('2563EB'), false, 'activity_exo_player.xml ainda contém azul legado #2563EB');
-  assert.equal(exoXml.includes('4CC9F0'), true, 'activity_exo_player.xml deve usar acento Broadcast Nórdico #4CC9F0');
+  assert.equal(exoXml.includes('6EC6F0'), true, 'activity_exo_player.xml deve usar acento Broadcast Nórdico #6EC6F0');
 
   const btnBg = fs.readFileSync(new URL('scripts/native-templates/vorta_btn_bg.xml', rootDir), 'utf8');
   assert.equal(btnBg.includes('3dp'), true, 'vorta_btn_bg.xml deve ter anel de foco TV de 3dp');
@@ -659,7 +671,7 @@ test('Redesign do Leitor Nativo e Web (v2.28.0): 4 zonas limpas, barras brilho/v
   assert.match(exoJava, /private void refreshSideRails\(/);
   assert.equal(exoJava.includes('DecelerateInterpolator'), true);
   assert.equal(exoJava.includes('(!isVodMode || multi)'), true);
-  assert.equal(exoXml.includes('#780B0F14'), true);
+  assert.equal(exoXml.includes('#780A0F18'), true);
   const wsSrc = fs.readFileSync(new URL('www/js/ui/views/workspace.js', rootDir), 'utf8');
   assert.match(wsSrc, /function buildEnrichedChannelPlaylist\(/);
 
@@ -1322,12 +1334,12 @@ test('Identidade Visual Broadcast Nórdico (v2.35.0): tokens escuros/claros e si
   const rootDir = new URL('../', import.meta.url);
 
   const tok = fs.readFileSync(new URL('www/css/tokens.css', rootDir), 'utf8');
-  // Escuro noturno (#0b0f14 / #131922 / #4cc9f0)
-  assert.equal(tok.includes('--bg: #0b0f14;'), true);
-  assert.equal(tok.includes('--surface: #131922;'), true);
-  assert.equal(tok.includes('--surface-2: #1d2633;'), true);
-  assert.equal(tok.includes('--accent: #4cc9f0;'), true);
-  assert.equal(tok.includes('--accent-ink: #06131c;'), true);
+  // Escuro noturno (#0a0f18 / #111A28 / #6ec6f0)
+  assert.equal(tok.includes('--bg: #0a0f18;'), true);
+  assert.equal(tok.includes('--surface: #111a28;'), true);
+  assert.equal(tok.includes('--surface-2: #0e1726;'), true);
+  assert.equal(tok.includes('--accent: #6ec6f0;'), true);
+  assert.equal(tok.includes('--accent-ink: #06121c;'), true);
   // Claro nórdico (#eef2f6 / #ffffff / #0369a1)
   assert.equal(tok.includes('--bg: #eef2f6;'), true);
   assert.equal(tok.includes('--accent: #0369a1;'), true);
@@ -1337,22 +1349,22 @@ test('Identidade Visual Broadcast Nórdico (v2.35.0): tokens escuros/claros e si
   assert.equal(tok.includes('#0a0a0b'), false);
 
   const ma = fs.readFileSync(new URL('scripts/native-templates/MainActivity.java', rootDir), 'utf8');
-  assert.equal(ma.includes('#0B0F14'), true);
+  assert.equal(ma.includes('#0A0F18'), true);
 
   const npp = fs.readFileSync(new URL('scripts/native-templates/NativePlayerPlugin.java', rootDir), 'utf8');
   assert.equal(npp.includes('#EEF2F6'), true);
-  assert.equal(npp.includes('#0B0F14'), true);
+  assert.equal(npp.includes('#0A0F18'), true);
 
   const adapters = fs.readFileSync(new URL('scripts/native-templates/PlayerAdapters.java', rootDir), 'utf8');
-  assert.equal(adapters.includes('#4CC9F0'), true);
+  assert.equal(adapters.includes('#6EC6F0'), true);
   assert.equal(adapters.includes('#3DDC97'), false);
 
   const btnPrimaryXml = fs.readFileSync(new URL('scripts/native-templates/vorta_btn_primary_bg.xml', rootDir), 'utf8');
-  assert.equal(btnPrimaryXml.includes('#FF4CC9F0'), true);
+  assert.equal(btnPrimaryXml.includes('#FF6EC6F0'), true);
   assert.equal(btnPrimaryXml.includes('3DDC97'), false);
 
   const dockXml = fs.readFileSync(new URL('scripts/native-templates/vorta_glass_dock.xml', rootDir), 'utf8');
-  assert.equal(dockXml.includes('#F2131922'), true);
+  assert.equal(dockXml.includes('#F2111A28'), true);
 });
 
 test('Configuração inicial guiada de clubes e competições favoritas (v2.36.0)', () => {
@@ -1490,9 +1502,9 @@ test('Auditoria Deep Code Analysis Fase 1 + F6 + Docs (v2.36.2): ESPN sem amplif
     }
   }
 
-  // Docs sync: ARCHITECTURE.md & README.md refletem Broadcast Nórdico #0B0F14 e onboarding.js
+  // Docs sync: ARCHITECTURE.md & README.md refletem Broadcast Nórdico #0A0F18 e onboarding.js
   const archSrc = fs.readFileSync(new URL('ARCHITECTURE.md', rootDir), 'utf8');
-  assert.equal(archSrc.includes('#0B0F14'), true);
+  assert.equal(archSrc.includes('#0A0F18'), true);
   assert.equal(archSrc.includes('onboarding'), true);
   assert.equal(archSrc.includes('#0A0A0B'), false);
 
@@ -1563,4 +1575,237 @@ test('Centro de Jogo em jogos terminados ou ao vivo nunca rebenta com summary nu
   const mountIdx = mdSrc.indexOf('mountShell();');
   const showIdx = mdSrc.indexOf("overlayEl.classList.remove('hidden');");
   assert.equal(mountIdx > 0 && showIdx > mountIdx, true, 'mountShell() deve correr antes de mostrar overlayEl');
+});
+
+test('Parte 1 — Onze Inicial em campo tático, formations.js, cascata de fotos e eventos por jogador (v2.37.0)', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  // 1. formations.js: 10 formações principais, fallback dinâmico e espelhamento modo full
+  assert.equal(Object.keys(FORMATION_COORDS).length, 10);
+  const cHome = getPlayerCoords('4-3-3', '1', { mode: 'full', side: 'home' });
+  const cAway = getPlayerCoords('4-3-3', '1', { mode: 'full', side: 'away' });
+  assert.equal(cHome.x, 50);
+  assert.equal(cAway.x, 50);
+  assert.equal(cHome.y > 85 && cAway.y < 15, true, 'GR Casa em baixo, GR Fora em cima');
+  assert.equal(getPlayerCoords('4-3-3', '2', { mode: 'single', invertX: true }).x, 15);
+  const dyn = generateDynamicFormation('4-2-2-2');
+  assert.equal(Object.keys(dyn).length, 11);
+
+  // 2. resolvePlayerAvatar: prioridade cutout -> espnHeadshot -> fallback vazio
+  assert.equal(normalizePlayerPhotoKey('Viktor Gyökeres'), 'viktor gyokeres');
+  const av1 = resolvePlayerAvatar(
+    { name: 'Viktor Gyökeres', photos: { cutout: 'https://db/cutout.png', espnHeadshot: 'https://espn/head.png' } },
+    'Sporting CP'
+  );
+  assert.equal(av1.primarySrc, 'https://db/cutout.png');
+  assert.equal(av1.fallbackSrc, 'https://espn/head.png');
+  const av2 = resolvePlayerAvatar(
+    { name: 'Jogador Sem Cutout', photos: { cutout: '', espnHeadshot: 'https://espn/head2.png' } },
+    'Sporting CP'
+  );
+  assert.equal(av2.primarySrc, 'https://espn/head2.png');
+  assert.equal(av2.fallbackSrc, '');
+
+  // 3. normalizeMatchSummary cruza keyEvents por athleteId (bis, assistência, amarelo, substituição) e auto-deteta invertX
+  const mockRaw = {
+    header: {
+      competitions: [{
+        status: { type: { state: 'post', completed: true, shortDetail: 'FT' } },
+        competitors: [
+          { homeAway: 'home', score: '2', team: { id: '2250', displayName: 'Sporting CP', shortDisplayName: 'Sporting', color: '008057' } },
+          { homeAway: 'away', score: '0', team: { id: '1929', displayName: 'SL Benfica', shortDisplayName: 'Benfica', color: 'E83030' } }
+        ]
+      }]
+    },
+    rosters: [
+      {
+        homeAway: 'home',
+        formation: '4-3-3',
+        team: { id: '2250', displayName: 'Sporting CP', color: '008057' },
+        roster: [
+          { starter: true, jersey: '1', formationPlace: '1', position: { abbreviation: 'G' }, athlete: { id: 'p1', displayName: 'Franco Israel', shortName: 'F. Israel', headshot: { href: 'https://espn/p1.png' } } },
+          { starter: true, jersey: '2', formationPlace: '2', position: { abbreviation: 'LB' }, athlete: { id: 'p2', displayName: 'Matheus Reis', shortName: 'M. Reis' } },
+          { starter: true, jersey: '9', formationPlace: '10', position: { abbreviation: 'F' }, subbedOut: true, athlete: { id: 'p9', displayName: 'Viktor Gyökeres', shortName: 'V. Gyökeres', headshot: { href: 'https://espn/p9.png' } } },
+          { starter: true, jersey: '17', formationPlace: '9', position: { abbreviation: 'F' }, athlete: { id: 'p17', displayName: 'Francisco Trincão', shortName: 'Trincão' } },
+          { starter: false, jersey: '19', position: { abbreviation: 'F' }, subbedIn: true, athlete: { id: 'p19', displayName: 'Conrad Harder', shortName: 'C. Harder' } }
+        ]
+      }
+    ],
+    keyEvents: [
+      { type: { text: 'Goal' }, scoringPlay: true, team: { id: '2250' }, clock: { displayValue: "24'" }, participants: [{ athlete: { id: 'p9', displayName: 'Viktor Gyökeres' } }, { athlete: { id: 'p17', displayName: 'Francisco Trincão' } }] },
+      { type: { text: 'Goal' }, scoringPlay: true, team: { id: '2250' }, clock: { displayValue: "58'" }, participants: [{ athlete: { id: 'p9', displayName: 'Viktor Gyökeres' } }] },
+      { type: { text: 'Yellow Card' }, yellowCard: true, team: { id: '2250' }, clock: { displayValue: "61'" }, participants: [{ athlete: { id: 'p2', displayName: 'Matheus Reis' } }] },
+      { type: { text: 'Substitution' }, team: { id: '2250' }, clock: { displayValue: "78'" }, participants: [{ athlete: { id: 'p19', displayName: 'Conrad Harder' } }, { athlete: { id: 'p9', displayName: 'Viktor Gyökeres' } }] }
+    ]
+  };
+  const { summary } = normalizeMatchSummary(mockRaw, 'por.1', '99999');
+  assert.equal(summary.lineups.available, true);
+  assert.equal(summary.lineups.home.invertX, true, 'LB em formationPlace=2 (x=85>55) deve ativar invertX=true');
+  const gyo = summary.lineups.home.starters.find((p) => p.athleteId === 'p9');
+  assert.equal(gyo.events.goals, 2);
+  assert.equal(gyo.events.subOutMinute, 78);
+  assert.equal(gyo.events.replacedBy, 'C. Harder');
+  assert.equal(gyo.photos.espnHeadshot, 'https://espn/p9.png');
+  const trincao = summary.lineups.home.starters.find((p) => p.athleteId === 'p17');
+  assert.equal(trincao.events.assists, 1);
+  const harder = summary.lineups.home.bench.find((p) => p.athleteId === 'p19');
+  assert.equal(harder.events.subInMinute, 78);
+  assert.equal(harder.events.replacedPlayer, 'V. Gyökeres');
+
+  // 4. Fallback obrigatório quando rosters vem vazio (Taça de Portugal): lineups.available === false
+  const emptyRosters = normalizeMatchSummary({ header: mockRaw.header, rosters: [] }, 'por.taca.portugal', '88888').summary;
+  assert.equal(emptyRosters.lineups.available, false);
+
+  // 5. Novo visual Início + tokens --live/#FF5A4E + 11 Inicial em match-detail.js + CSP-safe cascade em app.js
+  const tokSrc = fs.readFileSync(new URL('www/css/tokens.css', rootDir), 'utf8');
+  assert.equal(tokSrc.includes('--bg: #0a0f18;'), true);
+  assert.equal(tokSrc.includes('--live: #ff5a4e;'), true);
+  assert.equal(tokSrc.includes('--accent: #6ec6f0;'), true);
+
+  const mdSrc = fs.readFileSync(new URL('www/js/ui/views/match-detail.js', rootDir), 'utf8');
+  assert.equal(mdSrc.includes('11 Inicial'), true);
+  assert.equal(mdSrc.includes('mc-pitch-board'), true);
+  assert.equal(mdSrc.includes('fetchSquadPhotosForMatch'), true);
+
+  const appSrc = fs.readFileSync(new URL('www/js/app.js', rootDir), 'utf8');
+  assert.equal(appSrc.includes("mode === 'cascade'"), true);
+
+  const dbSrc = fs.readFileSync(new URL('www/js/core/db.js', rootDir), 'utf8');
+  assert.equal(dbSrc.includes('SQUAD_PHOTOS_KEY_PREFIX'), true);
+});
+
+test('Android TV visual moderno + Parte 2 Golos e Resumos Oficiais (v2.38.0)', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  // 1. Android TV: botão de pesquisa no topo (#btn-tv-search), Hero contido com 3 CTAs + favorito e sem marca de água legada
+  const html = fs.readFileSync(new URL('www/index.html', rootDir), 'utf8');
+  assert.equal(html.includes('id="btn-tv-search"'), true);
+  assert.equal(html.includes('frame-src https://www.youtube-nocookie.com https://www.youtube.com https://www.scorebat.com;'), true);
+
+  const hmSrc = fs.readFileSync(new URL('www/js/ui/views/home.js', rootDir), 'utf8');
+  assert.equal(hmSrc.includes('class="tv-hero-arena"'), true);
+  assert.equal(hmSrc.includes('class="tv-hero-title"'), true);
+  assert.equal(hmSrc.includes('tv-hero-watermark'), false);
+
+  // 2. Validação estrita de URLs de embed (allowlist apenas YouTube nocookie/youtube + ScoreBat HTTPS)
+  assert.equal(isSafeVideoEmbedUrl('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0&autoplay=1'), true);
+  assert.equal(isSafeVideoEmbedUrl('https://www.scorebat.com/embed/v/abc123/'), true);
+  assert.equal(isSafeVideoEmbedUrl('javascript:alert(1)'), false);
+  assert.equal(isSafeVideoEmbedUrl('https://evil.example.com/embed/123'), false);
+  assert.equal(
+    extractSafeEmbedUrlFromHtml('<iframe src="https://www.scorebat.com/embed/v/xyz99/" frameborder="0"></iframe>'),
+    'https://www.scorebat.com/embed/v/xyz99/'
+  );
+  assert.equal(extractSafeEmbedUrlFromHtml('<iframe src="https://malicious.site/x"></iframe>'), '');
+
+  // 3. Parsing YouTube Atom RSS XML & classificação goal vs highlight
+  assert.equal(OFFICIAL_YT_CHANNELS.length >= 5, true);
+  const sampleAtom = `<?xml version="1.0" encoding="UTF-8"?>
+    <feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/">
+      <entry>
+        <yt:videoId>AbCdEf12345</yt:videoId>
+        <title>Golo Gyökeres 34' | Sporting 1-0 Benfica</title>
+        <published>2026-12-18T20:38:00Z</published>
+        <media:thumbnail url="https://i.ytimg.com/vi/AbCdEf12345/hqdefault.jpg"/>
+      </entry>
+      <entry>
+        <yt:videoId>ZyXwVu98765</yt:videoId>
+        <title>Resumo: Sporting CP 2-0 SL Benfica | Liga Portugal</title>
+        <published>2026-12-18T22:15:00Z</published>
+      </entry>
+    </feed>`;
+  const ytParsed = parseYouTubeAtomFeed(sampleAtom, 'VSports');
+  assert.equal(ytParsed.length, 2);
+  assert.equal(ytParsed[0].type, 'goal');
+  assert.equal(ytParsed[0].minute, 34);
+  assert.equal(ytParsed[0].embedUrl.startsWith('https://www.youtube-nocookie.com/embed/AbCdEf12345'), true);
+  assert.equal(ytParsed[1].type, 'highlight');
+  assert.equal(classifyMatchVideo('Extended Highlights Bayern vs Bremen').type, 'highlight');
+
+  // 4. Parsing ScoreBat JSON & matching com janela temporal + associação ao evento de golo
+  const sbParsed = parseScoreBatResponse({
+    response: [{
+      title: 'Sporting CP - Benfica',
+      competition: 'PORTUGAL: Liga Portugal',
+      date: '2026-12-18T22:20:00Z',
+      thumbnail: 'https://www.scorebat.com/og/test.jpg',
+      videos: [{ id: 'sb1', title: 'Highlights', embed: '<iframe src="https://www.scorebat.com/embed/v/sb1/"></iframe>' }]
+    }]
+  });
+  assert.equal(sbParsed.length, 1);
+
+  const matchObj = {
+    id: 'm1',
+    startTs: Date.parse('2026-12-18T20:00:00Z'),
+    isFinished: true,
+    artwork: { homeName: 'Sporting CP', awayName: 'SL Benfica' }
+  };
+  const matched = matchVideosToGame([...ytParsed, ...sbParsed], matchObj, {
+    state: 'post',
+    events: [{ kind: 'goal', minute: 34, player: 'Viktor Gyökeres' }]
+  });
+  assert.equal(matched.length, 3);
+  assert.equal(matched[0].type, 'highlight', 'Em jogo terminado os resumos aparecem primeiro');
+  const linkedGoal = findVideoForGoalEvent({ kind: 'goal', minute: 34, player: 'Viktor Gyökeres' }, matched);
+  assert.equal(linkedGoal?.id, 'yt:AbCdEf12345');
+
+  // 5. Vídeos fora da janela temporal (>48h) são ignorados
+  const oldMatch = { ...matchObj, startTs: Date.parse('2025-01-10T20:00:00Z') };
+  assert.equal(matchVideosToGame(ytParsed, oldMatch).length, 0);
+
+  // 6. Integração em match-detail.js, http.js e db.js
+  const mdSrc = fs.readFileSync(new URL('www/js/ui/views/match-detail.js', rootDir), 'utf8');
+  assert.equal(mdSrc.includes('Golos / Resumo'), true);
+  assert.equal(mdSrc.includes('data-mc-load-video='), true);
+  assert.equal(mdSrc.includes('data-mc-play-video='), true);
+
+  const httpSrc = fs.readFileSync(new URL('www/js/core/http.js', rootDir), 'utf8');
+  assert.equal(httpSrc.includes('export async function httpGetPublicText('), true);
+
+  const dbSrc = fs.readFileSync(new URL('www/js/core/db.js', rootDir), 'utf8');
+  assert.equal(dbSrc.includes('MATCH_VIDEOS_KEY_PREFIX'), true);
+});
+
+test('Canais oficiais YouTube PT no RSS de vídeos e filtro anti-entrevistas (v2.38.1)', () => {
+  const byId = new Map(OFFICIAL_YT_CHANNELS.map((c) => [c.id, c]));
+
+  // 1. Verificar os 6 channel_id oficiais portugueses
+  assert.equal(byId.get('UCuIlu5oGIj1RzHOYmeSV5Eg')?.name, 'VSports');
+  assert.equal(byId.get('UCe_huFJ0d9uhFxX74C-UkAg')?.name, 'VSports Allianz Cup');
+  assert.equal(byId.get('UCINrlkmrXi4a-kOl6unb51A')?.name, 'Sport TV');
+  assert.equal(byId.get('UC1pS02BkdhdCAlzKjcZTksQ')?.name, 'DAZN Portugal');
+  assert.equal(byId.get('UCBNIdz-HDsv_qB_oW1B0Zyw')?.name, 'RTP Desporto');
+  assert.equal(byId.get('UCWPpeeDOykyH5ducPITCDPw')?.name, 'RTP');
+
+  // 2. Filtro anti-entrevistas / pré-jogo / golos anulados no feed VSports & Sport TV
+  const realVsportsAtom = `<?xml version="1.0" encoding="UTF-8"?>
+    <feed xmlns:yt="http://www.youtube.com/xml/schemas/2015">
+      <entry>
+        <yt:videoId>VsPortGol01</yt:videoId>
+        <title>Golo Samu: FC Porto (3)-2 Estrela Amadora (Liga 26/27 #14)</title>
+        <published>2026-12-18T21:15:00Z</published>
+      </entry>
+      <entry>
+        <yt:videoId>VsPortInt02</yt:videoId>
+        <title>I Liga (#14) | FC Porto 3-2 Estrela Amadora: Flash Interview Pepa</title>
+        <published>2026-12-18T22:05:00Z</published>
+      </entry>
+      <entry>
+        <yt:videoId>VsPortVar03</yt:videoId>
+        <title>Benfica, Goal Disallowed, Pavlidis (VAR), 27' | Benfica - Braga (League 26/27 #14)</title>
+        <published>2026-12-18T20:30:00Z</published>
+      </entry>
+      <entry>
+        <yt:videoId>VsPortRes04</yt:videoId>
+        <title>Resumo: FC Porto 3-2 Estrela Amadora (Liga 26/27 #14)</title>
+        <published>2026-12-18T22:10:00Z</published>
+      </entry>
+    </feed>`;
+
+  const parsed = parseYouTubeAtomFeed(realVsportsAtom, 'VSports');
+  assert.equal(parsed.length, 2, 'Deve manter apenas o golo e o resumo, filtrando Flash Interview e Goal Disallowed');
+  assert.equal(parsed[0].id, 'yt:VsPortGol01');
+  assert.equal(parsed[0].type, 'goal');
+  assert.equal(parsed[1].id, 'yt:VsPortRes04');
+  assert.equal(parsed[1].type, 'highlight');
 });

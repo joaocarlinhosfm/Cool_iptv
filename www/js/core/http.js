@@ -150,6 +150,47 @@ export async function httpGetPublicJson(url, { params = null, headers = null, ti
   return fetchJsonDirect(fullUrl, timeoutMs, headers);
 }
 
+export async function httpGetPublicText(url, { timeoutMs = 12000 } = {}) {
+  const nativeHttp = getNativeDohHttp();
+
+  if (nativeHttp) {
+    try {
+      const res = await nativeHttp.httpGet({
+        url,
+        connectTimeout: Math.min(timeoutMs, 10000),
+        readTimeout: timeoutMs,
+        publicApi: true,
+        headers: {
+          Accept: 'application/atom+xml, application/xml, text/xml, text/plain, */*',
+          'User-Agent': BROWSER_UA
+        }
+      });
+      if (res.status >= 200 && res.status < 300) {
+        return typeof res.data === 'string' ? res.data : JSON.stringify(res.data);
+      }
+      const err = new Error(`HTTP ${res.status}`);
+      err.httpStatus = res.status;
+      throw err;
+    } catch {
+      // Fallback transparente para WebView fetch()
+    }
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { signal: controller.signal });
+    if (!res.ok) {
+      const err = new Error(`HTTP ${res.status}`);
+      err.httpStatus = res.status;
+      throw err;
+    }
+    return await res.text();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function httpGetText(url, { timeoutMs = 65000 } = {}) {
   const nativeHttp = getNativeDohHttp();
 

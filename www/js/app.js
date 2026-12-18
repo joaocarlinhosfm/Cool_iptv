@@ -26,6 +26,7 @@ const headerContext = document.getElementById('header-context');
 const appNav = document.getElementById('app-nav');
 const navGamesDot = document.getElementById('nav-games-dot');
 const tvClockEl = document.getElementById('tv-clock');
+const btnTvSearch = document.getElementById('btn-tv-search');
 const btnSearchToggle = document.getElementById('btn-search-toggle');
 const btnSearchClose = document.getElementById('btn-search-close');
 const searchWrap = document.getElementById('header-search-wrap');
@@ -349,6 +350,7 @@ const appContext = {
     searchInput.value = '';
     appNav.classList.remove('hidden');
     tvClockEl.classList.remove('hidden');
+    btnTvSearch?.classList.remove('hidden');
     document.body.classList.remove('in-profiles-view');
     document.body.classList.add('has-bottom-dock');
     btnSearchToggle.classList.remove('hidden');
@@ -363,6 +365,7 @@ const appContext = {
     glassHeader.classList.remove('search-expanded');
     appNav.classList.add('hidden');
     tvClockEl.classList.add('hidden');
+    btnTvSearch?.classList.add('hidden');
     document.body.classList.add('in-profiles-view');
     sidebarToggleBtn.classList.add('hidden');
     document.body.classList.remove('has-bottom-dock');
@@ -567,6 +570,19 @@ document.addEventListener(
     if (!img || img.tagName !== 'IMG') return;
     const mode = img.dataset?.imgFallback;
     if (!mode) return;
+    if (mode === 'cascade') {
+      const nextSrc = img.dataset?.fallbackSrc || '';
+      img.removeAttribute('data-fallback-src');
+      if (nextSrc && img.src !== nextSrc) {
+        img.setAttribute('data-img-fallback', 'next');
+        img.src = nextSrc;
+        return;
+      }
+      img.removeAttribute('data-img-fallback');
+      img.style.display = 'none';
+      if (img.nextElementSibling) img.nextElementSibling.style.display = 'flex';
+      return;
+    }
     img.removeAttribute('data-img-fallback');
     if (mode === 'next') {
       img.style.display = 'none';

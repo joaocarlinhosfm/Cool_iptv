@@ -1,4 +1,4 @@
-# VORTA — Arquitetura Técnica (`v2.36.4`)
+# VORTA — Arquitetura Técnica (`v2.38.1`)
 
 ## 1. Visão Geral das Camadas
 A aplicação é uma SPA Vanilla ES Modules executada dentro de uma WebView Capacitor 6, comunicando com um plugin nativo Android (`NativePlayerPlugin`) para reprodução Media3/FFmpeg, encriptação no `AndroidKeyStore`, atualizações OTA e tema das barras de sistema.
@@ -21,6 +21,9 @@ www/index.html + www/js/theme-init.js
         │     ├── sports-artwork.js                  (ESPN mensal único, summary, LRU cache 12h)
         │     ├── sports-stadiums.js                 (Resolução e cache de fotos de estádios)
         │     ├── sports-activity.js                 (Motor puro de cronologia e atividade)
+        │     ├── formations.js                      (Coordenadas táticas 10 formações + fallback dinâmico)
+        │     ├── player-photos.js                   (Cache mensal TheSportsDB strCutout + cascata de avatar)
+        │     ├── match-videos.js                    (Golos ao vivo e resumos oficiais: YouTube RSS + ScoreBat, embed lazy)
         │     ├── sports-matcher.js                  (21 competições, clubes, EPG match + direitos PT)
         │     └── cinema-engine.js                   (TMDB + Real-Debrid + OpenSubtitles)
         └── www/js/ui/
@@ -42,7 +45,7 @@ Os Web Workers (`m3u-worker.js` e `epg-worker.js`) abrem `indexedDB.open('vorta_
 
 ## 3. Ponte Nativa Android (`scripts/native-templates/`)
 Injetada automaticamente no projeto Capacitor por `scripts/patch-android.js`:
-- `MainActivity.java`: Regista `NativePlayerPlugin`, configura fundo escuro inicial `#0B0F14` (Broadcast Nórdico) e restringe `SOFT_INPUT_STATE_ALWAYS_HIDDEN` a dispositivos Android TV.
+- `MainActivity.java`: Regista `NativePlayerPlugin`, configura fundo escuro inicial `#0A0F18` (Broadcast Nórdico) e restringe `SOFT_INPUT_STATE_ALWAYS_HIDDEN` a dispositivos Android TV.
 - `AntiDpiSocketFactory.java`: `SocketFactory` nativa com `TCP_NODELAY` que fragmenta o primeiro pacote de cada ligação remota (SNI TLS e cabeçalho `Host:` HTTP/1.1) com bypass automático para `localhost`/LAN.
 - `VortaWireGuardManager.java`: Gestor nativo `GoBackend` (`com.wireguard.android:tunnel`) com sanitização de `.conf` e *split-tunnel* (`IncludedApplications = com.vorta.tv`).
 - `VortaHttpClient.java`: Pool único partilhado (`ROOT_CLIENT` + `ConnectionPool`) com **Cloudflare 1.1.1.1 DoH** + `AntiDpiSocketFactory` para streams/IPTV, `getPublicApiClient()` com `SYSTEM_FIRST_DNS` sem fragmentação para APIs públicas (ESPN, TMDB, Wikipedia, OTA) e **Proxy SOCKS5/HTTP** idempotente.
@@ -50,9 +53,9 @@ Injetada automaticamente no projeto Capacitor por `scripts/patch-android.js`:
 - `VortaOtaManager.java`: Transferências OTA sobre OkHttp com `AtomicBoolean`, allowlist GitHub, limite máximo `MAX_OTA_APK_BYTES` (150 MB), verificação **SHA-256** e *fallback* de permissões Android TV.
 - `NativePlayerPlugin.java`: Ponte Capacitor com pools separados (`HTTP_EXECUTOR` 8 threads IPTV, `PUBLIC_API_EXECUTOR` 12 threads APIs públicas, `VPN_EXECUTOR`), `httpGet` (teto 16 MB), `downloadToCache`/`deleteCacheFile` (streaming 128 MB) e `showKeyboard`/`hideKeyboard` via `WindowInsetsControllerCompat`.
 - `PlayerSession.java`: Transferência *thread-safe* e encapsulada da sessão de reprodução para `ExoPlayerActivity`.
-- `ExoPlayerActivity.java` + `PlayerAdapters.java` + `PlayerGestureController.java`: Leitor Media3 + FFmpeg com tema Broadcast Nórdico (`#0B0F14`/`#131922`/`#4CC9F0`), OSD de 4 zonas, validação de esquema em `openInExternalPlayer()`, adaptadores ViewHolder, gestos táteis e `onNewIntent()`.
+- `ExoPlayerActivity.java` + `PlayerAdapters.java` + `PlayerGestureController.java`: Leitor Media3 + FFmpeg com tema Broadcast Nórdico (`#0A0F18`/`#111A28`/`#6EC6F0`), OSD de 4 zonas, validação de esquema em `openInExternalPlayer()`, adaptadores ViewHolder, gestos táteis e `onNewIntent()`.
 
 ## 4. Sistema de Design CSS (`www/css/`)
-- `tokens.css`: Identidade **Broadcast Nórdico** (Escuro Noturno `#0B0F14`/`#131922` + `#4CC9F0`, Claro `#EEF2F6`/`#FFFFFF` + `#0369A1`, Automático), fonte `Inter` offline (`.woff2`), escala tipográfica de 3 degraus e escala semântica `--z-*`.
+- `tokens.css`: Identidade **Broadcast Nórdico** (Escuro Noturno `#0A0F18`/`#111A28` + `#6EC6F0`, Claro `#EEF2F6`/`#FFFFFF` + `#0369A1`, Automático), fonte `Inter` offline (`.woff2`), escala tipográfica de 3 degraus e escala semântica `--z-*`.
 - `base.css`, `components.css`, `screens.css`: Reset, 5 primitivos de botão, controlos `.segmented`, `.tabs-strip`, `.menu-list`, assistente guiado `.ob-*` e layouts `welcome`/`split`/`profile`.
 - `theme.css`, `layout.css`, `cinema.css`, `tv-focus.css`: Estilos consolidados com fonte única por seletor, tokens canónicos (zero aliases legados), escala 4-pt a 100%, HTML5 válido dentro de `<button>` e anel de foco 10-Foot UI (zero `backdrop-filter`, zero `transition: all`).

@@ -1,0 +1,217 @@
+/**
+ * Coordenadas (x%, y%) por formationPlace ("1" a "11") da ESPN API.
+ * Referência: equipa a atacar para CIMA (GR em y=90, ataque em y=14..22).
+ * Margens horizontais entre 12% e 88% para evitar corte de avatares nos limites.
+ */
+export const FORMATION_COORDS = {
+  "4-3-3": {
+    "1":  { x: 50, y: 90 }, // GR
+    "2":  { x: 85, y: 70 }, // DD
+    "3":  { x: 63, y: 74 }, // DCD
+    "4":  { x: 37, y: 74 }, // DCE
+    "5":  { x: 15, y: 70 }, // DE
+    "6":  { x: 72, y: 47 }, // MCD
+    "7":  { x: 50, y: 53 }, // MC / Pivot
+    "8":  { x: 28, y: 47 }, // MCE
+    "9":  { x: 80, y: 22 }, // ED
+    "10": { x: 50, y: 15 }, // PL
+    "11": { x: 20, y: 22 }  // EE
+  },
+
+  "4-4-2": {
+    "1":  { x: 50, y: 90 }, // GR
+    "2":  { x: 85, y: 71 }, // DD
+    "3":  { x: 63, y: 74 }, // DCD
+    "4":  { x: 37, y: 74 }, // DCE
+    "5":  { x: 15, y: 71 }, // DE
+    "6":  { x: 85, y: 45 }, // MD
+    "7":  { x: 62, y: 49 }, // MCD
+    "8":  { x: 38, y: 49 }, // MCE
+    "9":  { x: 15, y: 45 }, // ME
+    "10": { x: 63, y: 18 }, // AVD
+    "11": { x: 37, y: 18 }  // AVE
+  },
+
+  "4-2-3-1": {
+    "1":  { x: 50, y: 90 }, // GR
+    "2":  { x: 85, y: 72 }, // DD
+    "3":  { x: 63, y: 75 }, // DCD
+    "4":  { x: 37, y: 75 }, // DCE
+    "5":  { x: 15, y: 72 }, // DE
+    "6":  { x: 64, y: 56 }, // MDD
+    "7":  { x: 36, y: 56 }, // MDE
+    "8":  { x: 82, y: 35 }, // ED / MOD
+    "9":  { x: 50, y: 35 }, // MO
+    "10": { x: 18, y: 35 }, // EE / MOE
+    "11": { x: 50, y: 14 }  // PL
+  },
+
+  "3-4-3": {
+    "1":  { x: 50, y: 90 }, // GR
+    "2":  { x: 74, y: 73 }, // DCD
+    "3":  { x: 50, y: 76 }, // DC
+    "4":  { x: 26, y: 73 }, // DCE
+    "5":  { x: 86, y: 47 }, // AD
+    "6":  { x: 62, y: 51 }, // MCD
+    "7":  { x: 38, y: 51 }, // MCE
+    "8":  { x: 14, y: 47 }, // AE
+    "9":  { x: 78, y: 22 }, // ED
+    "10": { x: 50, y: 15 }, // PL
+    "11": { x: 22, y: 22 }  // EE
+  },
+
+  "3-5-2": {
+    "1":  { x: 50, y: 90 }, // GR
+    "2":  { x: 74, y: 73 }, // DCD
+    "3":  { x: 50, y: 76 }, // DC
+    "4":  { x: 26, y: 73 }, // DCE
+    "5":  { x: 87, y: 46 }, // AD
+    "6":  { x: 68, y: 48 }, // MCD
+    "7":  { x: 50, y: 54 }, // MC
+    "8":  { x: 32, y: 48 }, // MCE
+    "9":  { x: 13, y: 46 }, // AE
+    "10": { x: 63, y: 18 }, // AVD
+    "11": { x: 37, y: 18 }  // AVE
+  },
+
+  "5-3-2": {
+    "1":  { x: 50, y: 90 }, // GR
+    "2":  { x: 88, y: 65 }, // AD
+    "3":  { x: 70, y: 74 }, // DCD
+    "4":  { x: 50, y: 76 }, // DC
+    "5":  { x: 30, y: 74 }, // DCE
+    "6":  { x: 12, y: 65 }, // AE
+    "7":  { x: 72, y: 45 }, // MCD
+    "8":  { x: 50, y: 50 }, // MC
+    "9":  { x: 28, y: 45 }, // MCE
+    "10": { x: 63, y: 18 }, // AVD
+    "11": { x: 37, y: 18 }  // AVE
+  },
+
+  "4-1-4-1": {
+    "1":  { x: 50, y: 90 }, // GR
+    "2":  { x: 85, y: 73 }, // DD
+    "3":  { x: 63, y: 76 }, // DCD
+    "4":  { x: 37, y: 76 }, // DCE
+    "5":  { x: 15, y: 73 }, // DE
+    "6":  { x: 50, y: 58 }, // MDC
+    "7":  { x: 85, y: 37 }, // MD
+    "8":  { x: 63, y: 40 }, // MCD
+    "9":  { x: 37, y: 40 }, // MCE
+    "10": { x: 15, y: 37 }, // ME
+    "11": { x: 50, y: 14 }  // PL
+  },
+
+  "3-4-2-1": {
+    "1":  { x: 50, y: 90 }, // GR
+    "2":  { x: 74, y: 74 }, // DCD
+    "3":  { x: 50, y: 77 }, // DC
+    "4":  { x: 26, y: 74 }, // DCE
+    "5":  { x: 87, y: 52 }, // AD
+    "6":  { x: 63, y: 56 }, // MCD
+    "7":  { x: 37, y: 56 }, // MCE
+    "8":  { x: 13, y: 52 }, // AE
+    "9":  { x: 68, y: 33 }, // MOD
+    "10": { x: 32, y: 33 }, // MOE
+    "11": { x: 50, y: 14 }  // PL
+  },
+
+  "4-3-1-2": {
+    "1":  { x: 50, y: 90 }, // GR
+    "2":  { x: 85, y: 73 }, // DD
+    "3":  { x: 63, y: 76 }, // DCD
+    "4":  { x: 37, y: 76 }, // DCE
+    "5":  { x: 15, y: 73 }, // DE
+    "6":  { x: 72, y: 53 }, // MCD
+    "7":  { x: 50, y: 57 }, // MC
+    "8":  { x: 28, y: 53 }, // MCE
+    "9":  { x: 50, y: 36 }, // MO
+    "10": { x: 64, y: 17 }, // AVD
+    "11": { x: 36, y: 17 }  // AVE
+  },
+
+  "5-4-1": {
+    "1":  { x: 50, y: 90 }, // GR
+    "2":  { x: 88, y: 66 }, // AD
+    "3":  { x: 70, y: 74 }, // DCD
+    "4":  { x: 50, y: 76 }, // DC
+    "5":  { x: 30, y: 74 }, // DCE
+    "6":  { x: 12, y: 66 }, // AE
+    "7":  { x: 84, y: 42 }, // MD
+    "8":  { x: 62, y: 46 }, // MCD
+    "9":  { x: 38, y: 46 }, // MCE
+    "10": { x: 16, y: 42 }, // ME
+    "11": { x: 50, y: 15 }  // PL
+  }
+};
+
+/**
+ * Gera coordenadas automaticamente para formações fora das 10 principais
+ * (ex.: "4-2-2-2", "3-1-4-2", "4-5-1").
+ */
+export function generateDynamicFormation(formationStr) {
+  const lines = String(formationStr || "4-4-2")
+    .split("-")
+    .map(Number)
+    .filter((n) => Number.isInteger(n) && n > 0);
+
+  const totalOutfield = lines.reduce((sum, n) => sum + n, 0);
+  if (totalOutfield !== 10) return FORMATION_COORDS["4-4-2"];
+
+  const coords = { "1": { x: 50, y: 90 } };
+  const yStart = 74;
+  const yEnd = 16;
+  const yStep = lines.length > 1 ? (yStart - yEnd) / (lines.length - 1) : 0;
+
+  let place = 2;
+  lines.forEach((count, lineIdx) => {
+    const y = Math.round(yStart - lineIdx * yStep);
+    for (let i = 0; i < count; i++) {
+      // Distribuição da direita (86%) para a esquerda (14%)
+      const x =
+        count === 1
+          ? 50
+          : Math.round(86 - (i * (86 - 14)) / (count - 1));
+      coords[String(place++)] = { x, y };
+    }
+  });
+
+  return coords;
+}
+
+/**
+ * Devolve { x, y } prontos a aplicar em style="left: ${x}%; top: ${y}%;"
+ *
+ * @param {string} formation - Ex.: "3-4-2-1"
+ * @param {string|number} formationPlace - "1" a "11" da ESPN API
+ * @param {object} [options]
+ * @param {"single"|"full"} [options.mode="single"] - "single" (1 equipa por campo) ou "full" (2 equipas no mesmo relvado)
+ * @param {"home"|"away"} [options.side="home"] - Usado quando mode="full"
+ * @param {boolean} [options.invertX=false] - Ativa se quiseres inverter esquerda/direita
+ */
+export function getPlayerCoords(
+  formation,
+  formationPlace,
+  { mode = "single", side = "home", invertX = false } = {}
+) {
+  const cleanFormation = String(formation || "").trim();
+  const map =
+    FORMATION_COORDS[cleanFormation] ||
+    generateDynamicFormation(cleanFormation);
+
+  const base = map[String(formationPlace)] || { x: 50, y: 50 };
+  let x = invertX ? 100 - base.x : base.x;
+  let y = base.y;
+
+  if (mode === "full") {
+    const homeY = Math.round(52 + (y / 100) * 44);
+    if (side === "home") {
+      y = homeY;
+    } else {
+      x = 100 - x;
+      y = 100 - homeY;
+    }
+  }
+
+  return { x, y };
+}

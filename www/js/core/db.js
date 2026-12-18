@@ -599,6 +599,10 @@ export async function putArtworkCacheBatch(records) {
 const MATCH_OBS_KEY_PREFIX = '__vorta_match_obs_v1__:';
 const CINEMA_CACHE_KEY_PREFIX = '__vorta_cinema_cache_v1__:';
 const CINEMA_CACHE_TTL_MS = 24 * 3600 * 1000;
+const SQUAD_PHOTOS_KEY_PREFIX = '__vorta_squad_photos_v1__:';
+const SQUAD_PHOTOS_TTL_MS = 30 * 24 * 3600 * 1000;
+const MATCH_VIDEOS_KEY_PREFIX = '__vorta_match_videos_v1__:';
+const MATCH_VIDEOS_TTL_MS = 48 * 3600 * 1000;
 
 export async function pruneLegacyArtworkCache(keepKey) {
   const db = await openDatabase();
@@ -621,6 +625,16 @@ export async function pruneLegacyArtworkCache(keepKey) {
       if (!rec || now - (Number(rec.updatedAt) || 0) > CINEMA_CACHE_TTL_MS) {
         expiredObsKeys.add(k);
       }
+    } else if (k.startsWith(SQUAD_PHOTOS_KEY_PREFIX)) {
+      const rec = await reqToPromise(readStore.get(k));
+      if (!rec || now - (Number(rec.updatedAt) || 0) > SQUAD_PHOTOS_TTL_MS) {
+        expiredObsKeys.add(k);
+      }
+    } else if (k.startsWith(MATCH_VIDEOS_KEY_PREFIX)) {
+      const rec = await reqToPromise(readStore.get(k));
+      if (!rec || now - (Number(rec.updatedAt) || 0) > MATCH_VIDEOS_TTL_MS) {
+        expiredObsKeys.add(k);
+      }
     }
   }
 
@@ -629,7 +643,7 @@ export async function pruneLegacyArtworkCache(keepKey) {
   for (let i = 0; i < keys.length; i++) {
     const k = String(keys[i] || '');
     if (k === keepKey || k === '__vorta_stadiums_v2__') continue;
-    if (k.startsWith(MATCH_OBS_KEY_PREFIX) || k.startsWith(CINEMA_CACHE_KEY_PREFIX)) {
+    if (k.startsWith(MATCH_OBS_KEY_PREFIX) || k.startsWith(CINEMA_CACHE_KEY_PREFIX) || k.startsWith(SQUAD_PHOTOS_KEY_PREFIX) || k.startsWith(MATCH_VIDEOS_KEY_PREFIX)) {
       if (expiredObsKeys.has(k)) store.delete(k);
     } else {
       store.delete(k);

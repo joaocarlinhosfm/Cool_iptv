@@ -36,7 +36,7 @@
             android:fontFamily="monospace"
             android:lineSpacingExtra="2dp"
             android:text="A recolher telemetria..."
-            android:textColor="#FFF1F5F9"
+            android:textColor="#FFF2F5F9"
             android:textSize="11sp" />
     </LinearLayout>
 
@@ -60,7 +60,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Brilho  75%"
-            android:textColor="#FFF1F5F9"
+            android:textColor="#FFF2F5F9"
             android:textSize="13sp"
             android:textStyle="bold" />
 
@@ -72,8 +72,8 @@
             android:layout_marginTop="10dp"
             android:max="100"
             android:progress="50"
-            android:progressBackgroundTint="#FF2C3748"
-            android:progressTint="#FF4CC9F0" />
+            android:progressBackgroundTint="#FF2B3A52"
+            android:progressTint="#FF6EC6F0" />
     </LinearLayout>
 
     <!-- Indicador de carregamento discreto quando o OSD está fechado -->
@@ -90,7 +90,7 @@
             android:layout_height="28dp"
             android:layout_gravity="center"
             android:indeterminate="true"
-            android:indeterminateTint="#FF4CC9F0" />
+            android:indeterminateTint="#FF6EC6F0" />
     </FrameLayout>
 
     <!-- OSD VORTA Minimal (4 zonas limpas, sem caixa no rodapé) -->
@@ -98,7 +98,7 @@
         android:id="@+id/exo_osd"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="#780B0F14"
+        android:background="#780A0F18"
         android:orientation="vertical">
 
         <!-- ZONA 1: Topo limpo (Voltar + Título | Jogos · Favorito · PiP · Cadeado · Definições) -->
@@ -148,7 +148,7 @@
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:text="Canal"
-                    android:textColor="#FFF1F5F9"
+                    android:textColor="#FFF2F5F9"
                     android:textSize="17sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -166,7 +166,7 @@
                 android:paddingRight="14dp"
                 android:text="● Jogos"
                 android:textAllCaps="false"
-                android:textColor="#FF4CC9F0"
+                android:textColor="#FF6EC6F0"
                 android:textSize="12.5sp"
                 android:textStyle="bold"
                 android:visibility="gone" />
@@ -325,7 +325,7 @@
                                 android:layout_height="30dp"
                                 android:layout_gravity="center"
                                 android:indeterminate="true"
-                                android:indeterminateTint="#FF4CC9F0" />
+                                android:indeterminateTint="#FF6EC6F0" />
                         </FrameLayout>
                     </FrameLayout>
 
@@ -350,7 +350,7 @@
                     android:layout_marginTop="12dp"
                     android:gravity="center"
                     android:text="A carregar buffer..."
-                    android:textColor="#FFF1F5F9"
+                    android:textColor="#FFF2F5F9"
                     android:textSize="12.5sp"
                     android:textStyle="bold"
                     android:visibility="gone" />
@@ -421,7 +421,7 @@
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:text="Agora: Emissão em direto"
-                    android:textColor="#FFF1F5F9"
+                    android:textColor="#FFF2F5F9"
                     android:textSize="13.5sp"
                     android:textStyle="bold" />
 
@@ -448,7 +448,7 @@
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:text=""
-                    android:textColor="#FF94A3B8"
+                    android:textColor="#FFB6C2D1"
                     android:textSize="12.5sp"
                     android:visibility="gone" />
             </LinearLayout>
@@ -475,7 +475,7 @@
                     android:paddingRight="16dp"
                     android:text="Lista de canais"
                     android:textAllCaps="false"
-                    android:textColor="#FFF1F5F9"
+                    android:textColor="#FFF2F5F9"
                     android:textSize="13.5sp"
                     android:textStyle="bold" />
 
@@ -494,7 +494,7 @@
                     android:paddingRight="16dp"
                     android:text="Proporção · Original"
                     android:textAllCaps="false"
-                    android:textColor="#FFF1F5F9"
+                    android:textColor="#FFF2F5F9"
                     android:textSize="13.5sp"
                     android:textStyle="bold" />
 
@@ -513,7 +513,7 @@
                     android:paddingRight="16dp"
                     android:text="Último canal"
                     android:textAllCaps="false"
-                    android:textColor="#FFF1F5F9"
+                    android:textColor="#FFF2F5F9"
                     android:textSize="13.5sp"
                     android:textStyle="bold"
                     android:visibility="gone" />
@@ -542,7 +542,7 @@
             android:layout_height="wrap_content"
             android:gravity="center"
             android:text="Sem sinal."
-            android:textColor="#FFF1F5F9"
+            android:textColor="#FFF2F5F9"
             android:textSize="13.5sp"
             android:textStyle="bold" />
 
@@ -566,7 +566,7 @@
                 android:paddingRight="20dp"
                 android:text="Tentar"
                 android:textAllCaps="false"
-                android:textColor="#FF06131C"
+                android:textColor="#FF06121C"
                 android:textSize="13sp"
                 android:textStyle="bold" />
 
@@ -625,7 +625,7 @@
             android:paddingRight="16dp"
             android:text="Desbloquear"
             android:textAllCaps="false"
-            android:textColor="#FFF1F5F9"
+            android:textColor="#FFF2F5F9"
             android:textSize="13sp"
             android:textStyle="bold" />
     </FrameLayout>
@@ -636,7 +636,7 @@
         android:layout_width="320dp"
         android:layout_height="match_parent"
         android:layout_gravity="start"
-        android:background="#F50B0F14"
+        android:background="#F50A0F18"
         android:orientation="vertical"
         android:visibility="gone">
 
@@ -655,7 +655,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="Canais em Direto"
-                android:textColor="#FFF1F5F9"
+                android:textColor="#FFF2F5F9"
                 android:textSize="15sp"
                 android:textStyle="bold" />
 
@@ -675,7 +675,7 @@
             android:layout_height="0dp"
             android:layout_weight="1"
             android:choiceMode="singleChoice"
-            android:divider="#FF1D2633"
+            android:divider="#FF0E1726"
             android:dividerHeight="1dp"
             android:paddingLeft="8dp"
             android:paddingRight="8dp" />
@@ -686,7 +686,7 @@
         android:id="@+id/exo_sheet_scrim"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="#B80B0F14"
+        android:background="#B80A0F18"
         android:clickable="true"
         android:focusable="true"
         android:padding="20dp"
@@ -715,7 +715,7 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="Definições"
-                    android:textColor="#FFF1F5F9"
+                    android:textColor="#FFF2F5F9"
                     android:textSize="16sp"
                     android:textStyle="bold" />
 
@@ -752,7 +752,7 @@
         android:paddingRight="18dp"
         android:paddingBottom="9dp"
         android:text=""
-        android:textColor="#FFF1F5F9"
+        android:textColor="#FFF2F5F9"
         android:textSize="12.5sp"
         android:textStyle="bold"
         android:visibility="gone" />
