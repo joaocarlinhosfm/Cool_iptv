@@ -5,7 +5,7 @@
  * - Reutilizado tanto no primeiro arranque (4 passos com ligação IPTV) como em Perfil / Jogos (2 passos)
  */
 
-import { escapeHtml, teamInitials } from '../../core/utils.js';
+import { escapeHtml, sanitizeMediaUrl, teamInitials } from '../../core/utils.js';
 import {
   LEAGUE_CATALOG,
   TOP_LEAGUE_IDS,
@@ -61,10 +61,11 @@ export function buildOnboardingDotsHtml(activeStep, totalSteps = 4) {
 
 function buildItemEmblemHtml(logoUrl, name, isLeague = false) {
   const initials = escapeHtml(teamInitials(name, isLeague ? 'FT' : 'FC'));
-  if (logoUrl) {
+  const safeLogo = sanitizeMediaUrl(logoUrl);
+  if (safeLogo) {
     return `
       <span class="ob-emblem">
-        <img decoding="async" src="${escapeHtml(logoUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer"
+        <img decoding="async" src="${escapeHtml(safeLogo)}" alt="" loading="lazy" referrerpolicy="no-referrer"
              data-img-fallback="next" />
         <span class="ob-emblem-fallback" style="display:none">${initials}</span>
       </span>

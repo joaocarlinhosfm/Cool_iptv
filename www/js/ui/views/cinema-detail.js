@@ -1,4 +1,4 @@
-import { BACK_SVG, PLAY_SVG, escapeHtml } from '../../core/utils.js';
+import { BACK_SVG, PLAY_SVG, escapeHtml, sanitizeMediaUrl } from '../../core/utils.js';
 import { getCinemaStates, saveCinemaProgress, toggleCinemaWatchlist } from '../../core/db.js';
 import { CinemaEngine } from '../../providers/cinema-engine.js';
 import { PlayerManager } from '../../player/player-manager.js';
@@ -80,13 +80,14 @@ export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChange
 
   function renderEpisodesRowHtml() {
     return episodes
-      .map(
-        (ep) => `
-        <button type="button" class="choice-item is-subtle cin-ep-item ${ep.number === selectedEpisode ? 'active' : ''}" aria-pressed="${ep.number === selectedEpisode ? 'true' : 'false'}" data-cd-ep="${ep.number}" data-focusable="true">
-          <strong>E${ep.number}</strong> · ${escapeHtml(ep.name)}
+      .map((ep) => {
+        const epNum = Number(ep.number) || 0;
+        return `
+        <button type="button" class="choice-item is-subtle cin-ep-item ${ep.number === selectedEpisode ? 'active' : ''}" aria-pressed="${ep.number === selectedEpisode ? 'true' : 'false'}" data-cd-ep="${epNum}" data-focusable="true">
+          <strong>E${epNum}</strong> · ${escapeHtml(ep.name)}
         </button>
-      `
-      )
+      `;
+      })
       .join('');
   }
 
@@ -147,13 +148,14 @@ export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChange
         ? `
           <div class="tabs-strip cin-seasons-bar" role="tablist" aria-label="Temporadas">
             ${details.seasons
-              .map(
-                (s) => `
-                <button type="button" class="tab-item ${s.number === selectedSeason ? 'active' : ''}" role="tab" aria-selected="${s.number === selectedSeason ? 'true' : 'false'}" data-cd-season="${s.number}" data-focusable="true">
-                  T${s.number}
+              .map((s) => {
+                const sNum = Number(s.number) || 0;
+                return `
+                <button type="button" class="tab-item ${s.number === selectedSeason ? 'active' : ''}" role="tab" aria-selected="${s.number === selectedSeason ? 'true' : 'false'}" data-cd-season="${sNum}" data-focusable="true">
+                  T${sNum}
                 </button>
-              `
-              )
+              `;
+              })
               .join('')}
           </div>
           <div class="cin-episodes-row" id="cd-episodes-row">
@@ -168,29 +170,32 @@ export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChange
           <div class="cin-cast-row">
             ${details.cast
               .slice(0, 6)
-              .map(
-                (c) => `
+              .map((c) => {
+                const safePhoto = sanitizeMediaUrl(c.photo);
+                return `
                 <div class="cin-cast-chip">
                   ${
-                    c.photo
-                      ? `<img decoding="async" src="${escapeHtml(c.photo)}" alt="" loading="lazy" data-img-fallback="remove" />`
+                    safePhoto
+                      ? `<img decoding="async" src="${escapeHtml(safePhoto)}" alt="" loading="lazy" data-img-fallback="remove" />`
                       : ''
                   }
                   <span>${escapeHtml(c.name)}</span>
                 </div>
-              `
-              )
+              `;
+              })
               .join('')}
           </div>
         `
         : '';
 
+    const safeBg = sanitizeMediaUrl(info.backdrop || info.poster);
+
     overlayEl.innerHTML = `
       <div class="cin-detail-shell">
         <div class="cin-detail-bg" aria-hidden="true">
           ${
-            info.backdrop || info.poster
-              ? `<img decoding="async" src="${escapeHtml(info.backdrop || info.poster)}" alt="" data-img-fallback="remove" />`
+            safeBg
+              ? `<img decoding="async" src="${escapeHtml(safeBg)}" alt="" data-img-fallback="remove" />`
               : ''
           }
           <div class="cin-detail-vignette"></div>
@@ -208,7 +213,7 @@ export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChange
             <h1 class="cin-detail-title">${escapeHtml(info.title)}</h1>
             <div class="cin-detail-meta">
               ${info.year ? `<span>${escapeHtml(info.year)}</span>` : ''}
-              ${details?.runtime ? `<span>· ${details.runtime} min</span>` : ''}
+              ${details?.runtime ? `<span>· ${escapeHtml(details.runtime)} min</span>` : ''}
               ${info.rating ? `<span>· ★ ${escapeHtml(info.rating)}</span>` : ''}
               ${details?.genres?.length ? `<span>· ${escapeHtml(details.genres.slice(0, 3).join(', '))}</span>` : ''}
             </div>

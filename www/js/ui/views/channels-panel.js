@@ -1,15 +1,17 @@
 /**
- * Renderização dos painéis de Canais (VORTA v2.33.0)
- * Extraído de workspace.js: Hero móvel de canais, cabeçalho TV, barra EPG TV e patch incremental de linha.
+ * Renderização e controlo dos painéis de Canais (VORTA)
+ * Hero móvel, cabeçalho/barra EPG TV, itens da lista/grelha virtualizada, sidebar de categorias, playlist enriquecida e navegação D-Pad.
  */
 
-import { escapeHtml } from '../../core/utils.js';
+import { clampPct, escapeHtml, sanitizeMediaUrl } from '../../core/utils.js';
 
 export function cleanChTitle(name) {
-  return String(name || '')
-    .replace(/^(?:PT|POR|PORTUGAL)\s*[:|\-]\s*/i, '')
-    .replace(/\s+/g, ' ')
-    .trim() || String(name || 'Canal');
+  return (
+    String(name || '')
+      .replace(/^(?:PT|POR|PORTUGAL)\s*[:|\-]\s*/i, '')
+      .replace(/\s+/g, ' ')
+      .trim() || String(name || 'Canal')
+  );
 }
 
 export function buildMobileChannelHeroHtml({ target, epg, isFav, starSvg, starOutlineSvg, playSvg }) {
@@ -27,6 +29,7 @@ export function buildMobileChannelHeroHtml({ target, epg, isFav, starSvg, starOu
   const progNow = epg?.current?.title || 'Emissão em direto';
   const timeRange = epg?.current?.timeRange || '';
   const progNext = epg?.next ? `A seguir ${epg.next.time} · ${epg.next.title}` : '';
+  const safeLogo = sanitizeMediaUrl(target.logo);
 
   return `
     <div class="mch-stage-card">
@@ -41,8 +44,8 @@ export function buildMobileChannelHeroHtml({ target, epg, isFav, starSvg, starOu
       <div class="mch-stage-center">
         <div class="mch-hero-logo-box">
           ${
-            target.logo
-              ? `<img decoding="async" src="${escapeHtml(target.logo)}" alt="${escapeHtml(cleanName)}" referrerpolicy="no-referrer"
+            safeLogo
+              ? `<img decoding="async" src="${escapeHtml(safeLogo)}" alt="${escapeHtml(cleanName)}" referrerpolicy="no-referrer"
                       data-img-fallback="next" />
                  <span class="mch-logo-fallback" style="display:none">${initials}</span>`
               : `<span class="mch-logo-fallback">${initials}</span>`
@@ -60,7 +63,7 @@ export function buildMobileChannelHeroHtml({ target, epg, isFav, starSvg, starOu
           ${progNext ? `<div class="mch-stage-next">${escapeHtml(progNext)}</div>` : ''}
         </div>
         <div class="mch-stage-progress${epg?.current ? '' : ' hidden'}">
-          <div class="mch-stage-progress-fill" style="width:${epg?.current ? epg.current.progressPct : 0}%"></div>
+          <div class="mch-stage-progress-fill" style="width:${epg?.current ? clampPct(epg.current.progressPct) : 0}%"></div>
         </div>
       </div>
     </div>
@@ -160,7 +163,7 @@ export function patchChannelRowNode(btn, ch, { isFav, isPlaying, isSelected, epg
   if (inlineTrack && inlineFill) {
     if (epg?.current) {
       inlineTrack.classList.remove('hidden');
-      inlineFill.style.width = `${epg.current.progressPct}%`;
+      inlineFill.style.width = `${clampPct(epg.current.progressPct)}%`;
     } else {
       inlineTrack.classList.add('hidden');
     }
@@ -171,9 +174,267 @@ export function patchChannelRowNode(btn, ch, { isFav, isPlaying, isSelected, epg
   if (progressWrap && progressFill) {
     if (epg?.current) {
       progressWrap.classList.remove('hidden');
-      progressFill.style.width = `${epg.current.progressPct}%`;
+      progressFill.style.width = `${clampPct(epg.current.progressPct)}%`;
     } else {
       progressWrap.classList.add('hidden');
     }
   }
+}
+
+export function buildChannelListRowNode(ch, idx, { isFav, isPlaying, isSelected, epg, starSvg, starOutlineSvg }) {
+  const cleanName = cleanChTitle(ch.name);
+  const initials = cleanName.slice(0, 3).toUpperCase();
+  const safeLogo = sanitizeMediaUrl(ch.logo);
+
+  const row = document.createElement('div');
+  row.className = `ch-list-row${isPlaying ? ' is-playing' : ''}${isSelected ? ' is-selected' : ''}`;
+  row.dataset.chIndex = String(idx);
+
+  const primaryTitle = epg?.current?.title || epg?.next?.title || cleanName;
+  const subText = epg?.current
+    ? `${cleanName} · ${epg.current.timeRange}`
+    : epg?.next
+    ? `${cleanName} · ${epg.next.time}`
+    : 'Emissão em direto';
+
+  row.innerHTML = `
+    <button type="button" class="ch-row-main" data-ch-main="true" data-focusable="true">
+      <span class="ch-logo-tile">
+        <span class="ch-row-num">${idx + 1}</span>
+        ${
+          safeLogo
+            ? `<img decoding="async" src="${escapeHtml(safeLogo)}" alt="" loading="lazy" referrerpolicy="no-referrer"
+                    data-img-fallback="next" />
+               <span class="ch-tile-fallback" style="display:none">${escapeHtml(initials)}</span>`
+            : `<span class="ch-tile-fallback">${escapeHtml(initials)}</span>`
+        }
+      </span>
+      <span class="ch-list-body">
+        <span class="ch-title-line">
+          <span class="live-dot${isPlaying ? '' : ' hidden'}"></span>
+          <span class="ch-prog-title">${escapeHtml(primaryTitle)}</span>
+        </span>
+        <span class="ch-sub-meta">${escapeHtml(subText)}</span>
+        <span class="ch-inline-epg-track${epg?.current ? '' : ' hidden'}">
+          <span class="ch-inline-epg-fill" style="width:${epg?.current ? clampPct(epg.current.progressPct) : 0}%"></span>
+        </span>
+      </span>
+    </button>
+    <button type="button" class="ch-fav-btn ${isFav ? 'active' : ''}" data-fav-btn="true" data-focusable="true" aria-label="Favorito" aria-pressed="${isFav ? 'true' : 'false'}" title="Favorito">
+      ${isFav ? starSvg : starOutlineSvg}
+    </button>
+  `;
+
+  return row;
+}
+
+export function buildChannelGridCardNode(ch, idx, { isFav, isPlaying, epg, starSvg, starOutlineSvg }) {
+  const initials = (ch.name || '?').slice(0, 2).toUpperCase();
+  const safeLogo = sanitizeMediaUrl(ch.logo);
+
+  const card = document.createElement('div');
+  card.className = `ch-card${isPlaying ? ' is-playing' : ''}`;
+  card.dataset.chIndex = String(idx);
+
+  const epgLine = epg?.current
+    ? `${epg.current.timeRange} · ${epg.current.title}`
+    : epg?.next
+    ? `${epg.next.time} · ${epg.next.title}`
+    : '';
+
+  card.innerHTML = `
+    <button type="button" class="ch-card-main" data-ch-main="true" data-focusable="true">
+      <span class="ch-card-top">
+        <span class="ch-card-logo">
+          ${
+            safeLogo
+              ? `<img decoding="async" src="${escapeHtml(safeLogo)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-img-fallback="remove" />`
+              : escapeHtml(initials)
+          }
+        </span>
+        <span class="ch-card-corner">
+          <span class="live-dot${isPlaying ? '' : ' hidden'}"></span>
+        </span>
+      </span>
+
+      <span class="ch-card-bottom">
+        <span class="ch-name">${escapeHtml(ch.name)}</span>
+        <span class="ch-epg-text${epgLine ? '' : ' hidden'}">${escapeHtml(epgLine)}</span>
+      </span>
+    </button>
+
+    <button type="button" class="ch-fav-btn ch-card-fav ${isFav ? 'active' : ''}" data-fav-btn="true" data-focusable="true" aria-label="Favorito" aria-pressed="${isFav ? 'true' : 'false'}" title="Favorito">
+      ${isFav ? starSvg : starOutlineSvg}
+    </button>
+
+    <div class="ch-edge-progress${epg?.current ? '' : ' hidden'}"><div class="ch-edge-progress-fill" style="width:${epg?.current ? clampPct(epg.current.progressPct) : 0}%"></div></div>
+  `;
+
+  return card;
+}
+
+export function buildCategoriesSidebarHtml(allCategories, { starOutlineSvg, clockSvg }) {
+  const specialHtml = `
+    <button type="button" class="menu-item" data-cat-key="__favs__" data-focusable="true">
+      ${starOutlineSvg}<span>Favoritos</span>
+    </button>
+    <button type="button" class="menu-item" data-cat-key="__recent__" data-focusable="true">
+      ${clockSvg}<span>Recentes</span>
+    </button>
+    <div class="menu-divider"></div>
+  `;
+
+  const catsHtml = (allCategories || [])
+    .map(
+      (cat) => `
+        <button type="button" class="menu-item" data-cat-key="${escapeHtml(cat.id)}" data-focusable="true">
+          <span>${escapeHtml(cat.name)}</span>
+        </button>
+      `
+    )
+    .join('');
+
+  return specialHtml + (catsHtml || '<div class="empty-state">Sem categorias</div>');
+}
+
+export function buildEnrichedChannelPlaylist(channel, incomingList, allProfileChannels, currentChannels) {
+  const base = Array.isArray(incomingList) && incomingList.length > 0 ? incomingList : [channel];
+  if (base.length > 3) return base;
+
+  // Quando o canal é aberto a partir de Jogos ou Hero (1–3 fontes), junta os canais da mesma categoria
+  // para que "Lista de canais" e o zapping ◀/▶ funcionem sempre dentro do leitor.
+  const pool =
+    allProfileChannels && allProfileChannels.length > 0
+      ? allProfileChannels
+      : currentChannels && currentChannels.length > 0
+      ? currentChannels
+      : [];
+  if (pool.length <= 1) return base;
+
+  const sameCategory = channel.categoryId
+    ? pool.filter((c) => c && c.categoryId === channel.categoryId)
+    : [];
+  const extraSource = sameCategory.length > 1 ? sameCategory : pool;
+
+  const merged = [];
+  const seen = new Set();
+  const pushIfNew = (c) => {
+    if (c && c.id && !seen.has(c.id)) {
+      seen.add(c.id);
+      merged.push(c);
+    }
+  };
+  base.forEach(pushIfNew);
+  for (let i = 0; i < extraSource.length && merged.length < 240; i++) {
+    pushIfNew(extraSource[i]);
+  }
+  return merged.length > 0 ? merged : base;
+}
+
+export function createChannelsDpadHandler({
+  isBlocked,
+  isChannelsTab,
+  getCurrentChannels,
+  getVview,
+  isSidebarCollapsed,
+  setSidebarCollapsed,
+  catListEl
+}) {
+  return (event) => {
+    if (isBlocked() || !isChannelsTab()) return false;
+
+    const currentChannels = getCurrentChannels();
+    const vview = getVview();
+    if (!vview) return false;
+
+    const active = document.activeElement;
+
+    if (active && active.classList.contains('menu-item') && event.key === 'ArrowRight') {
+      if (currentChannels.length > 0) {
+        event.preventDefault();
+        vview.scrollToItemIndex(0, { focus: true });
+        return true;
+      }
+    }
+
+    const rowEl = active ? active.closest('[data-ch-index]') : null;
+    if (!rowEl) return false;
+    const idx = Number(rowEl.dataset.chIndex);
+    if (Number.isNaN(idx)) return false;
+
+    const cols = vview.columns;
+    const total = currentChannels.length;
+    const isFavFocus = active.dataset.favBtn === 'true';
+
+    if (event.key === 'ArrowRight') {
+      if (!isFavFocus) {
+        const favBtn = rowEl.querySelector('[data-fav-btn="true"]');
+        if (favBtn && cols === 1) {
+          event.preventDefault();
+          favBtn.focus({ preventScroll: true });
+          return true;
+        }
+      }
+      if (cols > 1 && idx + 1 < total && (idx + 1) % cols !== 0) {
+        event.preventDefault();
+        vview.scrollToItemIndex(idx + 1, { focus: true });
+        return true;
+      }
+    }
+
+    if (event.key === 'ArrowLeft') {
+      if (isFavFocus) {
+        const mainBtn = rowEl.querySelector('[data-ch-main="true"]');
+        if (mainBtn) {
+          event.preventDefault();
+          mainBtn.focus({ preventScroll: true });
+          return true;
+        }
+      }
+      if (cols > 1 && idx % cols !== 0) {
+        event.preventDefault();
+        vview.scrollToItemIndex(idx - 1, { focus: true });
+        return true;
+      }
+      event.preventDefault();
+      if (isSidebarCollapsed()) setSidebarCollapsed(false);
+      setTimeout(() => {
+        const activeCatBtn = catListEl.querySelector('.menu-item.active') || catListEl.querySelector('.menu-item');
+        if (activeCatBtn) activeCatBtn.focus();
+      }, 40);
+      return true;
+    }
+
+    if (event.key === 'ArrowDown') {
+      const next = idx + cols;
+      if (next < total) {
+        event.preventDefault();
+        vview.scrollToItemIndex(next, { focus: true });
+        return true;
+      }
+    }
+
+    if (event.key === 'ArrowUp') {
+      const prev = idx - cols;
+      if (prev >= 0) {
+        event.preventDefault();
+        vview.scrollToItemIndex(prev, { focus: true });
+        return true;
+      }
+    }
+
+    if (event.key === 'PageDown') {
+      event.preventDefault();
+      vview.scrollToItemIndex(Math.min(total - 1, idx + cols * 4), { focus: true });
+      return true;
+    }
+
+    if (event.key === 'PageUp') {
+      event.preventDefault();
+      vview.scrollToItemIndex(Math.max(0, idx - cols * 4), { focus: true });
+      return true;
+    }
+
+    return false;
+  };
 }

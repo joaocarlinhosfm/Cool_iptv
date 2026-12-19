@@ -2,10 +2,21 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { escapeHtml, runWithConcurrency, teamInitials } from '../www/js/core/utils.js';
+import {
+  clampPct,
+  escapeHtml,
+  escapeMediaUrl,
+  runWithConcurrency,
+  sanitizeCssColor,
+  sanitizeMediaUrl,
+  teamInitials
+} from '../www/js/core/utils.js';
 import { DEFAULT_THEME_ID, VORTA_THEMES, normalizeThemeId, resolveEffectiveIsLight } from '../www/js/core/themes.js';
 import { hydrateProfileFromKeystore, isSensitiveUrl, sealProfileForStorage } from '../www/js/core/db.js';
 import { isAdultText, detectDominantRegion, scoreCategoryForHome } from '../www/js/ui/views/home.js';
+import { buildMobileChannelHeroHtml } from '../www/js/ui/views/channels-panel.js';
+import { buildInspectorReadoutInnerHtml, buildStatsTabHtml } from '../www/js/ui/views/match-detail-tabs.js';
+import { buildLineupsTabHtml, buildVideosTabHtml } from '../www/js/ui/views/match-detail-pitch-videos.js';
 import { buildMatchActivitySeries, computeBoxscoreDelta, normalizeMatchSummary } from '../www/js/providers/sports-artwork.js';
 import { FORMATION_COORDS, generateDynamicFormation, getPlayerCoords } from '../www/js/providers/formations.js';
 import { normalizePlayerPhotoKey, resolvePlayerAvatar } from '../www/js/providers/player-photos.js';
@@ -24,6 +35,38 @@ import { isElementInsideOtherFocusGroup, isTextEditableInput, resolveSpatialCand
 import { groupMatchesByCompetition, sortMatchesForDisplay } from '../www/js/ui/views/matches.js';
 import { LEAGUE_CATALOG, buildMatchesFromEspn, buildOnboardingSportsPrefs, canonicalChannelIdentityKey, formatCleanChannelDisplayName, getLeaguePriority, getOnboardingTeams, getSportsPrefs, groupMatchSourcesByChannel, suggestLeaguesForTeams } from '../www/js/providers/sports-matcher.js';
 
+const DOMAIN_CSS_FILES = [
+  'www/css/layout.css',
+  'www/css/channels.css',
+  'www/css/player.css',
+  'www/css/home.css',
+  'www/css/matches.css',
+  'www/css/match-center.css',
+  'www/css/match-pitch-videos.css'
+];
+
+const NATIVE_PLAYER_JAVA_FILES = [
+  'scripts/native-templates/ExoPlayerActivity.java',
+  'scripts/native-templates/PlayerOverlayController.java',
+  'scripts/native-templates/PlayerTrackDiagnostics.java'
+];
+
+const MATCH_DETAIL_FILES = [
+  'www/js/ui/views/match-detail.js',
+  'www/js/ui/views/match-detail-tabs.js',
+  'www/js/ui/views/match-detail-pitch-videos.js'
+];
+
+const WORKSPACE_FILES = [
+  'www/js/ui/views/workspace.js',
+  'www/js/ui/views/workspace-profile-actions.js',
+  'www/js/ui/views/channels-panel.js'
+];
+
+function readFilesConcat(rootDir, relPaths) {
+  return relPaths.map((p) => fs.readFileSync(new URL(p, rootDir), 'utf8')).join('\n');
+}
+
 function loadWorkerFunctions(filePath, fnNames) {
   const src = fs.readFileSync(filePath, 'utf8');
   const sandbox = { self: {}, console };
@@ -32,8 +75,8 @@ function loadWorkerFunctions(filePath, fnNames) {
   return sandbox.__exports;
 }
 
-test('escapeHtml escapa caracteres HTML críticos', () => {
-  assert.equal(escapeHtml('<script>"a&b"</script>'), '&lt;script&gt;&quot;a&amp;b&quot;&lt;/script&gt;');
+test('escapeHtml escapa caracteres HTML críticos incluindo aspas simples', () => {
+  assert.equal(escapeHtml('<script>"a&b\'c"</script>'), '&lt;script&gt;&quot;a&amp;b&#39;c&quot;&lt;/script&gt;');
   assert.equal(escapeHtml(null), '');
 });
 
@@ -665,14 +708,14 @@ test('Redesign do Leitor Nativo e Web (v2.28.0): 4 zonas limpas, barras brilho/v
   assert.equal(exoXml.includes('Multi-tela'), false);
   assert.equal(exoXml.includes('btn_exo_cast'), false);
 
-  const exoJava = fs.readFileSync(new URL('scripts/native-templates/ExoPlayerActivity.java', rootDir), 'utf8');
-  assert.match(exoJava, /private void setScreenLocked\(/);
+  const exoJava = readFilesConcat(rootDir, NATIVE_PLAYER_JAVA_FILES);
+  assert.match(exoJava, /(?:private )?void setScreenLocked\(/);
   assert.match(exoJava, /private void cycleAspectRatio\(/);
   assert.match(exoJava, /private void refreshSideRails\(/);
   assert.equal(exoJava.includes('DecelerateInterpolator'), true);
   assert.equal(exoJava.includes('(!isVodMode || multi)'), true);
   assert.equal(exoXml.includes('#780A0F18'), true);
-  const wsSrc = fs.readFileSync(new URL('www/js/ui/views/workspace.js', rootDir), 'utf8');
+  const wsSrc = readFilesConcat(rootDir, WORKSPACE_FILES);
   assert.match(wsSrc, /function buildEnrichedChannelPlaylist\(/);
 
   const html = fs.readFileSync(new URL('www/index.html', rootDir), 'utf8');
@@ -758,9 +801,9 @@ test('Leitor sem sobreposição de buffer e sem subtítulo redundante (v2.29.2):
   assert.equal(exoXml.includes('exo_idle_spinner'), true, 'exo_idle_spinner deve existir quando OSD fechado');
   assert.equal(exoXml.indexOf('id="@+id/exo_status_box"') > exoXml.indexOf('id="@+id/exo_osd"'), true, 'exo_status_box deve ficar acima de exo_osd');
 
-  const exoJava = fs.readFileSync(new URL('scripts/native-templates/ExoPlayerActivity.java', rootDir), 'utf8');
+  const exoJava = readFilesConcat(rootDir, NATIVE_PLAYER_JAVA_FILES);
   assert.equal(exoJava.includes('txtSubtitle'), false);
-  assert.match(exoJava, /private void updateLoadingUi\(/);
+  assert.match(exoJava, /(?:private )?void updateLoadingUi\(/);
 
   const html = fs.readFileSync(new URL('www/index.html', rootDir), 'utf8');
   assert.equal(html.includes('osd-subtitle'), false, 'osd-subtitle deve ser removido');
@@ -882,7 +925,7 @@ test('Auditoria Fases 1 e 2 (v2.30.0): estatísticas ESPN (A1), 8 ligas padrão 
   const epgW = fs.readFileSync(new URL('www/js/providers/epg-worker.js', rootDir), 'utf8');
   assert.equal(epgW.includes('if (xmlUrl)'), true);
 
-  const wsSrc = fs.readFileSync(new URL('www/js/ui/views/workspace.js', rootDir), 'utf8');
+  const wsSrc = readFilesConcat(rootDir, WORKSPACE_FILES);
   assert.equal(wsSrc.includes('<button type="button" class="ch-row-main"'), true);
   assert.equal(wsSrc.includes('<button type="button" class="ch-fav-btn'), true);
 });
@@ -926,7 +969,7 @@ test('UI Layout & Composition Fases 1 e 2 (v2.31.0): escala 4-pt, larguras, alvo
   const sc = fs.readFileSync(new URL('www/css/screens.css', rootDir), 'utf8');
   assert.equal(sc.includes('max-width: 560px;'), true);
 
-  const lcss = fs.readFileSync(new URL('www/css/layout.css', rootDir), 'utf8');
+  const lcss = readFilesConcat(rootDir, DOMAIN_CSS_FILES);
   assert.equal(lcss.includes('max-width: 1280px;'), true);
   assert.equal(lcss.includes('max-width: 1640px;'), false);
   assert.equal(lcss.includes('grid-template-columns: 240px minmax(0, 1fr);'), true);
@@ -966,7 +1009,7 @@ test('UI Layout & Composition Fases 3 e 4 (v2.32.0): sem bordas redundantes, rai
   assert.equal(dockXml.includes('24dp'), true);
 
   // 3. Máximo 2 níveis de aninhamento (faixas planas dentro de cartões/heróis e painel Cinema sem caixa exterior)
-  const lcss = fs.readFileSync(new URL('www/css/layout.css', rootDir), 'utf8');
+  const lcss = readFilesConcat(rootDir, DOMAIN_CSS_FILES);
   assert.match(lcss, /\.mc-stream-bar\s*\{[^}]*background:\s*transparent;[^}]*border:\s*0;/);
   assert.match(lcss, /\.match-comp-card\s*\{[^}]*background:\s*var\(--surface\);[^}]*border:\s*0;/);
 
@@ -982,7 +1025,21 @@ test('UI Layout & Composition Fases 3 e 4 (v2.32.0): sem bordas redundantes, rai
 
   // 5. Escala estrita de 4 pontos (4,8,12,16,24,32,48,64,96,128) em todos os padding/margin/gap CSS
   const allowed = new Set([0, 4, 8, 12, 16, 24, 32, 48, 64, 96, 128]);
-  for (const cf of ['base.css', 'theme.css', 'components.css', 'screens.css', 'cinema.css', 'tv-focus.css', 'layout.css']) {
+  for (const cf of [
+    'base.css',
+    'theme.css',
+    'components.css',
+    'screens.css',
+    'cinema.css',
+    'tv-focus.css',
+    'layout.css',
+    'channels.css',
+    'player.css',
+    'home.css',
+    'matches.css',
+    'match-center.css',
+    'match-pitch-videos.css'
+  ]) {
     const src = fs.readFileSync(new URL(`www/css/${cf}`, rootDir), 'utf8');
     for (const line of src.split(/\r?\n/)) {
       const m = line.match(/^\s*(?:padding(?:-(?:top|right|bottom|left))?|margin(?:-(?:top|right|bottom|left))?|(?:row-|column-)?gap)\s*:\s*([^;]+);/);
@@ -1059,7 +1116,7 @@ test('Correções Jogos, Estatísticas, Rede ESPN e Tema Claro (v2.32.1): B1–B
   assert.equal(summary.stats[1].label, 'Defesas do Guarda-Redes');
   assert.equal(summary.stats[1].awayDisplay, '4');
 
-  const mdSrc = fs.readFileSync(new URL('www/js/ui/views/match-detail.js', rootDir), 'utf8');
+  const mdSrc = readFilesConcat(rootDir, MATCH_DETAIL_FILES);
   assert.equal(mdSrc.includes('summaryLoadFailed'), true);
   assert.equal(mdSrc.includes('Tentar novamente'), true);
 
@@ -1068,7 +1125,7 @@ test('Correções Jogos, Estatísticas, Rede ESPN e Tema Claro (v2.32.1): B1–B
   assert.equal(html.includes('id="btn-sports-top8"'), true);
 
   // B6 & B7: Sem .custom-term-row input nem #ffffff em .mc-stat-val
-  const lcss = fs.readFileSync(new URL('www/css/layout.css', rootDir), 'utf8');
+  const lcss = readFilesConcat(rootDir, DOMAIN_CSS_FILES);
   assert.equal(lcss.includes('.custom-term-row input'), false);
   assert.match(lcss, /\.mc-stat-val\s*\{[^}]*color:\s*var\(--text\);/);
   assert.match(lcss, /\.a1-hero-dots\s*\{[^}]*pointer-events:\s*none;/);
@@ -1078,7 +1135,7 @@ test('Limpeza de Código Morto & Consolidação CSS Fases 1–3 (v2.33.0): zero 
   const rootDir = new URL('../', import.meta.url);
 
   // Fase 1: zero estádios/glows invisíveis em Jogos e Centro de Jogo + zero markup morto
-  const wsSrc = fs.readFileSync(new URL('www/js/ui/views/workspace.js', rootDir), 'utf8');
+  const wsSrc = readFilesConcat(rootDir, WORKSPACE_FILES);
   assert.equal(wsSrc.includes('fetchStadiumPhotosForMatches(matchedGames, () => {\n          if (!destroyed && activeTab === \'games\')'), false);
 
   const mtSrc = fs.readFileSync(new URL('www/js/ui/views/matches.js', rootDir), 'utf8');
@@ -1086,7 +1143,7 @@ test('Limpeza de Código Morto & Consolidação CSS Fases 1–3 (v2.33.0): zero 
     assert.equal(mtSrc.includes(dead), false, `matches.js ainda contém ${dead}`);
   }
 
-  const mdSrc = fs.readFileSync(new URL('www/js/ui/views/match-detail.js', rootDir), 'utf8');
+  const mdSrc = readFilesConcat(rootDir, MATCH_DETAIL_FILES);
   assert.equal(mdSrc.includes('mc-hero-bg'), false);
   assert.equal(mdSrc.includes('getCachedStadiumPhoto'), false);
 
@@ -1098,7 +1155,7 @@ test('Limpeza de Código Morto & Consolidação CSS Fases 1–3 (v2.33.0): zero 
   const cpSrc = fs.readFileSync(new URL('www/js/ui/views/channels-panel.js', rootDir), 'utf8');
   assert.equal(cpSrc.includes('mch-stage-bg'), false);
 
-  const exoSrc = fs.readFileSync(new URL('scripts/native-templates/ExoPlayerActivity.java', rootDir), 'utf8');
+  const exoSrc = readFilesConcat(rootDir, NATIVE_PLAYER_JAVA_FILES);
   assert.equal(exoSrc.includes('Build.VERSION_CODES.N'), false);
 
   const exoXml = fs.readFileSync(new URL('scripts/native-templates/activity_exo_player.xml', rootDir), 'utf8');
@@ -1114,18 +1171,18 @@ test('Limpeza de Código Morto & Consolidação CSS Fases 1–3 (v2.33.0): zero 
   assert.equal(themesSrc.includes('obsidian'), false);
   assert.equal(themesSrc.includes('vorta_theme_id'), false);
 
-  // Fase 3: zero aliases legados em tokens.css e layout.css/cinema.css + zero seletores mortos + redução drástica de !important
+  // Fase 3: zero aliases legados em tokens.css e CSS de domínio/cinema.css + zero seletores mortos + redução drástica de !important
   const tokSrc = fs.readFileSync(new URL('www/css/tokens.css', rootDir), 'utf8');
   for (const alias of ['--bg-deep', '--glass-surface', '--glass-card-surface', '--glass-border', '--accent-cyan', '--radius-xl', '--text-dim']) {
     assert.equal(tokSrc.includes(alias), false, `tokens.css ainda contém alias legado ${alias}`);
   }
 
-  const lcss = fs.readFileSync(new URL('www/css/layout.css', rootDir), 'utf8');
+  const lcss = readFilesConcat(rootDir, DOMAIN_CSS_FILES);
   for (const deadSel of ['.profiles-grid', '.tv-clock', '.is-focused', '.has-club-glow', '.match-poster-bg', '.mc-hero-bg', '.mch-stage-bg', '.fb-hero-beams', 'pulseGlass']) {
-    assert.equal(lcss.includes(deadSel), false, `layout.css ainda contém seletor morto ${deadSel}`);
+    assert.equal(lcss.includes(deadSel), false, `CSS de domínio ainda contém seletor morto ${deadSel}`);
   }
   const impCount = (lcss.match(/!important/g) || []).length;
-  assert.equal(impCount < 40, true, `layout.css tem demasiados !important (${impCount})`);
+  assert.equal(impCount < 40, true, `CSS de domínio tem demasiados !important (${impCount})`);
 
   const ccss = fs.readFileSync(new URL('www/css/cinema.css', rootDir), 'utf8');
   assert.equal(ccss.includes('--glass-'), false);
@@ -1257,7 +1314,7 @@ test('Calendário ESPN mensal (YYYYMM), 10 dias futuros, DNS sistema-primeiro e 
   assert.equal(hmSrc.includes('onOpenMatchDetail'), true);
 
   // 5. Centro de Jogo mostra forma recente/H2H/registo na aba Estatísticas antes do pontapé de saída
-  const mdSrc = fs.readFileSync(new URL('www/js/ui/views/match-detail.js', rootDir), 'utf8');
+  const mdSrc = readFilesConcat(rootDir, MATCH_DETAIL_FILES);
   assert.equal(mdSrc.includes('Registo na Época'), true);
   assert.equal(mdSrc.includes('getLastSummaryError()'), true);
 });
@@ -1492,7 +1549,12 @@ test('Auditoria Deep Code Analysis Fase 1 + F6 + Docs (v2.36.2): ESPN sem amplif
     'www/js/ui/views/home.js',
     'www/js/ui/views/search-tab.js',
     'www/js/ui/views/workspace.js',
-    'www/js/ui/views/matches.js'
+    'www/js/ui/views/workspace-profile-actions.js',
+    'www/js/ui/views/channels-panel.js',
+    'www/js/ui/views/matches.js',
+    'www/js/ui/views/match-detail.js',
+    'www/js/ui/views/match-detail-tabs.js',
+    'www/js/ui/views/match-detail-pitch-videos.js'
   ];
   for (const rel of viewFiles) {
     const src = fs.readFileSync(new URL(rel, rootDir), 'utf8');
@@ -1560,7 +1622,8 @@ test('Conference League garantida (range YYYYMMDD-YYYYMMDD + migração de perfi
 
 test('Centro de Jogo em jogos terminados ou ao vivo nunca rebenta com summary null (v2.36.4)', () => {
   const rootDir = new URL('../', import.meta.url);
-  const mdSrc = fs.readFileSync(new URL('www/js/ui/views/match-detail.js', rootDir), 'utf8');
+  const mdCtrlSrc = fs.readFileSync(new URL('www/js/ui/views/match-detail.js', rootDir), 'utf8');
+  const mdSrc = readFilesConcat(rootDir, MATCH_DETAIL_FILES);
 
   // 1. Nenhuma desreferência direta summary.activity ou summary.events sem optional chaining
   assert.equal(mdSrc.includes('summary.activity'), false, 'buildActivityBarsHtml deve usar summary?.activity');
@@ -1569,11 +1632,11 @@ test('Centro de Jogo em jogos terminados ou ao vivo nunca rebenta com summary nu
 
   // 2. open() define isLoadingSummary e monta o shell antes de remover .hidden
   assert.equal(
-    mdSrc.includes("isLoadingSummary = Boolean(match.leagueSlug && !String(match.id).startsWith('custom:'));"),
+    mdCtrlSrc.includes("isLoadingSummary = Boolean(match.leagueSlug && !String(match.id).startsWith('custom:'));"),
     true
   );
-  const mountIdx = mdSrc.indexOf('mountShell();');
-  const showIdx = mdSrc.indexOf("overlayEl.classList.remove('hidden');");
+  const mountIdx = mdCtrlSrc.indexOf('mountShell();');
+  const showIdx = mdCtrlSrc.indexOf("overlayEl.classList.remove('hidden');");
   assert.equal(mountIdx > 0 && showIdx > mountIdx, true, 'mountShell() deve correr antes de mostrar overlayEl');
 });
 
@@ -1656,13 +1719,13 @@ test('Parte 1 — Onze Inicial em campo tático, formations.js, cascata de fotos
   const emptyRosters = normalizeMatchSummary({ header: mockRaw.header, rosters: [] }, 'por.taca.portugal', '88888').summary;
   assert.equal(emptyRosters.lineups.available, false);
 
-  // 5. Novo visual Início + tokens --live/#FF5A4E + 11 Inicial em match-detail.js + CSP-safe cascade em app.js
+  // 5. Novo visual Início + tokens --live/#FF5A4E + 11 Inicial em match-detail* + CSP-safe cascade em app.js
   const tokSrc = fs.readFileSync(new URL('www/css/tokens.css', rootDir), 'utf8');
   assert.equal(tokSrc.includes('--bg: #0a0f18;'), true);
   assert.equal(tokSrc.includes('--live: #ff5a4e;'), true);
   assert.equal(tokSrc.includes('--accent: #6ec6f0;'), true);
 
-  const mdSrc = fs.readFileSync(new URL('www/js/ui/views/match-detail.js', rootDir), 'utf8');
+  const mdSrc = readFilesConcat(rootDir, MATCH_DETAIL_FILES);
   assert.equal(mdSrc.includes('11 Inicial'), true);
   assert.equal(mdSrc.includes('mc-pitch-board'), true);
   assert.equal(mdSrc.includes('fetchSquadPhotosForMatch'), true);
@@ -1753,8 +1816,8 @@ test('Android TV visual moderno + Parte 2 Golos e Resumos Oficiais (v2.38.0)', (
   const oldMatch = { ...matchObj, startTs: Date.parse('2025-01-10T20:00:00Z') };
   assert.equal(matchVideosToGame(ytParsed, oldMatch).length, 0);
 
-  // 6. Integração em match-detail.js, http.js e db.js
-  const mdSrc = fs.readFileSync(new URL('www/js/ui/views/match-detail.js', rootDir), 'utf8');
+  // 6. Integração em match-detail*, http.js e db.js
+  const mdSrc = readFilesConcat(rootDir, MATCH_DETAIL_FILES);
   assert.equal(mdSrc.includes('Golos / Resumo'), true);
   assert.equal(mdSrc.includes('data-mc-load-video='), true);
   assert.equal(mdSrc.includes('data-mc-play-video='), true);
@@ -1808,4 +1871,162 @@ test('Canais oficiais YouTube PT no RSS de vídeos e filtro anti-entrevistas (v2
   assert.equal(parsed[0].type, 'goal');
   assert.equal(parsed[1].id, 'yt:VsPortRes04');
   assert.equal(parsed[1].type, 'highlight');
+});
+
+test('Modularização de ficheiros grandes (Ponto 2): todos os ficheiros CSS, JS e Java abaixo de 1.250 linhas e devidamente ligados', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  function walkSourceFiles(relDir, exts) {
+    const dirUrl = new URL(relDir, rootDir);
+    const out = [];
+    for (const entry of fs.readdirSync(dirUrl, { withFileTypes: true })) {
+      const childRel = `${relDir}/${entry.name}`;
+      if (entry.isDirectory()) {
+        out.push(...walkSourceFiles(childRel, exts));
+      } else if (exts.some((ext) => entry.name.endsWith(ext))) {
+        out.push(childRel);
+      }
+    }
+    return out;
+  }
+
+  // 1. Nenhum ficheiro CSS, JS ou Java da app excede 1.250 linhas
+  const allAppFiles = [
+    ...walkSourceFiles('www/css', ['.css']),
+    ...walkSourceFiles('www/js', ['.js']),
+    ...walkSourceFiles('scripts/native-templates', ['.java'])
+  ];
+  assert.equal(allAppFiles.length >= 45, true);
+  for (const rel of allAppFiles) {
+    const lineCount = fs.readFileSync(new URL(rel, rootDir), 'utf8').split(/\r?\n/).length;
+    assert.equal(lineCount <= 1250, true, `${rel} excede o teto modular (${lineCount} linhas > 1250)`);
+  }
+
+  // 2. index.html carrega todas as 7 folhas de estilo de domínio pela ordem correta da cascata
+  const html = fs.readFileSync(new URL('www/index.html', rootDir), 'utf8');
+  let lastIdx = -1;
+  for (const cssRel of DOMAIN_CSS_FILES) {
+    const href = cssRel.replace(/^www\//, '');
+    const idx = html.indexOf(`href="${href}"`);
+    assert.equal(idx > lastIdx, true, `${href} deve estar ligado por ordem em www/index.html`);
+    lastIdx = idx;
+  }
+
+  // 3. patch-android.js regista as novas classes Java extraídas de ExoPlayerActivity
+  const patchSrc = fs.readFileSync(new URL('scripts/patch-android.js', rootDir), 'utf8');
+  assert.equal(patchSrc.includes("'PlayerTrackDiagnostics.java'"), true);
+  assert.equal(patchSrc.includes("'PlayerOverlayController.java'"), true);
+
+  // 4. Ficheiros Java mantêm chavetas balanceadas e package com.vorta.tv
+  for (const javaRel of NATIVE_PLAYER_JAVA_FILES) {
+    const jSrc = fs.readFileSync(new URL(javaRel, rootDir), 'utf8');
+    assert.equal(jSrc.startsWith('package com.vorta.tv;'), true, `${javaRel} sem package com.vorta.tv`);
+    const opens = (jSrc.match(/\{/g) || []).length;
+    const closes = (jSrc.match(/\}/g) || []).length;
+    assert.equal(opens, closes, `Chavetas desbalanceadas em ${javaRel}: ${opens} vs ${closes}`);
+  }
+});
+
+test('Proteção Anti-XSS completa (Ponto 3): escapeHtml, sanitizeMediaUrl, sanitizeCssColor, clampPct e templates seguros', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  // 1. escapeHtml & teamInitials contra payloads maliciosos
+  assert.equal(escapeHtml(`' onclick='alert(1)`), '&#39; onclick=&#39;alert(1)');
+  assert.equal(teamInitials('"><img src=x onerror=alert(1)>'), 'IS');
+  assert.equal(teamInitials('"><\'', 'TV'), 'TV', 'teamInitials nunca pode devolver metacaracteres HTML quando só recebe pontuação');
+
+  // 2. sanitizeMediaUrl & escapeMediaUrl bloqueiam esquemas perigosos e permitem HTTP/HTTPS/assets/data raster
+  assert.equal(sanitizeMediaUrl('https://cdn.example.com/logo.png'), 'https://cdn.example.com/logo.png');
+  assert.equal(sanitizeMediaUrl('http://iptv.provider.net:8080/icon.jpg'), 'http://iptv.provider.net:8080/icon.jpg');
+  assert.equal(sanitizeMediaUrl('assets/tv-stadium-bg.webp'), 'assets/tv-stadium-bg.webp');
+  assert.equal(sanitizeMediaUrl('data:image/png;base64,iVBORw0KGgo='), 'data:image/png;base64,iVBORw0KGgo=');
+  assert.equal(sanitizeMediaUrl('javascript:alert(1)'), '');
+  assert.equal(sanitizeMediaUrl('  JavaScript:alert(document.cookie) '), '');
+  assert.equal(sanitizeMediaUrl('vbscript:msgbox(1)'), '');
+  assert.equal(sanitizeMediaUrl('data:text/html,<script>alert(1)</script>'), '');
+  assert.equal(sanitizeMediaUrl('data:image/svg+xml;base64,PHN2Zz4='), '', 'SVG data URI bloqueado contra scripts embutidos');
+  assert.equal(sanitizeMediaUrl('file:///data/data/com.vorta.tv/shared_prefs/x.xml'), '');
+  assert.equal(sanitizeMediaUrl('capacitor://localhost/index.html'), '');
+  assert.equal(sanitizeMediaUrl('assets/../index.html'), '');
+  assert.equal(sanitizeMediaUrl('https://cdn.example.com/a\nb.png'), '');
+  assert.equal(escapeMediaUrl('https://cdn.example.com/logo.png?a=1&b="2\''), 'https://cdn.example.com/logo.png?a=1&amp;b=&quot;2&#39;');
+
+  // 3. sanitizeCssColor & clampPct bloqueiam injeção CSS em atributos style="..."
+  assert.equal(sanitizeCssColor('#6ec6f0'), '#6ec6f0');
+  assert.equal(sanitizeCssColor('rgba(34, 197, 94, 0.12)'), 'rgba(34, 197, 94, 0.12)');
+  assert.equal(sanitizeCssColor('red; background-image: url(https://evil.test/steal)', '#1D2633'), '#1D2633');
+  assert.equal(sanitizeCssColor('" onload="alert(1)', '#000'), '#000');
+  assert.equal(clampPct(42.5), 42.5);
+  assert.equal(clampPct(180), 100);
+  assert.equal(clampPct(-15), 0);
+  assert.equal(clampPct('50%;background:url(//evil)'), 0);
+
+  // 4. Renderizadores reais neutralizam payloads M3U/EPG/ESPN/Vídeo
+  const maliciousChannelHtml = buildMobileChannelHeroHtml({
+    target: {
+      id: 'ch1',
+      name: `PT: Sport TV <img src=x onerror=alert('xss')>`,
+      logo: 'javascript:alert(1)'
+    },
+    epg: {
+      current: {
+        title: `<script>alert("epg")</script>`,
+        timeRange: `20:00" onmouseover="alert(1)`,
+        progressPct: '55%;background:url(//evil)'
+      }
+    },
+    isFav: false,
+    starSvg: '',
+    starOutlineSvg: '',
+    playSvg: ''
+  });
+  assert.equal(maliciousChannelHtml.includes('javascript:alert'), false, 'Logo com javascript: não deve gerar <img src="javascript:...">');
+  assert.equal(maliciousChannelHtml.includes('<script>'), false);
+  assert.equal(maliciousChannelHtml.includes('background:url'), false);
+  assert.equal(maliciousChannelHtml.includes('style="width:0%"'), true);
+
+  const maliciousStatsHtml = buildStatsTabHtml(
+    {
+      stats: [{ label: '<b>Posse</b>', homeDisplay: '60%', awayDisplay: '40%', homePct: '60%;color:red', awayPct: 40 }]
+    },
+    { artwork: { homeColor: '#10B981;background:url(//evil)', awayColor: 'expression(alert(1))' } }
+  );
+  assert.equal(maliciousStatsHtml.includes('url(//evil)'), false);
+  assert.equal(maliciousStatsHtml.includes('expression('), false);
+  assert.equal(maliciousStatsHtml.includes('<b>Posse</b>'), false);
+
+  const maliciousLineupHtml = buildLineupsTabHtml(
+    {
+      lineups: {
+        home: {
+          formation: '4-3-3"><script>',
+          starters: [
+            {
+              name: `Jogador '"><svg onload=alert(1)>`,
+              jersey: `9" onclick="alert(1)`,
+              formationPlace: '1',
+              photos: { cutout: 'javascript:alert(1)', espnHeadshot: 'file:///etc/passwd' },
+              events: { goals: '2"><script>', subOutMinute: 70, replacedBy: `<img onerror=alert(1)>` }
+            }
+          ],
+          bench: []
+        },
+        away: { formation: '4-4-2', starters: [], bench: [] }
+      }
+    },
+    { artwork: { homeName: 'Casa', awayName: 'Fora', homeColor: 'red;behavior:url(x)' } }
+  );
+  assert.equal(maliciousLineupHtml.includes('javascript:alert'), false);
+  assert.equal(maliciousLineupHtml.includes('file:///etc/passwd'), false);
+  assert.equal(maliciousLineupHtml.includes('<svg onload='), false);
+  assert.equal(maliciousLineupHtml.includes('behavior:url'), false);
+
+  const maliciousVideosHtml = buildVideosTabHtml(
+    [
+      { id: 'v1', type: 'goal', embedUrl: 'javascript:alert(1)', title: 'Bad' },
+      { id: 'v2', type: 'goal', embedUrl: 'https://evil.example.com/embed/1', title: 'Bad2' }
+    ],
+    new Set(['v1', 'v2'])
+  );
+  assert.equal(maliciousVideosHtml.includes('<iframe'), false, 'buildVideosTabHtml deve recusar qualquer embed fora da allowlist');
 });

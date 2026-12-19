@@ -351,6 +351,8 @@ for (const javaFile of [
   'PlayerSession.java',
   'PlayerAdapters.java',
   'PlayerGestureController.java',
+  'PlayerTrackDiagnostics.java',
+  'PlayerOverlayController.java',
   'ExoPlayerActivity.java',
   'NativePlayerPlugin.java',
   'MainActivity.java'

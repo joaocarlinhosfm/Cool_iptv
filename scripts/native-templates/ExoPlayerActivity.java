@@ -12,21 +12,14 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.DisplayMetrics;
+import android.util.Log;
 import android.util.Rational;
 import android.view.KeyEvent;
-import android.view.ViewGroup;
-import android.view.animation.AccelerateInterpolator;
-import android.view.animation.DecelerateInterpolator;
 import android.view.View;
-import android.util.Log;
 import android.view.Window;
 import android.view.WindowManager;
-import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.ImageButton;
-import android.widget.LinearLayout;
-import android.widget.ListView;
-import android.widget.ProgressBar;
 import android.widget.SeekBar;
 import android.widget.TextView;
 
@@ -37,13 +30,9 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
-import androidx.media3.common.Format;
 import androidx.media3.common.MediaItem;
-import androidx.media3.common.MimeTypes;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
-import androidx.media3.common.TrackSelectionOverride;
-import androidx.media3.common.TrackSelectionParameters;
 import androidx.media3.common.Tracks;
 import androidx.media3.common.VideoSize;
 import androidx.media3.common.util.UnstableApi;
@@ -53,9 +42,9 @@ import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.hls.HlsMediaSource;
-import androidx.media3.exoplayer.source.UnrecognizedInputFormatException;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.source.MediaSource;
+import androidx.media3.exoplayer.source.UnrecognizedInputFormatException;
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
 import androidx.media3.extractor.DefaultExtractorsFactory;
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory;
@@ -83,33 +72,11 @@ public class ExoPlayerActivity extends AppCompatActivity {
     };
     private static final String[] RESIZE_LABELS = new String[]{"Original", "Preencher", "Esticar"};
 
-
-
     private ExoPlayer player;
     private PlayerView playerView;
+    private PlayerOverlayController ui;
+    private PlayerGestureController gestureController;
 
-    private LinearLayout diagBox;
-    private TextView txtDiag;
-
-    private LinearLayout gesturePill;
-    private TextView txtGestureLabel;
-    private ProgressBar gestureProgress;
-
-    private View idleSpinner;
-    private LinearLayout statusBox;
-    private TextView statusText;
-    private LinearLayout errorActions;
-    private Button btnRetry;
-    private Button btnErrFmt;
-    private Button btnErrVlc;
-
-    private LinearLayout osd;
-    private View osdTopBar;
-    private View osdCenterCluster;
-    private View osdCenterControls;
-    private View osdCenterLoader;
-    private TextView txtCenterStatus;
-    private View osdBottomBar;
     private ImageButton btnClose;
     private TextView txtTitle;
     private View txtLivePill;
@@ -118,22 +85,6 @@ public class ExoPlayerActivity extends AppCompatActivity {
     private ImageButton btnFav;
     private ImageButton btnLock;
     private View tapZone;
-
-    private View brightRail;
-    private View brightTrack;
-    private View brightFill;
-    private View volRail;
-    private View volTrack;
-    private View volFill;
-
-    private View lockOverlay;
-    private Button btnUnlock;
-
-    private LinearLayout epgBox;
-    private TextView txtEpgNow;
-    private TextView txtEpgNext;
-    private SeekBar epgProgress;
-
     private ImageButton btnPrev;
     private ImageButton btnPlayPause;
     private ImageButton btnNext;
@@ -141,24 +92,11 @@ public class ExoPlayerActivity extends AppCompatActivity {
     private Button btnList;
     private Button btnAspect;
     private ImageButton btnOptions;
-
-    private PlayerGestureController gestureController;
-    private boolean isScreenLocked = false;
-    private boolean isUserSeeking = false;
-    private boolean isBuffering = false;
-    private String bufferingMessage = "";
-
-    private LinearLayout drawer;
     private ImageButton btnDrawerClose;
-    private ListView drawerList;
-    private BaseAdapter drawerAdapter = null;
-
-    private View sheetScrim;
-    private View sheetCard;
-    private TextView txtSheetTitle;
     private ImageButton btnSheetClose;
-    private ListView sheetList;
-    private TextView toastPill;
+    private Button btnRetry;
+    private Button btnErrFmt;
+    private Button btnErrVlc;
 
     private JSONArray playlist = new JSONArray();
     private JSONArray liveMatches = new JSONArray();
@@ -184,38 +122,13 @@ public class ExoPlayerActivity extends AppCompatActivity {
     private DefaultMediaSourceFactory defaultMediaSourceFactory;
 
     private AudioManager audioManager;
-
     private int playToken = 0;
     private int reconnectAttempt = 0;
 
     private final Map<String, Boolean> toggledFavorites = new HashMap<>();
     private final Handler handler = new Handler(Looper.getMainLooper());
-
-    private final Runnable osdHideRunnable = () -> {
-        if (drawer.getVisibility() != View.VISIBLE && statusBox.getVisibility() != View.VISIBLE && sheetScrim.getVisibility() != View.VISIBLE) {
-            hideOsdAnimated();
-        }
-    };
-
-    private final Runnable toastHideRunnable = () -> {
-        if (toastPill != null && toastPill.getVisibility() == View.VISIBLE) {
-            toastPill.animate().alpha(0f).setDuration(180L).withEndAction(() -> toastPill.setVisibility(View.GONE)).start();
-        }
-    };
-
-
-
-    private final Runnable gestureHideRunnable = () -> {
-        if (gesturePill != null) {
-            gesturePill.setVisibility(View.GONE);
-        }
-    };
-
-    private final Runnable unlockBtnHideRunnable = () -> {
-        if (btnUnlock != null && isScreenLocked) {
-            btnUnlock.animate().alpha(0f).setDuration(180L).withEndAction(() -> btnUnlock.setVisibility(View.GONE)).start();
-        }
-    };
+    private Runnable pendingZapRunnable = null;
+    private Runnable pendingReconnectRunnable = null;
 
     private final Runnable diagRefreshRunnable = new Runnable() {
         @Override
@@ -230,47 +143,19 @@ public class ExoPlayerActivity extends AppCompatActivity {
     private final Runnable vodProgressRunnable = new Runnable() {
         @Override
         public void run() {
-            if (isVodMode && player != null && osd.getVisibility() == View.VISIBLE && !isInPipModeSafe()) {
+            if (isVodMode && player != null && ui != null && ui.isOsdVisible() && !isInPipModeSafe()) {
                 updateVodProgressUi();
                 handler.postDelayed(this, 1000L);
             }
         }
     };
 
-    private static String formatDurationMs(long ms) {
-        if (ms <= 0L) return "00:00";
-        long totalSec = ms / 1000L;
-        long h = totalSec / 3600L;
-        long m = (totalSec % 3600L) / 60L;
-        long s = totalSec % 60L;
-        if (h > 0) return String.format(Locale.US, "%d:%02d:%02d", h, m, s);
-        return String.format(Locale.US, "%02d:%02d", m, s);
-    }
-
     private void updateVodProgressUi() {
-        if (!isVodMode || player == null) return;
+        if (!isVodMode || player == null || ui == null) return;
         long pos = Math.max(0L, player.getCurrentPosition());
         long rawDur = player.getDuration();
         long dur = (rawDur > 0L && rawDur != C.TIME_UNSET) ? rawDur : 0L;
-        JSONObject item = getCurrentItem();
-        String subLine = item != null ? item.optString("vodMeta", "") : "";
-
-        epgBox.setVisibility(View.VISIBLE);
-        txtEpgNow.setText(formatDurationMs(pos) + (dur > 0L ? (" / " + formatDurationMs(dur)) : ""));
-        if (subLine.isEmpty()) {
-            txtEpgNext.setVisibility(View.GONE);
-        } else {
-            txtEpgNext.setText(subLine);
-            txtEpgNext.setVisibility(View.VISIBLE);
-        }
-        epgProgress.setEnabled(dur > 0L);
-        if (epgProgress.getThumb() != null) {
-            epgProgress.getThumb().mutate().setAlpha(dur > 0L ? 255 : 0);
-        }
-        if (!isUserSeeking) {
-            int permille = dur > 0L ? (int) Math.max(0, Math.min(1000, (pos * 1000L) / dur)) : 0;
-            epgProgress.setProgress(permille);
-        }
+        ui.updateVodProgressUi(pos, dur, getCurrentItem());
     }
 
     private void seekVodBy(long deltaMs) {
@@ -284,12 +169,9 @@ public class ExoPlayerActivity extends AppCompatActivity {
             target = Math.max(0L, target);
         }
         player.seekTo(target);
-        showGlassToast((deltaMs > 0 ? "+" : "") + (deltaMs / 1000L) + "s · " + formatDurationMs(target));
+        ui.showGlassToast((deltaMs > 0 ? "+" : "") + (deltaMs / 1000L) + "s · " + PlayerTrackDiagnostics.formatDurationMs(target));
         updateVodProgressUi();
     }
-
-    private Runnable pendingZapRunnable = null;
-    private Runnable pendingReconnectRunnable = null;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -308,7 +190,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
         supportsPip = !isTvDevice
             && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
             && getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE);
-        hasFfmpegDecoder = detectFfmpegDecoder();
+        hasFfmpegDecoder = PlayerTrackDiagnostics.detectFfmpegDecoder();
 
         audioManager = (AudioManager) getSystemService(AUDIO_SERVICE);
 
@@ -341,44 +223,32 @@ public class ExoPlayerActivity extends AppCompatActivity {
         playAtIndex(currentIndex);
     }
 
-    private boolean detectFfmpegDecoder() {
-        try {
-            Class.forName("androidx.media3.decoder.ffmpeg.FfmpegAudioRenderer");
-            return true;
-        } catch (Throwable ignored) {
-            return false;
-        }
-    }
-
     private boolean isInPipModeSafe() {
         return isInPictureInPictureMode();
     }
 
     private void bindViews() {
         playerView = findViewById(R.id.exo_player_view);
+        ui = new PlayerOverlayController(this, handler, new PlayerOverlayController.Host() {
+            @Override public boolean isInPipMode() { return isInPipModeSafe(); }
+            @Override public boolean isTvDevice() { return isTvDevice; }
+            @Override public boolean isVodMode() { return isVodMode; }
+            @Override public boolean isXtream() { return isXtream; }
+            @Override public @Nullable JSONObject getCurrentItem() { return ExoPlayerActivity.this.getCurrentItem(); }
+            @Override public JSONArray getPlaylist() { return playlist; }
+            @Override public int getCurrentIndex() { return currentIndex; }
+            @Override public void onDrawerItemPicked(int position) { playAtIndex(position); }
+            @Override public void refreshMediaProgressOnShow() {
+                if (isVodMode) {
+                    updateVodProgressUi();
+                } else {
+                    ui.updateEpgUi(getCurrentItem());
+                }
+            }
+            @Override public void refreshSideRails() { ExoPlayerActivity.this.refreshSideRails(); }
+        });
+        ui.setVodTickCallback(vodProgressRunnable);
 
-        diagBox = findViewById(R.id.exo_diag_box);
-        txtDiag = findViewById(R.id.txt_exo_diag);
-
-        gesturePill = findViewById(R.id.exo_gesture_pill);
-        txtGestureLabel = findViewById(R.id.txt_exo_gesture_label);
-        gestureProgress = findViewById(R.id.exo_gesture_progress);
-
-        idleSpinner = findViewById(R.id.exo_idle_spinner);
-        statusBox = findViewById(R.id.exo_status_box);
-        statusText = findViewById(R.id.exo_status_text);
-        errorActions = findViewById(R.id.exo_error_actions);
-        btnRetry = findViewById(R.id.btn_exo_retry);
-        btnErrFmt = findViewById(R.id.btn_exo_err_fmt);
-        btnErrVlc = findViewById(R.id.btn_exo_err_vlc);
-
-        osd = findViewById(R.id.exo_osd);
-        osdTopBar = findViewById(R.id.exo_osd_top);
-        osdCenterCluster = findViewById(R.id.exo_center_cluster);
-        osdCenterControls = findViewById(R.id.exo_center_controls);
-        osdCenterLoader = findViewById(R.id.exo_center_loader);
-        txtCenterStatus = findViewById(R.id.txt_exo_center_status);
-        osdBottomBar = findViewById(R.id.exo_osd_bottom);
         btnClose = findViewById(R.id.btn_exo_close);
         txtTitle = findViewById(R.id.txt_exo_title);
         txtLivePill = findViewById(R.id.txt_exo_live_pill);
@@ -388,46 +258,26 @@ public class ExoPlayerActivity extends AppCompatActivity {
         btnLock = findViewById(R.id.btn_exo_lock);
         tapZone = findViewById(R.id.exo_tap_zone);
 
-        brightRail = findViewById(R.id.exo_bright_rail);
-        brightTrack = findViewById(R.id.exo_bright_track);
-        brightFill = findViewById(R.id.exo_bright_fill);
-        volRail = findViewById(R.id.exo_vol_rail);
-        volTrack = findViewById(R.id.exo_vol_track);
-        volFill = findViewById(R.id.exo_vol_fill);
-
-        lockOverlay = findViewById(R.id.exo_lock_overlay);
-        btnUnlock = findViewById(R.id.btn_exo_unlock);
-
-        epgBox = findViewById(R.id.exo_epg_box);
-        txtEpgNow = findViewById(R.id.txt_exo_epg_now);
-        txtEpgNext = findViewById(R.id.txt_exo_epg_next);
-        epgProgress = findViewById(R.id.exo_epg_progress);
-
         btnPrev = findViewById(R.id.btn_exo_prev);
-        btnPlayPause = findViewById(R.id.btn_exo_playpause);
+        btnPlayPause = ui.btnPlayPause;
         btnNext = findViewById(R.id.btn_exo_next);
         btnLast = findViewById(R.id.btn_exo_last);
-        btnList = findViewById(R.id.btn_exo_list);
+        btnList = ui.btnList;
         btnAspect = findViewById(R.id.btn_exo_aspect);
         btnOptions = findViewById(R.id.btn_exo_options);
 
+        btnDrawerClose = findViewById(R.id.btn_exo_drawer_close);
+        btnSheetClose = findViewById(R.id.btn_exo_sheet_close);
+        btnRetry = ui.btnRetry;
+        btnErrFmt = ui.btnErrFmt;
+        btnErrVlc = findViewById(R.id.btn_exo_err_vlc);
+
         if (!isTvDevice) {
             btnLock.setVisibility(View.VISIBLE);
-            brightRail.setVisibility(View.VISIBLE);
-            volRail.setVisibility(View.VISIBLE);
+            ui.brightRail.setVisibility(View.VISIBLE);
+            ui.volRail.setVisibility(View.VISIBLE);
         }
         updateAspectButtonLabel();
-
-        drawer = findViewById(R.id.exo_drawer);
-        btnDrawerClose = findViewById(R.id.btn_exo_drawer_close);
-        drawerList = findViewById(R.id.exo_drawer_list);
-
-        sheetScrim = findViewById(R.id.exo_sheet_scrim);
-        sheetCard = findViewById(R.id.exo_sheet_card);
-        txtSheetTitle = findViewById(R.id.txt_exo_sheet_title);
-        btnSheetClose = findViewById(R.id.btn_exo_sheet_close);
-        sheetList = findViewById(R.id.exo_sheet_list);
-        toastPill = findViewById(R.id.exo_toast_pill);
 
         btnPip.setVisibility(supportsPip ? View.VISIBLE : View.GONE);
         updateLiveGamesButton();
@@ -455,11 +305,8 @@ public class ExoPlayerActivity extends AppCompatActivity {
                     | DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS
             );
 
-        defaultMediaSourceFactory =
-            new DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory);
-
-        hlsMediaSourceFactory = new HlsMediaSource.Factory(dataSourceFactory)
-            .setAllowChunklessPreparation(true);
+        defaultMediaSourceFactory = new DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory);
+        hlsMediaSourceFactory = new HlsMediaSource.Factory(dataSourceFactory).setAllowChunklessPreparation(true);
 
         DefaultRenderersFactory renderersFactory = new DefaultRenderersFactory(this)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
@@ -498,15 +345,15 @@ public class ExoPlayerActivity extends AppCompatActivity {
             @Override
             public void onPlaybackStateChanged(int playbackState) {
                 if (playbackState == Player.STATE_BUFFERING) {
-                    if (!isInPipModeSafe()) showLoading("A carregar buffer...");
+                    if (!isInPipModeSafe()) ui.showLoading("A carregar buffer...");
                 } else if (playbackState == Player.STATE_READY) {
                     reconnectAttempt = 0;
-                    hideStatus();
+                    ui.hideStatus();
                     btnPlayPause.setImageResource(player.isPlaying() ? R.drawable.ic_vorta_pause : R.drawable.ic_vorta_play);
-                    if (!isInPipModeSafe()) bumpOsdHide();
+                    if (!isInPipModeSafe()) ui.bumpOsdHide();
                 } else if (playbackState == Player.STATE_ENDED) {
                     btnPlayPause.setImageResource(R.drawable.ic_vorta_play);
-                    if (!isInPipModeSafe()) showOsd(false);
+                    if (!isInPipModeSafe()) ui.showOsd(false);
                 }
             }
 
@@ -532,28 +379,6 @@ public class ExoPlayerActivity extends AppCompatActivity {
         });
     }
 
-    private void toggleOsdVisibility() {
-        if (isInPipModeSafe()) return;
-        if (drawer.getVisibility() == View.VISIBLE) {
-            closeDrawer();
-            return;
-        }
-        if (osd.getVisibility() == View.VISIBLE) {
-            hideOsdAnimated();
-            handler.removeCallbacks(osdHideRunnable);
-        } else {
-            showOsd(true);
-        }
-    }
-
-    private void showGestureFeedback(String label, int percent) {
-        int clamped = Math.max(0, Math.min(100, percent));
-        txtGestureLabel.setText(label + "  " + clamped + "%");
-        gestureProgress.setProgress(clamped);
-        gesturePill.setVisibility(View.VISIBLE);
-        handler.removeCallbacks(gestureHideRunnable);
-    }
-
     private void updateAspectButtonLabel() {
         if (btnAspect != null) {
             btnAspect.setText("Proporção · " + RESIZE_LABELS[aspectIdx]);
@@ -564,59 +389,19 @@ public class ExoPlayerActivity extends AppCompatActivity {
         aspectIdx = (aspectIdx + 1) % RESIZE_MODES.length;
         playerView.setResizeMode(RESIZE_MODES[aspectIdx]);
         updateAspectButtonLabel();
-        showGlassToast("Proporção: " + RESIZE_LABELS[aspectIdx]);
-        bumpOsdHide();
-    }
-
-    private void updateRailFill(View trackView, View fillView, int percent) {
-        if (trackView == null || fillView == null) return;
-        int clamped = Math.max(0, Math.min(100, percent));
-        int trackH = trackView.getHeight();
-        if (trackH <= 0) {
-            trackH = Math.round(112f * getResources().getDisplayMetrics().density);
-        }
-        int targetH = Math.max(0, Math.round((trackH * clamped) / 100f));
-        ViewGroup.LayoutParams lp = fillView.getLayoutParams();
-        if (lp != null && lp.height != targetH) {
-            lp.height = targetH;
-            fillView.setLayoutParams(lp);
-        }
+        ui.showGlassToast("Proporção: " + RESIZE_LABELS[aspectIdx]);
+        ui.bumpOsdHide();
     }
 
     private void refreshSideRails() {
-        if (isTvDevice || gestureController == null) return;
-        updateRailFill(brightTrack, brightFill, gestureController.readBrightnessPercent());
-        updateRailFill(volTrack, volFill, gestureController.readVolumePercent());
-    }
-
-    private void setScreenLocked(boolean locked) {
-        if (isTvDevice) return;
-        isScreenLocked = locked;
-        handler.removeCallbacks(unlockBtnHideRunnable);
-        if (locked) {
-            hideOsdAnimated();
-            closeDrawer();
-            closeGlassSheet();
-            lockOverlay.setVisibility(View.VISIBLE);
-            revealUnlockButtonTemporarily();
-        } else {
-            lockOverlay.setVisibility(View.GONE);
-            showOsd(true);
-        }
-    }
-
-    private void revealUnlockButtonTemporarily() {
-        if (!isScreenLocked || btnUnlock == null) return;
-        btnUnlock.animate().cancel();
-        btnUnlock.setAlpha(1f);
-        btnUnlock.setVisibility(View.VISIBLE);
-        handler.removeCallbacks(unlockBtnHideRunnable);
-        handler.postDelayed(unlockBtnHideRunnable, 3000L);
+        if (isTvDevice || gestureController == null || ui == null) return;
+        ui.updateRailFill(ui.brightTrack, ui.brightFill, gestureController.readBrightnessPercent());
+        ui.updateRailFill(ui.volTrack, ui.volFill, gestureController.readVolumePercent());
     }
 
     private void bindEvents() {
         if (isTvDevice) {
-            View.OnClickListener toggleOsdClick = v -> toggleOsdVisibility();
+            View.OnClickListener toggleOsdClick = v -> ui.toggleOsdVisibility();
             playerView.setOnClickListener(toggleOsdClick);
             tapZone.setOnClickListener(toggleOsdClick);
         } else {
@@ -625,25 +410,24 @@ public class ExoPlayerActivity extends AppCompatActivity {
                 audioManager,
                 new PlayerGestureController.Host() {
                     @Override public boolean isInPipMode() { return isInPipModeSafe(); }
-                    @Override public boolean isLocked() { return isScreenLocked; }
-                    @Override public void onLockedTap() { revealUnlockButtonTemporarily(); }
-                    @Override public boolean isDrawerVisible() { return drawer.getVisibility() == View.VISIBLE; }
-                    @Override public void closeDrawer() { ExoPlayerActivity.this.closeDrawer(); }
-                    @Override public void toggleOsd() { toggleOsdVisibility(); }
+                    @Override public boolean isLocked() { return ui.isScreenLocked(); }
+                    @Override public void onLockedTap() { ui.revealUnlockButtonTemporarily(); }
+                    @Override public boolean isDrawerVisible() { return ui.isDrawerVisible(); }
+                    @Override public void closeDrawer() { ui.closeDrawer(); }
+                    @Override public void toggleOsd() { ui.toggleOsdVisibility(); }
                     @Override public void showGestureFeedback(String label, int percent) {
-                        if (osd.getVisibility() != View.VISIBLE) {
-                            ExoPlayerActivity.this.showGestureFeedback(label, percent);
+                        if (!ui.isOsdVisible()) {
+                            ui.showGestureFeedback(label, percent);
                         }
                     }
                     @Override public void onBrightnessChanged(int percent) {
-                        updateRailFill(brightTrack, brightFill, percent);
+                        ui.updateRailFill(ui.brightTrack, ui.brightFill, percent);
                     }
                     @Override public void onVolumeChanged(int percent) {
-                        updateRailFill(volTrack, volFill, percent);
+                        ui.updateRailFill(ui.volTrack, ui.volFill, percent);
                     }
                     @Override public void scheduleHideGestureFeedback() {
-                        handler.removeCallbacks(gestureHideRunnable);
-                        handler.postDelayed(gestureHideRunnable, 750L);
+                        ui.scheduleHideGestureFeedback();
                     }
                 }
             );
@@ -651,52 +435,52 @@ public class ExoPlayerActivity extends AppCompatActivity {
             tapZone.setOnTouchListener(gestureController);
 
             View.OnTouchListener brightRailTouch = (v, ev) -> {
-                if (isScreenLocked || gestureController == null) return true;
+                if (ui.isScreenLocked() || gestureController == null) return true;
                 int h = Math.max(1, v.getHeight());
                 float frac = 1f - (ev.getY() / (float) h);
                 gestureController.applyBrightnessFraction(frac);
-                bumpOsdHide();
+                ui.bumpOsdHide();
                 return true;
             };
-            brightTrack.setOnTouchListener(brightRailTouch);
+            ui.brightTrack.setOnTouchListener(brightRailTouch);
 
             View.OnTouchListener volRailTouch = (v, ev) -> {
-                if (isScreenLocked || gestureController == null) return true;
+                if (ui.isScreenLocked() || gestureController == null) return true;
                 int h = Math.max(1, v.getHeight());
                 float frac = 1f - (ev.getY() / (float) h);
                 gestureController.applyVolumeFraction(frac);
-                bumpOsdHide();
+                ui.bumpOsdHide();
                 return true;
             };
-            volTrack.setOnTouchListener(volRailTouch);
+            ui.volTrack.setOnTouchListener(volRailTouch);
 
-            btnLock.setOnClickListener(v -> setScreenLocked(true));
-            lockOverlay.setOnClickListener(v -> revealUnlockButtonTemporarily());
-            btnUnlock.setOnClickListener(v -> setScreenLocked(false));
+            btnLock.setOnClickListener(v -> ui.setScreenLocked(true));
+            ui.lockOverlay.setOnClickListener(v -> ui.revealUnlockButtonTemporarily());
+            ui.btnUnlock.setOnClickListener(v -> ui.setScreenLocked(false));
         }
 
-        epgProgress.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+        ui.epgProgress.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
                 if (!fromUser || !isVodMode || player == null) return;
                 long rawDur = player.getDuration();
                 if (rawDur > 0L && rawDur != C.TIME_UNSET) {
                     long targetMs = (rawDur * progress) / 1000L;
-                    txtEpgNow.setText(formatDurationMs(targetMs) + " / " + formatDurationMs(rawDur));
+                    ui.txtEpgNow.setText(PlayerTrackDiagnostics.formatDurationMs(targetMs) + " / " + PlayerTrackDiagnostics.formatDurationMs(rawDur));
                 }
             }
 
             @Override
             public void onStartTrackingTouch(SeekBar seekBar) {
                 if (!isVodMode) return;
-                isUserSeeking = true;
-                handler.removeCallbacks(osdHideRunnable);
+                ui.setUserSeeking(true);
+                ui.cancelAutoHide();
             }
 
             @Override
             public void onStopTrackingTouch(SeekBar seekBar) {
                 if (!isVodMode || player == null) {
-                    isUserSeeking = false;
+                    ui.setUserSeeking(false);
                     return;
                 }
                 long rawDur = player.getDuration();
@@ -704,8 +488,8 @@ public class ExoPlayerActivity extends AppCompatActivity {
                     long targetMs = (rawDur * seekBar.getProgress()) / 1000L;
                     player.seekTo(targetMs);
                 }
-                isUserSeeking = false;
-                bumpOsdHide();
+                ui.setUserSeeking(false);
+                ui.bumpOsdHide();
             }
         });
 
@@ -714,7 +498,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
         btnPrev.setOnClickListener(v -> {
             if (isVodMode) {
                 seekVodBy(-10000L);
-                bumpOsdHide();
+                ui.bumpOsdHide();
             } else {
                 zap(-1);
             }
@@ -722,7 +506,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
         btnNext.setOnClickListener(v -> {
             if (isVodMode) {
                 seekVodBy(10000L);
-                bumpOsdHide();
+                ui.bumpOsdHide();
             } else {
                 zap(1);
             }
@@ -730,7 +514,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
         btnLast.setOnClickListener(v -> switchToPreviousChannel());
         btnPip.setOnClickListener(v -> enterPipMode());
         btnLiveGames.setOnClickListener(v -> {
-            handler.removeCallbacks(osdHideRunnable);
+            ui.cancelAutoHide();
             openLiveGamesDialog();
         });
 
@@ -738,25 +522,25 @@ public class ExoPlayerActivity extends AppCompatActivity {
             if (player == null) return;
             if (player.isPlaying()) {
                 player.pause();
-                showOsd(false);
+                ui.showOsd(false);
             } else {
                 if (player.getPlaybackState() == Player.STATE_IDLE) {
                     playAtIndex(currentIndex);
                 } else {
                     player.play();
-                    bumpOsdHide();
+                    ui.bumpOsdHide();
                 }
             }
         });
 
-        btnList.setOnClickListener(v -> openDrawer());
-        btnDrawerClose.setOnClickListener(v -> closeDrawer());
-        sheetScrim.setOnClickListener(v -> closeGlassSheet());
-        btnSheetClose.setOnClickListener(v -> closeGlassSheet());
+        btnList.setOnClickListener(v -> ui.openDrawer());
+        btnDrawerClose.setOnClickListener(v -> ui.closeDrawer());
+        ui.sheetScrim.setOnClickListener(v -> ui.closeGlassSheet());
+        btnSheetClose.setOnClickListener(v -> ui.closeGlassSheet());
         btnFav.setOnClickListener(v -> toggleCurrentFavorite());
 
         btnOptions.setOnClickListener(v -> {
-            handler.removeCallbacks(osdHideRunnable);
+            ui.cancelAutoHide();
             openOptionsSheet();
         });
 
@@ -768,20 +552,8 @@ public class ExoPlayerActivity extends AppCompatActivity {
     private void enterPipMode() {
         if (!supportsPip || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
         try {
-            osd.setVisibility(View.GONE);
-            drawer.setVisibility(View.GONE);
-            gesturePill.setVisibility(View.GONE);
-            diagBox.setVisibility(View.GONE);
-            if (sheetScrim != null) sheetScrim.setVisibility(View.GONE);
-            if (toastPill != null) toastPill.setVisibility(View.GONE);
-            if (lockOverlay != null) lockOverlay.setVisibility(View.GONE);
-            if (idleSpinner != null) idleSpinner.setVisibility(View.GONE);
-            isScreenLocked = false;
-            handler.removeCallbacks(osdHideRunnable);
+            ui.hideAllForPip(true, false);
             handler.removeCallbacks(diagRefreshRunnable);
-        handler.removeCallbacks(vodProgressRunnable);
-        handler.removeCallbacks(toastHideRunnable);
-        handler.removeCallbacks(unlockBtnHideRunnable);
 
             Rational aspect = new Rational(16, 9);
             if (player != null) {
@@ -798,7 +570,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
                 .build();
             enterPictureInPictureMode(params);
         } catch (Exception e) {
-            showGlassToast("PiP indisponível neste dispositivo.");
+            ui.showGlassToast("PiP indisponível neste dispositivo.");
         }
     }
 
@@ -814,23 +586,12 @@ public class ExoPlayerActivity extends AppCompatActivity {
     public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode, @NonNull Configuration newConfig) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
         if (isInPictureInPictureMode) {
-            osd.setVisibility(View.GONE);
-            drawer.setVisibility(View.GONE);
-            gesturePill.setVisibility(View.GONE);
-            diagBox.setVisibility(View.GONE);
-            if (sheetScrim != null) sheetScrim.setVisibility(View.GONE);
-            if (toastPill != null) toastPill.setVisibility(View.GONE);
-            statusBox.setVisibility(View.GONE);
-            if (idleSpinner != null) idleSpinner.setVisibility(View.GONE);
-            handler.removeCallbacks(osdHideRunnable);
+            ui.hideAllForPip(false, true);
             handler.removeCallbacks(diagRefreshRunnable);
-        handler.removeCallbacks(vodProgressRunnable);
-        handler.removeCallbacks(toastHideRunnable);
-        handler.removeCallbacks(unlockBtnHideRunnable);
         } else {
             applyImmersiveMode();
             if (diagVisible) {
-                diagBox.setVisibility(View.VISIBLE);
+                ui.diagBox.setVisibility(View.VISIBLE);
                 handler.post(diagRefreshRunnable);
             }
         }
@@ -840,14 +601,14 @@ public class ExoPlayerActivity extends AppCompatActivity {
         if (previousIndex >= 0 && previousIndex < playlist.length() && previousIndex != currentIndex) {
             playAtIndex(previousIndex);
         } else {
-            showGlassToast("Sem canal anterior nesta sessão.");
+            ui.showGlassToast("Sem canal anterior nesta sessão.");
         }
     }
 
     private void openLiveGamesDialog() {
         if (liveMatches == null || liveMatches.length() == 0) {
-            showGlassToast("Sem outros jogos a decorrer agora.");
-            bumpOsdHide();
+            ui.showGlassToast("Sem outros jogos a decorrer agora.");
+            ui.bumpOsdHide();
             return;
         }
 
@@ -869,14 +630,13 @@ public class ExoPlayerActivity extends AppCompatActivity {
             rows.add(new PlayerAdapters.SheetItem(title, chName, badge, isCurrent, () -> jumpToLiveMatch(gm)));
         }
 
-        showGlassSheet("Jogos a Dar Agora", rows);
+        ui.showGlassSheet("Jogos a Dar Agora", rows);
     }
 
     private void jumpToLiveMatch(@Nullable JSONObject matchObj) {
         if (matchObj == null) return;
         String targetId = matchObj.optString("channelId", "");
 
-        // 1. Verificar se o canal do jogo já existe na playlist atual
         if (!targetId.isEmpty()) {
             for (int i = 0; i < playlist.length(); i++) {
                 JSONObject item = playlist.optJSONObject(i);
@@ -887,7 +647,6 @@ public class ExoPlayerActivity extends AppCompatActivity {
             }
         }
 
-        // 2. Caso pertença a outra categoria, anexar à playlist da sessão atual (mantém ⇄ Último Canal)
         try {
             JSONObject chEntry = new JSONObject();
             chEntry.put("id", targetId);
@@ -902,12 +661,10 @@ public class ExoPlayerActivity extends AppCompatActivity {
             chEntry.put("epgEndMs", matchObj.optLong("epgEndMs", 0L));
 
             playlist.put(chEntry);
-            if (drawerAdapter != null) {
-                drawerAdapter.notifyDataSetChanged();
-            }
+            ui.notifyPlaylistChanged();
             playAtIndex(playlist.length() - 1);
         } catch (Exception e) {
-            showGlassToast("Não foi possível abrir o canal do jogo.");
+            ui.showGlassToast("Não foi possível abrir o canal do jogo.");
         }
     }
 
@@ -915,65 +672,26 @@ public class ExoPlayerActivity extends AppCompatActivity {
         if (!isXtream) return;
         liveFormat = "m3u8".equalsIgnoreCase(liveFormat) ? "ts" : "m3u8";
         PlayerSession.setLiveFormat(liveFormat);
-        showGlassToast("Stream alterado para " + liveFormat.toUpperCase(Locale.ROOT));
+        ui.showGlassToast("Stream alterado para " + liveFormat.toUpperCase(Locale.ROOT));
         playAtIndex(currentIndex);
     }
 
     private void toggleDiagnosticsHud() {
         diagVisible = !diagVisible;
         handler.removeCallbacks(diagRefreshRunnable);
-        handler.removeCallbacks(vodProgressRunnable);
-        handler.removeCallbacks(toastHideRunnable);
         if (diagVisible) {
-            diagBox.setVisibility(View.VISIBLE);
+            ui.diagBox.setVisibility(View.VISIBLE);
             handler.post(diagRefreshRunnable);
         } else {
-            diagBox.setVisibility(View.GONE);
-            if (sheetScrim != null) sheetScrim.setVisibility(View.GONE);
-            if (toastPill != null) toastPill.setVisibility(View.GONE);
+            ui.diagBox.setVisibility(View.GONE);
+            ui.dismissTransientOverlaysOnDiagOff();
         }
-        bumpOsdHide();
+        ui.bumpOsdHide();
     }
 
     private void updateDiagnosticsHud() {
-        if (player == null) return;
-        VideoSize vs = player.getVideoSize();
-        String res = (vs.width > 0 && vs.height > 0) ? (vs.width + "x" + vs.height) : "—";
-
-        String vCodec = "—";
-        String aCodec = "—";
-        float fps = 0f;
-        int vBitrate = -1;
-        int aChannels = 0;
-
-        Tracks tracks = player.getCurrentTracks();
-        for (Tracks.Group g : tracks.getGroups()) {
-            if (!g.isSelected()) continue;
-            for (int i = 0; i < g.length; i++) {
-                if (!g.isTrackSelected(i)) continue;
-                Format f = g.getTrackFormat(i);
-                if (g.getType() == C.TRACK_TYPE_VIDEO) {
-                    if (f.frameRate > 0) fps = f.frameRate;
-                    if (f.bitrate > 0) vBitrate = f.bitrate;
-                    vCodec = prettyMime(f.sampleMimeType);
-                } else if (g.getType() == C.TRACK_TYPE_AUDIO) {
-                    aCodec = prettyMime(f.sampleMimeType);
-                    aChannels = f.channelCount;
-                }
-            }
-        }
-
-        String lowerUrl = currentUrl != null ? currentUrl.toLowerCase(Locale.ROOT) : "";
-        String proto = (lowerUrl.contains(".m3u8") || lowerUrl.contains("output=m3u8")) ? "HLS" : "MPEG-TS";
-        String bitrateStr = vBitrate > 0
-            ? String.format(Locale.US, "%.1f Mbps", vBitrate / 1000000.0)
-            : "Auto";
-        long bufferedMs = Math.max(0L, player.getBufferedPosition() - player.getCurrentPosition());
-
-        String text = "Vídeo:  " + res + (fps > 0 ? (" @ " + Math.round(fps) + "fps") : "") + " (" + vCodec + ")\n"
-            + "Áudio:  " + aCodec + (aChannels > 0 ? (" " + aChannels + "ch") : "") + (hasFfmpegDecoder ? " · FFmpeg" : "") + "\n"
-            + "Stream: " + proto + " · " + bitrateStr + " · Buf " + String.format(Locale.US, "%.1fs", bufferedMs / 1000.0);
-        txtDiag.setText(text);
+        if (player == null || ui == null) return;
+        ui.txtDiag.setText(PlayerTrackDiagnostics.buildDiagnosticsText(player, currentUrl, hasFfmpegDecoder));
     }
 
     private void openOptionsSheet() {
@@ -1030,7 +748,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
                             ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
                             : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
                     );
-                    bumpOsdHide();
+                    ui.bumpOsdHide();
                 }
             ));
         }
@@ -1051,7 +769,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
             this::openInExternalPlayer
         ));
 
-        showGlassSheet("Definições", rows);
+        ui.showGlassSheet("Definições", rows);
     }
 
     private JSONObject getCurrentItem() {
@@ -1100,7 +818,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
         if (isVodMode) {
             updateVodProgressUi();
         } else {
-            updateEpgUi(item);
+            ui.updateEpgUi(item);
         }
         updateFavButton(item);
 
@@ -1110,19 +828,18 @@ public class ExoPlayerActivity extends AppCompatActivity {
         btnList.setVisibility((!isVodMode || multi) ? View.VISIBLE : View.GONE);
         btnLast.setVisibility(!isVodMode && previousIndex >= 0 && previousIndex != currentIndex ? View.VISIBLE : View.GONE);
 
-        // Encerrar imediatamente o socket anterior antes de abrir o novo canal
         player.stop();
         player.clearMediaItems();
 
         if (!isInPipModeSafe()) {
-            showLoading("A sintonizar canal...");
-            showOsd(true);
+            ui.showLoading("A sintonizar canal...");
+            ui.showOsd(true);
         }
 
         pendingZapRunnable = () -> {
             if (token != playToken || player == null) return;
             if (currentUrl == null || currentUrl.trim().isEmpty()) {
-                showError("URL do canal vazio.");
+                ui.showError("URL do canal vazio.");
                 return;
             }
             formatFallbackTried = false;
@@ -1138,43 +855,8 @@ public class ExoPlayerActivity extends AppCompatActivity {
     private void prepareAndPlayUrl(String url, Boolean forceHls) {
         if (player == null || url == null || url.trim().isEmpty()) return;
 
-        MediaItem.Builder itemBuilder = new MediaItem.Builder().setUri(Uri.parse(url));
-        JSONObject curItem = getCurrentItem();
-        if (curItem != null) {
-            JSONArray subsArr = curItem.optJSONArray("subtitles");
-            if (subsArr != null && subsArr.length() > 0) {
-                List<MediaItem.SubtitleConfiguration> subConfigs = new ArrayList<>();
-                for (int i = 0; i < subsArr.length(); i++) {
-                    JSONObject s = subsArr.optJSONObject(i);
-                    if (s == null) continue;
-                    String sUrl = s.optString("url", "").trim();
-                    if (sUrl.isEmpty()) continue;
-                    String lowerSub = sUrl.toLowerCase(Locale.ROOT);
-                    String mime = lowerSub.contains(".vtt") ? MimeTypes.TEXT_VTT
-                        : (lowerSub.contains(".ass") || lowerSub.contains(".ssa")) ? MimeTypes.TEXT_SSA
-                        : MimeTypes.APPLICATION_SUBRIP;
-                    String lang = s.optString("langCode", "pt");
-                    String label = s.optString("label", "Português");
-
-                    MediaItem.SubtitleConfiguration cfg = new MediaItem.SubtitleConfiguration.Builder(Uri.parse(sUrl))
-                        .setMimeType(mime)
-                        .setLanguage(lang)
-                        .setLabel(label)
-                        .setSelectionFlags(i == 0 ? C.SELECTION_FLAG_DEFAULT : 0)
-                        .build();
-                    subConfigs.add(cfg);
-                }
-                if (!subConfigs.isEmpty()) {
-                    itemBuilder.setSubtitleConfigurations(subConfigs);
-                }
-            }
-        }
-
-        MediaItem mediaItem = itemBuilder.build();
-        String lower = url.toLowerCase(Locale.ROOT);
-        boolean isHls = forceHls != null
-            ? forceHls
-            : (lower.contains(".m3u8") || lower.contains("output=m3u8"));
+        MediaItem mediaItem = PlayerTrackDiagnostics.buildMediaItem(url, getCurrentItem());
+        boolean isHls = PlayerTrackDiagnostics.isHlsUrl(url, forceHls);
         currentPlayedAsHls = isHls;
         if (isHls && hlsMediaSourceFactory != null) {
             MediaSource hlsSource = hlsMediaSourceFactory.createMediaSource(mediaItem);
@@ -1188,41 +870,6 @@ public class ExoPlayerActivity extends AppCompatActivity {
         }
         player.prepare();
         player.play();
-    }
-
-    private void updateEpgUi(JSONObject item) {
-        epgBox.setVisibility(View.VISIBLE);
-        epgProgress.setEnabled(false);
-        if (epgProgress.getThumb() != null) {
-            epgProgress.getThumb().mutate().setAlpha(0);
-        }
-
-        String nowTitle = item != null ? item.optString("epgNow", "") : "";
-        String nextTitle = item != null ? item.optString("epgNext", "") : "";
-        long startMs = item != null ? item.optLong("epgStartMs", 0L) : 0L;
-        long endMs = item != null ? item.optLong("epgEndMs", 0L) : 0L;
-
-        if (nowTitle.isEmpty()) {
-            txtEpgNow.setText("Agora: Emissão em direto");
-            txtEpgNext.setVisibility(View.GONE);
-            epgProgress.setProgress(1000);
-            return;
-        }
-
-        txtEpgNow.setText("Agora: " + nowTitle);
-        if (nextTitle.isEmpty()) {
-            txtEpgNext.setVisibility(View.GONE);
-        } else {
-            txtEpgNext.setText("Próximo: " + nextTitle);
-            txtEpgNext.setVisibility(View.VISIBLE);
-        }
-
-        int permille = 0;
-        long now = System.currentTimeMillis();
-        if (endMs > startMs && now >= startMs) {
-            permille = (int) Math.max(0, Math.min(1000, ((now - startMs) * 1000L) / (endMs - startMs)));
-        }
-        epgProgress.setProgress(permille);
     }
 
     private void zap(int delta) {
@@ -1244,7 +891,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
             formatFallbackTried = true;
             boolean nextHls = !currentPlayedAsHls;
             if (!isInPipModeSafe()) {
-                showLoading(nextHls ? "A tentar formato HLS..." : "A tentar formato direto...");
+                ui.showLoading(nextHls ? "A tentar formato HLS..." : "A tentar formato direto...");
             }
             if (player != null) {
                 if (isVodMode) {
@@ -1265,7 +912,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
             long delay = RECONNECT_DELAYS_MS[reconnectAttempt];
             reconnectAttempt++;
             if (!isInPipModeSafe()) {
-                showLoading("Sinal instável. A reconectar (" + reconnectAttempt + "/" + RECONNECT_DELAYS_MS.length + ")...");
+                ui.showLoading("Sinal instável. A reconectar (" + reconnectAttempt + "/" + RECONNECT_DELAYS_MS.length + ")...");
             }
 
             if (player != null) {
@@ -1289,7 +936,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
         }
 
         if (!isInPipModeSafe()) {
-            showError("Sem sinal (" + error.getErrorCodeName() + ").");
+            ui.showError("Sem sinal (" + error.getErrorCodeName() + ").");
         }
     }
 
@@ -1297,23 +944,6 @@ public class ExoPlayerActivity extends AppCompatActivity {
         if (player != null && diagVisible && !isInPipModeSafe()) {
             updateDiagnosticsHud();
         }
-    }
-
-    private String prettyMime(@Nullable String mime) {
-        if (mime == null) return "";
-        String m = mime.toLowerCase(Locale.ROOT);
-        if (m.contains("hevc") || m.contains("h265")) return "HEVC";
-        if (m.contains("avc") || m.contains("h264")) return "H.264";
-        if (m.contains("av01")) return "AV1";
-        if (m.contains("eac3")) return "EAC3";
-        if (m.contains("ac3")) return "AC3";
-        if (m.contains("mp4a")) return "AAC";
-        if (m.contains("mpeg-l2")) return "MP2";
-        if (m.contains("mpeg")) return "MP3";
-        if (m.contains("dts")) return "DTS";
-        if (m.contains("opus")) return "Opus";
-        int slash = m.indexOf('/');
-        return slash >= 0 ? m.substring(slash + 1).toUpperCase(Locale.ROOT) : m.toUpperCase(Locale.ROOT);
     }
 
     private void updateFavButton(JSONObject item) {
@@ -1335,190 +965,18 @@ public class ExoPlayerActivity extends AppCompatActivity {
         boolean next = !cur;
         toggledFavorites.put(id, next);
         btnFav.setImageResource(next ? R.drawable.ic_vorta_star_filled : R.drawable.ic_vorta_star);
-        showGlassToast(next ? "Adicionado aos favoritos." : "Removido dos favoritos.");
-        bumpOsdHide();
+        ui.showGlassToast(next ? "Adicionado aos favoritos." : "Removido dos favoritos.");
+        ui.bumpOsdHide();
     }
 
     private void openTrackSelectorDialog() {
-        if (player == null) return;
-        Tracks tracks = player.getCurrentTracks();
-        final List<PlayerAdapters.SheetItem> rows = new ArrayList<>();
-
-        int audioCount = 0;
-        for (Tracks.Group g : tracks.getGroups()) {
-            if (g.getType() != C.TRACK_TYPE_AUDIO) continue;
-            for (int i = 0; i < g.length; i++) {
-                if (!g.isTrackSupported(i)) continue;
-                audioCount++;
-                Format f = g.getTrackFormat(i);
-                boolean sel = g.isTrackSelected(i);
-                String lang = f.language != null ? f.language.toUpperCase(Locale.ROOT) : ("Faixa " + audioCount);
-                String codec = prettyMime(f.sampleMimeType);
-                String ch = f.channelCount > 0 ? (f.channelCount + "ch") : "";
-                String sub = (f.label != null ? f.label + " · " : "") + codec + (ch.isEmpty() ? "" : " " + ch);
-                final Tracks.Group fg = g;
-                final int fi = i;
-                rows.add(new PlayerAdapters.SheetItem("Áudio · " + lang, sub.trim(), sel ? "Ativo" : "", sel, () -> {
-                    TrackSelectionParameters params = player.getTrackSelectionParameters()
-                        .buildUpon()
-                        .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
-                        .addOverride(new TrackSelectionOverride(fg.getMediaTrackGroup(), fi))
-                        .build();
-                    player.setTrackSelectionParameters(params);
-                }));
-            }
-        }
-
-        int subCount = 0;
-        for (Tracks.Group g : tracks.getGroups()) {
-            if (g.getType() != C.TRACK_TYPE_TEXT) continue;
-            for (int i = 0; i < g.length; i++) {
-                if (!g.isTrackSupported(i)) continue;
-                if (subCount == 0) {
-                    boolean disabled = player.getTrackSelectionParameters().disabledTrackTypes.contains(C.TRACK_TYPE_TEXT);
-                    rows.add(new PlayerAdapters.SheetItem("Legendas · Desativadas", "", disabled ? "Ativo" : "", disabled, () -> {
-                        TrackSelectionParameters params = player.getTrackSelectionParameters()
-                            .buildUpon()
-                            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
-                            .build();
-                        player.setTrackSelectionParameters(params);
-                    }));
-                }
-                subCount++;
-                Format f = g.getTrackFormat(i);
-                boolean sel = g.isTrackSelected(i);
-                String lang = f.language != null ? f.language.toUpperCase(Locale.ROOT) : ("Legenda " + subCount);
-                final Tracks.Group fg = g;
-                final int fi = i;
-                rows.add(new PlayerAdapters.SheetItem("Legendas · " + lang, f.label != null ? f.label : "", sel ? "Ativo" : "", sel, () -> {
-                    TrackSelectionParameters params = player.getTrackSelectionParameters()
-                        .buildUpon()
-                        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
-                        .clearOverridesOfType(C.TRACK_TYPE_TEXT)
-                        .addOverride(new TrackSelectionOverride(fg.getMediaTrackGroup(), fi))
-                        .build();
-                    player.setTrackSelectionParameters(params);
-                }));
-            }
-        }
-
-        List<PlayerAdapters.SheetItem> videoRows = new ArrayList<>();
-        for (Tracks.Group g : tracks.getGroups()) {
-            if (g.getType() != C.TRACK_TYPE_VIDEO) continue;
-            for (int i = 0; i < g.length; i++) {
-                if (!g.isTrackSupported(i)) continue;
-                Format f = g.getTrackFormat(i);
-                if (f.height <= 0) continue;
-                boolean sel = g.isTrackSelected(i);
-                String sub = f.frameRate > 0 ? (Math.round(f.frameRate) + " fps") : "";
-                final Tracks.Group fg = g;
-                final int fi = i;
-                videoRows.add(new PlayerAdapters.SheetItem("Vídeo · " + f.width + "x" + f.height, sub, sel ? "Ativo" : "", sel, () -> {
-                    TrackSelectionParameters params = player.getTrackSelectionParameters()
-                        .buildUpon()
-                        .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
-                        .addOverride(new TrackSelectionOverride(fg.getMediaTrackGroup(), fi))
-                        .build();
-                    player.setTrackSelectionParameters(params);
-                }));
-            }
-        }
-        if (videoRows.size() > 1) {
-            rows.add(new PlayerAdapters.SheetItem("Vídeo · Automático", "Ajuste dinâmico à rede", "", false, () -> {
-                TrackSelectionParameters params = player.getTrackSelectionParameters()
-                    .buildUpon()
-                    .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
-                    .build();
-                player.setTrackSelectionParameters(params);
-            }));
-            rows.addAll(videoRows);
-        }
-
+        List<PlayerAdapters.SheetItem> rows = PlayerTrackDiagnostics.buildTrackSelectorItems(player);
         if (rows.isEmpty()) {
-            showGlassToast("Sem faixas alternativas neste canal.");
-            bumpOsdHide();
+            ui.showGlassToast("Sem faixas alternativas neste canal.");
+            ui.bumpOsdHide();
             return;
         }
-
-        showGlassSheet("Áudio, Legendas e Qualidade", rows);
-    }
-
-    private void showGlassToast(String msg) {
-        if (toastPill == null || isInPipModeSafe()) return;
-        handler.removeCallbacks(toastHideRunnable);
-        toastPill.animate().cancel();
-        toastPill.setText(msg);
-        toastPill.setAlpha(0f);
-        toastPill.setVisibility(View.VISIBLE);
-        toastPill.animate().alpha(1f).setDuration(160L).start();
-        handler.postDelayed(toastHideRunnable, 2200L);
-    }
-
-    private void showGlassSheet(String title, final List<PlayerAdapters.SheetItem> items) {
-        if (sheetScrim == null || isInPipModeSafe()) return;
-        handler.removeCallbacks(osdHideRunnable);
-        txtSheetTitle.setText(title);
-
-        sheetList.setAdapter(new PlayerAdapters.SheetAdapter(this, items));
-        sheetList.setOnItemClickListener((parent, view, position, id) -> {
-            PlayerAdapters.SheetItem chosen = items.get(position);
-            closeGlassSheet();
-            if (chosen != null && chosen.action != null) {
-                chosen.action.run();
-            }
-        });
-
-        sheetScrim.setAlpha(0f);
-        sheetScrim.setVisibility(View.VISIBLE);
-        sheetScrim.animate().alpha(1f).setDuration(180L).start();
-        sheetCard.setTranslationY(60f);
-        sheetCard.animate().translationY(0f).setDuration(200L).start();
-        sheetList.requestFocus();
-    }
-
-    private boolean closeGlassSheet() {
-        if (sheetScrim == null || sheetScrim.getVisibility() != View.VISIBLE) return false;
-        sheetScrim.animate().alpha(0f).setDuration(150L).withEndAction(() -> {
-            sheetScrim.setVisibility(View.GONE);
-            bumpOsdHide();
-        }).start();
-        return true;
-    }
-
-    private void openDrawer() {
-        handler.removeCallbacks(osdHideRunnable);
-
-        if (drawerAdapter == null) {
-            drawerAdapter = new PlayerAdapters.DrawerAdapter(this, new PlayerAdapters.DrawerDataSource() {
-                @Override public JSONArray getPlaylist() { return playlist; }
-                @Override public int getCurrentIndex() { return currentIndex; }
-            });
-            drawerList.setAdapter(drawerAdapter);
-            drawerList.setOnItemClickListener((parent, view, position, id) -> {
-                closeDrawer();
-                playAtIndex(position);
-            });
-        } else {
-            drawerAdapter.notifyDataSetChanged();
-        }
-
-        drawer.setTranslationX(-80f);
-        drawer.setAlpha(0f);
-        drawer.setVisibility(View.VISIBLE);
-        drawer.animate().translationX(0f).alpha(1f).setDuration(190L).start();
-        drawerList.setSelection(Math.max(0, currentIndex - 3));
-        drawerList.requestFocus();
-    }
-
-    private void closeDrawer() {
-        if (drawer.getVisibility() != View.VISIBLE) return;
-        drawer.animate().translationX(-60f).alpha(0f).setDuration(150L).withEndAction(() -> {
-            drawer.setVisibility(View.GONE);
-            drawer.setTranslationX(0f);
-            drawer.setAlpha(1f);
-            showOsd(true);
-            btnList.requestFocus();
-        }).start();
+        ui.showGlassSheet("Áudio, Legendas e Qualidade", rows);
     }
 
     private void openInExternalPlayer() {
@@ -1526,7 +984,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
         String safeUrl = currentUrl.trim();
         String lowerUrl = safeUrl.toLowerCase(Locale.ROOT);
         if (!(lowerUrl.startsWith("http://") || lowerUrl.startsWith("https://"))) {
-            showGlassToast("URL de stream inválido.");
+            ui.showGlassToast("URL de stream inválido.");
             return;
         }
         if (player != null) {
@@ -1541,173 +999,8 @@ public class ExoPlayerActivity extends AppCompatActivity {
             }
             startActivity(Intent.createChooser(intent, "Abrir canal com"));
         } catch (Exception e) {
-            showGlassToast("Nenhum leitor externo encontrado.");
+            ui.showGlassToast("Nenhum leitor externo encontrado.");
         }
-    }
-
-    private void updateLoadingUi() {
-        boolean hasError = statusBox != null && statusBox.getVisibility() == View.VISIBLE;
-        boolean osdVisible = osd != null && osd.getVisibility() == View.VISIBLE;
-
-        if (hasError) {
-            if (idleSpinner != null) idleSpinner.setVisibility(View.GONE);
-            if (osdCenterCluster != null) osdCenterCluster.setVisibility(View.INVISIBLE);
-            if (osdCenterLoader != null) osdCenterLoader.setVisibility(View.GONE);
-            if (txtCenterStatus != null) txtCenterStatus.setVisibility(View.GONE);
-            return;
-        }
-
-        if (osdCenterCluster != null) osdCenterCluster.setVisibility(View.VISIBLE);
-
-        if (isBuffering && !isInPipModeSafe()) {
-            if (osdVisible) {
-                if (idleSpinner != null) idleSpinner.setVisibility(View.GONE);
-                if (btnPlayPause != null) {
-                    btnPlayPause.setVisibility(View.INVISIBLE);
-                    btnPlayPause.setEnabled(false);
-                }
-                if (osdCenterLoader != null) osdCenterLoader.setVisibility(View.VISIBLE);
-                if (txtCenterStatus != null) {
-                    txtCenterStatus.setText(bufferingMessage);
-                    txtCenterStatus.setVisibility(bufferingMessage.isEmpty() ? View.GONE : View.VISIBLE);
-                }
-            } else {
-                if (osdCenterLoader != null) osdCenterLoader.setVisibility(View.GONE);
-                if (txtCenterStatus != null) txtCenterStatus.setVisibility(View.GONE);
-                if (btnPlayPause != null) {
-                    btnPlayPause.setVisibility(View.VISIBLE);
-                    btnPlayPause.setEnabled(true);
-                }
-                if (idleSpinner != null) idleSpinner.setVisibility(View.VISIBLE);
-            }
-        } else {
-            if (idleSpinner != null) idleSpinner.setVisibility(View.GONE);
-            if (osdCenterLoader != null) osdCenterLoader.setVisibility(View.GONE);
-            if (txtCenterStatus != null) txtCenterStatus.setVisibility(View.GONE);
-            if (btnPlayPause != null) {
-                btnPlayPause.setVisibility(View.VISIBLE);
-                btnPlayPause.setEnabled(true);
-            }
-        }
-    }
-
-    private void showLoading(String msg) {
-        isBuffering = true;
-        bufferingMessage = msg != null ? msg : "A carregar...";
-        statusBox.setVisibility(View.GONE);
-        updateLoadingUi();
-    }
-
-    private void showError(String msg) {
-        isBuffering = false;
-        bufferingMessage = "";
-        statusBox.setVisibility(View.VISIBLE);
-        statusText.setText(msg);
-        errorActions.setVisibility(View.VISIBLE);
-        btnErrFmt.setVisibility(isXtream ? View.VISIBLE : View.GONE);
-        showOsd(false);
-        updateLoadingUi();
-        btnRetry.requestFocus();
-    }
-
-    private void hideStatus() {
-        isBuffering = false;
-        bufferingMessage = "";
-        statusBox.setVisibility(View.GONE);
-        updateLoadingUi();
-    }
-
-    private void showOsd(boolean autoHide) {
-        if (isInPipModeSafe() || isScreenLocked) return;
-        refreshSideRails();
-        if (isVodMode) {
-            updateVodProgressUi();
-            handler.removeCallbacks(vodProgressRunnable);
-            handler.postDelayed(vodProgressRunnable, 1000L);
-        } else {
-            updateEpgUi(getCurrentItem());
-        }
-        boolean wasHidden = osd.getVisibility() != View.VISIBLE;
-        osd.animate().cancel();
-        if (wasHidden) {
-            osd.setAlpha(0f);
-            osd.setVisibility(View.VISIBLE);
-            if (osdCenterControls != null) {
-                osdCenterControls.animate().cancel();
-                osdCenterControls.setScaleX(0.95f);
-                osdCenterControls.setScaleY(0.95f);
-                osdCenterControls.animate()
-                    .scaleX(1f)
-                    .scaleY(1f)
-                    .setDuration(240L)
-                    .setInterpolator(new DecelerateInterpolator(1.6f))
-                    .start();
-            }
-            if (osdBottomBar != null) {
-                osdBottomBar.animate().cancel();
-                osdBottomBar.setTranslationY(24f);
-                osdBottomBar.animate()
-                    .translationY(0f)
-                    .setDuration(240L)
-                    .setInterpolator(new DecelerateInterpolator(1.6f))
-                    .start();
-            }
-            if (osdTopBar != null) {
-                osdTopBar.animate().cancel();
-                osdTopBar.setTranslationY(-16f);
-                osdTopBar.animate()
-                    .translationY(0f)
-                    .setDuration(240L)
-                    .setInterpolator(new DecelerateInterpolator(1.6f))
-                    .start();
-            }
-        }
-        updateLoadingUi();
-        osd.animate()
-            .alpha(1f)
-            .setDuration(240L)
-            .setInterpolator(new DecelerateInterpolator(1.5f))
-            .start();
-        handler.removeCallbacks(osdHideRunnable);
-        if (autoHide) {
-            bumpOsdHide();
-        }
-    }
-
-    private void hideOsdAnimated() {
-        handler.removeCallbacks(vodProgressRunnable);
-        if (osd.getVisibility() != View.VISIBLE) return;
-        osd.animate().cancel();
-        if (osdCenterControls != null) {
-            osdCenterControls.animate().cancel();
-            osdCenterControls.animate()
-                .scaleX(0.97f)
-                .scaleY(0.97f)
-                .setDuration(200L)
-                .setInterpolator(new AccelerateInterpolator(1.3f))
-                .start();
-        }
-        osd.animate()
-            .alpha(0f)
-            .setDuration(220L)
-            .setInterpolator(new AccelerateInterpolator(1.3f))
-            .withEndAction(() -> {
-                osd.setVisibility(View.GONE);
-                osd.setAlpha(1f);
-                if (osdCenterControls != null) {
-                    osdCenterControls.setScaleX(1f);
-                    osdCenterControls.setScaleY(1f);
-                }
-                if (osdBottomBar != null) osdBottomBar.setTranslationY(0f);
-                if (osdTopBar != null) osdTopBar.setTranslationY(0f);
-                updateLoadingUi();
-            })
-            .start();
-    }
-
-    private void bumpOsdHide() {
-        handler.removeCallbacks(osdHideRunnable);
-        handler.postDelayed(osdHideRunnable, 4000L);
     }
 
     @Override
@@ -1720,30 +1013,30 @@ public class ExoPlayerActivity extends AppCompatActivity {
                 return super.dispatchKeyEvent(event);
             }
 
-            if (isScreenLocked) {
+            if (ui.isScreenLocked()) {
                 if (code == KeyEvent.KEYCODE_BACK) {
-                    setScreenLocked(false);
+                    ui.setScreenLocked(false);
                     return true;
                 }
-                revealUnlockButtonTemporarily();
+                ui.revealUnlockButtonTemporarily();
                 return true;
             }
 
             if (code == KeyEvent.KEYCODE_BACK) {
-                if (closeGlassSheet()) {
+                if (ui.closeGlassSheet()) {
                     return true;
                 }
-                if (drawer.getVisibility() == View.VISIBLE) {
-                    closeDrawer();
+                if (ui.isDrawerVisible()) {
+                    ui.closeDrawer();
                     return true;
                 }
                 finishWithResult();
                 return true;
             }
 
-            if (drawer.getVisibility() != View.VISIBLE) {
+            if (!ui.isDrawerVisible()) {
                 if (isVodMode) {
-                    boolean osdHiddenVod = osd.getVisibility() != View.VISIBLE;
+                    boolean osdHiddenVod = !ui.isOsdVisible();
                     if (code == KeyEvent.KEYCODE_MEDIA_REWIND || (osdHiddenVod && code == KeyEvent.KEYCODE_DPAD_LEFT)) {
                         seekVodBy(-10000L);
                         return true;
@@ -1753,17 +1046,16 @@ public class ExoPlayerActivity extends AppCompatActivity {
                         return true;
                     }
                     if (osdHiddenVod && (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN)) {
-                        showOsd(true);
+                        ui.showOsd(true);
                         btnPlayPause.requestFocus();
                         return true;
                     }
-                    if (osd.getVisibility() == View.VISIBLE) {
-                        bumpOsdHide();
+                    if (ui.isOsdVisible()) {
+                        ui.bumpOsdHide();
                     }
                     return super.dispatchKeyEvent(event);
                 }
 
-                // Atalho comando TV: Tecla 0 ou Last Channel alterna para o Último Canal
                 if (code == KeyEvent.KEYCODE_LAST_CHANNEL || code == KeyEvent.KEYCODE_0) {
                     if (previousIndex >= 0 && previousIndex != currentIndex) {
                         switchToPreviousChannel();
@@ -1771,7 +1063,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
                     }
                 }
 
-                boolean osdHidden = osd.getVisibility() != View.VISIBLE;
+                boolean osdHidden = !ui.isOsdVisible();
 
                 if (code == KeyEvent.KEYCODE_CHANNEL_UP || code == KeyEvent.KEYCODE_PAGE_UP
                     || (osdHidden && code == KeyEvent.KEYCODE_DPAD_UP)) {
@@ -1786,24 +1078,24 @@ public class ExoPlayerActivity extends AppCompatActivity {
                 }
 
                 if (osdHidden && (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER)) {
-                    showOsd(true);
+                    ui.showOsd(true);
                     btnPlayPause.requestFocus();
                     return true;
                 }
 
                 if (osdHidden && code == KeyEvent.KEYCODE_DPAD_LEFT) {
-                    openDrawer();
+                    ui.openDrawer();
                     return true;
                 }
 
                 if (osdHidden && code == KeyEvent.KEYCODE_DPAD_RIGHT) {
-                    showOsd(true);
+                    ui.showOsd(true);
                     btnOptions.requestFocus();
                     return true;
                 }
 
-                if (osd.getVisibility() == View.VISIBLE) {
-                    bumpOsdHide();
+                if (ui.isOsdVisible()) {
+                    ui.bumpOsdHide();
                 }
             }
         }
@@ -1832,7 +1124,6 @@ public class ExoPlayerActivity extends AppCompatActivity {
     @Override
     protected void onPause() {
         super.onPause();
-        // Em modo Picture-in-Picture o vídeo DEVE continuar a reproduzir!
         if (isInPipModeSafe()) {
             return;
         }
@@ -1847,7 +1138,6 @@ public class ExoPlayerActivity extends AppCompatActivity {
     @Override
     protected void onStop() {
         super.onStop();
-        // Se o utilizador fechar a janela PiP ou sair totalmente, pausar a reprodução
         if (player != null && player.isPlaying()) {
             wasPlayingBeforePause = true;
             player.pause();
@@ -1889,7 +1179,9 @@ public class ExoPlayerActivity extends AppCompatActivity {
                 o.put("id", entry.getKey());
                 o.put("isFav", entry.getValue());
                 favChanges.put(o);
-            } catch (Exception e) { Log.w(TAG, "Failed serializing favorite change", e); }
+            } catch (Exception e) {
+                Log.w(TAG, "Failed serializing favorite change", e);
+            }
         }
 
         JSONObject curItem = getCurrentItem();

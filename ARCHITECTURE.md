@@ -1,4 +1,4 @@
-# VORTA — Arquitetura Técnica (`v2.38.1`)
+# VORTA — Arquitetura Técnica (`v2.38.2`)
 
 ## 1. Visão Geral das Camadas
 A aplicação é uma SPA Vanilla ES Modules executada dentro de uma WebView Capacitor 6, comunicando com um plugin nativo Android (`NativePlayerPlugin`) para reprodução Media3/FFmpeg, encriptação no `AndroidKeyStore`, atualizações OTA e tema das barras de sistema.
@@ -24,13 +24,15 @@ www/index.html + www/js/theme-init.js
         │     ├── formations.js                      (Coordenadas táticas 10 formações + fallback dinâmico)
         │     ├── player-photos.js                   (Cache mensal TheSportsDB strCutout + cascata de avatar)
         │     ├── match-videos.js                    (Golos ao vivo e resumos oficiais: YouTube RSS + ScoreBat, embed lazy)
-        │     ├── sports-matcher.js                  (21 competições, clubes, EPG match + direitos PT)
+        │     ├── sports-catalog.js                  (Catálogo 21 competições, clubes, prioridades e preferências)
+        │     ├── sports-matcher.js                  (Motor de cruzamento ESPN <-> EPG XMLTV + direitos PT)
         │     └── cinema-engine.js                   (TMDB + Real-Debrid + OpenSubtitles)
         └── www/js/ui/
               ├── player-overlay.js + player/player-manager.js (Ponte nativa + Fallback Web)
               ├── virtual-channels.js                          (Lista virtualizada 60fps)
-              └── views/ (onboarding, profiles, workspace, channels-panel, home,
-                          matches, match-detail, cinema, cinema-detail, profile-tab, search-tab)
+              └── views/ (onboarding, profiles, workspace + workspace-profile-actions,
+                          channels-panel, home, matches, match-detail + match-detail-tabs
+                          + match-detail-pitch-videos, cinema, cinema-detail, profile-tab, search-tab)
 ```
 
 ## 2. Base de Dados Local (`vorta_db` v3)
@@ -53,9 +55,9 @@ Injetada automaticamente no projeto Capacitor por `scripts/patch-android.js`:
 - `VortaOtaManager.java`: Transferências OTA sobre OkHttp com `AtomicBoolean`, allowlist GitHub, limite máximo `MAX_OTA_APK_BYTES` (150 MB), verificação **SHA-256** e *fallback* de permissões Android TV.
 - `NativePlayerPlugin.java`: Ponte Capacitor com pools separados (`HTTP_EXECUTOR` 8 threads IPTV, `PUBLIC_API_EXECUTOR` 12 threads APIs públicas, `VPN_EXECUTOR`), `httpGet` (teto 16 MB), `downloadToCache`/`deleteCacheFile` (streaming 128 MB) e `showKeyboard`/`hideKeyboard` via `WindowInsetsControllerCompat`.
 - `PlayerSession.java`: Transferência *thread-safe* e encapsulada da sessão de reprodução para `ExoPlayerActivity`.
-- `ExoPlayerActivity.java` + `PlayerAdapters.java` + `PlayerGestureController.java`: Leitor Media3 + FFmpeg com tema Broadcast Nórdico (`#0A0F18`/`#111A28`/`#6EC6F0`), OSD de 4 zonas, validação de esquema em `openInExternalPlayer()`, adaptadores ViewHolder, gestos táteis e `onNewIntent()`.
+- `ExoPlayerActivity.java` + `PlayerOverlayController.java` + `PlayerTrackDiagnostics.java` + `PlayerAdapters.java` + `PlayerGestureController.java`: Leitor Media3 + FFmpeg com tema Broadcast Nórdico (`#0A0F18`/`#111A28`/`#6EC6F0`), OSD animado, seletor de faixas e HUD de diagnóstico isolados, validação de esquema em `openInExternalPlayer()`, adaptadores ViewHolder, gestos táteis e `onNewIntent()`.
 
 ## 4. Sistema de Design CSS (`www/css/`)
 - `tokens.css`: Identidade **Broadcast Nórdico** (Escuro Noturno `#0A0F18`/`#111A28` + `#6EC6F0`, Claro `#EEF2F6`/`#FFFFFF` + `#0369A1`, Automático), fonte `Inter` offline (`.woff2`), escala tipográfica de 3 degraus e escala semântica `--z-*`.
 - `base.css`, `components.css`, `screens.css`: Reset, 5 primitivos de botão, controlos `.segmented`, `.tabs-strip`, `.menu-list`, assistente guiado `.ob-*` e layouts `welcome`/`split`/`profile`.
-- `theme.css`, `layout.css`, `cinema.css`, `tv-focus.css`: Estilos consolidados com fonte única por seletor, tokens canónicos (zero aliases legados), escala 4-pt a 100%, HTML5 válido dentro de `<button>` e anel de foco 10-Foot UI (zero `backdrop-filter`, zero `transition: all`).
+- `theme.css`, `layout.css`, `channels.css`, `player.css`, `home.css`, `matches.css`, `match-center.css`, `match-pitch-videos.css`, `cinema.css`, `tv-focus.css`: Folhas de estilo modulares por domínio (< 1.000 linhas cada), fonte única por seletor, tokens canónicos, escala 4-pt a 100%, HTML5 válido dentro de `<button>` e anel de foco 10-Foot UI (zero `backdrop-filter`, zero `transition: all`).

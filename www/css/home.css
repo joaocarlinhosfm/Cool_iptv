@@ -1,0 +1,976 @@
+/* VORTA · Ecrã Início, Hero Mobile/TV, Pílulas de Jogos Hoje & Faixas Curadas */
+
+.home-panel {
+flex: 1;
+  overflow-y: auto;
+  max-height: calc(100vh - 94px);
+  padding-bottom: 24px;
+}
+
+.home-stage {
+display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.home-rail-section {
+display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.home-rail-head {
+display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 4px;
+}
+
+.home-rail-track {
+display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  padding: 4px 4px 8px;
+  scroll-snap-type: x proximity;
+}
+
+.home-ch-card {
+position: relative;
+  flex: 0 0 172px;
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  overflow: hidden;
+  contain: layout style paint;
+  gap: 8px;
+  background: var(--surface);
+  border: 0;
+  border-radius: var(--r-lg);
+  padding: 12px;
+  box-shadow: none;
+}
+
+.home-ch-card:hover {
+background: var(--surface-2);
+  border-color: var(--focus);
+  transform: translateY(-2px);
+}
+
+.home-ch-card.is-playing {
+background: var(--surface-2);
+  border-color: rgba(var(--accent-rgb), 0.6);
+}
+
+.home-ch-visual {
+position: relative;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 12px;
+  overflow: hidden;
+  height: 58px;
+  border: none;
+  background: var(--surface-2);
+  border-radius: 4px;
+}
+
+.home-ch-visual img {
+max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.home-ch-fallback {
+width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.92rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--text-2);
+}
+
+.home-ch-info {
+display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.home-ch-name {
+  display: block;
+white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.84rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+.home-ch-epg {
+  display: block;
+font-size: 0.74rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-2);
+}
+
+.app-shell.is-home-hero .home-panel {
+max-height: 100vh;
+}
+
+.fb-hero-carousel-wrap {
+width: 100%;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  z-index: 1;
+}
+
+.fb-hero-track {
+display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.fb-hero-track::-webkit-scrollbar {
+display: none;
+}
+
+.fb-hero-slide {
+position: relative;
+  flex: 0 0 100%;
+  width: 100%;
+  max-height: 520px;
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: hidden;
+  contain: layout style paint;
+  min-height: 52vh;
+  padding: 64px 16px 64px;
+  background: #0a0f18;
+  color: #f2f5f9;
+}
+
+.fb-hero-backdrop {
+position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  background: linear-gradient(155deg, #16233a 0%, var(--bg) 100%);
+}
+
+.fb-hero-inner {
+position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.hero-dots {
+display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 1280px;
+  width: 100%;
+  margin: 0 auto;
+  position: relative;
+  z-index: 3;
+  justify-content: center;
+  margin-top: -48px;
+  margin-bottom: 12px;
+  padding: 0 16px;
+}
+
+.hero-dot {
+min-width: 44px;
+  min-height: 44px;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: transparent;
+  padding: 0;
+}
+
+.hero-dot::before {
+content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.32);
+  transition: transform 200ms var(--ease), background-color 200ms var(--ease);
+}
+
+.hero-dot.active::before {
+width: 24px;
+  background: var(--accent-text);
+}
+
+.home-rails-body {
+max-width: 1280px;
+  width: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  z-index: 2;
+  padding: 24px 16px 32px;
+  border-radius: 30px 30px 0 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  gap: 24px;
+  background: var(--bg);
+  margin-top: 0;
+  padding-top: 16px;
+  box-shadow: none;
+}
+
+.fb-hero-stadium {
+position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 42%;
+  filter: saturate(1.15) contrast(1.06);
+  pointer-events: none;
+  opacity: 0.42;
+}
+
+.fb-hero-vignette {
+position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(10, 15, 24, 0.90) 0%, rgba(10, 15, 24, 0.56) 44%, rgba(10, 15, 24, 0.22) 100%), linear-gradient(to top, rgba(10, 15, 24, 0.94) 0%, rgba(10, 15, 24, 0.36) 44%, rgba(10, 15, 24, 0.45) 100%);
+}
+
+.home-stage-fullbleed {
+gap: 0;
+}
+
+.home-rail-title {
+font-size: 1.06rem;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: -0.01em;
+}
+
+.a1-hero-slide {
+min-height: 52vh;
+  max-height: 490px;
+  padding: 64px 16px 24px;
+  justify-content: flex-end;
+  padding-bottom: 48px;
+}
+
+.a1-hero-inner {
+align-items: flex-start;
+  text-align: left;
+  gap: 8px;
+  max-width: 1200px;
+}
+
+.a1-hero-top-meta {
+display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.a1-crests-pair {
+display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.a1-mini-crest {
+width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.a1-mini-crest img {
+width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.65));
+  image-rendering: -webkit-optimize-contrast;
+}
+
+.a1-hero-title {
+font-size: 1.65rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.12;
+  margin: 4px 0 0;
+  color: #f2f5f9;
+  text-shadow: none;
+}
+
+.a1-hero-sub {
+font-size: 0.88rem;
+  font-weight: 500;
+  color: rgba(241, 245, 249, 0.80);
+}
+
+.a1-hero-actions {
+display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.a1-hero-dots {
+justify-content: center;
+  position: relative;
+  z-index: 5;
+  margin-top: -24px;
+  margin-bottom: 8px;
+  pointer-events: none;
+}
+
+.a1-rails-body {
+padding: 4px 16px 96px;
+  gap: 24px;
+  position: relative;
+  z-index: 3;
+  border-radius: 0;
+  border-top: none;
+  background: var(--bg);
+  margin-top: 0;
+  padding-top: 16px;
+  box-shadow: none;
+}
+
+.a1-ch-card {
+position: relative;
+  flex: 0 0 218px;
+  width: 218px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  overflow: hidden;
+  transition: transform 0.14s ease;
+  background: var(--surface);
+  border: 0;
+  border-radius: var(--r-lg);
+  padding: 12px;
+  box-shadow: none;
+}
+
+.a1-ch-card:active {
+transform: scale(0.97);
+}
+
+.a1-ch-visual {
+height: 62px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  background: var(--surface-2);
+  border-radius: 4px;
+}
+
+.a1-ch-visual img {
+max-width: 82%;
+  max-height: 100%;
+  object-fit: contain;
+  image-rendering: -webkit-optimize-contrast;
+}
+
+.a1-ch-meta {
+display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.a1-ch-program {
+  display: block;
+font-size: 0.86rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  color: var(--text);
+}
+
+.a1-today-track {
+gap: 8px;
+}
+
+.a1-today-pill {
+flex: 0 0 auto;
+  height: 50px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: transform 0.14s ease, background 0.14s ease;
+  background: var(--surface);
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  box-shadow: none;
+}
+
+.a1-today-pill:active {
+transform: scale(0.96);
+}
+
+.a1-today-pill.is-live {
+background: rgba(var(--accent-rgb), 0.1);
+  border-color: var(--accent);
+}
+
+.a1-pill-crest {
+width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.a1-pill-crest img {
+width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.a1-pill-time {
+font-size: 0.86rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.a1-edge-fade {
+-webkit-mask-image: linear-gradient(to right, #000 0%, #000 90%, transparent 100%);
+  mask-image: linear-gradient(to right, #000 0%, #000 90%, transparent 100%);
+}
+
+.a1-hero-vignette {
+background: linear-gradient(90deg, rgba(10, 15, 24, 0.90) 0%, rgba(10, 15, 24, 0.56) 44%, rgba(10, 15, 24, 0.22) 100%), linear-gradient(to top, rgba(10, 15, 24, 0.94) 0%, rgba(10, 15, 24, 0.36) 44%, rgba(10, 15, 24, 0.45) 100%);
+}
+
+.a1-pill-time.is-live {
+color: var(--accent-text);
+}
+
+.tv-hero-meta-text {
+color: rgba(241, 245, 249, 0.84);
+  font-size: var(--fs-small);
+  font-weight: 500;
+}
+
+.hero-step-btn {
+display: none;
+}
+
+@media (min-width: 860px) {
+  .home-ch-card {
+  flex: 0 0 218px;
+    }
+
+  .home-ch-visual {
+  height: 68px;
+    }
+
+  .fb-hero-slide {
+  max-height: 560px;
+      min-height: 55vh;
+      padding: 96px 48px 64px;
+    }
+
+  .home-rails-body {
+  padding: 24px 32px 32px;
+      border-radius: 34px 34px 0 0;
+    }
+}
+
+@media (max-width: 859px) {
+  body.has-bottom-dock .home-panel {
+  padding-bottom: 96px;
+    }
+}
+
+body.tv-layout .home-panel {
+padding-bottom: 48px;
+  max-height: calc(100vh - 54px);
+}
+
+body.tv-layout .fb-hero-slide {
+justify-content: center;
+  min-height: 215px;
+  max-height: 265px;
+  padding: 64px 32px 24px;
+}
+
+body.tv-layout .fb-hero-vignette {
+background: linear-gradient(90deg, rgba(10, 15, 24, 0.90) 0%, rgba(10, 15, 24, 0.56) 44%, rgba(10, 15, 24, 0.22) 100%), linear-gradient(to top, rgba(10, 15, 24, 0.94) 0%, rgba(10, 15, 24, 0.36) 44%, rgba(10, 15, 24, 0.45) 100%);
+}
+
+body.tv-layout .fb-hero-inner {
+margin: 0;
+  max-width: 620px;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+body.tv-layout .hero-dots {
+justify-content: flex-start;
+  max-width: none;
+  padding: 0 32px;
+  margin-top: -24px;
+  margin-bottom: 8px;
+}
+
+body.tv-layout .home-rails-body {
+border-radius: 0;
+  border-top: none;
+  background: var(--bg);
+  margin-top: 0;
+  box-shadow: none;
+  padding: 12px 32px 24px;
+  gap: 16px;
+}
+
+body.tv-layout .home-rail-title {
+font-size: 1rem;
+}
+
+body.tv-layout .home-ch-card {
+flex: 0 0 calc((100% - 48px) / 5);
+  width: calc((100% - 48px) / 5);
+  min-width: 152px;
+  padding: 12px;
+  border-radius: 16px;
+}
+
+body.tv-layout .home-ch-visual {
+height: 50px;
+}
+
+body.tv-layout .home-ch-name {
+font-size: 0.82rem;
+}
+
+body.tv-layout .home-ch-epg {
+font-size: 0.72rem;
+}
+
+body.tv-layout .tv-hero-slide {
+justify-content: center;
+  min-height: 215px;
+  max-height: 265px;
+  padding: 64px 32px 24px;
+}
+
+body.tv-layout .tv-hero-stadium {
+opacity: 0.72;
+  object-position: right center;
+  filter: saturate(1.08) contrast(1.06);
+}
+
+body.tv-layout .tv-hero-inner {
+margin: 0;
+  max-width: 560px;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+body.tv-layout .a1-hero-dots {
+justify-content: flex-start;
+  pointer-events: none;
+  padding: 0 32px;
+  margin-top: -24px;
+  margin-bottom: 8px;
+}
+
+body.tv-layout .a1-rails-body {
+background: var(--bg);
+  margin-top: 0;
+  box-shadow: none;
+  padding: 12px 32px 24px;
+  gap: 16px;
+}
+
+body.tv-layout .a1-edge-fade {
+-webkit-mask-image: none;
+  mask-image: none;
+}
+
+body.tv-layout .home-rail-track {
+padding: 8px 4px 12px;
+  margin: -4px -4px 0;
+  gap: 12px;
+}
+
+body.tv-layout .a1-ch-card {
+height: 156px;
+  background: var(--surface);
+  border: 0;
+  box-shadow: none;
+  flex: 0 0 calc((100% - 48px) / 5);
+  width: calc((100% - 48px) / 5);
+  min-width: 152px;
+  padding: 12px;
+  border-radius: 16px;
+}
+
+body.tv-layout .a1-ch-visual {
+border-radius: 12px;
+  background: radial-gradient(circle at center, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0.03) 56%, transparent 78%);
+  height: 50px;
+}
+
+body.tv-layout .a1-ch-visual img {
+max-width: 78%;
+  max-height: 82%;
+  filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.16));
+}
+
+body.tv-layout .a1-ch-program {
+font-size: 0.82rem;
+}
+
+body.tv-layout .a1-today-pill {
+background: var(--surface);
+  border: 1px solid transparent;
+  box-shadow: none;
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  gap: 8px;
+}
+
+body.tv-layout .a1-pill-crest {
+width: 22px;
+  height: 22px;
+}
+
+body.tv-layout .a1-pill-time {
+font-size: 0.82rem;
+}
+
+body:not(.tv-layout) .a1-rails-body {
+padding-bottom: 96px;
+  gap: 24px;
+}
+
+body:not(.tv-layout) .a1-ch-visual {
+background: radial-gradient(circle at center, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.02) 62%, transparent 82%);
+  border-radius: 10px;
+}
+
+body.tv-layout .tv-hero-vignette {
+background: linear-gradient(90deg, rgba(10, 15, 24, 0.90) 0%, rgba(10, 15, 24, 0.56) 44%, rgba(10, 15, 24, 0.22) 100%), linear-gradient(to top, rgba(10, 15, 24, 0.94) 0%, rgba(10, 15, 24, 0.36) 44%, rgba(10, 15, 24, 0.45) 100%);
+}
+
+body.tv-layout .hero-step-btn {
+display: inline-grid;
+}
+
+body:not(.tv-layout) .fb-hero-carousel-wrap {
+  padding: 8px 16px 0;
+}
+
+body:not(.tv-layout) .fb-hero-track {
+  border-radius: var(--r-xl);
+  border: 1px solid var(--line);
+  overflow-x: auto;
+}
+
+body:not(.tv-layout) .a1-hero-slide {
+  min-height: 320px;
+  max-height: 340px;
+  padding: 24px 16px 16px;
+  border-radius: var(--r-xl);
+  background: linear-gradient(180deg, #16233a 0%, #0e1726 55%, var(--bg) 100%);
+}
+
+body:not(.tv-layout) .a1-hero-inner {
+  gap: 8px;
+}
+
+body:not(.tv-layout) .a1-crests-pair {
+  gap: 0;
+}
+
+body:not(.tv-layout) .a1-mini-crest {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  border: 2px solid var(--surface-2);
+  overflow: hidden;
+}
+
+body:not(.tv-layout) .a1-mini-crest + .a1-mini-crest {
+  margin-left: -12px;
+}
+
+body:not(.tv-layout) .a1-hero-title {
+  font-size: 1.85rem;
+  line-height: 1.1;
+  margin-top: 8px;
+}
+
+body:not(.tv-layout) .a1-hero-sub {
+  font-size: 0.88rem;
+  color: var(--text-2);
+}
+
+body:not(.tv-layout) .a1-hero-actions {
+  width: 100%;
+  margin-top: 12px;
+  gap: 8px;
+}
+
+.a1-hero-btn {
+  flex: 1;
+  min-width: 0;
+}
+
+.a1-hero-fav {
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--line-strong);
+  color: var(--text);
+  flex-shrink: 0;
+}
+
+.a1-hero-fav.is-active {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.a1-hero-arena {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 150px;
+  pointer-events: none;
+  opacity: 0.72;
+}
+
+body:not(.tv-layout) .a1-hero-dots {
+  margin-top: 8px;
+  margin-bottom: 0;
+  padding: 0;
+}
+
+.a1-rail-more {
+  margin-right: 0;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--accent-text);
+}
+
+body:not(.tv-layout) .a1-today-pill {
+  min-width: 132px;
+  height: 56px;
+  padding: 0 12px;
+  justify-content: center;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.a1-today-pill.is-focus {
+  border: 1.5px solid var(--accent);
+}
+
+body:not(.tv-layout) .a1-ch-card {
+  flex: 0 0 200px;
+  width: 200px;
+  height: 112px;
+  padding: 12px;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  justify-content: flex-end;
+}
+
+body:not(.tv-layout) .a1-ch-visual {
+  height: 48px;
+  background: transparent;
+  padding: 0;
+}
+
+.a1-live-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--live);
+  color: var(--on-live);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* ============================================================================
+   VORTA v2.38.0 · Novo Visual Android TV (Hero Contido + Pílulas + Cartões)
+   ============================================================================ */
+body.tv-layout .fb-hero-carousel-wrap {
+  padding: 12px 32px 0;
+}
+
+body.tv-layout .fb-hero-track {
+  border-radius: 24px;
+  border: 1px solid var(--line);
+}
+
+body.tv-layout .tv-hero-slide {
+  justify-content: flex-end;
+  min-height: 256px;
+  max-height: 296px;
+  padding: 24px 32px 24px;
+  border-radius: 24px;
+  background: linear-gradient(100deg, #16233a 0%, #0e1726 60%, var(--bg) 100%);
+}
+
+body.tv-layout .tv-hero-arena {
+  position: absolute;
+  right: -40px;
+  top: -20px;
+  width: 62%;
+  height: 115%;
+  pointer-events: none;
+  opacity: 0.72;
+}
+
+body.tv-layout .tv-hero-inner {
+  max-width: 640px;
+  gap: 8px;
+}
+
+body.tv-layout .tv-hero-slide .a1-crests-pair {
+  gap: 0;
+}
+
+body.tv-layout .tv-hero-slide .a1-mini-crest {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  border: 2px solid var(--surface-2);
+  overflow: hidden;
+}
+
+body.tv-layout .tv-hero-slide .a1-mini-crest + .a1-mini-crest {
+  margin-left: -12px;
+}
+
+body.tv-layout .tv-hero-title {
+  font-size: 2.35rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.06;
+  color: #f2f5f9;
+  margin-top: 4px;
+}
+
+body.tv-layout .tv-hero-sub {
+  font-size: 0.96rem;
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+body.tv-layout .tv-hero-cta-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+body.tv-layout .tv-hero-cta-row .btn {
+  min-height: 44px;
+  padding: 0 24px;
+}
+
+body.tv-layout .tv-hero-cta-row .a1-hero-fav {
+  width: 44px;
+  height: 44px;
+}
+
+body.tv-layout .a1-hero-dots {
+  justify-content: flex-end;
+  padding: 0 48px;
+  margin-top: -48px;
+  margin-bottom: 12px;
+}
+
+body.tv-layout .home-rail-track {
+  padding: 12px 16px 16px;
+  margin: -4px -16px 0;
+  gap: 12px;
+}
+
+body.tv-layout .a1-today-pill {
+  min-width: 196px;
+  height: 56px;
+  padding: 0 16px;
+  justify-content: center;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  gap: 12px;
+}
+
+body.tv-layout .a1-today-pill.is-focus {
+  border-color: var(--accent);
+}
+
+body.tv-layout .a1-pill-crest {
+  width: 28px;
+  height: 28px;
+}
+
+body.tv-layout .a1-pill-time {
+  font-size: 1rem;
+}
+
+body.tv-layout .a1-ch-card {
+  flex: 0 0 220px;
+  width: 220px;
+  height: 112px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  justify-content: flex-end;
+}
+
+body.tv-layout .a1-ch-visual {
+  height: 48px;
+  background: transparent;
+}

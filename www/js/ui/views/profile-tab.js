@@ -84,7 +84,7 @@ export function renderProfileTab(containerEl, {
     const themeBtnsHtml = VORTA_THEMES.map((t) => {
       const checked = t.id === draftTheme;
       return `
-        <button type="button" class="segmented-btn" role="radio" aria-checked="${checked ? 'true' : 'false'}" data-pick-theme="${t.id}" data-focusable="true">
+        <button type="button" class="segmented-btn" role="radio" aria-checked="${checked ? 'true' : 'false'}" data-pick-theme="${escapeHtml(t.id)}" data-focusable="true">
           ${escapeHtml(t.name)}
         </button>
       `;
@@ -188,7 +188,11 @@ export function renderProfileTab(containerEl, {
     });
 
     if (lastOpenedRowKey) {
-      const targetRow = containerEl.querySelector(`[data-pt-row="${lastOpenedRowKey}"]`);
+      const safeRowKey =
+        typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+          ? CSS.escape(lastOpenedRowKey)
+          : String(lastOpenedRowKey).replace(/["\\]/g, '\\$&');
+      const targetRow = containerEl.querySelector(`[data-pt-row="${safeRowKey}"]`);
       if (targetRow) targetRow.focus({ preventScroll: true });
     }
   }
@@ -364,7 +368,7 @@ export function renderProfileTab(containerEl, {
       const statusHtml = liveWgStatus.connected
         ? `<p class="meta-live" id="pt-net-status"><span class="live-dot"></span>WireGuard ligado${wgEndpoint ? ` · ${escapeHtml(wgEndpoint)}` : ''}</p>`
         : isProxyVisible && draftNet.proxyHost
-        ? `<p class="meta-live" id="pt-net-status"><span class="live-dot"></span>${draftNet.proxyMode === 'http' ? 'Proxy HTTP' : 'Proxy SOCKS5'} · ${escapeHtml(draftNet.proxyHost)}:${draftNet.proxyPort}</p>`
+        ? `<p class="meta-live" id="pt-net-status"><span class="live-dot"></span>${draftNet.proxyMode === 'http' ? 'Proxy HTTP' : 'Proxy SOCKS5'} · ${escapeHtml(draftNet.proxyHost)}:${escapeHtml(draftNet.proxyPort)}</p>`
         : `<p class="meta-line" id="pt-net-status">Ligação direta (DNS 1.1.1.1 + Anti-DPI)</p>`;
 
       containerEl.innerHTML = `

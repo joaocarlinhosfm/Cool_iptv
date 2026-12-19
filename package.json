@@ -1,8 +1,8 @@
 {
   "name": "vorta-tv",
-  "version": "2.38.1",
+  "version": "2.38.2",
   "private": true,
-  "description": "VORTA - TV em Direto & Cinema (v2.38.1: Canais oficiais YouTube PT no RSS de golos e resumos — VSports, VSports Allianz Cup, Sport TV, DAZN Portugal, RTP Desporto e RTP — com filtro anti-entrevistas)",
+  "description": "VORTA - TV em Direto & Cinema (v2.38.2: Modularização de ficheiros grandes (CSS/JS/Java) e reforço anti-XSS)",
   "scripts": {
     "test": "node --test tests/core.test.mjs",
     "android:prepare": "npx cap add android && npx cap sync android && node scripts/patch-android.js",

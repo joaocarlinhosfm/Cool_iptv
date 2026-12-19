@@ -1,6 +1,6 @@
-import { PLAY_SVG, SEARCH_SVG, STAR_OUTLINE_SVG, STAR_SVG, escapeHtml } from '../../core/utils.js';
+import { PLAY_SVG, SEARCH_SVG, STAR_OUTLINE_SVG, STAR_SVG } from '../../core/utils.js';
 /**
- * Workspace Unificado VORTA (v2.33.0 — Sistema Minimalista)
+ * Workspace Unificado VORTA (Sistema Minimalista)
  * 5 separadores principais:
  *  - Início: Hero dinâmico + Continuar a Ver + Jogos Hoje + Favoritos + Categorias Rápidas
  *  - Jogos: Calendário oficial ESPN + Centro de Jogo + ligação rigorosa aos canais IPTV
@@ -24,9 +24,26 @@ import {
 import { loadXtreamLiveChannels, syncAllXtreamLiveChannels } from '../../providers/xtream-adapter.js';
 import { getEpgNowNext, shouldAutoSyncEpg, syncProfileEpg } from '../../providers/epg-importer.js';
 import { buildMatchesFromEspn, getRequiredEspnSlugs, getSportsPrefs } from '../../providers/sports-matcher.js';
-import { didLastScheduleFetchFail, fetchEspnSchedule, fetchStadiumPhotosForMatches, getCachedEspnSchedule, getLastScheduleError } from '../../providers/sports-artwork.js';
+import {
+  didLastScheduleFetchFail,
+  fetchEspnSchedule,
+  fetchStadiumPhotosForMatches,
+  getCachedEspnSchedule,
+  getLastScheduleError
+} from '../../providers/sports-artwork.js';
 import { renderHomeView } from './home.js';
-import { cleanChTitle, buildMobileChannelHeroHtml, buildTvChannelHeaderHtml, buildTvChannelDetailHtml, patchChannelRowNode } from './channels-panel.js';
+import {
+  buildCategoriesSidebarHtml,
+  buildChannelGridCardNode,
+  buildChannelListRowNode,
+  buildEnrichedChannelPlaylist,
+  buildMobileChannelHeroHtml,
+  buildTvChannelDetailHtml,
+  buildTvChannelHeaderHtml,
+  createChannelsDpadHandler,
+  patchChannelRowNode
+} from './channels-panel.js';
+import { createProfileTabOptions, resolveMatchWatchPlaylist } from './workspace-profile-actions.js';
 import { renderProfileTab } from './profile-tab.js';
 import { renderSearchTab } from './search-tab.js';
 import { renderMatchesSection } from './matches.js';
@@ -37,19 +54,10 @@ import { createCinemaDetailController } from './cinema-detail.js';
 import { VirtualChannelView } from '../virtual-channels.js';
 import { focusManager } from '../../core/focus.js';
 import { logWarn } from '../../core/logger.js';
-import { VORTA_THEMES, applyTheme } from '../../core/themes.js';
-import {
-  applyNativeProxy,
-  connectNativeWireGuard,
-  disconnectNativeWireGuard,
-  getNativeWireGuardStatus,
-  normalizeNetworkConfig,
-  testNativeNetwork
-} from '../../core/network.js';
+import { applyNativeProxy, getNativeWireGuardStatus } from '../../core/network.js';
 
 const CLOCK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>`;
 const FILTER_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 5 21 5 14 13 14 19 10 21 10 13 3 5"/></svg>`;
-
 
 function getLastCatKey(profileId) {
   try {
@@ -62,14 +70,16 @@ function getLastCatKey(profileId) {
 function setLastCatKey(profileId, key) {
   try {
     if (key) localStorage.setItem(`vorta_last_cat_${profileId}`, key);
-  } catch (err) { logWarn('workspace', err); }
+  } catch (err) {
+    logWarn('workspace', err);
+  }
 }
 
 export async function renderWorkspaceView(container, profile, ctx) {
   let activeProfile = profile;
   let activeTab = 'home';
   let profileTabCtrl = null;
-  let wgStatus = { connected: false, endpoint: '' }; // 'home' | 'games' | 'channels'
+  let wgStatus = { connected: false, endpoint: '' };
   let tabBeforeSearch = 'home';
   let isSearching = false;
 
@@ -183,9 +193,13 @@ export async function renderWorkspaceView(container, profile, ctx) {
   const mobileScopeSeg = container.querySelector('#mobile-ch-scope');
 
   const bindHeroNavScroll = (panelEl, tabKey) => {
-    panelEl.addEventListener('scroll', () => {
-      if (activeTab === tabKey) ctx.setNavScrolled?.(panelEl.scrollTop > 16);
-    }, { passive: true });
+    panelEl.addEventListener(
+      'scroll',
+      () => {
+        if (activeTab === tabKey) ctx.setNavScrolled?.(panelEl.scrollTop > 16);
+      },
+      { passive: true }
+    );
   };
   bindHeroNavScroll(homePanelEl, 'home');
   bindHeroNavScroll(cinemaPanelEl, 'cinema');
@@ -341,8 +355,6 @@ export async function renderWorkspaceView(container, profile, ctx) {
     openChannelDirect(target, currentChannels);
   });
 
-
-
   function patchChannelElement(btn, ch) {
     patchChannelRowNode(btn, ch, {
       isFav: favoritesSet.has(ch.id),
@@ -380,107 +392,26 @@ export async function renderWorkspaceView(container, profile, ctx) {
 
   function paintProfileTab() {
     if (destroyed || activeTab !== 'profile') return;
-    profileTabCtrl = renderProfileTab(profilePanelEl, {
-      profile: activeProfile,
-      epgCount: epgMap ? epgMap.size : 0,
-      isSyncingEpg: isBackgroundSyncing,
-      wgStatus,
-      onManageLists: () => ctx.openProfiles(),
-      onOpenSportsPrefs: openSportsPrefsModal,
-      onChangeTheme: async (themeId) => {
-        const applied = applyTheme(themeId);
-        activeProfile = await patchProfile(activeProfile.id, { preferences: { theme: applied } }, activeProfile);
-        const themeMeta = VORTA_THEMES.find((t) => t.id === applied);
-        ctx.toast(`Tema: ${themeMeta?.name || applied}`);
-      },
-      onSaveSettings: async (updated) => {
-        activeProfile = await patchProfile(
-          activeProfile.id,
-          {
-            epgUrl: updated.epgUrl,
-            tmdbToken: updated.tmdbToken,
-            rdAddons: updated.rdAddons,
-            preferences: updated.preferences
-          },
-          activeProfile
-        );
-        await recomputeMatches();
-        focusManager.clearFocusGroup();
-        paintProfileTab();
-        ctx.toast('Definições guardadas');
-      },
-      onSyncEpg: async (updated) => {
-        activeProfile = await patchProfile(activeProfile.id, { epgUrl: updated.epgUrl, preferences: updated.preferences }, activeProfile);
-        await runEpgSync({ silent: false });
-        paintProfileTab();
-      },
-      onSaveNetwork: async (nextNet, { silent = false } = {}) => {
-        const cleanNet = normalizeNetworkConfig(nextNet);
-        if (cleanNet.proxyMode !== 'off' && !cleanNet.proxyHost) {
-          ctx.toast('Indica o servidor do proxy.');
-          return;
-        }
-        try {
-          await applyNativeProxy(cleanNet);
-          activeProfile = await patchProfile(activeProfile.id, { network: cleanNet }, activeProfile);
-          if (!silent) {
-            ctx.toast(
-              cleanNet.proxyMode === 'off'
-                ? 'Proxy desativado'
-                : `Proxy ${cleanNet.proxyMode.toUpperCase()} guardado (${cleanNet.proxyHost}:${cleanNet.proxyPort})`
-            );
-          }
-        } catch (err) {
-          ctx.toast(`Erro no proxy: ${err?.message || err}`);
-        }
-      },
-      onToggleWireGuard: async ({ connect, network }) => {
-        const cleanNet = normalizeNetworkConfig(network);
-        try {
-          if (connect) {
-            if (!cleanNet.wgConfig) {
-              ctx.toast('Importa ou cola primeiro o ficheiro .conf do WireGuard.');
-              return wgStatus;
-            }
-            activeProfile = await patchProfile(activeProfile.id, { network: cleanNet }, activeProfile);
-            const res = await connectNativeWireGuard(cleanNet.wgConfig, cleanNet.wgAppOnly);
-            if (res?.permissionDenied) {
-              ctx.toast('Permissão VPN recusada pelo Android.');
-              wgStatus = { connected: false, endpoint: '' };
-              return wgStatus;
-            }
-            wgStatus = { connected: Boolean(res?.connected), endpoint: String(res?.endpoint || '') };
-            ctx.toast(wgStatus.connected ? 'WireGuard ligado' : 'WireGuard desligado');
-            return wgStatus;
-          }
-          await disconnectNativeWireGuard();
-          wgStatus = { connected: false, endpoint: '' };
-          ctx.toast('WireGuard desligado');
-          return wgStatus;
-        } catch (err) {
-          ctx.toast(`Erro WireGuard: ${err?.message || err}`);
-          return wgStatus;
-        }
-      },
-      onTestNetwork: async () => {
-        try {
-          const res = await testNativeNetwork();
-          const via = res.wireguard && res.proxyActive
-            ? 'WireGuard + Proxy'
-            : res.wireguard
-            ? 'WireGuard'
-            : res.proxyActive
-            ? 'Proxy'
-            : 'Direto (1.1.1.1)';
-          const ipPart = res.ip ? `${res.ip}${res.loc ? ` (${res.loc})` : ''}` : `HTTP ${res.status}`;
-          ctx.toast(`${via} · ${ipPart} · ${res.latencyMs}ms`, 4500);
-        } catch (err) {
-          ctx.toast(`Teste falhou: ${err?.message || err}`, 4000);
-        }
-      },
-      onCheckUpdates: () => ctx.checkForUpdates?.(),
-      onOpenDiagnostics: () => ctx.openDiagnostics?.()
-    });
+    profileTabCtrl = renderProfileTab(
+      profilePanelEl,
+      createProfileTabOptions({
+        getProfile: () => activeProfile,
+        setProfile: (next) => {
+          activeProfile = next;
+        },
+        getWgStatus: () => wgStatus,
+        setWgStatus: (next) => {
+          wgStatus = next;
+        },
+        getEpgCount: () => (epgMap ? epgMap.size : 0),
+        getIsSyncingEpg: () => isBackgroundSyncing,
+        ctx,
+        recomputeMatches,
+        repaintProfile: paintProfileTab,
+        runEpgSync,
+        openSportsPrefsModal
+      })
+    );
   }
 
   function paintHome() {
@@ -497,6 +428,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
       playingChannelId,
       onWatchChannel: (ch, list) => openChannelDirect(ch, list),
       onWatchMatch: (match) => openMatchWatch(match),
+      onOpenMatchDetail: (match) => matchDetailCtrl.open(match),
       onToggleFavorite: async (ch) => {
         if (!ch) return;
         const isFav = await toggleFavorite(activeProfile.id, ch);
@@ -639,78 +571,14 @@ export async function renderWorkspaceView(container, profile, ctx) {
   }
 
   async function openMatchWatch(match) {
-    if (!match) return;
-    const options =
-      Array.isArray(match.channelOptions) && match.channelOptions.length > 0
-        ? match.channelOptions
-        : groupMatchSourcesByChannel(match.sources || []);
-    if (options.length === 0) return;
-
-    let chosenOption = options[0];
-    if (options.length > 1) {
-      const matchTitle =
-        match.artwork?.homeName && match.artwork?.awayName
-          ? `${match.artwork.homeName} vs ${match.artwork.awayName}`
-          : match.title || 'Escolher Canal';
-      chosenOption = await ctx.pickMatchChannel({
-        title: matchTitle,
-        subtitle: 'Este jogo dá em mais do que um canal. Escolhe o canal:',
-        options
-      });
-      if (!chosenOption) return;
-    }
-
-    const playlist = [];
-    const seen = new Set();
-    const pushUnique = (ch) => {
-      if (ch && !seen.has(ch.id)) {
-        seen.add(ch.id);
-        playlist.push(ch);
-      }
-    };
-    pushUnique(chosenOption.best);
-    (chosenOption.variants || []).forEach(pushUnique);
-    options.forEach((opt) => pushUnique(opt.best));
-    openChannelDirect(chosenOption.best, playlist);
-  }
-
-  function buildEnrichedChannelPlaylist(channel, incomingList) {
-    const base = Array.isArray(incomingList) && incomingList.length > 0 ? incomingList : [channel];
-    if (base.length > 3) return base;
-
-    // Quando o canal é aberto a partir de Jogos ou Hero (1–3 fontes), junta os canais da mesma categoria
-    // para que "Lista de canais" e o zapping ◀/▶ funcionem sempre dentro do leitor.
-    const pool =
-      allProfileChannels && allProfileChannels.length > 0
-        ? allProfileChannels
-        : currentChannels && currentChannels.length > 0
-        ? currentChannels
-        : [];
-    if (pool.length <= 1) return base;
-
-    const sameCategory = channel.categoryId
-      ? pool.filter((c) => c && c.categoryId === channel.categoryId)
-      : [];
-    const extraSource = sameCategory.length > 1 ? sameCategory : pool;
-
-    const merged = [];
-    const seen = new Set();
-    const pushIfNew = (c) => {
-      if (c && c.id && !seen.has(c.id)) {
-        seen.add(c.id);
-        merged.push(c);
-      }
-    };
-    base.forEach(pushIfNew);
-    for (let i = 0; i < extraSource.length && merged.length < 240; i++) {
-      pushIfNew(extraSource[i]);
-    }
-    return merged.length > 0 ? merged : base;
+    const resolved = await resolveMatchWatchPlaylist(match, (opts) => ctx.pickMatchChannel(opts));
+    if (!resolved) return;
+    openChannelDirect(resolved.best, resolved.playlist);
   }
 
   function openChannelDirect(channel, playlist = null) {
     if (!channel) return;
-    const list = buildEnrichedChannelPlaylist(channel, playlist);
+    const list = buildEnrichedChannelPlaylist(channel, playlist, allProfileChannels, currentChannels);
     const startIdx = Math.max(0, list.findIndex((c) => c.id === channel.id));
 
     const liveMatchesNow = (matchedGames || []).filter(
@@ -728,7 +596,6 @@ export async function renderWorkspaceView(container, profile, ctx) {
         if (ev.type === 'playing') {
           playingChannelId = ev.channel?.id || null;
           vview?.updateVisible(patchChannelElement);
-          // Atualizar lista de recentes em memória imediatamente
           if (ev.channel) {
             recentChannels = [ev.channel, ...recentChannels.filter((c) => c.id !== ev.channel.id)].slice(0, 30);
             if (activeTab === 'home') paintHome();
@@ -763,7 +630,6 @@ export async function renderWorkspaceView(container, profile, ctx) {
     });
   }
 
-  // Event Delegation única para a lista/grelha de canais
   viewportEl.addEventListener('click', async (event) => {
     const rowEl = event.target.closest('[data-ch-index]');
     if (!rowEl) return;
@@ -798,211 +664,51 @@ export async function renderWorkspaceView(container, profile, ctx) {
   });
 
   vview = new VirtualChannelView(viewportEl, {
-    renderListItem: (ch, idx) => {
-      const isFav = favoritesSet.has(ch.id);
-      const isPlaying = ch.id === playingChannelId;
-      const isSelected = isMobileChannelsMode() && ch.id === selectedMobileChannelId;
-      const epg = buildEpg(ch);
-      const cleanName = cleanChTitle(ch.name);
-      const initials = cleanName.slice(0, 3).toUpperCase();
-
-      const row = document.createElement('div');
-      row.className = `ch-list-row${isPlaying ? ' is-playing' : ''}${isSelected ? ' is-selected' : ''}`;
-      row.dataset.chIndex = String(idx);
-
-      const primaryTitle = epg?.current?.title || epg?.next?.title || cleanName;
-      const subText = epg?.current
-        ? `${cleanName} · ${epg.current.timeRange}`
-        : epg?.next
-        ? `${cleanName} · ${epg.next.time}`
-        : 'Emissão em direto';
-
-      row.innerHTML = `
-        <button type="button" class="ch-row-main" data-ch-main="true" data-focusable="true">
-          <span class="ch-logo-tile">
-            <span class="ch-row-num">${idx + 1}</span>
-            ${
-              ch.logo
-                ? `<img decoding="async" src="${escapeHtml(ch.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer"
-                        data-img-fallback="next" />
-                   <span class="ch-tile-fallback" style="display:none">${escapeHtml(initials)}</span>`
-                : `<span class="ch-tile-fallback">${escapeHtml(initials)}</span>`
-            }
-          </span>
-          <span class="ch-list-body">
-            <span class="ch-title-line">
-              <span class="live-dot${isPlaying ? '' : ' hidden'}"></span>
-              <span class="ch-prog-title">${escapeHtml(primaryTitle)}</span>
-            </span>
-            <span class="ch-sub-meta">${escapeHtml(subText)}</span>
-            <span class="ch-inline-epg-track${epg?.current ? '' : ' hidden'}">
-              <span class="ch-inline-epg-fill" style="width:${epg?.current ? epg.current.progressPct : 0}%"></span>
-            </span>
-          </span>
-        </button>
-        <button type="button" class="ch-fav-btn ${isFav ? 'active' : ''}" data-fav-btn="true" data-focusable="true" aria-label="Favorito" aria-pressed="${isFav ? 'true' : 'false'}" title="Favorito">
-          ${isFav ? STAR_SVG : STAR_OUTLINE_SVG}
-        </button>
-      `;
-
-      return row;
-    },
-
-    renderGridCard: (ch, idx) => {
-      const isFav = favoritesSet.has(ch.id);
-      const isPlaying = ch.id === playingChannelId;
-      const epg = buildEpg(ch);
-      const initials = (ch.name || '?').slice(0, 2).toUpperCase();
-
-      const card = document.createElement('div');
-      card.className = `ch-card${isPlaying ? ' is-playing' : ''}`;
-      card.dataset.chIndex = String(idx);
-
-      const epgLine = epg?.current
-        ? `${epg.current.timeRange} · ${epg.current.title}`
-        : epg?.next
-        ? `${epg.next.time} · ${epg.next.title}`
-        : '';
-
-      card.innerHTML = `
-        <button type="button" class="ch-card-main" data-ch-main="true" data-focusable="true">
-          <span class="ch-card-top">
-            <span class="ch-card-logo">
-              ${
-                ch.logo
-                  ? `<img decoding="async" src="${escapeHtml(ch.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-img-fallback="remove" />`
-                  : escapeHtml(initials)
-              }
-            </span>
-            <span class="ch-card-corner">
-              <span class="live-dot${isPlaying ? '' : ' hidden'}"></span>
-            </span>
-          </span>
-
-          <span class="ch-card-bottom">
-            <span class="ch-name">${escapeHtml(ch.name)}</span>
-            <span class="ch-epg-text${epgLine ? '' : ' hidden'}">${escapeHtml(epgLine)}</span>
-          </span>
-        </button>
-
-        <button type="button" class="ch-fav-btn ch-card-fav ${isFav ? 'active' : ''}" data-fav-btn="true" data-focusable="true" aria-label="Favorito" aria-pressed="${isFav ? 'true' : 'false'}" title="Favorito">
-          ${isFav ? STAR_SVG : STAR_OUTLINE_SVG}
-        </button>
-
-        <div class="ch-edge-progress${epg?.current ? '' : ' hidden'}"><div class="ch-edge-progress-fill" style="width:${epg?.current ? epg.current.progressPct : 0}%"></div></div>
-      `;
-
-      return card;
-    }
+    renderListItem: (ch, idx) =>
+      buildChannelListRowNode(ch, idx, {
+        isFav: favoritesSet.has(ch.id),
+        isPlaying: ch.id === playingChannelId,
+        isSelected: isMobileChannelsMode() && ch.id === selectedMobileChannelId,
+        epg: buildEpg(ch),
+        starSvg: STAR_SVG,
+        starOutlineSvg: STAR_OUTLINE_SVG
+      }),
+    renderGridCard: (ch, idx) =>
+      buildChannelGridCardNode(ch, idx, {
+        isFav: favoritesSet.has(ch.id),
+        isPlaying: ch.id === playingChannelId,
+        epg: buildEpg(ch),
+        starSvg: STAR_SVG,
+        starOutlineSvg: STAR_OUTLINE_SVG
+      })
   });
 
-  // Atualização periódica de 60 s (EPG + placares ao vivo sem flicker)
   const epgTickInterval = setInterval(() => {
     const hasLiveGames = matchedGames.some((g) => g.isNow || g.artwork?.liveScore?.state === 'in');
     if (epgMap && epgMap.size > 0) {
-      if (activeTab === 'channels') { vview.updateVisible(patchChannelElement); if (isMobileChannelsMode()) paintMobileChannelHero(); }
-      else if (activeTab === 'home') paintHome();
+      if (activeTab === 'channels') {
+        vview.updateVisible(patchChannelElement);
+        if (isMobileChannelsMode()) paintMobileChannelHero();
+      } else if (activeTab === 'home') {
+        paintHome();
+      }
     }
     if (hasLiveGames || activeTab === 'games' || activeTab === 'home') {
       recomputeMatches({ forceScoreboard: hasLiveGames });
     }
   }, 60000);
 
-  // Navegação D-Pad para Lista, Grelha e Barra Recolhível em Canais
-  const unregisterFocus = focusManager.registerHandler((event) => {
-    if (ctx.player.isOpen || ctx.isModalOpen()) return false;
-    if (activeTab !== 'channels') return false;
-
-    const active = document.activeElement;
-
-    if (active && active.classList.contains('menu-item') && event.key === 'ArrowRight') {
-      if (currentChannels.length > 0) {
-        event.preventDefault();
-        vview.scrollToItemIndex(0, { focus: true });
-        return true;
-      }
-    }
-
-    const rowEl = active ? active.closest('[data-ch-index]') : null;
-    if (!rowEl) return false;
-    const idx = Number(rowEl.dataset.chIndex);
-    if (Number.isNaN(idx)) return false;
-
-    const cols = vview.columns;
-    const total = currentChannels.length;
-    const isFavFocus = active.dataset.favBtn === 'true';
-
-    if (event.key === 'ArrowRight') {
-      if (!isFavFocus) {
-        const favBtn = rowEl.querySelector('[data-fav-btn="true"]');
-        if (favBtn && cols === 1) {
-          event.preventDefault();
-          favBtn.focus({ preventScroll: true });
-          return true;
-        }
-      }
-      if (cols > 1 && idx + 1 < total && (idx + 1) % cols !== 0) {
-        event.preventDefault();
-        vview.scrollToItemIndex(idx + 1, { focus: true });
-        return true;
-      }
-    }
-
-    if (event.key === 'ArrowLeft') {
-      if (isFavFocus) {
-        const mainBtn = rowEl.querySelector('[data-ch-main="true"]');
-        if (mainBtn) {
-          event.preventDefault();
-          mainBtn.focus({ preventScroll: true });
-          return true;
-        }
-      }
-      if (cols > 1 && idx % cols !== 0) {
-        event.preventDefault();
-        vview.scrollToItemIndex(idx - 1, { focus: true });
-        return true;
-      }
-      event.preventDefault();
-      if (sidebarCollapsed) setSidebarCollapsed(false);
-      setTimeout(() => {
-        const activeCatBtn = catListEl.querySelector('.menu-item.active') || catListEl.querySelector('.menu-item');
-        if (activeCatBtn) activeCatBtn.focus();
-      }, 40);
-      return true;
-    }
-
-    if (event.key === 'ArrowDown') {
-      const next = idx + cols;
-      if (next < total) {
-        event.preventDefault();
-        vview.scrollToItemIndex(next, { focus: true });
-        return true;
-      }
-    }
-
-    if (event.key === 'ArrowUp') {
-      const prev = idx - cols;
-      if (prev >= 0) {
-        event.preventDefault();
-        vview.scrollToItemIndex(prev, { focus: true });
-        return true;
-      }
-    }
-
-    if (event.key === 'PageDown') {
-      event.preventDefault();
-      vview.scrollToItemIndex(Math.min(total - 1, idx + cols * 4), { focus: true });
-      return true;
-    }
-
-    if (event.key === 'PageUp') {
-      event.preventDefault();
-      vview.scrollToItemIndex(Math.max(0, idx - cols * 4), { focus: true });
-      return true;
-    }
-
-    return false;
-  });
+  const unregisterFocus = focusManager.registerHandler(
+    createChannelsDpadHandler({
+      isBlocked: () => ctx.player.isOpen || ctx.isModalOpen(),
+      isChannelsTab: () => activeTab === 'channels',
+      getCurrentChannels: () => currentChannels,
+      getVview: () => vview,
+      isSidebarCollapsed: () => sidebarCollapsed,
+      setSidebarCollapsed,
+      catListEl
+    })
+  );
 
   async function runEpgSync({ silent = false } = {}) {
     if (!activeProfile.epgUrl) {
@@ -1028,7 +734,10 @@ export async function renderWorkspaceView(container, profile, ctx) {
       if (destroyed) return;
       activeProfile = res.profile;
       epgMap = await loadProfileEpgMap(activeProfile.id);
-      if (activeTab === 'channels') { vview.updateVisible(patchChannelElement); if (isMobileChannelsMode()) paintMobileChannelHero(); }
+      if (activeTab === 'channels') {
+        vview.updateVisible(patchChannelElement);
+        if (isMobileChannelsMode()) paintMobileChannelHero();
+      }
       await recomputeMatches();
       if (!silent) {
         ctx.toast(`Guia EPG atualizado (${res.count.toLocaleString('pt-PT')} programas)`);
@@ -1039,8 +748,8 @@ export async function renderWorkspaceView(container, profile, ctx) {
       }
     } finally {
       isBackgroundSyncing = false;
-      if (!destroyed) {
-        if (!silent) ctx.setLoading(false);
+      if (!destroyed && !silent) {
+        ctx.setLoading(false);
       }
     }
   }
@@ -1064,7 +773,9 @@ export async function renderWorkspaceView(container, profile, ctx) {
       if (!destroyed && epgLoadedFromDb && shouldAutoSyncEpg(activeProfile, epgMap)) {
         await runEpgSync({ silent: true });
       }
-    } catch (err) { logWarn('workspace', err); }
+    } catch (err) {
+      logWarn('workspace', err);
+    }
   }
 
   function setChannels(channels, heading) {
@@ -1221,7 +932,10 @@ export async function renderWorkspaceView(container, profile, ctx) {
       paintMatchesView();
       await recomputeMatches();
       if (isTvLayout && !destroyed && activeTab === 'games') {
-        focusManager.restoreTabFocus('games', '#ws-matches-panel .match-row-main[data-focusable="true"], #ws-matches-panel .match-comp-head[data-focusable="true"], #ws-matches-panel [data-focusable="true"]');
+        focusManager.restoreTabFocus(
+          'games',
+          '#ws-matches-panel .match-row-main[data-focusable="true"], #ws-matches-panel .match-comp-head[data-focusable="true"], #ws-matches-panel [data-focusable="true"]'
+        );
       }
     } else if (tab === 'cinema') {
       ctx.setHeaderContext('');
@@ -1247,39 +961,26 @@ export async function renderWorkspaceView(container, profile, ctx) {
         focusManager.restoreTabFocus('profile', '#ws-profile-panel .row[data-focusable="true"], #ws-profile-panel [data-focusable="true"]');
       }
     } else {
-      ctx.setHeaderContext(activeCategoryObj?.name || (activeCategoryKey === '__favs__' ? 'Favoritos' : activeCategoryKey === '__recent__' ? 'Recentes' : 'Canais'));
+      ctx.setHeaderContext(
+        activeCategoryObj?.name || (activeCategoryKey === '__favs__' ? 'Favoritos' : activeCategoryKey === '__recent__' ? 'Recentes' : 'Canais')
+      );
       await ensureChannelsTabInitialized();
       if (isTvLayout) {
-        const heading = activeCategoryObj?.name || (activeCategoryKey === '__favs__' ? 'Favoritos' : activeCategoryKey === '__recent__' ? 'Recentes' : 'Canais');
+        const heading =
+          activeCategoryObj?.name || (activeCategoryKey === '__favs__' ? 'Favoritos' : activeCategoryKey === '__recent__' ? 'Recentes' : 'Canais');
         paintTvChannelHeader(heading, currentChannels.length);
         paintTvChannelDetail(focusedChannelForDetail || currentChannels[0] || null);
+      } else {
+        paintMobileChannelHero();
       }
-      else paintMobileChannelHero();
     }
   }
 
   function renderCategoriesSidebar() {
-    const specialHtml = `
-      <button type="button" class="menu-item" data-cat-key="__favs__" data-focusable="true">
-        ${STAR_OUTLINE_SVG}<span>Favoritos</span>
-      </button>
-      <button type="button" class="menu-item" data-cat-key="__recent__" data-focusable="true">
-        ${CLOCK_SVG}<span>Recentes</span>
-      </button>
-      <div class="menu-divider"></div>
-    `;
-
-    const catsHtml = allCategories
-      .map(
-        (cat) => `
-          <button type="button" class="menu-item" data-cat-key="${escapeHtml(cat.id)}" data-focusable="true">
-            <span>${escapeHtml(cat.name)}</span>
-          </button>
-        `
-      )
-      .join('');
-
-    catListEl.innerHTML = specialHtml + (catsHtml || '<div class="empty-state">Sem categorias</div>');
+    catListEl.innerHTML = buildCategoriesSidebarHtml(allCategories, {
+      starOutlineSvg: STAR_OUTLINE_SVG,
+      clockSvg: CLOCK_SVG
+    });
 
     const catById = new Map(allCategories.map((c) => [c.id, c]));
     catListEl.onclick = (event) => {
@@ -1360,7 +1061,6 @@ export async function renderWorkspaceView(container, profile, ctx) {
     }
   });
 
-  // Arranque rápido não-bloqueante: categorias + recentes/favoritos + canais em paralelo (sem esperar pelo EPG)
   const [loadedCats] = await Promise.all([
     getCategories(activeProfile.id),
     refreshUserLists(),
@@ -1379,29 +1079,37 @@ export async function renderWorkspaceView(container, profile, ctx) {
   allCategories = loadedCats;
   renderCategoriesSidebar();
 
-  // Abrir imediatamente no ecrã principal "Início"
   ctx.setHeaderContext('');
   paintHome();
   if (document.body.classList.contains('tv-layout')) {
     focusManager.restoreTabFocus('home', '#ws-home-panel [data-focusable="true"], #ws-home-panel [data-focus-group="true"]');
   }
   await applyNativeProxy(activeProfile.network).catch((err) => logWarn('workspace.initProxy', err));
-  getNativeWireGuardStatus().then((st) => { wgStatus = st; }).catch((err) => logWarn('workspace.wgStatus', err));
+  getNativeWireGuardStatus()
+    .then((st) => {
+      wgStatus = st;
+    })
+    .catch((err) => logWarn('workspace.wgStatus', err));
   recomputeMatches();
 
-  // Carregar EPG do IndexedDB em segundo plano (descarta expirados) e só depois verificar auto-sync
   (async () => {
     try {
       const loadedEpg = await loadProfileEpgMap(activeProfile.id);
       if (destroyed) return;
       epgMap = loadedEpg;
       epgLoadedFromDb = true;
-      if (activeTab === 'channels') { vview.updateVisible(patchChannelElement); if (isMobileChannelsMode()) paintMobileChannelHero(); }
-      else if (activeTab === 'home') paintHome();
+      if (activeTab === 'channels') {
+        vview.updateVisible(patchChannelElement);
+        if (isMobileChannelsMode()) paintMobileChannelHero();
+      } else if (activeTab === 'home') {
+        paintHome();
+      }
       if (latestEspnEvents.length > 0) {
         rebuildMatchesSync();
       }
-    } catch (err) { logWarn('workspace', err); }
+    } catch (err) {
+      logWarn('workspace', err);
+    }
     if (!destroyed) {
       runBackgroundBootstrap();
     }

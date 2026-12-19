@@ -9,7 +9,7 @@ import { clearLogs, formatLogsText, logWarn } from './core/logger.js';
 import { checkForOtaUpdate, downloadAndInstallOta } from './core/ota-updater.js';
 import { focusManager } from './core/focus.js';
 import { applyTheme, getSavedThemeId, syncNativeSystemBars } from './core/themes.js';
-import { escapeHtml } from './core/utils.js';
+import { escapeHtml, sanitizeMediaUrl } from './core/utils.js';
 import { PlayerOverlay } from './ui/player-overlay.js';
 import { renderProfilesView } from './ui/views/profiles.js';
 import { renderWorkspaceView } from './ui/views/workspace.js';
@@ -195,12 +195,13 @@ function pickMatchChannel({ title = 'Escolher Canal', subtitle = 'Este jogo dá 
         const ch = opt.best || {};
         const label = opt.label || ch.name || `Canal ${idx + 1}`;
         const initials = escapeHtml(label.slice(0, 2).toUpperCase());
+        const safeLogo = sanitizeMediaUrl(ch.logo);
         return `
           <button type="button" class="row match-channel-option" data-pick-ch-idx="${idx}" data-focusable="true">
             <span class="match-channel-opt-logo">
               ${
-                ch.logo
-                  ? `<img decoding="async" src="${escapeHtml(ch.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-img-fallback="next" />
+                safeLogo
+                  ? `<img decoding="async" src="${escapeHtml(safeLogo)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-img-fallback="next" />
                      <span style="display:none">${initials}</span>`
                   : `<span>${initials}</span>`
               }
@@ -571,7 +572,7 @@ document.addEventListener(
     const mode = img.dataset?.imgFallback;
     if (!mode) return;
     if (mode === 'cascade') {
-      const nextSrc = img.dataset?.fallbackSrc || '';
+      const nextSrc = sanitizeMediaUrl(img.dataset?.fallbackSrc || '');
       img.removeAttribute('data-fallback-src');
       if (nextSrc && img.src !== nextSrc) {
         img.setAttribute('data-img-fallback', 'next');

@@ -1,4 +1,4 @@
-import { PLAY_SVG, REFRESH_SVG, escapeHtml, teamInitials } from '../../core/utils.js';
+import { PLAY_SVG, REFRESH_SVG, escapeHtml, sanitizeMediaUrl, teamInitials } from '../../core/utils.js';
 import { focusManager } from '../../core/focus.js';
 /**
  * Hub de Jogos & Seletor "O Meu Futebol" (VORTA v2.36.3 — Agrupado por Competição)
@@ -32,10 +32,11 @@ const WEEKDAYS_PT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
 function buildCrestHtml(badgeUrl, teamName) {
   const initials = escapeHtml(teamInitials(teamName));
-  if (badgeUrl) {
+  const safeBadge = sanitizeMediaUrl(badgeUrl);
+  if (safeBadge) {
     return `
       <span class="mr-crest">
-        <img decoding="async" src="${escapeHtml(badgeUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer"
+        <img decoding="async" src="${escapeHtml(safeBadge)}" alt="" loading="lazy" referrerpolicy="no-referrer"
              data-img-fallback="next" />
         <span class="crest-fallback" style="display:none">${initials}</span>
       </span>
@@ -50,10 +51,11 @@ function buildCrestHtml(badgeUrl, teamName) {
 
 function buildLeagueLogoHtml(logoUrl, leagueName) {
   const initials = escapeHtml(teamInitials(leagueName, 'FT'));
-  if (logoUrl) {
+  const safeLogo = sanitizeMediaUrl(logoUrl);
+  if (safeLogo) {
     return `
       <span class="match-comp-logo">
-        <img decoding="async" src="${escapeHtml(logoUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer"
+        <img decoding="async" src="${escapeHtml(safeLogo)}" alt="" loading="lazy" referrerpolicy="no-referrer"
              data-img-fallback="next" />
         <span class="crest-fallback" style="display:none">${initials}</span>
       </span>
@@ -369,7 +371,7 @@ export function renderMatchesSection(containerEl, {
     .map((d) => {
       const isDayActive = activeDayObj.key === d.key && filter !== 'live';
       return `
-        <button type="button" class="tab-item ${isDayActive ? 'active' : ''}" role="tab" aria-selected="${isDayActive ? 'true' : 'false'}" data-mday="${d.key}" data-focusable="true">
+        <button type="button" class="tab-item ${isDayActive ? 'active' : ''}" role="tab" aria-selected="${isDayActive ? 'true' : 'false'}" data-mday="${escapeHtml(d.key)}" data-focusable="true">
           ${escapeHtml(d.label)}
         </button>
       `;
@@ -696,7 +698,7 @@ export function createSportsPrefsModal(modalEl) {
     leaguesWrap.innerHTML = visibleLeagues
       .map((l) => {
         const sel = draft.leagues.has(l.id);
-        return `<button type="button" class="choice-item ${sel ? 'active' : ''}" aria-pressed="${sel ? 'true' : 'false'}" data-league-id="${l.id}" data-focusable="true">${escapeHtml(l.name)}</button>`;
+        return `<button type="button" class="choice-item ${sel ? 'active' : ''}" aria-pressed="${sel ? 'true' : 'false'}" data-league-id="${escapeHtml(l.id)}" data-focusable="true">${escapeHtml(l.name)}</button>`;
       })
       .join('');
 
@@ -706,7 +708,7 @@ export function createSportsPrefsModal(modalEl) {
     teamsWrap.innerHTML = visibleTeams
       .map((t) => {
         const sel = draft.teams.has(t.id);
-        return `<button type="button" class="choice-item ${sel ? 'active' : ''}" aria-pressed="${sel ? 'true' : 'false'}" data-team-id="${t.id}" data-focusable="true">${escapeHtml(t.name)}</button>`;
+        return `<button type="button" class="choice-item ${sel ? 'active' : ''}" aria-pressed="${sel ? 'true' : 'false'}" data-team-id="${escapeHtml(t.id)}" data-focusable="true">${escapeHtml(t.name)}</button>`;
       })
       .join('');
 

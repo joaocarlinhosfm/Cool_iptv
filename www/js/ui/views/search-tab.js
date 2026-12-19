@@ -1,4 +1,4 @@
-import { escapeHtml } from '../../core/utils.js';
+import { clampPct, escapeHtml, sanitizeMediaUrl } from '../../core/utils.js';
 /**
  * Separador "Pesquisar" dedicado para Android TV (10-foot UI)
  * - Campo grande no topo + chips de sugestões rápidas (Sport TV, DAZN, Benfica, Sporting, Porto...)
@@ -103,12 +103,13 @@ export function renderSearchTab(containerEl, {
         const epg = getEpgNowNext(epgMap, ch.tvgKey, shiftHours, nowTs);
         const epgTitle = epg?.current?.title || epg?.next?.title || '';
         const initials = escapeHtml((ch.name || 'TV').slice(0, 3).toUpperCase());
+        const safeLogo = sanitizeMediaUrl(ch.logo);
         return `
           <button type="button" class="home-ch-card tv-search-card" data-search-idx="${idx}" data-focusable="true">
             <span class="home-ch-visual">
               ${
-                ch.logo
-                  ? `<img decoding="async" src="${escapeHtml(ch.logo)}" alt="${escapeHtml(ch.name)}" loading="lazy" referrerpolicy="no-referrer"
+                safeLogo
+                  ? `<img decoding="async" src="${escapeHtml(safeLogo)}" alt="${escapeHtml(ch.name)}" loading="lazy" referrerpolicy="no-referrer"
                           data-img-fallback="next" />
                      <span class="home-ch-fallback" style="display:none">${initials}</span>`
                   : `<span class="home-ch-fallback">${initials}</span>`
@@ -119,7 +120,7 @@ export function renderSearchTab(containerEl, {
               <span class="home-ch-epg${epgTitle ? '' : ' hidden'}">${escapeHtml(epgTitle)}</span>
             </span>
             <span class="ch-edge-progress${epg?.current ? '' : ' hidden'}">
-              <span class="ch-edge-progress-fill" style="width:${epg?.current ? epg.current.progressPct : 0}%"></span>
+              <span class="ch-edge-progress-fill" style="width:${epg?.current ? clampPct(epg.current.progressPct) : 0}%"></span>
             </span>
           </button>
         `;

@@ -1,4 +1,4 @@
-import { PLAY_SVG, STAR_OUTLINE_SVG, escapeHtml, teamInitials } from '../../core/utils.js';
+import { PLAY_SVG, STAR_OUTLINE_SVG, clampPct, escapeHtml, sanitizeMediaUrl, teamInitials } from '../../core/utils.js';
 import { focusManager } from '../../core/focus.js';
 /**
  * Ecrã Principal "Início" VORTA (v2.33.0 — Hero de Jogos + Faixas Curadas de Categorias)
@@ -24,16 +24,18 @@ function cleanChannelLabel(rawName) {
 
 function buildMiniCrestHtml(badgeUrl, teamName, cls = 'a1-mini-crest') {
   const initials = escapeHtml(teamInitials(teamName));
-  if (badgeUrl) {
+  const safeBadge = sanitizeMediaUrl(badgeUrl);
+  const safeCls = escapeHtml(cls);
+  if (safeBadge) {
     return `
-      <span class="${cls}">
-        <img decoding="async" src="${escapeHtml(badgeUrl)}" alt="${escapeHtml(teamName)}" loading="lazy" referrerpolicy="no-referrer"
+      <span class="${safeCls}">
+        <img decoding="async" src="${escapeHtml(safeBadge)}" alt="${escapeHtml(teamName)}" loading="lazy" referrerpolicy="no-referrer"
              data-img-fallback="next" />
         <span class="crest-fallback" style="display:none">${initials}</span>
       </span>
     `;
   }
-  return `<span class="${cls}"><span class="crest-fallback">${initials}</span></span>`;
+  return `<span class="${safeCls}"><span class="crest-fallback">${initials}</span></span>`;
 }
 
 const STAR_FILLED_SVG = `<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2.8 14.9 8.7 21.4 9.6 16.7 14.2 17.8 20.6 12 17.5 6.2 20.6 7.3 14.2 2.6 9.6 9.1 8.7 12 2.8"/></svg>`;
@@ -325,16 +327,17 @@ function pickTodayMatches(matches, nowTs) {
 function buildA1ChannelCardHtml(ch, idx, railKey, epg, isPlaying) {
   const cleanName = cleanChannelLabel(ch.name) || ch.name;
   const epgTitle = epg?.current?.title || epg?.next?.title || cleanName;
-  const progressPct = epg?.current ? epg.current.progressPct : 0;
+  const progressPct = epg?.current ? clampPct(epg.current.progressPct) : 0;
   const showLiveBadge = Boolean(isPlaying || epg?.current);
+  const safeLogo = sanitizeMediaUrl(ch.logo);
 
   return `
     <button type="button" class="home-ch-card a1-ch-card${isPlaying ? ' is-playing' : ''}" data-home-rail="${escapeHtml(railKey)}" data-home-idx="${idx}" data-focusable="true">
       ${showLiveBadge ? '<span class="a1-live-badge">AO VIVO</span>' : ''}
       <span class="a1-ch-visual">
         ${
-          ch.logo
-            ? `<img decoding="async" src="${escapeHtml(ch.logo)}" alt="${escapeHtml(cleanName)}" loading="lazy" referrerpolicy="no-referrer"
+          safeLogo
+            ? `<img decoding="async" src="${escapeHtml(safeLogo)}" alt="${escapeHtml(cleanName)}" loading="lazy" referrerpolicy="no-referrer"
                     data-img-fallback="next" />
                <span class="home-ch-fallback" style="display:none">${escapeHtml(cleanName)}</span>`
             : `<span class="home-ch-fallback">${escapeHtml(cleanName)}</span>`
@@ -610,7 +613,7 @@ export function renderHomeView(containerEl, {
         const primaryCh = chOpts[0]?.best || m.sources?.[0] || null;
         const isPrimaryFav = primaryCh && favoritesSet ? favoritesSet.has(primaryCh.id) : false;
 
-        const stadiumUrl = getCachedStadiumPhoto(art.homeName || m.homeTeam, m.venueName) || 'assets/tv-stadium-bg.webp';
+        const stadiumUrl = sanitizeMediaUrl(getCachedStadiumPhoto(art.homeName || m.homeTeam, m.venueName)) || 'assets/tv-stadium-bg.webp';
         const cleanChName =
           chOpts.length > 2
             ? `${chOpts[0].label} +${chOpts.length - 1} canais`

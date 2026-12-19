@@ -1,4 +1,4 @@
-import { PLAY_SVG, SEARCH_SVG, escapeHtml } from '../../core/utils.js';
+import { PLAY_SVG, SEARCH_SVG, clampPct, escapeHtml, sanitizeMediaUrl } from '../../core/utils.js';
 import { getCinemaStates, toggleCinemaWatchlist } from '../../core/db.js';
 import { CinemaEngine } from '../../providers/cinema-engine.js';
 
@@ -53,12 +53,14 @@ export function createCinemaController(panelEl, { onOpenDetail, onOpenProfileSet
         ? `T${item.resumeSeason}:E${item.resumeEpisode}`
         : item.year;
 
+    const safePoster = sanitizeMediaUrl(item.poster);
+    const openKey = `${escapeHtml(item.type)}:${escapeHtml(item.tmdbId)}`;
     return `
-      <button type="button" class="cin-poster-card" data-cin-open="${item.type}:${item.tmdbId}" data-focusable="true">
+      <button type="button" class="cin-poster-card" data-cin-open="${openKey}" data-focusable="true">
         <span class="cin-poster-media">
           ${
-            item.poster
-              ? `<img decoding="async" src="${escapeHtml(item.poster)}" alt="${escapeHtml(item.title)}" loading="lazy" data-img-fallback="next" />
+            safePoster
+              ? `<img decoding="async" src="${escapeHtml(safePoster)}" alt="${escapeHtml(item.title)}" loading="lazy" data-img-fallback="next" />
                  <span class="cin-poster-fallback" style="display:none">${escapeHtml(item.title)}</span>`
               : `<span class="cin-poster-fallback">${escapeHtml(item.title)}</span>`
           }
@@ -68,7 +70,7 @@ export function createCinemaController(panelEl, { onOpenDetail, onOpenProfileSet
           </span>
           ${
             showProgress && item.progressPct > 0
-              ? `<span class="cin-card-progress"><span class="cin-card-progress-fill" style="width:${item.progressPct}%"></span></span>`
+              ? `<span class="cin-card-progress"><span class="cin-card-progress-fill" style="width:${clampPct(item.progressPct)}%"></span></span>`
               : ''
           }
         </span>
@@ -176,12 +178,14 @@ export function createCinemaController(panelEl, { onOpenDetail, onOpenProfileSet
 
     const heroSlot = panelEl.querySelector('#cin-hero-slot');
     if (heroSlot) {
+      const safeHeroBg = heroItem ? sanitizeMediaUrl(heroItem.backdrop || heroItem.poster) : '';
+      const heroKey = heroItem ? `${escapeHtml(heroItem.type)}:${escapeHtml(heroItem.tmdbId)}` : '';
       heroSlot.innerHTML =
         heroItem && !trimmedQuery
           ? `
           <header class="cin-hero">
             <div class="cin-hero-bg" aria-hidden="true">
-              <img decoding="async" src="${escapeHtml(heroItem.backdrop || heroItem.poster)}" alt="" data-img-fallback="remove" />
+              ${safeHeroBg ? `<img decoding="async" src="${escapeHtml(safeHeroBg)}" alt="" data-img-fallback="remove" />` : ''}
               <div class="cin-hero-vignette"></div>
             </div>
             <div class="cin-hero-content">
@@ -194,10 +198,10 @@ export function createCinemaController(panelEl, { onOpenDetail, onOpenProfileSet
               <h1 class="cin-hero-title">${escapeHtml(heroItem.title)}</h1>
               ${heroItem.overview ? `<p class="cin-hero-overview">${escapeHtml(heroItem.overview)}</p>` : ''}
               <div class="cin-hero-actions">
-                <button type="button" class="btn btn-primary btn-pill" data-cin-open="${heroItem.type}:${heroItem.tmdbId}" data-focusable="true" data-group-default="true">
+                <button type="button" class="btn btn-primary btn-pill" data-cin-open="${heroKey}" data-focusable="true" data-group-default="true">
                   ${PLAY_SVG}<span>Ver fontes</span>
                 </button>
-                <button type="button" class="icon-btn is-over-media${inList ? ' is-saved' : ''}" aria-pressed="${inList ? 'true' : 'false'}" aria-label="${inList ? 'Remover da minha lista' : 'Adicionar à minha lista'}" title="${inList ? 'Na minha lista' : 'Minha lista'}" data-cin-watchlist="${heroItem.type}:${heroItem.tmdbId}" data-focusable="true">
+                <button type="button" class="icon-btn is-over-media${inList ? ' is-saved' : ''}" aria-pressed="${inList ? 'true' : 'false'}" aria-label="${inList ? 'Remover da minha lista' : 'Adicionar à minha lista'}" title="${inList ? 'Na minha lista' : 'Minha lista'}" data-cin-watchlist="${heroKey}" data-focusable="true">
                   ${inList ? CHECK_SVG : PLUS_SVG}
                 </button>
               </div>
