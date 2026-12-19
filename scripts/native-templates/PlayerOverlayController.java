@@ -94,36 +94,13 @@ final class PlayerOverlayController {
     private String bufferingMessage = "";
     private Runnable vodTickCallback = null;
 
-    // Nota: os campos final (drawer, statusBox, ...) so sao atribuidos no construtor,
-    // por isso os lambdas usam "this." para nao violar a regra de atribuicao definitiva do javac.
-    private final Runnable osdHideRunnable = () -> {
-        if (this.drawer.getVisibility() != View.VISIBLE
-            && this.statusBox.getVisibility() != View.VISIBLE
-            && this.sheetScrim.getVisibility() != View.VISIBLE) {
-            hideOsdAnimated();
-        }
-    };
-
-    private final Runnable toastHideRunnable = () -> {
-        final TextView pill = this.toastPill;
-        if (pill != null && pill.getVisibility() == View.VISIBLE) {
-            pill.animate().alpha(0f).setDuration(180L).withEndAction(() -> pill.setVisibility(View.GONE)).start();
-        }
-    };
-
-    private final Runnable gestureHideRunnable = () -> {
-        final LinearLayout pill = this.gesturePill;
-        if (pill != null) {
-            pill.setVisibility(View.GONE);
-        }
-    };
-
-    private final Runnable unlockBtnHideRunnable = () -> {
-        final Button btn = this.btnUnlock;
-        if (btn != null && isScreenLocked) {
-            btn.animate().alpha(0f).setDuration(180L).withEndAction(() -> btn.setVisibility(View.GONE)).start();
-        }
-    };
+    // Os Runnables abaixo usam campos final que so sao atribuidos no construtor.
+    // Por isso sao criados no FIM do construtor (e nao como inicializadores de campo),
+    // caso contrario o javac falha com "variable X might not have been initialized".
+    private final Runnable osdHideRunnable;
+    private final Runnable toastHideRunnable;
+    private final Runnable gestureHideRunnable;
+    private final Runnable unlockBtnHideRunnable;
 
     PlayerOverlayController(Activity activity, Handler handler, Host host) {
         this.activity = activity;
@@ -169,6 +146,29 @@ final class PlayerOverlayController {
         this.txtSheetTitle = activity.findViewById(R.id.txt_exo_sheet_title);
         this.sheetList = activity.findViewById(R.id.exo_sheet_list);
         this.toastPill = activity.findViewById(R.id.exo_toast_pill);
+
+        this.osdHideRunnable = () -> {
+            if (drawer.getVisibility() != View.VISIBLE
+                && statusBox.getVisibility() != View.VISIBLE
+                && sheetScrim.getVisibility() != View.VISIBLE) {
+                hideOsdAnimated();
+            }
+        };
+        this.toastHideRunnable = () -> {
+            if (toastPill != null && toastPill.getVisibility() == View.VISIBLE) {
+                toastPill.animate().alpha(0f).setDuration(180L).withEndAction(() -> toastPill.setVisibility(View.GONE)).start();
+            }
+        };
+        this.gestureHideRunnable = () -> {
+            if (gesturePill != null) {
+                gesturePill.setVisibility(View.GONE);
+            }
+        };
+        this.unlockBtnHideRunnable = () -> {
+            if (btnUnlock != null && isScreenLocked) {
+                btnUnlock.animate().alpha(0f).setDuration(180L).withEndAction(() -> btnUnlock.setVisibility(View.GONE)).start();
+            }
+        };
     }
 
     void setVodTickCallback(Runnable runnable) {
