@@ -94,29 +94,34 @@ final class PlayerOverlayController {
     private String bufferingMessage = "";
     private Runnable vodTickCallback = null;
 
+    // Nota: os campos final (drawer, statusBox, ...) so sao atribuidos no construtor,
+    // por isso os lambdas usam "this." para nao violar a regra de atribuicao definitiva do javac.
     private final Runnable osdHideRunnable = () -> {
-        if (drawer.getVisibility() != View.VISIBLE
-            && statusBox.getVisibility() != View.VISIBLE
-            && sheetScrim.getVisibility() != View.VISIBLE) {
+        if (this.drawer.getVisibility() != View.VISIBLE
+            && this.statusBox.getVisibility() != View.VISIBLE
+            && this.sheetScrim.getVisibility() != View.VISIBLE) {
             hideOsdAnimated();
         }
     };
 
     private final Runnable toastHideRunnable = () -> {
-        if (toastPill != null && toastPill.getVisibility() == View.VISIBLE) {
-            toastPill.animate().alpha(0f).setDuration(180L).withEndAction(() -> toastPill.setVisibility(View.GONE)).start();
+        final TextView pill = this.toastPill;
+        if (pill != null && pill.getVisibility() == View.VISIBLE) {
+            pill.animate().alpha(0f).setDuration(180L).withEndAction(() -> pill.setVisibility(View.GONE)).start();
         }
     };
 
     private final Runnable gestureHideRunnable = () -> {
-        if (gesturePill != null) {
-            gesturePill.setVisibility(View.GONE);
+        final LinearLayout pill = this.gesturePill;
+        if (pill != null) {
+            pill.setVisibility(View.GONE);
         }
     };
 
     private final Runnable unlockBtnHideRunnable = () -> {
-        if (btnUnlock != null && isScreenLocked) {
-            btnUnlock.animate().alpha(0f).setDuration(180L).withEndAction(() -> btnUnlock.setVisibility(View.GONE)).start();
+        final Button btn = this.btnUnlock;
+        if (btn != null && isScreenLocked) {
+            btn.animate().alpha(0f).setDuration(180L).withEndAction(() -> btn.setVisibility(View.GONE)).start();
         }
     };
 
