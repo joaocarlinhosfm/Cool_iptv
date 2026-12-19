@@ -4,7 +4,7 @@
   display: flex;
   flex-direction: column;
   gap: 24px;
-  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0));
+  padding-bottom: calc(96px + var(--safe-bottom));
 }
 
 .profile-side {
@@ -21,7 +21,7 @@
   display: flex;
   flex-direction: column;
   gap: 32px;
-  padding-top: calc(32px + env(safe-area-inset-top, 0));
+  padding-top: calc(32px + var(--safe-top));
 }
 
 .brand {
@@ -45,7 +45,7 @@
   display: flex;
   flex-direction: column;
   gap: 24px;
-  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0));
+  padding-bottom: calc(96px + var(--safe-bottom));
 }
 
 .split-aside .title {
@@ -155,6 +155,7 @@ body.in-profile-tab .main-content {
     font-weight: 700;
   }
 
+  .nav-pill,
   .nav-tab .icon {
     display: none;
   }
@@ -411,7 +412,7 @@ body.in-profile-tab .main-content {
   min-height: 100vh;
   min-height: 100dvh;
   margin: 0 auto;
-  padding: calc(16px + env(safe-area-inset-top, 0)) var(--pad-x) calc(96px + env(safe-area-inset-bottom, 0));
+  padding: calc(16px + var(--safe-top)) var(--pad-x) calc(96px + var(--safe-bottom));
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -650,7 +651,7 @@ body.in-profile-tab .main-content {
   right: 0;
   bottom: 0;
   z-index: 20;
-  padding: 16px var(--pad-x) calc(16px + env(safe-area-inset-bottom, 0));
+  padding: 16px var(--pad-x) calc(16px + var(--safe-bottom));
   background: linear-gradient(180deg, rgba(var(--bg-rgb), 0) 0%, rgba(var(--bg-rgb), 0.94) 36%, var(--bg) 100%);
   display: flex;
   justify-content: center;

@@ -5,15 +5,20 @@ import android.media.AudioManager;
 import android.provider.Settings;
 import android.util.DisplayMetrics;
 import android.util.Log;
+import android.view.GestureDetector;
+import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
+import android.view.ScaleGestureDetector;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.WindowManager;
 
 /**
- * Controlador de gestos táteis para o leitor móvel (v2.33.0):
- * - Brilho à esquerda, Volume à direita, toque simples alterna OSD.
- * - Suporta bloqueio de ecrã e sincronização direta com as barras verticais laterais.
+ * Controlador de gestos táteis moderno para o leitor móvel (v2.39.0):
+ * - Brilho à esquerda, Volume à direita, toque simples confirmado alterna OSD.
+ * - Duplo-toque esquerda/direita (±10s em VOD) e centro (Play/Pausa).
+ * - Beliscar (Pinch-to-Zoom) com 2 dedos alterna preenchimento de ecrã 20:9 vs proporção original.
+ * - Deslize horizontal rápido faz zapping entre canais em direto quando o OSD está fechado.
  */
 final class PlayerGestureController implements View.OnTouchListener {
 
@@ -21,6 +26,8 @@ final class PlayerGestureController implements View.OnTouchListener {
     private static final int GESTURE_NONE = 0;
     private static final int GESTURE_BRIGHTNESS = 1;
     private static final int GESTURE_VOLUME = 2;
+    private static final int GESTURE_SWIPE_ZAP = 3;
+    private static final int GESTURE_PINCH = 4;
 
     interface Host {
         boolean isInPipMode();
@@ -28,32 +35,108 @@ final class PlayerGestureController implements View.OnTouchListener {
         void onLockedTap();
         boolean isDrawerVisible();
         void closeDrawer();
+        boolean isOsdVisible();
+        boolean isVodMode();
         void toggleOsd();
         void showGestureFeedback(String label, int percent);
         void onBrightnessChanged(int percent);
         void onVolumeChanged(int percent);
         void scheduleHideGestureFeedback();
+        void onDoubleTapSeek(long deltaMs);
+        void onDoubleTapCenter();
+        void onPinchZoom(boolean fillScreen);
+        void onHorizontalSwipeZap(int direction);
     }
 
     private final Activity activity;
     private final AudioManager audioManager;
     private final Host host;
     private final int touchSlop;
+    private final float swipeZapThresholdPx;
+    private final GestureDetector tapDetector;
+    private final ScaleGestureDetector scaleDetector;
 
     private int maxVolume = 15;
     private int gestureMode = GESTURE_NONE;
+    private int lastViewWidth = 1;
     private float touchDownX = 0f;
     private float touchDownY = 0f;
     private float initialBrightness = 0.5f;
     private int initialVolume = 0;
+    private float pinchSpanRatio = 1f;
+    private boolean pinchActionFired = false;
 
     PlayerGestureController(Activity activity, AudioManager audioManager, Host host) {
         this.activity = activity;
         this.audioManager = audioManager;
         this.host = host;
         this.touchSlop = Math.max(16, ViewConfiguration.get(activity).getScaledTouchSlop());
+        float density = Math.max(1f, activity.getResources().getDisplayMetrics().density);
+        this.swipeZapThresholdPx = 76f * density;
         if (audioManager != null) {
             this.maxVolume = Math.max(1, audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+        }
+
+        this.tapDetector = new GestureDetector(activity, new GestureDetector.SimpleOnGestureListener() {
+            @Override
+            public boolean onSingleTapConfirmed(MotionEvent e) {
+                if (!host.isInPipMode() && !host.isLocked() && !host.isDrawerVisible()) {
+                    host.toggleOsd();
+                }
+                return true;
+            }
+
+            @Override
+            public boolean onDoubleTap(MotionEvent e) {
+                if (host.isInPipMode() || host.isLocked() || host.isDrawerVisible()) return false;
+                float x = e.getX();
+                float w = Math.max(1, lastViewWidth);
+                performTickHaptic();
+                if (host.isVodMode()) {
+                    if (x < w * 0.36f) {
+                        host.onDoubleTapSeek(-10000L);
+                        return true;
+                    } else if (x > w * 0.64f) {
+                        host.onDoubleTapSeek(10000L);
+                        return true;
+                    }
+                }
+                host.onDoubleTapCenter();
+                return true;
+            }
+        });
+
+        this.scaleDetector = new ScaleGestureDetector(activity, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            @Override
+            public boolean onScaleBegin(ScaleGestureDetector detector) {
+                gestureMode = GESTURE_PINCH;
+                pinchSpanRatio = 1f;
+                pinchActionFired = false;
+                return true;
+            }
+
+            @Override
+            public boolean onScale(ScaleGestureDetector detector) {
+                pinchSpanRatio *= detector.getScaleFactor();
+                if (!pinchActionFired) {
+                    if (pinchSpanRatio > 1.15f) {
+                        pinchActionFired = true;
+                        performTickHaptic();
+                        host.onPinchZoom(true);
+                    } else if (pinchSpanRatio < 0.85f) {
+                        pinchActionFired = true;
+                        performTickHaptic();
+                        host.onPinchZoom(false);
+                    }
+                }
+                return true;
+            }
+        });
+    }
+
+    private void performTickHaptic() {
+        if (activity.getWindow() != null && activity.getWindow().getDecorView() != null) {
+            activity.getWindow().getDecorView().performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
         }
     }
 
@@ -121,6 +204,19 @@ final class PlayerGestureController implements View.OnTouchListener {
 
         int viewW = Math.max(1, v.getWidth());
         int viewH = Math.max(1, v.getHeight());
+        lastViewWidth = viewW;
+
+        scaleDetector.onTouchEvent(event);
+        if (event.getPointerCount() > 1 || gestureMode == GESTURE_PINCH) {
+            if (event.getActionMasked() == MotionEvent.ACTION_UP || event.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+                gestureMode = GESTURE_NONE;
+            }
+            return true;
+        }
+
+        if (gestureMode == GESTURE_NONE) {
+            tapDetector.onTouchEvent(event);
+        }
 
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
@@ -148,6 +244,19 @@ final class PlayerGestureController implements View.OnTouchListener {
                         } else if (touchDownX > viewW * 0.52f) {
                             gestureMode = GESTURE_VOLUME;
                         }
+                    } else if (
+                        !inEdgeZone
+                        && !host.isVodMode()
+                        && !host.isOsdVisible()
+                        && touchDownX > viewW * 0.12f
+                        && touchDownX < viewW * 0.88f
+                        && Math.abs(dx) > swipeZapThresholdPx
+                        && Math.abs(dx) > Math.abs(dy) * 1.85f
+                    ) {
+                        gestureMode = GESTURE_SWIPE_ZAP;
+                        performTickHaptic();
+                        host.onHorizontalSwipeZap(dx < 0 ? 1 : -1);
+                        return true;
                     }
                 }
 
@@ -170,16 +279,10 @@ final class PlayerGestureController implements View.OnTouchListener {
 
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
-                if (gestureMode != GESTURE_NONE) {
-                    gestureMode = GESTURE_NONE;
+                if (gestureMode == GESTURE_BRIGHTNESS || gestureMode == GESTURE_VOLUME) {
                     host.scheduleHideGestureFeedback();
-                } else if (event.getActionMasked() == MotionEvent.ACTION_UP) {
-                    float dx = Math.abs(event.getX() - touchDownX);
-                    float dy = Math.abs(event.getY() - touchDownY);
-                    if (dx < touchSlop && dy < touchSlop) {
-                        host.toggleOsd();
-                    }
                 }
+                gestureMode = GESTURE_NONE;
                 return true;
 
             default:

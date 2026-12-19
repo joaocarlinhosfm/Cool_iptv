@@ -63,6 +63,12 @@
   --dur: 170ms;
   --font: 'Inter', system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 
+  /* Safe-areas híbridas: combina env() da WebView com WindowInsetsCompat nativo (Android 14/15+) */
+  --native-safe-top: 0px;
+  --native-safe-bottom: 0px;
+  --safe-top: max(env(safe-area-inset-top, 0px), var(--native-safe-top, 0px));
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--native-safe-bottom, 0px));
+
   /* Escala semântica de camadas (z-index) */
   --z-nav: 60;
   --z-overlay: 65;
@@ -157,6 +163,17 @@
 }
 
 :root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+:root[data-theme="oled"] {
+  --bg: #000000;
+  --bg-rgb: 0, 0, 0;
+  --surface: #0b1019;
+  --surface-2: #121a27;
+  --nav: #05080d;
+  --line: #172235;
+  --line-strong: #24344d;
   color-scheme: dark;
 }
 

@@ -8,7 +8,7 @@ import { getProfiles, openDatabase } from './core/db.js';
 import { clearLogs, formatLogsText, logWarn } from './core/logger.js';
 import { checkForOtaUpdate, downloadAndInstallOta } from './core/ota-updater.js';
 import { focusManager } from './core/focus.js';
-import { applyTheme, getSavedThemeId, syncNativeSystemBars } from './core/themes.js';
+import { applyNativeSafeInsets, applyTheme, getSavedThemeId, syncNativeSystemBars, triggerHapticTap } from './core/themes.js';
 import { escapeHtml, sanitizeMediaUrl } from './core/utils.js';
 import { PlayerOverlay } from './ui/player-overlay.js';
 import { renderProfilesView } from './ui/views/profiles.js';
@@ -116,6 +116,9 @@ function closeConfirmModal(answer = false) {
 
 btnConfirmCancel.addEventListener('click', () => closeConfirmModal(false));
 btnConfirmOk.addEventListener('click', () => closeConfirmModal(true));
+confirmModal.addEventListener('click', (event) => {
+  if (event.target === confirmModal) closeConfirmModal(false);
+});
 
 function confirmAction({
   title = 'Confirmar',
@@ -232,14 +235,97 @@ function setMobileSearchOpen(open) {
   }
 }
 
-btnSearchToggle.addEventListener('click', () => setMobileSearchOpen(true));
+btnSearchToggle.addEventListener('click', () => {
+  if (!document.body.classList.contains('tv-layout') && window.innerWidth < 860 && workspaceHandlers?.onOpenGlobalSearch) {
+    triggerHapticTap();
+    workspaceHandlers.onOpenGlobalSearch();
+    return;
+  }
+  setMobileSearchOpen(true);
+});
 btnSearchClose.addEventListener('click', () => setMobileSearchOpen(false));
 sidebarToggleBtn.addEventListener('click', () => workspaceHandlers?.onToggleSidebar?.());
+
+// Gesto nativo mobile: arrastar Bottom Sheet para baixo para fechar
+(function initBottomSheetSwipeDismiss() {
+  let dragCard = null;
+  let dragScrim = null;
+  let startY = 0;
+  let startX = 0;
+  let currentDy = 0;
+  let tracking = false;
+
+  document.addEventListener(
+    'touchstart',
+    (ev) => {
+      if (document.body.classList.contains('tv-layout') || window.innerWidth >= 860) return;
+      if (ev.touches.length !== 1) return;
+      const card = ev.target.closest('.modal-scrim:not(#loading-overlay):not(.hidden) .glass-modal');
+      if (!card) return;
+      const scrollChild = ev.target.closest('.sports-scroll-area, .match-channel-list, .mcat-sheet-list');
+      if (scrollChild && scrollChild.scrollTop > 2) return;
+      dragCard = card;
+      dragScrim = card.closest('.modal-scrim');
+      startY = ev.touches[0].clientY;
+      startX = ev.touches[0].clientX;
+      currentDy = 0;
+      tracking = true;
+    },
+    { passive: true }
+  );
+
+  document.addEventListener(
+    'touchmove',
+    (ev) => {
+      if (!tracking || !dragCard || ev.touches.length !== 1) return;
+      const dy = ev.touches[0].clientY - startY;
+      const dx = Math.abs(ev.touches[0].clientX - startX);
+      if (dy < 0 || (dx > dy && currentDy === 0)) {
+        if (dy < -8) {
+          dragCard.style.transform = '';
+          tracking = false;
+        }
+        return;
+      }
+      if (dy > 6) {
+        currentDy = dy;
+        dragCard.style.transition = 'none';
+        dragCard.style.transform = `translateY(${Math.round(dy)}px)`;
+      }
+    },
+    { passive: true }
+  );
+
+  const finishDrag = () => {
+    if (!dragCard) return;
+    const card = dragCard;
+    const scrim = dragScrim;
+    const dy = currentDy;
+    dragCard = null;
+    dragScrim = null;
+    currentDy = 0;
+    tracking = false;
+    card.style.transition = '';
+    card.style.transform = '';
+
+    if (dy > 72 && scrim) {
+      triggerHapticTap();
+      if (scrim === confirmModal) closeConfirmModal(false);
+      else if (scrim === matchChannelModal) closeMatchChannelModal(null);
+      else if (scrim.id === 'sports-modal') sportsModal.close();
+      else scrim.dispatchEvent(new CustomEvent('vorta:sheet-dismiss'));
+    }
+  };
+
+  document.addEventListener('touchend', finishDrag, { passive: true });
+  document.addEventListener('touchcancel', finishDrag, { passive: true });
+})();
 
 function handleNavClick(event) {
   const btn = event.target.closest('[data-nav-tab]');
   if (!btn) return;
   const tab = btn.dataset.navTab;
+  triggerHapticTap();
   if (searchInput.value) searchInput.value = '';
   glassHeader.classList.remove('search-expanded');
   workspaceHandlers?.onSelectTab?.(tab);
@@ -434,6 +520,7 @@ async function detectTvEnvironment() {
       if (np && typeof np.getDeviceInfo === 'function') {
         const info = await np.getDeviceInfo();
         isTv = Boolean(info?.isTv);
+        if (!isTv) applyNativeSafeInsets(info);
       } else if (window.innerWidth >= 1024 && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
         isTv = true;
       }

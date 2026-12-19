@@ -79,7 +79,7 @@ ul {
 .screen {
   flex: 1;
   width: 100%;
-  padding: calc(32px + env(safe-area-inset-top, 0)) var(--pad-x) 32px;
+  padding: calc(32px + var(--safe-top)) var(--pad-x) 32px;
 }
 
 .title {

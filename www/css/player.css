@@ -108,7 +108,7 @@ pointer-events: auto;
 
 .osd-bottom-wrap {
 pointer-events: auto;
-  padding: 12px 24px calc(16px + env(safe-area-inset-bottom, 0));
+  padding: 12px 24px calc(16px + var(--safe-bottom));
   transition: transform 240ms var(--ease);
   background: linear-gradient(to top, rgba(10, 15, 24, 0.90), rgba(10, 15, 24, 0));
   display: flex;

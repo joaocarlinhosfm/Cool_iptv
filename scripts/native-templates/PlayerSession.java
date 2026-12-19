@@ -30,7 +30,23 @@ public final class PlayerSession {
     private static boolean isXtream = false;
     private static String liveFormat = "m3u8";
 
+    private static volatile int safeTopDp = 0;
+    private static volatile int safeBottomDp = 0;
+
     private PlayerSession() {}
+
+    public static void setSafeInsetsDp(int topDp, int bottomDp) {
+        safeTopDp = Math.max(0, topDp);
+        safeBottomDp = Math.max(0, bottomDp);
+    }
+
+    public static int getSafeTopDp() {
+        return safeTopDp;
+    }
+
+    public static int getSafeBottomDp() {
+        return safeBottomDp;
+    }
 
     public static synchronized void setSession(
         JSONArray nextPlaylist,

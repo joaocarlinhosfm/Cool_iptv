@@ -14,7 +14,12 @@ import {
 import { DEFAULT_THEME_ID, VORTA_THEMES, normalizeThemeId, resolveEffectiveIsLight } from '../www/js/core/themes.js';
 import { hydrateProfileFromKeystore, isSensitiveUrl, sealProfileForStorage } from '../www/js/core/db.js';
 import { isAdultText, detectDominantRegion, scoreCategoryForHome } from '../www/js/ui/views/home.js';
-import { buildMobileChannelHeroHtml } from '../www/js/ui/views/channels-panel.js';
+import {
+  buildMobileCategoryChipsHtml,
+  buildMobileCategorySheetItemsHtml,
+  buildMobileChannelHeroHtml,
+  filterChannelsByQuery
+} from '../www/js/ui/views/channels-panel.js';
 import { buildInspectorReadoutInnerHtml, buildStatsTabHtml } from '../www/js/ui/views/match-detail-tabs.js';
 import { buildLineupsTabHtml, buildVideosTabHtml } from '../www/js/ui/views/match-detail-pitch-videos.js';
 import { buildMatchActivitySeries, computeBoxscoreDelta, normalizeMatchSummary } from '../www/js/providers/sports-artwork.js';
@@ -48,7 +53,8 @@ const DOMAIN_CSS_FILES = [
 const NATIVE_PLAYER_JAVA_FILES = [
   'scripts/native-templates/ExoPlayerActivity.java',
   'scripts/native-templates/PlayerOverlayController.java',
-  'scripts/native-templates/PlayerTrackDiagnostics.java'
+  'scripts/native-templates/PlayerTrackDiagnostics.java',
+  'scripts/native-templates/PlayerPipHelper.java'
 ];
 
 const MATCH_DETAIL_FILES = [
@@ -110,15 +116,17 @@ test('computeStableChannelHash resiste a rotação de tokens no URL', () => {
   assert.notEqual(u1, u3);
 });
 
-test('VORTA_THEMES expõe os 3 modos minimalistas (auto, light, dark) e migra temas legados para dark', () => {
-  assert.equal(VORTA_THEMES.length, 3);
+test('VORTA_THEMES expõe os 4 modos (auto, light, dark, oled) e migra temas legados para dark', () => {
+  assert.equal(VORTA_THEMES.length, 4);
   assert.deepEqual(
     VORTA_THEMES.map((t) => t.id),
-    ['auto', 'light', 'dark']
+    ['auto', 'light', 'dark', 'oled']
   );
   assert.equal(normalizeThemeId('auto'), 'auto');
   assert.equal(normalizeThemeId('LIGHT'), 'light');
   assert.equal(normalizeThemeId('dark'), 'dark');
+  assert.equal(normalizeThemeId('OLED'), 'oled');
+  assert.equal(resolveEffectiveIsLight('oled'), false);
   assert.equal(normalizeThemeId('desconhecido'), 'auto');
   assert.equal(normalizeThemeId('minimal'), 'dark');
   assert.equal(normalizeThemeId('desconhecido'), DEFAULT_THEME_ID);
@@ -2029,4 +2037,83 @@ test('Proteção Anti-XSS completa (Ponto 3): escapeHtml, sanitizeMediaUrl, sani
     new Set(['v1', 'v2'])
   );
   assert.equal(maliciousVideosHtml.includes('<iframe'), false, 'buildVideosTabHtml deve recusar qualquer embed fora da allowlist');
+});
+
+test('Modernização Android Mobile Fases 1–4 (v2.39.0): OLED, Safe-Areas Android 15, Bottom Nav M3, Bottom Sheets, Pesquisa Global, Canais 1-Mão e Gestos/PiP ExoPlayer', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  // Fase 1: Tokens OLED + Safe-areas híbridas + Edge-to-Edge nativo + Haptics
+  const tok = fs.readFileSync(new URL('www/css/tokens.css', rootDir), 'utf8');
+  assert.equal(tok.includes(':root[data-theme="oled"]'), true);
+  assert.equal(tok.includes('--bg: #000000;'), true);
+  assert.equal(tok.includes('--safe-top: max(env(safe-area-inset-top, 0px), var(--native-safe-top, 0px));'), true);
+  assert.equal(tok.includes('--safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--native-safe-bottom, 0px));'), true);
+
+  const ma = fs.readFileSync(new URL('scripts/native-templates/MainActivity.java', rootDir), 'utf8');
+  assert.equal(ma.includes('WindowCompat.setDecorFitsSystemWindows(window, false)'), true);
+  assert.equal(ma.includes('LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES'), true);
+  assert.equal(ma.includes('--native-safe-top'), true);
+
+  const npp = fs.readFileSync(new URL('scripts/native-templates/NativePlayerPlugin.java', rootDir), 'utf8');
+  assert.match(npp, /public void hapticTap\(/);
+  assert.equal(npp.includes('isOled'), true);
+
+  // Fase 2: Bottom Nav Material 3 (.nav-pill), Bottom Sheets mobile (vortaSheetUp + swipe) e Pesquisa Global (Jogos + EPG + Cinema)
+  const html = fs.readFileSync(new URL('www/index.html', rootDir), 'utf8');
+  assert.equal((html.match(/class="nav-pill"/g) || []).length, 5);
+
+  const themeCss = fs.readFileSync(new URL('www/css/theme.css', rootDir), 'utf8');
+  assert.equal(themeCss.includes('@keyframes vortaSheetUp'), true);
+
+  const appSrc = fs.readFileSync(new URL('www/js/app.js', rootDir), 'utf8');
+  assert.equal(appSrc.includes('initBottomSheetSwipeDismiss'), true);
+  assert.equal(appSrc.includes('vorta:sheet-dismiss'), true);
+
+  const searchSrc = fs.readFileSync(new URL('www/js/ui/views/search-tab.js', rootDir), 'utf8');
+  assert.equal(searchSrc.includes('tv-search-games-wrap'), true);
+  assert.equal(searchSrc.includes('onSearchCinema'), true);
+
+  // Fase 3: Canais 1-Mão (chips rápidos, Bottom Sheet filtrável, filtro EPG e hero auto-colapsável)
+  const sampleCats = [
+    { id: 'c1', name: 'PT: Desporto' },
+    { id: 'c2', name: 'PT | Generalistas' },
+    { id: 'c3', name: 'UK: Sports' }
+  ];
+  const chipsHtml = buildMobileCategoryChipsHtml(sampleCats, 'c3', { maxQuick: 1 });
+  assert.equal(chipsHtml.includes('data-mcat-key="__favs__"'), true);
+  assert.equal(chipsHtml.includes('data-mcat-key="c3"'), true, 'Categoria ativa fora do top deve ser injetada nos chips rápidos');
+  assert.equal(chipsHtml.includes('Todas (3)'), true);
+
+  const sheetFiltered = buildMobileCategorySheetItemsHtml(sampleCats, 'c1', 'uk');
+  assert.equal(sheetFiltered.includes('UK: Sports'), true);
+  assert.equal(sheetFiltered.includes('PT: Desporto'), false);
+
+  const filteredChs = filterChannelsByQuery(
+    [
+      { id: '1', name: 'RTP 1', nameLower: 'rtp 1', tvgKey: 'rtp1' },
+      { id: '2', name: 'Sport TV 1', nameLower: 'sport tv 1', tvgKey: 'sptv1' }
+    ],
+    'champions',
+    (ch) => (ch.id === '2' ? { current: { title: 'UEFA Champions League' } } : null)
+  );
+  assert.equal(filteredChs.length, 1);
+  assert.equal(filteredChs[0].id, '2');
+
+  const wsSrc = fs.readFileSync(new URL('www/js/ui/views/workspace.js', rootDir), 'utf8');
+  assert.equal(wsSrc.includes('id="mobile-cat-sheet"'), true);
+  assert.equal(wsSrc.includes("mobileHeroEl.classList.add('is-collapsed')"), true);
+
+  // Fase 4: Gestos modernos (duplo-toque, pinch-to-zoom, swipe zapping), cutout shortEdges e PlayerPipHelper
+  const gestSrc = fs.readFileSync(new URL('scripts/native-templates/PlayerGestureController.java', rootDir), 'utf8');
+  assert.equal(gestSrc.includes('ScaleGestureDetector'), true);
+  assert.equal(gestSrc.includes('onDoubleTapSeek'), true);
+  assert.equal(gestSrc.includes('onPinchZoom'), true);
+  assert.equal(gestSrc.includes('onHorizontalSwipeZap'), true);
+
+  const pipSrc = fs.readFileSync(new URL('scripts/native-templates/PlayerPipHelper.java', rootDir), 'utf8');
+  assert.equal(pipSrc.includes('setAutoEnterEnabled'), true);
+  assert.equal(pipSrc.includes('RemoteAction'), true);
+
+  const patchSrc = fs.readFileSync(new URL('scripts/patch-android.js', rootDir), 'utf8');
+  assert.equal(patchSrc.includes("'PlayerPipHelper.java'"), true);
 });

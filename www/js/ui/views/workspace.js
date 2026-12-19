@@ -37,12 +37,16 @@ import {
   buildChannelGridCardNode,
   buildChannelListRowNode,
   buildEnrichedChannelPlaylist,
+  buildMobileCategoryChipsHtml,
+  buildMobileCategorySheetItemsHtml,
   buildMobileChannelHeroHtml,
   buildTvChannelDetailHtml,
   buildTvChannelHeaderHtml,
   createChannelsDpadHandler,
+  filterChannelsByQuery,
   patchChannelRowNode
 } from './channels-panel.js';
+import { triggerHapticTap } from '../../core/themes.js';
 import { createProfileTabOptions, resolveMatchWatchPlaylist } from './workspace-profile-actions.js';
 import { renderProfileTab } from './profile-tab.js';
 import { renderSearchTab } from './search-tab.js';
@@ -145,17 +149,29 @@ export async function renderWorkspaceView(container, profile, ctx) {
               <span id="mobile-ch-filter-label">Categorias</span>
             </button>
           </div>
-          <div id="mobile-ch-scope" class="segmented segmented-full" role="radiogroup" aria-label="Vista de canais">
-            <button type="button" class="segmented-btn active" role="radio" aria-checked="true" data-ch-scope="cat">Categoria</button>
-            <button type="button" class="segmented-btn" role="radio" aria-checked="false" data-ch-scope="__favs__">Favoritos</button>
-            <button type="button" class="segmented-btn" role="radio" aria-checked="false" data-ch-scope="__recent__">Recentes</button>
-          </div>
+          <div id="mobile-ch-cats-strip" class="mcat-strip" aria-label="Categorias rápidas"></div>
         </div>
         <div id="ws-vview-viewport" class="vview-viewport hidden"></div>
         <aside id="tv-channel-detail" class="tv-channel-detail hidden" aria-label="Detalhes do canal"></aside>
         <div id="ws-search-panel" class="tv-search-panel hidden"></div>
         <div id="ws-profile-panel" class="profile-tab-panel hidden"></div>
       </section>
+    </div>
+
+    <div id="mobile-cat-sheet" class="modal-scrim hidden" role="dialog" aria-modal="true" aria-label="Categorias">
+      <div class="glass-modal mcat-sheet-card">
+        <div class="modal-header">
+          <h3>Categorias</h3>
+          <button id="btn-mcat-sheet-close" type="button" class="icon-btn" aria-label="Fechar">
+            <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+          </button>
+        </div>
+        <div class="field-box">
+          ${SEARCH_SVG}
+          <input id="mcat-sheet-search" type="search" placeholder="Filtrar categorias..." autocomplete="off" />
+        </div>
+        <div id="mcat-sheet-list" class="menu-list mcat-sheet-list"></div>
+      </div>
     </div>
   `;
 
@@ -190,7 +206,11 @@ export async function renderWorkspaceView(container, profile, ctx) {
   const mobileSearchClear = container.querySelector('#mobile-ch-search-clear');
   const mobileFilterBtn = container.querySelector('#mobile-ch-filter-btn');
   const mobileFilterLabel = container.querySelector('#mobile-ch-filter-label');
-  const mobileScopeSeg = container.querySelector('#mobile-ch-scope');
+  const mobileCatsStripEl = container.querySelector('#mobile-ch-cats-strip');
+  const mobileCatSheetEl = container.querySelector('#mobile-cat-sheet');
+  const mobileCatSheetCloseBtn = container.querySelector('#btn-mcat-sheet-close');
+  const mobileCatSheetSearchEl = container.querySelector('#mcat-sheet-search');
+  const mobileCatSheetListEl = container.querySelector('#mcat-sheet-list');
 
   const bindHeroNavScroll = (panelEl, tabKey) => {
     panelEl.addEventListener(
@@ -280,25 +300,9 @@ export async function renderWorkspaceView(container, profile, ctx) {
   }
 
   function applyMobileInlineFilter() {
-    const q = mobileChannelQuery.trim().toLowerCase();
+    const q = mobileChannelQuery.trim();
     mobileSearchClear.classList.toggle('hidden', !q);
-    if (!q) {
-      currentChannels = baseCategoryChannels;
-    } else {
-      const filtered = [];
-      for (let i = 0; i < baseCategoryChannels.length; i++) {
-        const ch = baseCategoryChannels[i];
-        if (ch.nameLower && ch.nameLower.includes(q)) {
-          filtered.push(ch);
-          continue;
-        }
-        const epg = buildEpg(ch);
-        if (epg?.current?.title && epg.current.title.toLowerCase().includes(q)) {
-          filtered.push(ch);
-        }
-      }
-      currentChannels = filtered;
-    }
+    currentChannels = filterChannelsByQuery(baseCategoryChannels, q, buildEpg);
     vview.setItems(currentChannels, { resetScroll: true });
     paintMobileChannelHero();
   }
@@ -319,22 +323,96 @@ export async function renderWorkspaceView(container, profile, ctx) {
     mobileSearchInput.focus();
   });
 
-  mobileFilterBtn.addEventListener('click', () => {
-    setSidebarCollapsed(!sidebarCollapsed);
-  });
+  function renderMobileCatsStrip() {
+    if (!mobileCatsStripEl) return;
+    mobileCatsStripEl.innerHTML = buildMobileCategoryChipsHtml(allCategories, activeCategoryKey);
+  }
 
-  mobileScopeSeg?.addEventListener('click', (event) => {
-    const btn = event.target.closest('[data-ch-scope]');
-    if (!btn) return;
-    const scope = btn.dataset.chScope;
-    if (scope === '__favs__' || scope === '__recent__') {
-      openSpecialCategory(scope);
-    } else if (activeCategoryObj) {
-      openCategory(activeCategoryObj);
-    } else if (allCategories[0]) {
-      openCategory(allCategories[0]);
+  function paintMobileCatSheetList(filterText = '') {
+    if (!mobileCatSheetListEl) return;
+    mobileCatSheetListEl.innerHTML = buildMobileCategorySheetItemsHtml(allCategories, activeCategoryKey, filterText, {
+      starOutlineSvg: STAR_OUTLINE_SVG,
+      clockSvg: CLOCK_SVG
+    });
+  }
+
+  function openMobileCatSheet() {
+    if (!mobileCatSheetEl) return;
+    triggerHapticTap();
+    if (mobileCatSheetSearchEl) mobileCatSheetSearchEl.value = '';
+    paintMobileCatSheetList('');
+    mobileCatSheetEl.classList.remove('hidden');
+  }
+
+  function closeMobileCatSheet() {
+    if (!mobileCatSheetEl || mobileCatSheetEl.classList.contains('hidden')) return false;
+    mobileCatSheetEl.classList.add('hidden');
+    return true;
+  }
+
+  function pickCategoryByKey(key) {
+    if (!key) return;
+    triggerHapticTap();
+    if (key === '__favs__' || key === '__recent__') {
+      openSpecialCategory(key);
+      return;
+    }
+    const cat = allCategories.find((c) => c.id === key);
+    if (cat) openCategory(cat);
+  }
+
+  mobileFilterBtn.addEventListener('click', () => {
+    if (isMobileChannelsMode()) {
+      openMobileCatSheet();
+    } else {
+      setSidebarCollapsed(!sidebarCollapsed);
     }
   });
+
+  mobileCatsStripEl?.addEventListener('click', (event) => {
+    if (event.target.closest('[data-mcat-open-sheet="true"]')) {
+      openMobileCatSheet();
+      return;
+    }
+    const chip = event.target.closest('[data-mcat-key]');
+    if (chip) pickCategoryByKey(chip.dataset.mcatKey);
+  });
+
+  mobileCatSheetCloseBtn?.addEventListener('click', () => closeMobileCatSheet());
+  mobileCatSheetEl?.addEventListener('vorta:sheet-dismiss', () => closeMobileCatSheet());
+  mobileCatSheetEl?.addEventListener('click', (event) => {
+    if (event.target === mobileCatSheetEl) {
+      closeMobileCatSheet();
+      return;
+    }
+    const item = event.target.closest('[data-sheet-cat-key]');
+    if (item) {
+      closeMobileCatSheet();
+      pickCategoryByKey(item.dataset.sheetCatKey);
+    }
+  });
+  mobileCatSheetSearchEl?.addEventListener('input', () => {
+    paintMobileCatSheetList(mobileCatSheetSearchEl.value);
+  });
+
+  let heroCollapsedByScroll = false;
+  viewportEl.addEventListener(
+    'scroll',
+    () => {
+      if (!isMobileChannelsMode() || !mobileHeroEl) return;
+      const st = viewportEl.scrollTop;
+      if (!heroCollapsedByScroll && st > 32) {
+        heroCollapsedByScroll = true;
+        mobileHeroEl.classList.add('is-collapsed');
+        setTimeout(() => vview?.recomputeLayout(), 190);
+      } else if (heroCollapsedByScroll && st < 8) {
+        heroCollapsedByScroll = false;
+        mobileHeroEl.classList.remove('is-collapsed');
+        setTimeout(() => vview?.recomputeLayout(), 190);
+      }
+    },
+    { passive: true }
+  );
 
   mobileHeroEl.addEventListener('click', async (event) => {
     const target = currentChannels.find((c) => c.id === selectedMobileChannelId) || currentChannels[0];
@@ -639,6 +717,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
 
     if (event.target.closest('[data-fav-btn="true"]')) {
       event.stopPropagation();
+      triggerHapticTap();
       const nextFav = await toggleFavorite(activeProfile.id, channel);
       if (nextFav) favoritesSet.add(channel.id);
       else favoritesSet.delete(channel.id);
@@ -657,7 +736,6 @@ export async function renderWorkspaceView(container, profile, ctx) {
       selectedMobileChannelId = channel.id;
       paintMobileChannelHero(channel);
       vview.updateVisible(patchChannelElement);
-      return;
     }
 
     openChannelDirect(channel, currentChannels);
@@ -793,6 +871,10 @@ export async function renderWorkspaceView(container, profile, ctx) {
     if (currentChannels.length > 0 && !currentChannels.some((c) => c.id === selectedMobileChannelId)) {
       selectedMobileChannelId = currentChannels[0].id;
     }
+    if (heroCollapsedByScroll && mobileHeroEl) {
+      heroCollapsedByScroll = false;
+      mobileHeroEl.classList.remove('is-collapsed');
+    }
     vview.setItems(currentChannels, { resetScroll: true });
     if (activeTab === 'channels') {
       paintTvChannelHeader(heading, currentChannels.length);
@@ -815,14 +897,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
       target.classList.add('active');
       activeCatBtnEl = target;
     }
-    if (mobileScopeSeg) {
-      const scopeVal = key === '__favs__' || key === '__recent__' ? key : 'cat';
-      mobileScopeSeg.querySelectorAll('[data-ch-scope]').forEach((b) => {
-        const on = b.dataset.chScope === scopeVal;
-        b.classList.toggle('active', on);
-        b.setAttribute('aria-checked', on ? 'true' : 'false');
-      });
-    }
+    renderMobileCatsStrip();
   }
 
   async function openSpecialCategory(key) {
@@ -945,15 +1020,21 @@ export async function renderWorkspaceView(container, profile, ctx) {
         focusManager.restoreTabFocus('cinema', '#ws-cinema-panel [data-focus-group="true"], #ws-cinema-panel [data-focusable="true"]');
       }
     } else if (tab === 'search') {
-      ctx.setHeaderContext('');
+      ctx.setHeaderContext('Pesquisa');
       await ensureAllChannelsLoaded();
       const searchCtrl = renderSearchTab(searchPanelEl, {
         allChannels: allProfileChannels,
+        matches: matchedGames,
         epgMap,
         profile: activeProfile,
-        onWatchChannel: (ch, list) => openChannelDirect(ch, list)
+        onWatchChannel: (ch, list) => openChannelDirect(ch, list),
+        onOpenMatchDetail: (match) => matchDetailCtrl.open(match),
+        onSearchCinema: async (q) => {
+          await selectTab('cinema');
+          cinemaCtrl.search(q);
+        }
       });
-      if (isTvLayout) setTimeout(() => searchCtrl.focusInput(), 40);
+      setTimeout(() => searchCtrl.focusInput({ isMobile: !isTvLayout }), 40);
     } else if (tab === 'profile') {
       ctx.setHeaderContext('');
       paintProfileTab();
@@ -999,6 +1080,15 @@ export async function renderWorkspaceView(container, profile, ctx) {
   ctx.bindWorkspaceHeader({
     initialTab: 'home',
     onSelectTab: (tab) => selectTab(tab),
+    onOpenGlobalSearch: () => {
+      if (activeTab === 'search') {
+        const backTab = tabBeforeSearch && tabBeforeSearch !== 'search' ? tabBeforeSearch : 'home';
+        selectTab(backTab);
+      } else {
+        tabBeforeSearch = activeTab;
+        selectTab('search');
+      }
+    },
     onToggleSidebar: () => {
       setSidebarCollapsed(!sidebarCollapsed);
       if (!sidebarCollapsed) {
@@ -1046,17 +1136,10 @@ export async function renderWorkspaceView(container, profile, ctx) {
       }
 
       await ensureAllChannelsLoaded();
-      let found;
-      if (allProfileChannels.length > 0) {
-        const needle = q.toLowerCase();
-        found = [];
-        for (let i = 0; i < allProfileChannels.length && found.length < 300; i++) {
-          const ch = allProfileChannels[i];
-          if (ch.nameLower && ch.nameLower.includes(needle)) found.push(ch);
-        }
-      } else {
-        found = await searchChannels(activeProfile.id, q, 300);
-      }
+      const found =
+        allProfileChannels.length > 0
+          ? filterChannelsByQuery(allProfileChannels, q, null, 300)
+          : await searchChannels(activeProfile.id, q, 300);
       setChannels(found, `"${q}"`);
     }
   });
@@ -1078,6 +1161,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
 
   allCategories = loadedCats;
   renderCategoriesSidebar();
+  renderMobileCatsStrip();
 
   ctx.setHeaderContext('');
   paintHome();
@@ -1125,8 +1209,13 @@ export async function renderWorkspaceView(container, profile, ctx) {
     isCinemaDetailOpen: () => cinemaDetailCtrl.isOpen(),
     closeProfileSubView: () => Boolean(activeTab === 'profile' && profileTabCtrl?.closeSubView?.()),
     closeCinemaDetail: () => cinemaDetailCtrl.close(),
-    isSidebarOpenMobile: () => activeTab === 'channels' && window.innerWidth < 860 && !sidebarCollapsed,
-    closeSidebar: () => setSidebarCollapsed(true),
+    isSidebarOpenMobile: () =>
+      activeTab === 'channels' &&
+      window.innerWidth < 860 &&
+      (!sidebarCollapsed || Boolean(mobileCatSheetEl && !mobileCatSheetEl.classList.contains('hidden'))),
+    closeSidebar: () => {
+      if (!closeMobileCatSheet()) setSidebarCollapsed(true);
+    },
     cleanup: () => {
       destroyed = true;
       clearInterval(epgTickInterval);

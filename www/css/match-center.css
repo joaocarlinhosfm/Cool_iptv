@@ -5,8 +5,25 @@ position: fixed;
   inset: 0;
   z-index: var(--z-overlay);
   overflow-y: auto;
-  padding: calc(12px + env(safe-area-inset-top, 0)) 12px calc(96px + env(safe-area-inset-bottom, 0));
+  padding: calc(12px + var(--safe-top)) 12px calc(96px + var(--safe-bottom));
   background: var(--bg);
+}
+
+@keyframes mcOverlayIn {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .match-center-overlay:not(.hidden) {
+    animation: mcOverlayIn 190ms var(--ease);
+  }
 }
 
 .mc-shell {
@@ -459,8 +476,8 @@ display: flex;
 .mc-tl-divider span {
 padding: 4px 12px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
   font-size: 0.74rem;
   font-weight: 700;
   color: var(--text-2);
@@ -473,8 +490,8 @@ display: flex;
   gap: 8px;
   padding: 8px 8px;
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.025);
-  border: 1px solid rgba(255, 255, 255, 0.04);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
   min-width: 0;
 }
 
@@ -648,7 +665,7 @@ display: flex;
   align-items: center;
   justify-content: space-between;
   padding-bottom: 8px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  border-bottom: 1px solid var(--line);
   margin-bottom: 8px;
 }
 
@@ -664,7 +681,7 @@ display: flex;
   gap: 8px;
   padding: 4px 8px;
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.035);
+  background: var(--surface-2);
   font-size: 0.82rem;
 }
 
@@ -709,7 +726,7 @@ display: flex;
   justify-content: space-between;
   gap: 12px;
   padding: 4px 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid var(--line);
   font-size: 0.82rem;
 }
 
@@ -779,7 +796,7 @@ display: flex;
   font-size: 0.82rem;
   padding: 4px 8px;
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--surface-2);
 }
 
 .mc-h2h-date {

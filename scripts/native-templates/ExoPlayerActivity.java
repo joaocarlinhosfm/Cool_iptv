@@ -1,6 +1,5 @@
 package com.vorta.tv;
 
-import android.app.PictureInPictureParams;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
@@ -13,7 +12,6 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.DisplayMetrics;
 import android.util.Log;
-import android.util.Rational;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.Window;
@@ -26,6 +24,7 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.media3.common.AudioAttributes;
@@ -76,6 +75,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
     private PlayerView playerView;
     private PlayerOverlayController ui;
     private PlayerGestureController gestureController;
+    private PlayerPipHelper pipHelper;
 
     private ImageButton btnClose;
     private TextView txtTitle;
@@ -191,8 +191,19 @@ public class ExoPlayerActivity extends AppCompatActivity {
             && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
             && getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE);
         hasFfmpegDecoder = PlayerTrackDiagnostics.detectFfmpegDecoder();
-
         audioManager = (AudioManager) getSystemService(AUDIO_SERVICE);
+
+        pipHelper = new PlayerPipHelper(this, supportsPip, new PlayerPipHelper.Host() {
+            @Override public boolean isPlaying() { return player != null && player.isPlaying(); }
+            @Override public boolean isVodMode() { return isVodMode; }
+            @Override public @Nullable VideoSize getVideoSize() { return player != null ? player.getVideoSize() : null; }
+            @Override public void onPipTogglePlayPause() { togglePlayPause(); }
+            @Override public void onPipNext() {
+                if (isVodMode) seekVodBy(10000L);
+                else zap(1);
+            }
+        });
+        pipHelper.registerReceiver();
 
         bindViews();
         initExoPlayer();
@@ -360,11 +371,13 @@ public class ExoPlayerActivity extends AppCompatActivity {
             @Override
             public void onIsPlayingChanged(boolean isPlaying) {
                 btnPlayPause.setImageResource(isPlaying ? R.drawable.ic_vorta_pause : R.drawable.ic_vorta_play);
+                if (pipHelper != null) pipHelper.syncParams();
             }
 
             @Override
             public void onVideoSizeChanged(@NonNull VideoSize videoSize) {
                 refreshStreamTechInfo();
+                if (pipHelper != null) pipHelper.syncParams();
             }
 
             @Override
@@ -393,6 +406,28 @@ public class ExoPlayerActivity extends AppCompatActivity {
         ui.bumpOsdHide();
     }
 
+    private void setAspectZoom(boolean fillScreen) {
+        int nextIdx = fillScreen ? 1 : 0;
+        if (aspectIdx == nextIdx) return;
+        aspectIdx = nextIdx;
+        playerView.setResizeMode(RESIZE_MODES[aspectIdx]);
+        updateAspectButtonLabel();
+        ui.showGlassToast("Proporção: " + RESIZE_LABELS[aspectIdx]);
+    }
+
+    private void togglePlayPause() {
+        if (player == null) return;
+        if (player.isPlaying()) {
+            player.pause();
+            if (!isInPipModeSafe()) ui.showOsd(false);
+        } else if (player.getPlaybackState() == Player.STATE_IDLE) {
+            playAtIndex(currentIndex);
+        } else {
+            player.play();
+            if (!isInPipModeSafe()) ui.bumpOsdHide();
+        }
+    }
+
     private void refreshSideRails() {
         if (isTvDevice || gestureController == null || ui == null) return;
         ui.updateRailFill(ui.brightTrack, ui.brightFill, gestureController.readBrightnessPercent());
@@ -414,6 +449,8 @@ public class ExoPlayerActivity extends AppCompatActivity {
                     @Override public void onLockedTap() { ui.revealUnlockButtonTemporarily(); }
                     @Override public boolean isDrawerVisible() { return ui.isDrawerVisible(); }
                     @Override public void closeDrawer() { ui.closeDrawer(); }
+                    @Override public boolean isOsdVisible() { return ui.isOsdVisible(); }
+                    @Override public boolean isVodMode() { return isVodMode; }
                     @Override public void toggleOsd() { ui.toggleOsdVisibility(); }
                     @Override public void showGestureFeedback(String label, int percent) {
                         if (!ui.isOsdVisible()) {
@@ -428,6 +465,22 @@ public class ExoPlayerActivity extends AppCompatActivity {
                     }
                     @Override public void scheduleHideGestureFeedback() {
                         ui.scheduleHideGestureFeedback();
+                    }
+                    @Override public void onDoubleTapSeek(long deltaMs) {
+                        seekVodBy(deltaMs);
+                        if (ui.isOsdVisible()) ui.bumpOsdHide();
+                    }
+                    @Override public void onDoubleTapCenter() {
+                        togglePlayPause();
+                        if (player != null) {
+                            ui.showGlassToast(player.isPlaying() ? "A reproduzir" : "Em pausa");
+                        }
+                    }
+                    @Override public void onPinchZoom(boolean fillScreen) {
+                        setAspectZoom(fillScreen);
+                    }
+                    @Override public void onHorizontalSwipeZap(int direction) {
+                        zap(direction);
                     }
                 }
             );
@@ -518,20 +571,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
             openLiveGamesDialog();
         });
 
-        btnPlayPause.setOnClickListener(v -> {
-            if (player == null) return;
-            if (player.isPlaying()) {
-                player.pause();
-                ui.showOsd(false);
-            } else {
-                if (player.getPlaybackState() == Player.STATE_IDLE) {
-                    playAtIndex(currentIndex);
-                } else {
-                    player.play();
-                    ui.bumpOsdHide();
-                }
-            }
-        });
+        btnPlayPause.setOnClickListener(v -> togglePlayPause());
 
         btnList.setOnClickListener(v -> ui.openDrawer());
         btnDrawerClose.setOnClickListener(v -> ui.closeDrawer());
@@ -550,26 +590,10 @@ public class ExoPlayerActivity extends AppCompatActivity {
     }
 
     private void enterPipMode() {
-        if (!supportsPip || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
-        try {
-            ui.hideAllForPip(true, false);
-            handler.removeCallbacks(diagRefreshRunnable);
-
-            Rational aspect = new Rational(16, 9);
-            if (player != null) {
-                VideoSize vs = player.getVideoSize();
-                if (vs.width > 0 && vs.height > 0) {
-                    float ratio = (float) vs.width / (float) vs.height;
-                    if (ratio >= 0.45f && ratio <= 2.35f) {
-                        aspect = new Rational(vs.width, vs.height);
-                    }
-                }
-            }
-            PictureInPictureParams params = new PictureInPictureParams.Builder()
-                .setAspectRatio(aspect)
-                .build();
-            enterPictureInPictureMode(params);
-        } catch (Exception e) {
+        if (!supportsPip || pipHelper == null) return;
+        ui.hideAllForPip(true, false);
+        handler.removeCallbacks(diagRefreshRunnable);
+        if (!pipHelper.enterPip()) {
             ui.showGlassToast("PiP indisponível neste dispositivo.");
         }
     }
@@ -577,7 +601,12 @@ public class ExoPlayerActivity extends AppCompatActivity {
     @Override
     protected void onUserLeaveHint() {
         super.onUserLeaveHint();
-        if (supportsPip && player != null && player.isPlaying() && !isFinishing() && !isInPipModeSafe()) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S
+            && supportsPip
+            && player != null
+            && player.isPlaying()
+            && !isFinishing()
+            && !isInPipModeSafe()) {
             enterPipMode();
         }
     }
@@ -706,32 +735,20 @@ public class ExoPlayerActivity extends AppCompatActivity {
         ));
 
         rows.add(new PlayerAdapters.SheetItem(
-            "Ajuste de Ecrã",
-            "Alternar proporção da imagem",
-            RESIZE_LABELS[aspectIdx],
-            false,
-            this::cycleAspectRatio
+            "Ajuste de Ecrã", "Alternar proporção da imagem", RESIZE_LABELS[aspectIdx], false, this::cycleAspectRatio
         ));
 
         if (isXtream) {
             String curFmt = "ts".equalsIgnoreCase(liveFormat) ? "MPEG-TS" : "HLS";
             String nextFmt = "ts".equalsIgnoreCase(liveFormat) ? "HLS" : "TS";
             rows.add(new PlayerAdapters.SheetItem(
-                "Protocolo de Stream",
-                "Alternar para " + nextFmt,
-                curFmt,
-                false,
-                this::switchXtreamFormat
+                "Protocolo de Stream", "Alternar para " + nextFmt, curFmt, false, this::switchXtreamFormat
             ));
         }
 
         if (supportsPip) {
             rows.add(new PlayerAdapters.SheetItem(
-                "Janela Flutuante (PiP)",
-                "Continuar a ver noutras aplicações",
-                "",
-                false,
-                this::enterPipMode
+                "Janela Flutuante (PiP)", "Continuar a ver noutras aplicações", "", false, this::enterPipMode
             ));
         }
 
@@ -744,9 +761,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
                 () -> {
                     isLandscapeLocked = !isLandscapeLocked;
                     setRequestedOrientation(
-                        isLandscapeLocked
-                            ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                            : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                        isLandscapeLocked ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
                     );
                     ui.bumpOsdHide();
                 }
@@ -754,19 +769,11 @@ public class ExoPlayerActivity extends AppCompatActivity {
         }
 
         rows.add(new PlayerAdapters.SheetItem(
-            "Diagnóstico de Stream",
-            "Resolução, FPS, codec e buffer em tempo real",
-            diagVisible ? "Ativo" : "Off",
-            diagVisible,
-            this::toggleDiagnosticsHud
+            "Diagnóstico de Stream", "Resolução, FPS, codec e buffer em tempo real", diagVisible ? "Ativo" : "Off", diagVisible, this::toggleDiagnosticsHud
         ));
 
         rows.add(new PlayerAdapters.SheetItem(
-            "Abrir no VLC / Externo",
-            "Enviar URL para outro leitor instalado",
-            "",
-            false,
-            this::openInExternalPlayer
+            "Abrir no VLC / Externo", "Enviar URL para outro leitor instalado", "", false, this::openInExternalPlayer
         ));
 
         ui.showGlassSheet("Definições", rows);
@@ -1105,6 +1112,14 @@ public class ExoPlayerActivity extends AppCompatActivity {
     private void applyImmersiveMode() {
         Window window = getWindow();
         if (window == null) return;
+        WindowCompat.setDecorFitsSystemWindows(window, false);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            WindowManager.LayoutParams lp = window.getAttributes();
+            if (lp.layoutInDisplayCutoutMode != WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES) {
+                lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+                window.setAttributes(lp);
+            }
+        }
         WindowInsetsControllerCompat controller =
             new WindowInsetsControllerCompat(window, window.getDecorView());
         controller.setSystemBarsBehavior(
@@ -1204,6 +1219,9 @@ public class ExoPlayerActivity extends AppCompatActivity {
     protected void onDestroy() {
         cancelPendingTimers();
         handler.removeCallbacksAndMessages(null);
+        if (pipHelper != null) {
+            pipHelper.unregisterReceiver();
+        }
         if (player != null) {
             player.stop();
             player.release();

@@ -14,6 +14,29 @@ export function cleanChTitle(name) {
   );
 }
 
+export function filterChannelsByQuery(channels, rawQuery, buildEpgFn = null, limit = 0) {
+  const q = String(rawQuery || '').trim().toLowerCase();
+  const list = Array.isArray(channels) ? channels : [];
+  if (!q) return list;
+  const max = limit > 0 ? limit : list.length;
+  const out = [];
+  for (let i = 0; i < list.length && out.length < max; i++) {
+    const ch = list[i];
+    if (!ch) continue;
+    if (ch.nameLower && ch.nameLower.includes(q)) {
+      out.push(ch);
+      continue;
+    }
+    if (buildEpgFn) {
+      const epg = buildEpgFn(ch);
+      if (epg?.current?.title && epg.current.title.toLowerCase().includes(q)) {
+        out.push(ch);
+      }
+    }
+  }
+  return out;
+}
+
 export function buildMobileChannelHeroHtml({ target, epg, isFav, starSvg, starOutlineSvg, playSvg }) {
   if (!target) {
     return `
@@ -295,6 +318,86 @@ export function buildCategoriesSidebarHtml(allCategories, { starOutlineSvg, cloc
     .join('');
 
   return specialHtml + (catsHtml || '<div class="empty-state">Sem categorias</div>');
+}
+
+export function buildMobileCategoryChipsHtml(allCategories, activeKey, { maxQuick = 10 } = {}) {
+  const cats = Array.isArray(allCategories) ? allCategories : [];
+  const quick = cats.slice(0, maxQuick);
+  if (
+    activeKey &&
+    activeKey !== '__favs__' &&
+    activeKey !== '__recent__' &&
+    !quick.some((c) => c.id === activeKey)
+  ) {
+    const activeCat = cats.find((c) => c.id === activeKey);
+    if (activeCat) quick.unshift(activeCat);
+  }
+
+  const favOn = activeKey === '__favs__';
+  const recOn = activeKey === '__recent__';
+
+  const fixedChips = `
+    <button type="button" class="choice-item mcat-chip${favOn ? ' active' : ''}" aria-pressed="${favOn ? 'true' : 'false'}" data-mcat-key="__favs__">★ Favoritos</button>
+    <button type="button" class="choice-item mcat-chip${recOn ? ' active' : ''}" aria-pressed="${recOn ? 'true' : 'false'}" data-mcat-key="__recent__">Recentes</button>
+  `;
+
+  const catChips = quick
+    .map((cat) => {
+      const on = cat.id === activeKey;
+      const label = cleanChTitle(cat.name);
+      return `<button type="button" class="choice-item mcat-chip${on ? ' active' : ''}" aria-pressed="${on ? 'true' : 'false'}" data-mcat-key="${escapeHtml(cat.id)}">${escapeHtml(label)}</button>`;
+    })
+    .join('');
+
+  const moreBtn =
+    cats.length > quick.length
+      ? `<button type="button" class="choice-item is-subtle mcat-chip" data-mcat-open-sheet="true">Todas (${cats.length})</button>`
+      : '';
+
+  return fixedChips + catChips + moreBtn;
+}
+
+export function buildMobileCategorySheetItemsHtml(allCategories, activeKey, filterQuery = '', { starOutlineSvg = '', clockSvg = '' } = {}) {
+  const q = String(filterQuery || '').trim().toLowerCase();
+  const cats = Array.isArray(allCategories) ? allCategories : [];
+
+  const specials = [
+    { key: '__favs__', label: 'Favoritos', icon: starOutlineSvg },
+    { key: '__recent__', label: 'Recentes', icon: clockSvg }
+  ].filter((sp) => !q || sp.label.toLowerCase().includes(q));
+
+  const filteredCats = q
+    ? cats.filter((c) => String(c.name || '').toLowerCase().includes(q))
+    : cats;
+
+  const spHtml = specials
+    .map((sp) => {
+      const on = activeKey === sp.key;
+      return `
+        <button type="button" class="menu-item${on ? ' active' : ''}" data-sheet-cat-key="${escapeHtml(sp.key)}" aria-current="${on ? 'true' : 'false'}">
+          ${sp.icon}<span>${escapeHtml(sp.label)}</span>
+        </button>
+      `;
+    })
+    .join('');
+
+  const divider = spHtml && filteredCats.length > 0 ? '<div class="menu-divider"></div>' : '';
+
+  const catsHtml = filteredCats
+    .map((cat) => {
+      const on = activeKey === cat.id;
+      return `
+        <button type="button" class="menu-item${on ? ' active' : ''}" data-sheet-cat-key="${escapeHtml(cat.id)}" aria-current="${on ? 'true' : 'false'}">
+          <span>${escapeHtml(cat.name)}</span>
+        </button>
+      `;
+    })
+    .join('');
+
+  if (!spHtml && !catsHtml) {
+    return '<div class="empty-state">Nenhuma categoria encontrada.</div>';
+  }
+  return spHtml + divider + catsHtml;
 }
 
 export function buildEnrichedChannelPlaylist(channel, incomingList, allProfileChannels, currentChannels) {

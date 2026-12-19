@@ -16,6 +16,9 @@ import android.widget.SeekBar;
 import android.widget.TextView;
 
 import androidx.annotation.Nullable;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.media3.common.util.UnstableApi;
 
 import org.json.JSONArray;
@@ -169,6 +172,63 @@ final class PlayerOverlayController {
                 btnUnlock.animate().alpha(0f).setDuration(180L).withEndAction(() -> btnUnlock.setVisibility(View.GONE)).start();
             }
         };
+
+        if (!host.isTvDevice()) {
+            bindCutoutSafeInsets();
+        }
+    }
+
+    private void bindCutoutSafeInsets() {
+        if (osd == null) return;
+        final float density = Math.max(1f, activity.getResources().getDisplayMetrics().density);
+        final int basePadTopX = Math.round(20f * density);
+        final int basePadTopTop = Math.round(14f * density);
+        final int basePadTopBot = Math.round(16f * density);
+        final int basePadBotX = Math.round(24f * density);
+        final int basePadBotTop = Math.round(10f * density);
+        final int basePadBotBot = Math.round(16f * density);
+        final int baseRailMargin = Math.round(16f * density);
+        final int extraClearance = Math.round(10f * density);
+
+        ViewCompat.setOnApplyWindowInsetsListener(osd, (v, windowInsets) -> {
+            Insets cutout = windowInsets.getInsets(WindowInsetsCompat.Type.displayCutout());
+            int safeL = cutout.left > 0 ? cutout.left + extraClearance : 0;
+            int safeR = cutout.right > 0 ? cutout.right + extraClearance : 0;
+
+            if (osdTopBar != null) {
+                osdTopBar.setPadding(
+                    Math.max(basePadTopX, safeL),
+                    basePadTopTop,
+                    Math.max(basePadTopX, safeR),
+                    basePadTopBot
+                );
+            }
+            if (osdBottomBar != null) {
+                osdBottomBar.setPadding(
+                    Math.max(basePadBotX, safeL),
+                    basePadBotTop,
+                    Math.max(basePadBotX, safeR),
+                    basePadBotBot
+                );
+            }
+            if (brightRail != null && brightRail.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+                ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) brightRail.getLayoutParams();
+                int targetL = Math.max(baseRailMargin, safeL);
+                if (lp.leftMargin != targetL) {
+                    lp.leftMargin = targetL;
+                    brightRail.setLayoutParams(lp);
+                }
+            }
+            if (volRail != null && volRail.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+                ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) volRail.getLayoutParams();
+                int targetR = Math.max(baseRailMargin, safeR);
+                if (lp.rightMargin != targetR) {
+                    lp.rightMargin = targetR;
+                    volRail.setLayoutParams(lp);
+                }
+            }
+            return windowInsets;
+        });
     }
 
     void setVodTickCallback(Runnable runnable) {

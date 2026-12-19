@@ -783,6 +783,14 @@ body:not(.tv-layout) .a1-hero-dots {
   padding: 0;
 }
 
+body:not(.tv-layout) .a1-hero-dots .hero-dot::before {
+  background: var(--line-strong);
+}
+
+body:not(.tv-layout) .a1-hero-dots .hero-dot.active::before {
+  background: var(--accent-text);
+}
+
 .a1-rail-more {
   margin-right: 0;
   font-size: var(--fs-small);

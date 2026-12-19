@@ -10,6 +10,7 @@ import android.net.Uri;
 import android.net.VpnService;
 import android.os.Build;
 import android.util.Log;
+import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
@@ -103,6 +104,8 @@ public class NativePlayerPlugin extends Plugin {
     public void getDeviceInfo(PluginCall call) {
         JSObject ret = new JSObject();
         ret.put("isTv", PlayerSession.isTvDevice(getContext()));
+        ret.put("safeTop", PlayerSession.getSafeTopDp());
+        ret.put("safeBottom", PlayerSession.getSafeBottomDp());
         call.resolve(ret);
     }
 
@@ -419,6 +422,7 @@ public class NativePlayerPlugin extends Plugin {
     @PluginMethod
     public void setSystemBarsTheme(PluginCall call) {
         final boolean isLight = Boolean.TRUE.equals(call.getBoolean("isLight", false));
+        final boolean isOled = Boolean.TRUE.equals(call.getBoolean("isOled", false));
         final Activity activity = getActivity();
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
             call.resolve();
@@ -428,19 +432,39 @@ public class NativePlayerPlugin extends Plugin {
         activity.runOnUiThread(() -> {
             Window window = activity.getWindow();
             if (window != null) {
-                int bgColor = Color.parseColor(isLight ? "#EEF2F6" : "#0A0F18");
+                String bgHex = isLight ? "#EEF2F6" : (isOled ? "#000000" : "#0A0F18");
+                int bgColor = Color.parseColor(bgHex);
                 window.getDecorView().setBackgroundColor(bgColor);
                 if (Build.VERSION.SDK_INT < 35) {
-                    window.setStatusBarColor(bgColor);
-                    window.setNavigationBarColor(bgColor);
+                    boolean isTv = PlayerSession.isTvDevice(activity);
+                    window.setStatusBarColor(isTv ? bgColor : Color.TRANSPARENT);
+                    window.setNavigationBarColor(isTv ? bgColor : Color.TRANSPARENT);
                 }
                 WindowInsetsControllerCompat controller =
                     new WindowInsetsControllerCompat(window, window.getDecorView());
                 controller.setAppearanceLightStatusBars(isLight);
                 controller.setAppearanceLightNavigationBars(isLight);
             }
-            call.resolve();
+            JSObject ret = new JSObject();
+            ret.put("safeTop", PlayerSession.getSafeTopDp());
+            ret.put("safeBottom", PlayerSession.getSafeBottomDp());
+            call.resolve(ret);
         });
+    }
+
+    @PluginMethod
+    public void hapticTap(PluginCall call) {
+        final Activity activity = getActivity();
+        if (activity != null && !activity.isFinishing() && !activity.isDestroyed()) {
+            activity.runOnUiThread(() -> {
+                Window w = activity.getWindow();
+                View decor = w != null ? w.getDecorView() : null;
+                if (decor != null) {
+                    decor.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+                }
+            });
+        }
+        call.resolve();
     }
 
     @PluginMethod

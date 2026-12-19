@@ -813,7 +813,7 @@
   bottom: 0;
   z-index: var(--z-nav);
   display: flex;
-  padding: 4px 8px calc(4px + env(safe-area-inset-bottom, 0));
+  padding: 4px 8px calc(8px + var(--safe-bottom));
   background: var(--nav);
   border-top: 1px solid var(--line);
 }
@@ -847,31 +847,42 @@
   color: var(--text-3);
 }
 
-.nav-tab::after {
-  content: "";
-  width: 4px;
-  height: 4px;
-  border-radius: 2px;
+.nav-pill {
+  width: 56px;
+  height: 30px;
+  border-radius: 999px;
+  display: inline-grid;
+  place-items: center;
   background: transparent;
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease), transform 140ms var(--ease);
+}
+
+.nav-tab:active .nav-pill {
+  transform: scale(0.94);
 }
 
 .nav-tab[aria-current="page"] {
   color: var(--text);
-  font-weight: 600;
+  font-weight: 700;
 }
 
-.nav-tab[aria-current="page"]::after {
-  background: var(--accent);
+.nav-tab[aria-current="page"] .nav-pill {
+  background: rgba(var(--accent-rgb), 0.16);
+  color: var(--accent-text);
+}
+
+.nav-tab[aria-current="page"] .icon {
+  stroke-width: 2.2;
 }
 
 .nav-dot {
   position: absolute;
-  top: 7px;
-  right: calc(50% - 16px);
+  top: 8px;
+  right: calc(50% - 18px);
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--live);
 }
 
 /* Metadados tipográficos diretos (substituem badges/etiquetas decorativas) */

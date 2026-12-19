@@ -119,8 +119,8 @@ display: flex;
 }
 
 .skel-bar {
-display: block;
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.05) 25%, rgba(255, 255, 255, 0.12) 50%, rgba(255, 255, 255, 0.05) 75%);
+  display: block;
+  background: linear-gradient(90deg, var(--surface-2) 25%, var(--line-strong) 50%, var(--surface-2) 75%);
   background-size: 200% 100%;
   animation: skelShimmer 1.4s ease-in-out infinite;
   height: 14px;
@@ -128,8 +128,8 @@ display: block;
 }
 
 .skel-circle {
-display: block;
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.05) 25%, rgba(255, 255, 255, 0.12) 50%, rgba(255, 255, 255, 0.05) 75%);
+  display: block;
+  background: linear-gradient(90deg, var(--surface-2) 25%, var(--line-strong) 50%, var(--surface-2) 75%);
   background-size: 200% 100%;
   animation: skelShimmer 1.4s ease-in-out infinite;
   width: 24px;
