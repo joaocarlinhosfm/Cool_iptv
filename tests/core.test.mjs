@@ -21,10 +21,17 @@ import {
   filterChannelsByQuery
 } from '../www/js/ui/views/channels-panel.js';
 import { buildInspectorReadoutInnerHtml, buildStatsTabHtml } from '../www/js/ui/views/match-detail-tabs.js';
-import { buildLineupsTabHtml, buildVideosTabHtml } from '../www/js/ui/views/match-detail-pitch-videos.js';
+import { buildLineupsTabHtml, buildVideosTabHtml, formatPitchPlayerLabel } from '../www/js/ui/views/match-detail-pitch-videos.js';
 import { buildMatchActivitySeries, computeBoxscoreDelta, normalizeMatchSummary } from '../www/js/providers/sports-artwork.js';
 import { FORMATION_COORDS, generateDynamicFormation, getPlayerCoords } from '../www/js/providers/formations.js';
-import { normalizePlayerPhotoKey, resolvePlayerAvatar } from '../www/js/providers/player-photos.js';
+import {
+  buildEspnDirectHeadshotUrl,
+  indexSquadPlayers,
+  isValidPortraitThumbUrl,
+  matchPlayerFromSquadIndex,
+  normalizePlayerPhotoKey,
+  resolvePlayerAvatar
+} from '../www/js/providers/player-photos.js';
 import {
   OFFICIAL_YT_CHANNELS,
   classifyMatchVideo,
@@ -2117,3 +2124,110 @@ test('Modernização Android Mobile Fases 1–4 (v2.39.0): OLED, Safe-Areas Andr
   const patchSrc = fs.readFileSync(new URL('scripts/patch-android.js', rootDir), 'utf8');
   assert.equal(patchSrc.includes("'PlayerPipHelper.java'"), true);
 });
+
+test('11 Inicial (v2.39.1): Cascata de fotos 4 níveis (TheSportsDB + ESPN + Wikimedia + ESPN ID) e escala tática anti-sobreposição', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  // 1. ESPN direct headshot por athleteId numérico (ignora IDs não-numéricos ou vazios)
+  assert.equal(
+    buildEspnDirectHeadshotUrl('255693'),
+    'https://a.espncdn.com/i/headshots/soccer/players/full/255693.png'
+  );
+  assert.equal(buildEspnDirectHeadshotUrl('p9'), '');
+  assert.equal(buildEspnDirectHeadshotUrl(''), '');
+
+  // 2. Filtro anti-brasão/SVG/bandeira para retratos Wikimedia & TheSportsDB
+  assert.equal(isValidPortraitThumbUrl('https://upload.wikimedia.org/wikipedia/commons/thumb/a/a1/Viktor_Gyokeres.jpg/240px-Viktor_Gyokeres.jpg'), true);
+  assert.equal(isValidPortraitThumbUrl('https://upload.wikimedia.org/wikipedia/commons/1/12/Sporting_CP_logo.svg'), false);
+  assert.equal(isValidPortraitThumbUrl('https://upload.wikimedia.org/wikipedia/commons/thumb/2/22/Flag_of_Portugal.svg.png'), false);
+  assert.equal(isValidPortraitThumbUrl('https://example.com/stadium_view.jpg'), false);
+
+  // 3. Matching inteligente de nomes PT/EU (apelidos curtos >=3, nomes do meio, desambiguação por inicial e strRender)
+  const idx = indexSquadPlayers([
+    { strPlayer: 'Antonio Silva', strCutout: 'https://db/antonio_silva.png' },
+    { strPlayer: 'Bernardo Silva', strRender: 'https://db/bernardo_silva.png' },
+    { strPlayer: 'Heung-Min Son', strCutout: 'https://db/son.png' },
+    { strPlayer: 'Francisco Trincao', strThumb: 'https://db/trincao.jpg' }
+  ]);
+  assert.equal(matchPlayerFromSquadIndex(idx, 'António Tavares Silva', 'A. Silva'), 'https://db/antonio_silva.png');
+  assert.equal(matchPlayerFromSquadIndex(idx, 'B. Silva', ''), 'https://db/bernardo_silva.png');
+  assert.equal(matchPlayerFromSquadIndex(idx, 'H. Son', 'Son'), 'https://db/son.png');
+  assert.equal(matchPlayerFromSquadIndex(idx, 'Trincão', ''), 'https://db/trincao.jpg');
+
+  // 4. Cascata completa de 4 fontes com extraFallbacks e data-fallback-extra no HTML
+  const avFull = resolvePlayerAvatar(
+    {
+      athleteId: '255693',
+      name: 'Viktor Gyökeres',
+      photos: {
+        cutout: 'https://db/gyo_cutout.png',
+        espnHeadshot: 'https://espn/gyo_head.png',
+        wikiThumb: 'https://upload.wikimedia.org/gyo.jpg'
+      }
+    },
+    'Sporting CP'
+  );
+  assert.equal(avFull.primarySrc, 'https://db/gyo_cutout.png');
+  assert.equal(avFull.fallbackSrc, 'https://espn/gyo_head.png');
+  assert.deepEqual(avFull.extraFallbacks, [
+    'https://upload.wikimedia.org/gyo.jpg',
+    'https://a.espncdn.com/i/headshots/soccer/players/full/255693.png'
+  ]);
+  assert.equal(avFull.isCutout, true);
+
+  const avOnlyId = resolvePlayerAvatar(
+    { athleteId: '149545', name: 'Diogo Costa', photos: { cutout: '', espnHeadshot: '' } },
+    'FC Porto'
+  );
+  assert.equal(avOnlyId.primarySrc, 'https://a.espncdn.com/i/headshots/soccer/players/full/149545.png');
+  assert.equal(avOnlyId.fallbackSrc, '');
+  assert.equal(avOnlyId.isCutout, false);
+
+  // 5. Nomes compactos no campo tático + HTML multi-fallback CSP-safe
+  assert.equal(formatPitchPlayerLabel('V. Gyökeres', 'Viktor Gyökeres'), 'V. Gyökeres');
+  assert.equal(formatPitchPlayerLabel('Pedro Gonçalves', 'Pedro António Gonçalves'), 'Gonçalves');
+  assert.equal(formatPitchPlayerLabel('Kevin De Bruyne', 'Kevin De Bruyne'), 'De Bruyne');
+  assert.equal(formatPitchPlayerLabel('Di María', 'Ángel Di María'), 'Di María');
+
+  const lineupHtml = buildLineupsTabHtml(
+    {
+      lineups: {
+        home: {
+          formation: '3-4-3',
+          starters: [
+            {
+              athleteId: '255693',
+              name: 'Pedro António Gonçalves',
+              shortName: 'Pedro Gonçalves',
+              jersey: '8',
+              formationPlace: '10',
+              photos: {
+                cutout: 'https://db/pote.png',
+                espnHeadshot: '',
+                wikiThumb: 'https://upload.wikimedia.org/pote.jpg'
+              },
+              events: { goals: 1 }
+            }
+          ],
+          bench: []
+        },
+        away: { formation: '4-3-3', starters: [], bench: [] }
+      }
+    },
+    { artwork: { homeName: 'Sporting CP', awayName: 'SL Benfica' } }
+  );
+  assert.equal(lineupHtml.includes('data-fallback-extra="https://a.espncdn.com/i/headshots/soccer/players/full/255693.png"'), true);
+  assert.equal(lineupHtml.includes('>Gonçalves<'), true);
+
+  // 6. Sem cache negativa persistente de 24h + ancoragem centrada no avatar e altura mobile expandida
+  const ppSrc = fs.readFileSync(new URL('www/js/providers/player-photos.js', rootDir), 'utf8');
+  assert.equal(ppSrc.includes('SQUAD_EMPTY_RETRY_MS = 10 * 60 * 1000'), true, 'Retry em memória deve ser curto (10 min)');
+  assert.equal(ppSrc.includes('SQUAD_EMPTY_RETRY_MS = 24 * 3600 * 1000'), false, 'Não deve reter falhas vazias durante 24h');
+  assert.equal(ppSrc.includes('wikipedia.org/w/api.php'), true);
+
+  const pitchCss = fs.readFileSync(new URL('www/css/match-pitch-videos.css', rootDir), 'utf8');
+  assert.equal(pitchCss.includes('calc(var(--pitch-avatar-size) * -0.5)'), true);
+  assert.equal(pitchCss.includes('min-height: 610px;'), true);
+});
+
+

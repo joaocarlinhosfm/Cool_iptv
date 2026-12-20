@@ -300,11 +300,26 @@ export function createMatchDetailController(hostEl, { onWatchMatch }) {
       if (data.lineups?.available) {
         const hTeam = activeMatch.artwork?.homeName || activeMatch.homeTeam || data.lineups.home?.teamName || '';
         const aTeam = activeMatch.artwork?.awayName || activeMatch.awayTeam || data.lineups.away?.teamName || '';
-        fetchSquadPhotosForMatch(hTeam, aTeam, () => {
-          if (token === openToken && !overlayEl.classList.contains('hidden') && activeTab === 'lineups') {
-            patchDynamicRegions();
-          }
-        });
+        const hPlayers = [
+          ...(data.lineups.home?.starters || []),
+          ...(data.lineups.home?.bench || []).filter((p) => p?.subbedIn || Number(p?.events?.subInMinute) > 0),
+          ...(data.lineups.home?.bench || [])
+        ];
+        const aPlayers = [
+          ...(data.lineups.away?.starters || []),
+          ...(data.lineups.away?.bench || []).filter((p) => p?.subbedIn || Number(p?.events?.subInMinute) > 0),
+          ...(data.lineups.away?.bench || [])
+        ];
+        fetchSquadPhotosForMatch(
+          hTeam,
+          aTeam,
+          () => {
+            if (token === openToken && !overlayEl.classList.contains('hidden') && activeTab === 'lineups') {
+              patchDynamicRegions();
+            }
+          },
+          { homePlayers: hPlayers, awayPlayers: aPlayers, force }
+        );
       }
       if (data.state !== 'pre') {
         fetchMatchVideos(activeMatch, data, { force })

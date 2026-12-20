@@ -37,15 +37,36 @@ function buildPitchSvgHtml(mode = 'full') {
   `;
 }
 
+const SURNAME_PARTICLES = new Set(['de', 'da', 'do', 'dos', 'das', 'di', 'van', 'von', 'al', 'el', 'le', 'la', 'st']);
+
+export function formatPitchPlayerLabel(shortName, fullName = '') {
+  const raw = String(shortName || fullName || 'Jogador').trim();
+  if (!raw) return 'Jogador';
+  if (raw.length <= 12) return raw;
+  const parts = raw.split(/\s+/).filter(Boolean);
+  if (parts.length <= 1) return raw;
+  const last = parts[parts.length - 1];
+  const prev = parts[parts.length - 2];
+  if (prev && SURNAME_PARTICLES.has(prev.toLowerCase().replace(/\.$/, ''))) {
+    const compound = `${prev} ${last}`;
+    if (compound.length <= 13) return compound;
+  }
+  return last;
+}
+
 function buildPlayerAvatarInnerHtml(player, teamName, teamColor) {
   const avatar = resolvePlayerAvatar(player, teamName);
   const jerseyText = escapeHtml(player.jersey || teamInitials(player.name, 'J'));
   const fallbackBg = sanitizeCssColor(teamColor, '#1D2633');
   const safePrimary = sanitizeMediaUrl(avatar.primarySrc);
   const safeFallback = sanitizeMediaUrl(avatar.fallbackSrc);
+  const safeExtra = Array.isArray(avatar.extraFallbacks)
+    ? avatar.extraFallbacks.map((u) => sanitizeMediaUrl(u)).filter(Boolean)
+    : [];
   if (safePrimary) {
+    const extraAttr = safeExtra.length > 0 ? ` data-fallback-extra="${escapeHtml(safeExtra.join('||'))}"` : '';
     const modeAttr = safeFallback
-      ? `data-img-fallback="cascade" data-fallback-src="${escapeHtml(safeFallback)}"`
+      ? `data-img-fallback="cascade" data-fallback-src="${escapeHtml(safeFallback)}"${extraAttr}`
       : 'data-img-fallback="next"';
     return `
       <img decoding="async" class="mc-pitch-photo${avatar.isCutout ? ' is-cutout' : ''}" src="${escapeHtml(safePrimary)}" alt="${escapeHtml(player.name)}" loading="lazy" referrerpolicy="no-referrer" ${modeAttr} />
@@ -103,6 +124,7 @@ function buildPitchNodesHtml(lineup, teamName, teamColor, { mode = 'full', side 
       const coords = getPlayerCoords(formation, place, { mode, side, invertX });
       const x = clampPct(coords.x);
       const y = clampPct(coords.y);
+      const pitchName = formatPitchPlayerLabel(p.shortName, p.name);
       const titleParts = [`${p.jersey ? `#${p.jersey} ` : ''}${p.name}`];
       if (p.events?.replacedBy) {
         const subOutMin = Number(p.events.subOutMinute) || 0;
@@ -116,7 +138,7 @@ function buildPitchNodesHtml(lineup, teamName, teamColor, { mode = 'full', side 
           </div>
           <span class="mc-pitch-label">
             ${p.jersey ? `<span class="mc-pitch-num">${escapeHtml(p.jersey)}</span>` : ''}
-            <span class="mc-pitch-name">${escapeHtml(p.shortName || p.name)}</span>
+            <span class="mc-pitch-name">${escapeHtml(pitchName)}</span>
           </span>
         </div>
       `;

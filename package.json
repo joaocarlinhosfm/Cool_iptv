@@ -1,8 +1,8 @@
 {
   "name": "vorta-tv",
-  "version": "2.39.0",
+  "version": "2.39.1",
   "private": true,
-  "description": "VORTA - TV em Direto & Cinema (v2.39.0: Modernização Android Mobile — OLED, Safe-Areas Android 15, Bottom Nav M3, Bottom Sheets, Pesquisa Global, Canais 1-Mão e Gestos/PiP ExoPlayer)",
+  "description": "VORTA - TV em Direto & Cinema (v2.39.1: Cascata de fotos 11 Inicial ESPN/TheSportsDB/Wikimedia + Escala tática anti-sobreposição no mobile)",
   "scripts": {
     "test": "node --test tests/core.test.mjs",
     "android:prepare": "npx cap add android && npx cap sync android && node scripts/patch-android.js",

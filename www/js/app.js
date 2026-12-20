@@ -660,12 +660,31 @@ document.addEventListener(
     if (!mode) return;
     if (mode === 'cascade') {
       const nextSrc = sanitizeMediaUrl(img.dataset?.fallbackSrc || '');
-      img.removeAttribute('data-fallback-src');
+      const extraRaw = String(img.dataset?.fallbackExtra || '').trim();
+      const extraQueue = extraRaw
+        ? extraRaw
+            .split('||')
+            .map((u) => sanitizeMediaUrl(u))
+            .filter(Boolean)
+        : [];
       if (nextSrc && img.src !== nextSrc) {
-        img.setAttribute('data-img-fallback', 'next');
+        if (extraQueue.length > 0) {
+          img.setAttribute('data-fallback-src', extraQueue[0]);
+          if (extraQueue.length > 1) {
+            img.setAttribute('data-fallback-extra', extraQueue.slice(1).join('||'));
+          } else {
+            img.removeAttribute('data-fallback-extra');
+          }
+        } else {
+          img.removeAttribute('data-fallback-src');
+          img.removeAttribute('data-fallback-extra');
+          img.setAttribute('data-img-fallback', 'next');
+        }
         img.src = nextSrc;
         return;
       }
+      img.removeAttribute('data-fallback-src');
+      img.removeAttribute('data-fallback-extra');
       img.removeAttribute('data-img-fallback');
       img.style.display = 'none';
       if (img.nextElementSibling) img.nextElementSibling.style.display = 'flex';
