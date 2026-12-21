@@ -591,16 +591,22 @@
 
 body.tv-layout .cinema-panel {
   max-height: calc(100vh - 54px);
-  padding-bottom: 24px;
+  padding-bottom: 32px;
 }
 
 body.tv-layout .cin-hero {
-  min-height: 225px;
-  padding: 64px 32px 16px;
+  min-height: 248px;
+  padding: 64px 32px 24px;
 }
 
 body.tv-layout .cin-rails-body {
-  padding: 12px 32px 24px;
+  padding: 16px 32px 32px;
+  gap: 24px;
+}
+
+body.tv-layout .cin-rail-track {
+  padding: 12px 16px 16px;
+  margin: -4px -16px 0;
   gap: 16px;
 }
 
@@ -613,47 +619,73 @@ body.tv-layout .cin-streams-panel {
 }
 
 body.tv-layout .cin-rate-badge {
-  font-size: 0.8rem;
+  font-size: 0.86rem;
 }
 
 body.tv-layout .cin-type-badge {
-  font-size: 0.8rem;
+  font-size: 0.86rem;
 }
 
 body.tv-layout .cin-rd-pill {
-  font-size: 0.8rem;
+  font-size: 0.86rem;
 }
 
 body.tv-layout .cin-rd-badge {
-  font-size: 0.8rem;
+  font-size: 0.86rem;
 }
 
 body.tv-layout .cin-poster-sub {
-  font-size: 0.8rem;
+  font-size: 0.84rem;
 }
 
 body.tv-layout .cin-stream-meta {
-  font-size: 0.8rem;
+  font-size: 0.86rem;
 }
 
 body.tv-layout .cin-stream-status {
-  font-size: 0.8rem;
+  font-size: 0.86rem;
 }
 
 body.tv-layout .cin-hero-title {
-  font-size: 1.45rem;
+  font-size: 1.85rem;
 }
 
 body.tv-layout .cin-hero-overview {
-  font-size: 0.8rem;
+  font-size: 0.94rem;
 }
 
 body.tv-layout .cin-poster-card {
-  flex: 0 0 124px;
-  width: 124px;
+  flex: 0 0 144px;
+  width: 144px;
+}
+
+body.tv-layout .cin-hero-bg img {
+  transition: opacity 240ms var(--ease);
+}
+
+body.tv-layout.tv-mode .cin-poster-badges {
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 160ms var(--ease), transform 160ms var(--ease);
+}
+
+body.tv-layout.tv-mode .cin-poster-sub {
+  opacity: 0.62;
+  transition: opacity 160ms var(--ease);
+}
+
+body.tv-layout.tv-mode .cin-poster-card:focus .cin-poster-badges,
+body.tv-layout.tv-mode .cin-poster-card:hover .cin-poster-badges {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+body.tv-layout.tv-mode .cin-poster-card:focus .cin-poster-sub,
+body.tv-layout.tv-mode .cin-poster-card:hover .cin-poster-sub {
+  opacity: 1;
 }
 
 body.tv-layout .cin-search-grid {
-  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  gap: 16px;
 }

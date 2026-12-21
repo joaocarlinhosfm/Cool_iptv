@@ -708,6 +708,22 @@ export async function renderWorkspaceView(container, profile, ctx) {
     });
   }
 
+  async function toggleChannelFavorite(channel) {
+    if (!channel) return;
+    triggerHapticTap();
+    const nextFav = await toggleFavorite(activeProfile.id, channel);
+    if (nextFav) favoritesSet.add(channel.id);
+    else favoritesSet.delete(channel.id);
+    favoriteChannels = await getFavoriteChannels(activeProfile.id);
+    vview.updateVisible(patchChannelElement);
+    if (isMobileChannelsMode() && channel.id === selectedMobileChannelId) {
+      paintMobileChannelHero(channel);
+    } else if (document.body.classList.contains('tv-layout') && focusedChannelForDetail?.id === channel.id) {
+      paintTvChannelDetail(channel);
+    }
+    ctx.toast(nextFav ? 'Adicionado aos favoritos' : 'Removido dos favoritos');
+  }
+
   viewportEl.addEventListener('click', async (event) => {
     const rowEl = event.target.closest('[data-ch-index]');
     if (!rowEl) return;
@@ -717,18 +733,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
 
     if (event.target.closest('[data-fav-btn="true"]')) {
       event.stopPropagation();
-      triggerHapticTap();
-      const nextFav = await toggleFavorite(activeProfile.id, channel);
-      if (nextFav) favoritesSet.add(channel.id);
-      else favoritesSet.delete(channel.id);
-      favoriteChannels = await getFavoriteChannels(activeProfile.id);
-      vview.updateVisible(patchChannelElement);
-      if (isMobileChannelsMode() && channel.id === selectedMobileChannelId) {
-        paintMobileChannelHero(channel);
-      } else if (document.body.classList.contains('tv-layout') && focusedChannelForDetail?.id === channel.id) {
-        paintTvChannelDetail(channel);
-      }
-      ctx.toast(nextFav ? 'Adicionado aos favoritos' : 'Removido dos favoritos');
+      await toggleChannelFavorite(channel);
       return;
     }
 
@@ -784,7 +789,9 @@ export async function renderWorkspaceView(container, profile, ctx) {
       getVview: () => vview,
       isSidebarCollapsed: () => sidebarCollapsed,
       setSidebarCollapsed,
-      catListEl
+      catListEl,
+      onToggleFavorite: (ch) => toggleChannelFavorite(ch),
+      viewportEl
     })
   );
 

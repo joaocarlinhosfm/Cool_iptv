@@ -15,6 +15,8 @@ export function createCinemaController(panelEl, { onOpenDetail, onOpenProfileSet
   let searchResults = [];
   let isLoading = false;
   let searchTimer = null;
+  let heroFocusTimer = null;
+  let focusedHeroKey = '';
   let loadToken = 0;
   let shellMode = ''; // '' | 'setup' | 'catalog'
 
@@ -170,46 +172,13 @@ export function createCinemaController(panelEl, { onOpenDetail, onOpenProfileSet
     mountCatalogShell();
 
     const watchlistSet = buildWatchlistSet();
-    const heroItem = catalog.hero?.[0] || null;
-    const inList = heroItem ? watchlistSet.has(`${heroItem.type}:${heroItem.tmdbId}`) : false;
+    const focusedItem = focusedHeroKey ? findItemByKey(focusedHeroKey) : null;
+    const heroItem = (focusedItem && focusedItem.title ? focusedItem : null) || catalog.hero?.[0] || null;
     const continueItems = buildContinueItems();
     const watchlistItems = buildWatchlistItems();
     const trimmedQuery = searchQuery.trim();
 
-    const heroSlot = panelEl.querySelector('#cin-hero-slot');
-    if (heroSlot) {
-      const safeHeroBg = heroItem ? sanitizeMediaUrl(heroItem.backdrop || heroItem.poster) : '';
-      const heroKey = heroItem ? `${escapeHtml(heroItem.type)}:${escapeHtml(heroItem.tmdbId)}` : '';
-      heroSlot.innerHTML =
-        heroItem && !trimmedQuery
-          ? `
-          <header class="cin-hero">
-            <div class="cin-hero-bg" aria-hidden="true">
-              ${safeHeroBg ? `<img decoding="async" src="${escapeHtml(safeHeroBg)}" alt="" data-img-fallback="remove" />` : ''}
-              <div class="cin-hero-vignette"></div>
-            </div>
-            <div class="cin-hero-content">
-              <div class="cin-hero-meta">
-                <span class="meta-live">Real-Debrid</span>
-                ${heroItem.rating ? `<span>· ★ ${escapeHtml(heroItem.rating)}</span>` : ''}
-                ${heroItem.year ? `<span>· ${escapeHtml(heroItem.year)}</span>` : ''}
-                <span>· ${heroItem.type === 'series' ? 'Série' : 'Filme'}</span>
-              </div>
-              <h1 class="cin-hero-title">${escapeHtml(heroItem.title)}</h1>
-              ${heroItem.overview ? `<p class="cin-hero-overview">${escapeHtml(heroItem.overview)}</p>` : ''}
-              <div class="cin-hero-actions">
-                <button type="button" class="btn btn-primary btn-pill" data-cin-open="${heroKey}" data-focusable="true" data-group-default="true">
-                  ${PLAY_SVG}<span>Ver fontes</span>
-                </button>
-                <button type="button" class="icon-btn is-over-media${inList ? ' is-saved' : ''}" aria-pressed="${inList ? 'true' : 'false'}" aria-label="${inList ? 'Remover da minha lista' : 'Adicionar à minha lista'}" title="${inList ? 'Na minha lista' : 'Minha lista'}" data-cin-watchlist="${heroKey}" data-focusable="true">
-                  ${inList ? CHECK_SVG : PLUS_SVG}
-                </button>
-              </div>
-            </div>
-          </header>
-        `
-          : '';
-    }
+    renderHeroSlot(trimmedQuery ? null : heroItem, watchlistSet);
 
     panelEl.querySelectorAll('[data-cin-filter]').forEach((btn) => {
       const isAct = btn.dataset.cinFilter === activeFilter && !trimmedQuery;
@@ -303,6 +272,60 @@ export function createCinemaController(panelEl, { onOpenDetail, onOpenProfileSet
     }
   }
 
+  function renderHeroSlot(heroItem, watchlistSet = buildWatchlistSet()) {
+    const heroSlot = panelEl.querySelector('#cin-hero-slot');
+    if (!heroSlot) return;
+    if (!heroItem) {
+      heroSlot.innerHTML = '';
+      return;
+    }
+    const inList = watchlistSet.has(`${heroItem.type}:${heroItem.tmdbId}`);
+    const safeHeroBg = sanitizeMediaUrl(heroItem.backdrop || heroItem.poster);
+    const heroKey = `${escapeHtml(heroItem.type)}:${escapeHtml(heroItem.tmdbId)}`;
+    heroSlot.innerHTML = `
+      <header class="cin-hero">
+        <div class="cin-hero-bg" aria-hidden="true">
+          ${safeHeroBg ? `<img decoding="async" src="${escapeHtml(safeHeroBg)}" alt="" data-img-fallback="remove" />` : ''}
+          <div class="cin-hero-vignette"></div>
+        </div>
+        <div class="cin-hero-content">
+          <div class="cin-hero-meta">
+            <span class="meta-live">Real-Debrid</span>
+            ${heroItem.rating ? `<span>· ★ ${escapeHtml(heroItem.rating)}</span>` : ''}
+            ${heroItem.year ? `<span>· ${escapeHtml(heroItem.year)}</span>` : ''}
+            <span>· ${heroItem.type === 'series' ? 'Série' : 'Filme'}</span>
+          </div>
+          <h1 class="cin-hero-title">${escapeHtml(heroItem.title)}</h1>
+          ${heroItem.overview ? `<p class="cin-hero-overview">${escapeHtml(heroItem.overview)}</p>` : ''}
+          <div class="cin-hero-actions">
+            <button type="button" class="btn btn-primary btn-pill" data-cin-open="${heroKey}" data-focusable="true" data-group-default="true">
+              ${PLAY_SVG}<span>Ver fontes</span>
+            </button>
+            <button type="button" class="icon-btn is-over-media${inList ? ' is-saved' : ''}" aria-pressed="${inList ? 'true' : 'false'}" aria-label="${inList ? 'Remover da minha lista' : 'Adicionar à minha lista'}" title="${inList ? 'Na minha lista' : 'Minha lista'}" data-cin-watchlist="${heroKey}" data-focusable="true">
+              ${inList ? CHECK_SVG : PLUS_SVG}
+            </button>
+          </div>
+        </div>
+      </header>
+    `;
+  }
+
+  panelEl.addEventListener('focusin', (event) => {
+    if (!document.body.classList.contains('tv-layout') || searchQuery.trim()) return;
+    const card = event.target?.closest?.('.cin-poster-card[data-cin-open]');
+    if (!card) return;
+    const key = card.dataset.cinOpen || '';
+    if (!key || key === focusedHeroKey) return;
+    clearTimeout(heroFocusTimer);
+    heroFocusTimer = setTimeout(() => {
+      if (searchQuery.trim()) return;
+      const item = findItemByKey(key);
+      if (!item || !item.title) return;
+      focusedHeroKey = key;
+      renderHeroSlot(item);
+    }, 120);
+  });
+
   panelEl.addEventListener('click', async (event) => {
     const setupBtn = event.target.closest('[data-cin-action="setup"]');
     if (setupBtn) {
@@ -379,6 +402,7 @@ export function createCinemaController(panelEl, { onOpenDetail, onOpenProfileSet
     destroy: () => {
       loadToken += 1;
       clearTimeout(searchTimer);
+      clearTimeout(heroFocusTimer);
     }
   };
 }

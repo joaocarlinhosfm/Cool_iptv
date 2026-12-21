@@ -155,6 +155,32 @@ body.in-profile-tab .main-content {
     font-weight: 700;
   }
 
+  body.tv-layout .nav {
+    background: linear-gradient(180deg, rgba(var(--bg-rgb), 0.96) 0%, rgba(var(--bg-rgb), 0.86) 100%);
+    border-bottom-color: transparent;
+  }
+
+  body.tv-layout .nav-links {
+    padding: 4px;
+    gap: 4px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+  }
+
+  body.tv-layout .nav-tab {
+    min-height: 36px;
+    padding: 0 16px;
+    font-size: 15px;
+    color: var(--text-2);
+  }
+
+  body.tv-layout .nav-tab[aria-current="page"] {
+    background: var(--surface-2);
+    color: var(--text);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  }
+
   .nav-pill,
   .nav-tab .icon {
     display: none;

@@ -18,6 +18,9 @@ import {
   buildMobileCategoryChipsHtml,
   buildMobileCategorySheetItemsHtml,
   buildMobileChannelHeroHtml,
+  buildTvChannelDetailHtml,
+  buildTvChannelHeaderHtml,
+  computeChannelPageTargetIndex,
   filterChannelsByQuery
 } from '../www/js/ui/views/channels-panel.js';
 import { buildInspectorReadoutInnerHtml, buildStatsTabHtml } from '../www/js/ui/views/match-detail-tabs.js';
@@ -43,7 +46,14 @@ import {
   parseYouTubeAtomFeed
 } from '../www/js/providers/match-videos.js';
 import { normalizeAddonUrls, parseRdStream } from '../www/js/providers/cinema-engine.js';
-import { isElementInsideOtherFocusGroup, isTextEditableInput, resolveSpatialCandidate } from '../www/js/core/focus.js';
+import {
+  HORIZONTAL_RAIL_SELECTOR,
+  computePivotScrollLeft,
+  isElementInsideOtherFocusGroup,
+  isTextEditableInput,
+  resolveRailRestoredCandidate,
+  resolveSpatialCandidate
+} from '../www/js/core/focus.js';
 import { groupMatchesByCompetition, sortMatchesForDisplay } from '../www/js/ui/views/matches.js';
 import { LEAGUE_CATALOG, buildMatchesFromEspn, buildOnboardingSportsPrefs, canonicalChannelIdentityKey, formatCleanChannelDisplayName, getLeaguePriority, getOnboardingTeams, getSportsPrefs, groupMatchSourcesByChannel, suggestLeaguesForTeams } from '../www/js/providers/sports-matcher.js';
 
@@ -2229,5 +2239,200 @@ test('11 Inicial (v2.39.1): Cascata de fotos 4 níveis (TheSportsDB + ESPN + Wik
   assert.equal(pitchCss.includes('calc(var(--pitch-avatar-size) * -0.5)'), true);
   assert.equal(pitchCss.includes('min-height: 610px;'), true);
 });
+
+test('Android TV Fase 1 (v2.40.0): Fundações 10-Foot UI, Margens Anti-Overscan, Foco Google TV, Focus Restorer e Pivot Scroll', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  // 1. Tokens dedicados 10-Foot UI para body.tv-layout (tipografia legível a 3m + alvos 44px + overscan safe-zones)
+  const tokSrc = fs.readFileSync(new URL('www/css/tokens.css', rootDir), 'utf8');
+  assert.equal(tokSrc.includes('body.tv-layout {'), true);
+  assert.equal(tokSrc.includes('--fs-title: 28px;'), true);
+  assert.equal(tokSrc.includes('--fs-section: 19px;'), true);
+  assert.equal(tokSrc.includes('--fs-body: 16px;'), true);
+  assert.equal(tokSrc.includes('--tv-safe-x: 32px;'), true);
+  assert.equal(tokSrc.includes('--tv-safe-y: 24px;'), true);
+
+  // 2. Margens anti-overscan consistentes (32px horizontais / 24px–32px verticais) nos painéis TV
+  const layoutSrc = fs.readFileSync(new URL('www/css/layout.css', rootDir), 'utf8');
+  assert.equal(layoutSrc.includes('padding: 16px 32px 24px 32px;'), true);
+  const homeSrc = fs.readFileSync(new URL('www/css/home.css', rootDir), 'utf8');
+  assert.equal(homeSrc.includes('padding: 16px 32px 32px;'), true);
+  const matchesSrc = fs.readFileSync(new URL('www/css/matches.css', rootDir), 'utf8');
+  assert.equal(matchesSrc.includes('padding: 24px 32px 32px;'), true);
+
+  // 3. Estados de foco estilo Google TV / Material 3 TV (anel 3px + halo luminoso + elevação scale 1.045)
+  const tvFocusSrc = fs.readFileSync(new URL('www/css/tv-focus.css', rootDir), 'utf8');
+  assert.equal(tvFocusSrc.includes('outline: 3px solid var(--focus) !important;'), true);
+  assert.equal(tvFocusSrc.includes('transform: scale(1.045);'), true);
+  assert.equal(tvFocusSrc.includes('scroll-margin-top: 88px;'), true);
+
+  // 4. Pivot / Keyline Scroll em prateleiras horizontais (antecipa próximos cartões à direita)
+  assert.equal(HORIZONTAL_RAIL_SELECTOR.includes('.home-rail-track'), true);
+  assert.equal(HORIZONTAL_RAIL_SELECTOR.includes('.cin-rail-track'), true);
+
+  // Primeiro cartão encostado ao início (<= keyline + 8) mantém scrollLeft = 0
+  assert.equal(
+    computePivotScrollLeft({
+      currentScrollLeft: 0,
+      railClientWidth: 1180,
+      railScrollWidth: 2600,
+      itemLeftRelToViewport: 48,
+      railLeftRelToViewport: 32,
+      keylinePx: 24
+    }),
+    0
+  );
+  // Cartão intermédio (offset 520) alinha-se à keyline 24px -> scrollLeft = 496
+  assert.equal(
+    computePivotScrollLeft({
+      currentScrollLeft: 200,
+      railClientWidth: 1180,
+      railScrollWidth: 2600,
+      itemLeftRelToViewport: 352,
+      railLeftRelToViewport: 32,
+      keylinePx: 24
+    }),
+    496
+  );
+  // Cartão final nunca ultrapassa maxScroll (2600 - 1180 = 1420)
+  assert.equal(
+    computePivotScrollLeft({
+      currentScrollLeft: 1200,
+      railClientWidth: 1180,
+      railScrollWidth: 2600,
+      itemLeftRelToViewport: 900,
+      railLeftRelToViewport: 32,
+      keylinePx: 24
+    }),
+    1420
+  );
+
+  // 5. Focus Restorer por prateleira horizontal: restaura ao entrar com ArrowUp/ArrowDown, não interfere em ArrowRight
+  const railA = { id: 'railA' };
+  const railB = { id: 'railB' };
+  assert.equal(
+    resolveRailRestoredCandidate({
+      direction: 'ArrowDown',
+      sourceRail: railA,
+      targetRail: railB,
+      spatialCandidate: 'cardB1',
+      rememberedEl: 'cardB6',
+      isRememberedValid: true
+    }),
+    'cardB6'
+  );
+  assert.equal(
+    resolveRailRestoredCandidate({
+      direction: 'ArrowRight',
+      sourceRail: railB,
+      targetRail: railB,
+      spatialCandidate: 'cardB7',
+      rememberedEl: 'cardB6',
+      isRememberedValid: true
+    }),
+    'cardB7',
+    'Movimento horizontal dentro da mesma prateleira não deve ser sobrescrito pelo Focus Restorer'
+  );
+  assert.equal(
+    resolveRailRestoredCandidate({
+      direction: 'ArrowUp',
+      sourceRail: railB,
+      targetRail: railA,
+      spatialCandidate: 'cardA1',
+      rememberedEl: 'cardA4',
+      isRememberedValid: false
+    }),
+    'cardA1',
+    'Se o elemento memorizado deixou de ser válido, deve cair para o candidato espacial'
+  );
+});
+
+test('Android TV Fase 2 (v2.41.0): Barra Flutuante Google TV, Backdrop Ambiente Dinâmico e Revelação Progressiva no Foco', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  const screensSrc = fs.readFileSync(new URL('www/css/screens.css', rootDir), 'utf8');
+  assert.equal(screensSrc.includes('body.tv-layout .nav-links'), true);
+  assert.equal(screensSrc.includes('border-radius: 999px;'), true);
+
+  const cinCss = fs.readFileSync(new URL('www/css/cinema.css', rootDir), 'utf8');
+  assert.equal(cinCss.includes('body.tv-layout.tv-mode .cin-poster-badges'), true);
+  assert.equal(cinCss.includes('body.tv-layout.tv-mode .cin-poster-card:focus .cin-poster-badges'), true);
+
+  const homeCss = fs.readFileSync(new URL('www/css/home.css', rootDir), 'utf8');
+  assert.equal(homeCss.includes('--tv-ambient-glow'), true);
+  assert.equal(homeCss.includes('body.tv-layout.tv-mode .a1-ch-card .home-ch-epg'), true);
+
+  const matchesCss = fs.readFileSync(new URL('www/css/matches.css', rootDir), 'utf8');
+  assert.equal(matchesCss.includes('body.tv-layout .match-comp-row:focus-within'), true);
+
+  const homeJs = fs.readFileSync(new URL('www/js/ui/views/home.js', rootDir), 'utf8');
+  assert.equal(homeJs.includes('--tv-ambient-glow'), true);
+  assert.equal(homeJs.includes("containerEl.addEventListener('focusin'"), true);
+
+  const cinJs = fs.readFileSync(new URL('www/js/ui/views/cinema.js', rootDir), 'utf8');
+  assert.equal(cinJs.includes("panelEl.addEventListener('focusin'"), true);
+  assert.equal(cinJs.includes('renderHeroSlot('), true);
+});
+
+test('Android TV Fase 3 (v2.42.0): Canais Live TV com Long-Press OK Favorito, Paginação CH+/CH- e Barra EPG Enriquecida', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  // 1. Paginação rápida CH+/CH- / PageUp/PageDown com clamping seguro
+  assert.equal(computeChannelPageTargetIndex(0, 50, 'down', 6), 6);
+  assert.equal(computeChannelPageTargetIndex(47, 50, 'down', 6), 49);
+  assert.equal(computeChannelPageTargetIndex(10, 50, 'up', 6), 4);
+  assert.equal(computeChannelPageTargetIndex(2, 50, 'up', 6), 0);
+  assert.equal(computeChannelPageTargetIndex(0, 0, 'down', 6), 0);
+
+  // 2. Cabeçalho TV com dicas CH± e Long-Press OK + barra EPG enriquecida com programa atual e progresso
+  const hdrHtml = buildTvChannelHeaderHtml('Desporto', 18);
+  assert.equal(hdrHtml.includes('CH±'), true);
+  assert.equal(hdrHtml.includes('Manter ★'), true);
+
+  const detHtml = buildTvChannelDetailHtml({
+    channel: { id: '1', name: 'PT: Sport TV 1' },
+    epg: {
+      current: { title: 'Sporting CP vs SL Benfica', timeRange: '20:30 - 22:30', progressPct: 62 },
+      next: { time: '22:30', title: 'Grande Jornada' }
+    },
+    isFav: true
+  });
+  assert.equal(detHtml.includes('Sporting CP vs SL Benfica'), true);
+  assert.equal(detHtml.includes('tv-epg-detail-fill'), true);
+  assert.equal(detHtml.includes('width:62%'), true);
+  assert.equal(detHtml.includes('★ Favorito'), true);
+
+  // 3. Long-Press OK e ChannelUp/ChannelDown ligados em channels-panel.js e workspace.js
+  const cpSrc = fs.readFileSync(new URL('www/js/ui/views/channels-panel.js', rootDir), 'utf8');
+  assert.equal(cpSrc.includes("event.key === 'ChannelDown'"), true);
+  assert.equal(cpSrc.includes("event.key === 'ChannelUp'"), true);
+  assert.equal(cpSrc.includes('onToggleFavorite(targetCh)'), true);
+
+  const wsSrc = fs.readFileSync(new URL('www/js/ui/views/workspace.js', rootDir), 'utf8');
+  assert.equal(wsSrc.includes('onToggleFavorite: (ch) => toggleChannelFavorite(ch)'), true);
+});
+
+test('Android TV Fase 4 (v2.43.0): Zapping de Operadora no ExoPlayer TV — Teclas 0-9, Banner Compacto 3,5s e Último Canal', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  const ovSrc = fs.readFileSync(new URL('scripts/native-templates/PlayerOverlayController.java', rootDir), 'utf8');
+  assert.equal(ovSrc.includes('ZAPPING_BANNER_HIDE_MS = 3500L'), true);
+  assert.equal(ovSrc.includes('void showZappingBanner()'), true);
+  assert.equal(ovSrc.includes('boolean handleNumericKey(int keyCode)'), true);
+  assert.equal(ovSrc.includes('boolean commitNumericChannelIfPending()'), true);
+  assert.equal(ovSrc.includes('this.channelDigitsCommitRunnable = this::commitNumericChannelIfPending;'), true);
+  assert.equal(ovSrc.includes('KeyEvent.KEYCODE_NUMPAD_0'), true);
+
+  const exoSrc = fs.readFileSync(new URL('scripts/native-templates/ExoPlayerActivity.java', rootDir), 'utf8');
+  assert.equal(exoSrc.includes('ui.showZappingBanner();'), true);
+  assert.equal(exoSrc.includes('ui.handleNumericKey(code)'), true);
+  assert.equal(exoSrc.includes('ui.commitNumericChannelIfPending()'), true);
+  assert.equal(exoSrc.includes('ui.isZappingBannerMode()'), true);
+  assert.equal(exoSrc.includes('KeyEvent.KEYCODE_LAST_CHANNEL'), true);
+});
+
+
+
+
 
 

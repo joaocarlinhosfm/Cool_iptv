@@ -1,4 +1,7 @@
-/* Foco 10-Foot UI unificado (VORTA v2.38.0): anel sólido 2.5px, scroll-margin e guarda de teclado */
+/* Foco 10-Foot UI & Material 3 Google TV (VORTA v2.40.0):
+   - Anel de alto contraste (3px) + halo luminoso + sombra de elevação visível a 3 metros
+   - Escala suave (1.045x) em cartões de media/destaque sem cortar listas virtualizadas densas
+   - Margens de scroll calibradas anti-overscan e guarda visual de teclado virtual */
 
 body.tv-mode [data-focusable="true"],
 body.tv-mode [data-focus-group="true"],
@@ -6,10 +9,31 @@ body.tv-mode button,
 body.tv-mode input,
 body.tv-mode textarea,
 body.tv-mode select {
+  scroll-margin-top: 88px;
+  scroll-margin-bottom: 56px;
+  scroll-margin-left: 44px;
+  scroll-margin-right: 44px;
+}
+
+body.tv-layout .home-rail-section,
+body.tv-layout .cin-rail {
   scroll-margin-top: 72px;
-  scroll-margin-bottom: 44px;
-  scroll-margin-left: 36px;
-  scroll-margin-right: 36px;
+  scroll-margin-bottom: 48px;
+}
+
+body.tv-layout.tv-mode .a1-today-pill,
+body.tv-layout.tv-mode .a1-ch-card,
+body.tv-layout.tv-mode .home-ch-card,
+body.tv-layout.tv-mode .ch-card,
+body.tv-layout.tv-mode .cin-poster-card,
+body.tv-layout.tv-mode .mc-vid-poster,
+body.tv-layout.tv-mode .tv-search-game-pill,
+body.tv-layout.tv-mode .ob-card {
+  transition:
+    transform 160ms var(--ease),
+    box-shadow 160ms var(--ease),
+    border-color 160ms var(--ease),
+    background-color 160ms var(--ease);
 }
 
 body.tv-mode [data-focusable="true"]:focus,
@@ -18,15 +42,18 @@ body.tv-mode button:focus,
 body.tv-mode input:focus,
 body.tv-mode textarea:focus,
 body.tv-mode select:focus {
-  outline: 2.5px solid var(--focus) !important;
+  outline: 3px solid var(--focus) !important;
   outline-offset: 2px !important;
-  box-shadow: none !important;
+  box-shadow:
+    0 0 0 5px rgba(var(--accent-rgb), 0.28),
+    0 10px 26px rgba(0, 0, 0, 0.55) !important;
   z-index: 8;
 }
 
 body.tv-mode .field-box input:focus,
 body.tv-mode .field-box textarea:focus {
   outline: none !important;
+  box-shadow: none !important;
 }
 
 body.tv-mode .field-box {
@@ -34,19 +61,22 @@ body.tv-mode .field-box {
 }
 
 body.tv-mode .field-box:focus-within {
-  outline: 2.5px solid var(--focus) !important;
+  outline: 3px solid var(--focus) !important;
   outline-offset: 2px !important;
+  box-shadow:
+    0 0 0 5px rgba(var(--accent-rgb), 0.26),
+    0 10px 24px rgba(0, 0, 0, 0.48) !important;
 }
 
 /* Indicação visual de campo de texto em modo navegação (teclado fechado até premir OK) */
 body.tv-layout.tv-mode .field-box:focus-within:not(.is-tv-editing)::after {
   content: "OK · Editar";
   position: absolute;
-  top: -11px;
-  right: 10px;
+  top: -12px;
+  right: 12px;
   padding: 4px 8px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 700;
   color: var(--invert-ink);
   background: var(--invert-bg);
@@ -56,7 +86,7 @@ body.tv-layout.tv-mode .field-box:focus-within:not(.is-tv-editing)::after {
 
 /* Indicação visual quando o utilizador abriu o campo para digitar */
 body.tv-layout.tv-mode .field-box.is-tv-editing {
-  outline: 2.5px solid var(--accent) !important;
+  outline: 3px solid var(--accent) !important;
   outline-offset: 2px !important;
   border-color: var(--accent) !important;
 }
@@ -64,11 +94,11 @@ body.tv-layout.tv-mode .field-box.is-tv-editing {
 body.tv-layout.tv-mode .field-box.is-tv-editing::after {
   content: "A editar · Voltar";
   position: absolute;
-  top: -11px;
-  right: 10px;
+  top: -12px;
+  right: 12px;
   padding: 4px 8px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 700;
   color: var(--accent-ink);
   background: var(--accent);
@@ -88,7 +118,7 @@ body.tv-mode [data-focus-group="true"]:not([data-focus-direct="true"]):focus::af
   transform: translateX(-50%);
   padding: 4px 8px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 700;
   color: var(--invert-ink);
   background: var(--invert-bg);
@@ -98,17 +128,22 @@ body.tv-mode [data-focus-group="true"]:not([data-focus-direct="true"]):focus::af
 }
 
 body.tv-mode [data-focus-group="true"].is-focus-group-active {
-  outline: 2px solid var(--accent) !important;
+  outline: 2.5px solid var(--accent) !important;
   outline-offset: 2px !important;
   border-color: var(--accent) !important;
   z-index: 9;
 }
 
+/* Listas densas e menus laterais: alto contraste + halo interno sem scale para não cortar bordas */
 body.tv-mode .ch-list-row:focus,
 body.tv-mode .ch-list-row:focus-within,
 body.tv-mode .menu-item:focus {
   background: var(--surface-2) !important;
   color: var(--text) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 0 0 3px rgba(var(--accent-rgb), 0.36),
+    0 8px 20px rgba(0, 0, 0, 0.45) !important;
 }
 
 body.tv-mode .btn-ghost:focus,
@@ -128,15 +163,27 @@ body.tv-layout.tv-mode .nav-tab:focus,
 body.tv-layout.tv-mode .nav-search-btn:focus {
   background: var(--invert-bg) !important;
   color: var(--invert-ink) !important;
+  box-shadow:
+    0 0 0 4px rgba(var(--accent-rgb), 0.34),
+    0 8px 22px rgba(0, 0, 0, 0.5) !important;
 }
 
+/* Cartões de destaque 10-Foot UI (estilo ClickableSurfaceDefaults Material 3 TV): scale + halo luminoso */
 body.tv-mode .btn-primary:focus,
 body.tv-mode .btn-invert:focus,
 body.tv-layout.tv-mode .a1-today-pill:focus,
 body.tv-layout.tv-mode .a1-ch-card:focus,
+body.tv-layout.tv-mode .home-ch-card:focus,
+body.tv-layout.tv-mode .ch-card:focus,
 body.tv-layout.tv-mode .cin-poster-card:focus,
-body.tv-layout.tv-mode .mc-vid-poster:focus {
-  transform: scale(1.04);
+body.tv-layout.tv-mode .mc-vid-poster:focus,
+body.tv-layout.tv-mode .tv-search-game-pill:focus,
+body.tv-layout.tv-mode .ob-card:focus {
+  transform: scale(1.045);
+  box-shadow:
+    0 0 0 5px rgba(var(--accent-rgb), 0.42),
+    0 16px 34px rgba(0, 0, 0, 0.65) !important;
+  z-index: 12;
 }
 
 body.tv-mode .choice-item.is-subtle:focus {
@@ -145,12 +192,27 @@ body.tv-mode .choice-item.is-subtle:focus {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  body.tv-layout.tv-mode .a1-today-pill,
+  body.tv-layout.tv-mode .a1-ch-card,
+  body.tv-layout.tv-mode .home-ch-card,
+  body.tv-layout.tv-mode .ch-card,
+  body.tv-layout.tv-mode .cin-poster-card,
+  body.tv-layout.tv-mode .mc-vid-poster,
+  body.tv-layout.tv-mode .tv-search-game-pill,
+  body.tv-layout.tv-mode .ob-card {
+    transition: none !important;
+  }
+
   body.tv-mode .btn-primary:focus,
   body.tv-mode .btn-invert:focus,
   body.tv-layout.tv-mode .a1-today-pill:focus,
   body.tv-layout.tv-mode .a1-ch-card:focus,
+  body.tv-layout.tv-mode .home-ch-card:focus,
+  body.tv-layout.tv-mode .ch-card:focus,
   body.tv-layout.tv-mode .cin-poster-card:focus,
-  body.tv-layout.tv-mode .mc-vid-poster:focus {
+  body.tv-layout.tv-mode .mc-vid-poster:focus,
+  body.tv-layout.tv-mode .tv-search-game-pill:focus,
+  body.tv-layout.tv-mode .ob-card:focus {
     transform: none !important;
   }
 }

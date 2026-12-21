@@ -194,3 +194,17 @@
     --r-xl: 16px;
   }
 }
+
+/* Fundações 10-Foot UI dedicadas à Android TV real (leitura a 3 metros & margem segura anti-overscan) */
+body.tv-layout {
+  --fs-title: 28px;
+  --fs-section: 19px;
+  --fs-body: 16px;
+  --fs-small: 13.5px;
+  --ctl-h: 44px;
+  --tap: 44px;
+  --pad-x: 32px;
+  --tv-safe-x: 32px;
+  --tv-safe-y: 24px;
+  --gap: 16px;
+}

@@ -104,7 +104,8 @@ export function buildTvChannelHeaderHtml(heading, count) {
     <div class="tv-ch-header-hints">
       <button type="button" id="btn-tv-open-search" class="btn btn-secondary btn-compact" data-focusable="true">Pesquisar</button>
       <span><strong>◀</strong> Categorias</span>
-      <span><strong>OK</strong> Abrir canal</span>
+      <span><strong>CH±</strong> Página</span>
+      <span><strong>OK</strong> Ver · Manter ★</span>
     </div>
   `;
 }
@@ -114,14 +115,26 @@ export function buildTvChannelDetailHtml({ channel, epg, isFav }) {
     return '<div class="tv-epg-bar-empty">Seleciona um canal para ver o guia EPG.</div>';
   }
   const cleanName = cleanChTitle(channel.name);
+  const nowTitle = epg?.current?.title || 'Emissão em direto';
   const nowTime = epg?.current?.timeRange || '';
+  const nowPct = epg?.current ? clampPct(epg.current.progressPct) : 0;
   const nextText = epg?.next ? `${epg.next.time} · ${epg.next.title}` : 'Sem informação seguinte';
 
   return `
     <div class="tv-epg-bar-left">
       <span class="tv-epg-live-pill"><span class="live-dot"></span>A DAR</span>
-      <span class="tv-epg-ch-name">${escapeHtml(cleanName)}</span>
-      ${nowTime ? `<span class="tv-epg-time-range">${escapeHtml(nowTime)}</span>` : ''}
+      <div class="tv-epg-now-col">
+        <div class="tv-epg-now-line">
+          <span class="tv-epg-ch-name">${escapeHtml(cleanName)}</span>
+          <span class="tv-epg-now-title">${escapeHtml(nowTitle)}</span>
+          ${nowTime ? `<span class="tv-epg-time-range">${escapeHtml(nowTime)}</span>` : ''}
+        </div>
+        ${
+          epg?.current
+            ? `<span class="tv-epg-detail-track"><span class="tv-epg-detail-fill" style="width:${nowPct}%"></span></span>`
+            : ''
+        }
+      </div>
     </div>
 
     <div class="tv-epg-bar-next">
@@ -131,7 +144,7 @@ export function buildTvChannelDetailHtml({ channel, epg, isFav }) {
 
     <div class="tv-epg-bar-right">
       ${isFav ? '<span class="tv-epg-fav-badge">★ Favorito</span>' : ''}
-      <span class="tv-epg-ok-pill">OK · Ver</span>
+      <span class="tv-epg-ok-pill">OK · Ver · Manter ★</span>
     </div>
   `;
 }
@@ -243,7 +256,7 @@ export function buildChannelListRowNode(ch, idx, { isFav, isPlaying, isSelected,
         </span>
       </span>
     </button>
-    <button type="button" class="ch-fav-btn ${isFav ? 'active' : ''}" data-fav-btn="true" data-focusable="true" aria-label="Favorito" aria-pressed="${isFav ? 'true' : 'false'}" title="Favorito">
+    <button type="button" class="ch-fav-btn ${isFav ? 'active' : ''}" data-fav-btn="true" ${typeof document !== 'undefined' && document.body?.classList?.contains('tv-layout') ? 'tabindex="-1" data-tv-skip="true"' : 'data-focusable="true"'} aria-label="Favorito" aria-pressed="${isFav ? 'true' : 'false'}" title="Favorito">
       ${isFav ? starSvg : starOutlineSvg}
     </button>
   `;
@@ -434,6 +447,17 @@ export function buildEnrichedChannelPlaylist(channel, incomingList, allProfileCh
   return merged.length > 0 ? merged : base;
 }
 
+export function computeChannelPageTargetIndex(currentIdx, total, direction, pageStep = 6) {
+  const maxIdx = Math.max(0, Number(total) - 1);
+  if (maxIdx === 0) return 0;
+  const step = Math.max(1, Math.round(Number(pageStep) || 6));
+  const cur = Math.max(0, Math.min(maxIdx, Number(currentIdx) || 0));
+  if (direction === 'up') {
+    return Math.max(0, cur - step);
+  }
+  return Math.min(maxIdx, cur + step);
+}
+
 export function createChannelsDpadHandler({
   isBlocked,
   isChannelsTab,
@@ -441,8 +465,48 @@ export function createChannelsDpadHandler({
   getVview,
   isSidebarCollapsed,
   setSidebarCollapsed,
-  catListEl
+  catListEl,
+  onToggleFavorite = null,
+  viewportEl = null
 }) {
+  let longPressTimer = null;
+  let longPressIdx = -1;
+  let longPressFired = false;
+  let suppressClickUntil = 0;
+
+  const clearLongPress = () => {
+    if (longPressTimer) {
+      clearTimeout(longPressTimer);
+      longPressTimer = null;
+    }
+    longPressIdx = -1;
+  };
+
+  if (viewportEl) {
+    viewportEl.addEventListener('keyup', (ev) => {
+      const k = ev.key;
+      if (k === 'Enter' || k === 'Select' || k === 'Accept' || ev.keyCode === 23) {
+        if (longPressFired) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          suppressClickUntil = Date.now() + 360;
+          longPressFired = false;
+        }
+        clearLongPress();
+      }
+    });
+    viewportEl.addEventListener(
+      'click',
+      (ev) => {
+        if (Date.now() < suppressClickUntil) {
+          ev.preventDefault();
+          ev.stopPropagation();
+        }
+      },
+      true
+    );
+  }
+
   return (event) => {
     if (isBlocked() || !isChannelsTab()) return false;
 
@@ -451,6 +515,7 @@ export function createChannelsDpadHandler({
     if (!vview) return false;
 
     const active = document.activeElement;
+    const isTvLayout = typeof document !== 'undefined' && Boolean(document.body?.classList?.contains('tv-layout'));
 
     if (active && active.classList.contains('menu-item') && event.key === 'ArrowRight') {
       if (currentChannels.length > 0) {
@@ -468,9 +533,38 @@ export function createChannelsDpadHandler({
     const cols = vview.columns;
     const total = currentChannels.length;
     const isFavFocus = active.dataset.favBtn === 'true';
+    const isOkKey =
+      event.key === 'Enter' || event.key === 'Select' || event.key === 'Accept' || event.keyCode === 23;
+
+    // Long-Press OK na Android TV: manter OK ~550ms marca/desmarca Favorito sem sair da lista
+    if (isTvLayout && isOkKey && !isFavFocus && typeof onToggleFavorite === 'function') {
+      if (event.repeat) {
+        if (longPressIdx === idx || longPressFired) {
+          event.preventDefault();
+          return true;
+        }
+      } else {
+        clearLongPress();
+        longPressIdx = idx;
+        longPressFired = false;
+        const targetCh = currentChannels[idx];
+        if (targetCh) {
+          longPressTimer = setTimeout(() => {
+            longPressTimer = null;
+            if (longPressIdx !== idx) return;
+            longPressFired = true;
+            suppressClickUntil = Date.now() + 450;
+            onToggleFavorite(targetCh);
+          }, 550);
+        }
+      }
+      return false;
+    }
+
+    clearLongPress();
 
     if (event.key === 'ArrowRight') {
-      if (!isFavFocus) {
+      if (!isFavFocus && !isTvLayout) {
         const favBtn = rowEl.querySelector('[data-fav-btn="true"]');
         if (favBtn && cols === 1) {
           event.preventDefault();
@@ -526,15 +620,23 @@ export function createChannelsDpadHandler({
       }
     }
 
-    if (event.key === 'PageDown') {
+    const visibleRows = Math.max(
+      4,
+      Math.floor((vview.viewport?.clientHeight || 480) / (vview.rowHeight || 86))
+    );
+    const pageStep = cols * visibleRows;
+
+    if (event.key === 'PageDown' || event.key === 'ChannelDown') {
       event.preventDefault();
-      vview.scrollToItemIndex(Math.min(total - 1, idx + cols * 4), { focus: true });
+      const targetIdx = computeChannelPageTargetIndex(idx, total, 'down', pageStep);
+      vview.scrollToItemIndex(targetIdx, { focus: true });
       return true;
     }
 
-    if (event.key === 'PageUp') {
+    if (event.key === 'PageUp' || event.key === 'ChannelUp') {
       event.preventDefault();
-      vview.scrollToItemIndex(Math.max(0, idx - cols * 4), { focus: true });
+      const targetIdx = computeChannelPageTargetIndex(idx, total, 'up', pageStep);
+      vview.scrollToItemIndex(targetIdx, { focus: true });
       return true;
     }
 

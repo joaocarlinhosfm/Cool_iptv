@@ -840,7 +840,11 @@ public class ExoPlayerActivity extends AppCompatActivity {
 
         if (!isInPipModeSafe()) {
             ui.showLoading("A sintonizar canal...");
-            ui.showOsd(true);
+            if (isTvDevice && !isVodMode) {
+                ui.showZappingBanner();
+            } else {
+                ui.showOsd(true);
+            }
         }
 
         pendingZapRunnable = () -> {
@@ -1063,6 +1067,10 @@ public class ExoPlayerActivity extends AppCompatActivity {
                     return super.dispatchKeyEvent(event);
                 }
 
+                if (ui.handleNumericKey(code)) {
+                    return true;
+                }
+
                 if (code == KeyEvent.KEYCODE_LAST_CHANNEL || code == KeyEvent.KEYCODE_0) {
                     if (previousIndex >= 0 && previousIndex != currentIndex) {
                         switchToPreviousChannel();
@@ -1070,7 +1078,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
                     }
                 }
 
-                boolean osdHidden = !ui.isOsdVisible();
+                boolean osdHidden = !ui.isOsdVisible() || ui.isZappingBannerMode();
 
                 if (code == KeyEvent.KEYCODE_CHANNEL_UP || code == KeyEvent.KEYCODE_PAGE_UP
                     || (osdHidden && code == KeyEvent.KEYCODE_DPAD_UP)) {
@@ -1081,6 +1089,10 @@ public class ExoPlayerActivity extends AppCompatActivity {
                 if (code == KeyEvent.KEYCODE_CHANNEL_DOWN || code == KeyEvent.KEYCODE_PAGE_DOWN
                     || (osdHidden && code == KeyEvent.KEYCODE_DPAD_DOWN)) {
                     zap(-1);
+                    return true;
+                }
+
+                if ((code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER) && ui.commitNumericChannelIfPending()) {
                     return true;
                 }
 

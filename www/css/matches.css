@@ -250,12 +250,12 @@ background: var(--surface-2);
 }
 
 body.tv-layout .matches-panel {
-max-height: calc(100vh - 54px);
-  padding: 16px 32px 24px;
+  max-height: calc(100vh - 54px);
+  padding: 24px 32px 32px;
 }
 
 body.tv-layout .match-live-chip {
-font-size: 0.82rem;
+  font-size: 0.86rem;
 }
 
 /* ============================================================================
@@ -660,9 +660,23 @@ body.tv-layout .match-comp-head {
 }
 
 body.tv-layout .match-comp-row {
-  min-height: 52px;
+  min-height: 54px;
+  transition: background-color 150ms var(--ease), border-color 150ms var(--ease);
+}
+
+body.tv-layout .match-comp-row:focus-within {
+  background: var(--surface-2);
+}
+
+body.tv-layout.tv-mode .match-comp-row .mr-channel-chip {
+  opacity: 0.76;
+  transition: opacity 150ms var(--ease);
+}
+
+body.tv-layout.tv-mode .match-comp-row:focus-within .mr-channel-chip {
+  opacity: 1;
 }
 
 body.tv-layout .match-row-main {
-  min-height: 52px;
+  min-height: 54px;
 }

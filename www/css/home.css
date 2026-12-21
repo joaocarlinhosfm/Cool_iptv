@@ -849,7 +849,7 @@ body:not(.tv-layout) .a1-ch-visual {
    VORTA v2.38.0 · Novo Visual Android TV (Hero Contido + Pílulas + Cartões)
    ============================================================================ */
 body.tv-layout .fb-hero-carousel-wrap {
-  padding: 12px 32px 0;
+  padding: 16px 32px 0;
 }
 
 body.tv-layout .fb-hero-track {
@@ -859,8 +859,8 @@ body.tv-layout .fb-hero-track {
 
 body.tv-layout .tv-hero-slide {
   justify-content: flex-end;
-  min-height: 256px;
-  max-height: 296px;
+  min-height: 264px;
+  max-height: 304px;
   padding: 24px 32px 24px;
   border-radius: 24px;
   background: linear-gradient(100deg, #16233a 0%, #0e1726 60%, var(--bg) 100%);
@@ -877,7 +877,7 @@ body.tv-layout .tv-hero-arena {
 }
 
 body.tv-layout .tv-hero-inner {
-  max-width: 640px;
+  max-width: 660px;
   gap: 8px;
 }
 
@@ -886,8 +886,8 @@ body.tv-layout .tv-hero-slide .a1-crests-pair {
 }
 
 body.tv-layout .tv-hero-slide .a1-mini-crest {
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   background: var(--surface-2);
   border: 2px solid var(--surface-2);
@@ -899,7 +899,7 @@ body.tv-layout .tv-hero-slide .a1-mini-crest + .a1-mini-crest {
 }
 
 body.tv-layout .tv-hero-title {
-  font-size: 2.35rem;
+  font-size: 2.5rem;
   font-weight: 800;
   letter-spacing: -0.03em;
   line-height: 1.06;
@@ -908,7 +908,7 @@ body.tv-layout .tv-hero-title {
 }
 
 body.tv-layout .tv-hero-sub {
-  font-size: 0.96rem;
+  font-size: 1.04rem;
   font-weight: 500;
   color: var(--text-2);
 }
@@ -937,15 +937,25 @@ body.tv-layout .a1-hero-dots {
   margin-bottom: 12px;
 }
 
+body.tv-layout .home-rails-body {
+  max-width: 100%;
+  padding: 16px 32px 32px;
+  gap: 24px;
+}
+
+body.tv-layout .home-rail-head h3 {
+  font-size: var(--fs-section);
+}
+
 body.tv-layout .home-rail-track {
   padding: 12px 16px 16px;
   margin: -4px -16px 0;
-  gap: 12px;
+  gap: 16px;
 }
 
 body.tv-layout .a1-today-pill {
-  min-width: 196px;
-  height: 56px;
+  min-width: 212px;
+  height: 60px;
   padding: 0 16px;
   justify-content: center;
   border-radius: 16px;
@@ -959,18 +969,18 @@ body.tv-layout .a1-today-pill.is-focus {
 }
 
 body.tv-layout .a1-pill-crest {
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
 }
 
 body.tv-layout .a1-pill-time {
-  font-size: 1rem;
+  font-size: 1.06rem;
 }
 
 body.tv-layout .a1-ch-card {
-  flex: 0 0 220px;
-  width: 220px;
-  height: 112px;
+  flex: 0 0 232px;
+  width: 232px;
+  height: 120px;
   padding: 12px;
   border-radius: 16px;
   background: var(--surface);
@@ -979,6 +989,42 @@ body.tv-layout .a1-ch-card {
 }
 
 body.tv-layout .a1-ch-visual {
-  height: 48px;
+  height: 50px;
   background: transparent;
+}
+
+body.tv-layout .home-ch-name {
+  font-size: 0.96rem;
+}
+
+body.tv-layout .home-ch-epg {
+  font-size: 0.84rem;
+}
+
+body.tv-layout .a1-home-stage {
+  background: radial-gradient(
+    ellipse 70% 42% at 78% 0%,
+    var(--tv-ambient-glow, rgba(var(--accent-rgb), 0.14)) 0%,
+    transparent 70%
+  );
+}
+
+body.tv-layout.tv-mode .a1-ch-card .home-ch-epg {
+  opacity: 0.64;
+  transition: opacity 160ms var(--ease);
+}
+
+body.tv-layout.tv-mode .a1-ch-card:focus .home-ch-epg,
+body.tv-layout.tv-mode .a1-ch-card:hover .home-ch-epg {
+  opacity: 1;
+}
+
+body.tv-layout.tv-mode .a1-ch-card .a1-live-badge {
+  opacity: 0.78;
+  transition: opacity 160ms var(--ease);
+}
+
+body.tv-layout.tv-mode .a1-ch-card:focus .a1-live-badge,
+body.tv-layout.tv-mode .a1-ch-card:hover .a1-live-badge {
+  opacity: 1;
 }

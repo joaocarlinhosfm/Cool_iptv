@@ -2,6 +2,7 @@ package com.vorta.tv;
 
 import android.app.Activity;
 import android.os.Handler;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.animation.AccelerateInterpolator;
@@ -90,12 +91,17 @@ final class PlayerOverlayController {
     final ListView sheetList;
     final TextView toastPill;
 
+    private static final long ZAPPING_BANNER_HIDE_MS = 3500L;
+    private static final long NUMERIC_COMMIT_DELAY_MS = 1350L;
+
     private BaseAdapter drawerAdapter = null;
     private boolean isScreenLocked = false;
     private boolean isUserSeeking = false;
     private boolean isBuffering = false;
+    private boolean isZappingBannerMode = false;
     private String bufferingMessage = "";
     private Runnable vodTickCallback = null;
+    private final StringBuilder channelDigits = new StringBuilder();
 
     // Os Runnables abaixo usam campos final que so sao atribuidos no construtor.
     // Por isso sao criados no FIM do construtor (e nao como inicializadores de campo),
@@ -104,6 +110,7 @@ final class PlayerOverlayController {
     private final Runnable toastHideRunnable;
     private final Runnable gestureHideRunnable;
     private final Runnable unlockBtnHideRunnable;
+    private final Runnable channelDigitsCommitRunnable;
 
     PlayerOverlayController(Activity activity, Handler handler, Host host) {
         this.activity = activity;
@@ -172,6 +179,7 @@ final class PlayerOverlayController {
                 btnUnlock.animate().alpha(0f).setDuration(180L).withEndAction(() -> btnUnlock.setVisibility(View.GONE)).start();
             }
         };
+        this.channelDigitsCommitRunnable = this::commitNumericChannelIfPending;
 
         if (!host.isTvDevice()) {
             bindCutoutSafeInsets();
@@ -563,8 +571,96 @@ final class PlayerOverlayController {
         updateLoadingUi();
     }
 
+    boolean isZappingBannerMode() {
+        return isZappingBannerMode && isOsdVisible();
+    }
+
+    boolean hasPendingNumericChannel() {
+        return channelDigits.length() > 0;
+    }
+
+    void cancelNumericChannelInput() {
+        handler.removeCallbacks(channelDigitsCommitRunnable);
+        channelDigits.setLength(0);
+    }
+
+    boolean handleNumericKey(int keyCode) {
+        int digit = -1;
+        if (keyCode >= KeyEvent.KEYCODE_0 && keyCode <= KeyEvent.KEYCODE_9) {
+            digit = keyCode - KeyEvent.KEYCODE_0;
+        } else if (keyCode >= KeyEvent.KEYCODE_NUMPAD_0 && keyCode <= KeyEvent.KEYCODE_NUMPAD_9) {
+            digit = keyCode - KeyEvent.KEYCODE_NUMPAD_0;
+        }
+        if (digit < 0) return false;
+        // Tecla 0 isolada (sem digitos em curso) mantém o atalho rápido de Último Canal (Recall)
+        if (digit == 0 && channelDigits.length() == 0) return false;
+
+        if (channelDigits.length() >= 4) {
+            channelDigits.setLength(0);
+        }
+        channelDigits.append(digit);
+        showToast("Canal · " + channelDigits.toString() + "_");
+        handler.removeCallbacks(channelDigitsCommitRunnable);
+        handler.postDelayed(channelDigitsCommitRunnable, NUMERIC_COMMIT_DELAY_MS);
+        return true;
+    }
+
+    boolean commitNumericChannelIfPending() {
+        if (channelDigits.length() == 0) return false;
+        handler.removeCallbacks(channelDigitsCommitRunnable);
+        String raw = channelDigits.toString();
+        channelDigits.setLength(0);
+        int chNum;
+        try {
+            chNum = Integer.parseInt(raw);
+        } catch (NumberFormatException ignored) {
+            return true;
+        }
+        JSONArray list = host.getPlaylist();
+        int total = list != null ? list.length() : 0;
+        if (chNum >= 1 && chNum <= total) {
+            host.onDrawerItemPicked(chNum - 1);
+        } else {
+            showToast("Canal #" + chNum + " não encontrado");
+        }
+        return true;
+    }
+
+    void showZappingBanner() {
+        if (host.isInPipMode() || isScreenLocked) return;
+        isZappingBannerMode = true;
+        if (osdCenterCluster != null) {
+            osdCenterCluster.setVisibility(View.INVISIBLE);
+        }
+        host.refreshMediaProgressOnShow();
+        boolean wasHidden = !isOsdVisible();
+        osd.animate().cancel();
+        if (wasHidden) {
+            osd.setAlpha(0f);
+            osd.setVisibility(View.VISIBLE);
+            if (osdBottomBar != null) {
+                osdBottomBar.animate().cancel();
+                osdBottomBar.setTranslationY(20f);
+                osdBottomBar.animate().translationY(0f).setDuration(200L).setInterpolator(new DecelerateInterpolator(1.5f)).start();
+            }
+            if (osdTopBar != null) {
+                osdTopBar.animate().cancel();
+                osdTopBar.setTranslationY(-12f);
+                osdTopBar.animate().translationY(0f).setDuration(200L).setInterpolator(new DecelerateInterpolator(1.5f)).start();
+            }
+        }
+        updateLoadingUi();
+        osd.animate().alpha(1f).setDuration(200L).setInterpolator(new DecelerateInterpolator(1.4f)).start();
+        handler.removeCallbacks(osdHideRunnable);
+        handler.postDelayed(osdHideRunnable, ZAPPING_BANNER_HIDE_MS);
+    }
+
     void showOsd(boolean autoHide) {
         if (host.isInPipMode() || isScreenLocked) return;
+        isZappingBannerMode = false;
+        if (osdCenterCluster != null) {
+            osdCenterCluster.setVisibility(View.VISIBLE);
+        }
         host.refreshSideRails();
         host.refreshMediaProgressOnShow();
         if (host.isVodMode() && vodTickCallback != null) {
@@ -620,6 +716,7 @@ final class PlayerOverlayController {
 
     void hideOsdAnimated() {
         if (vodTickCallback != null) handler.removeCallbacks(vodTickCallback);
+        isZappingBannerMode = false;
         if (!isOsdVisible()) return;
         osd.animate().cancel();
         if (osdCenterControls != null) {
@@ -638,6 +735,7 @@ final class PlayerOverlayController {
             .withEndAction(() -> {
                 osd.setVisibility(View.GONE);
                 osd.setAlpha(1f);
+                if (osdCenterCluster != null) osdCenterCluster.setVisibility(View.VISIBLE);
                 if (osdCenterControls != null) {
                     osdCenterControls.setScaleX(1f);
                     osdCenterControls.setScaleY(1f);
@@ -651,6 +749,7 @@ final class PlayerOverlayController {
 
     void dismissTransientOverlaysOnDiagOff() {
         if (vodTickCallback != null) handler.removeCallbacks(vodTickCallback);
+        cancelNumericChannelInput();
         handler.removeCallbacks(toastHideRunnable);
         if (sheetScrim != null) sheetScrim.setVisibility(View.GONE);
         if (toastPill != null) toastPill.setVisibility(View.GONE);

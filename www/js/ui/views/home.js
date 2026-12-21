@@ -936,6 +936,23 @@ export function renderHomeView(containerEl, {
   };
   homeStateMap.set(containerEl, stateObj);
 
+  const toAmbientGlow = (hex) => {
+    const clean = String(hex || '').trim().replace(/^#/, '');
+    if (!/^[0-9a-f]{6}$/i.test(clean)) return '';
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    return `rgba(${r}, ${g}, ${b}, 0.22)`;
+  };
+
+  const applyAmbientMatchGlow = (matchObj) => {
+    const stageEl = containerEl.querySelector('.a1-home-stage');
+    if (!stageEl) return;
+    const glow = toAmbientGlow(matchObj?.artwork?.homeColor);
+    if (glow) stageEl.style.setProperty('--tv-ambient-glow', glow);
+    else stageEl.style.removeProperty('--tv-ambient-glow');
+  };
+
   const heroTrack = containerEl.querySelector('#hero-carousel-track');
   const heroDotsWrap = containerEl.querySelector('#hero-carousel-dots');
   if (heroTrack) {
@@ -954,7 +971,9 @@ export function renderHomeView(containerEl, {
           d.classList.toggle('active', idx === activeIdx);
         });
       }
-      const focusedHeroId = String(heroMatches[activeIdx]?.id || '');
+      const focusedHeroMatch = heroMatches[activeIdx] || null;
+      applyAmbientMatchGlow(focusedHeroMatch);
+      const focusedHeroId = String(focusedHeroMatch?.id || '');
       if (focusedHeroId) {
         containerEl.querySelectorAll('[data-today-match-id]').forEach((pill) => {
           pill.classList.toggle('is-focus', pill.dataset.todayMatchId === focusedHeroId);
@@ -975,6 +994,28 @@ export function renderHomeView(containerEl, {
 
   if (!containerEl._vortaHomeDelegated) {
     containerEl._vortaHomeDelegated = true;
+    let ambientFocusTimer = null;
+    containerEl.addEventListener('focusin', (event) => {
+      if (!document.body.classList.contains('tv-layout')) return;
+      const pill = event.target?.closest?.('[data-today-match-id]');
+      if (!pill) return;
+      const st = homeStateMap.get(containerEl);
+      if (!st || !st.heroMatches?.length) return;
+      const matchId = pill.dataset.todayMatchId;
+      const slideIdx = st.heroMatches.findIndex((m) => String(m.id) === matchId);
+      if (slideIdx < 0 || slideIdx === st.activeHeroSlideIdx) return;
+      clearTimeout(ambientFocusTimer);
+      ambientFocusTimer = setTimeout(() => {
+        const track = containerEl.querySelector('#hero-carousel-track');
+        if (!track || !track.clientWidth) return;
+        st.activeHeroSlideIdx = slideIdx;
+        syncHeroSlideFocusability(containerEl, slideIdx);
+        const reduceMotion =
+          typeof window.matchMedia === 'function' &&
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        track.scrollTo({ left: slideIdx * track.clientWidth, behavior: reduceMotion ? 'auto' : 'smooth' });
+      }, 110);
+    });
     containerEl.addEventListener('click', (event) => {
       const st = homeStateMap.get(containerEl);
       if (!st) return;

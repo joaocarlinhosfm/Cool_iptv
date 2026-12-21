@@ -1,9 +1,10 @@
 /**
- * Motor de navegação espacial D-Pad e guarda de teclado Android TV (VORTA v2.33.0)
+ * Motor de navegação espacial D-Pad, Focus Restorer, Pivot Scroll e guarda de teclado Android TV (VORTA v2.40.0)
  * - Guarda de teclado TV: mantém <input>/<textarea> em modo navegação (readOnly + inputMode=none)
  *   para o teclado virtual NUNCA abrir sozinho ao passar com o comando; só abre ao premir OK/Enter
  *   e fecha imediatamente com Voltar/Escape ou Enter (em campos de 1 linha), preservando o foco.
- * - Algoritmo espacial por sobreposição de bordas (muito mais previsível em grelhas, listas e formulários).
+ * - Algoritmo espacial por sobreposição de bordas + Focus Restorer por prateleira horizontal (rail)
+ *   e Pivot/Keyline Scroll para manter sempre visíveis os próximos cartões à direita na Android TV.
  * - Zero armadilhas de foco: grupos de foco libertam automaticamente ao chegar ao limite vertical/horizontal.
  */
 
@@ -13,7 +14,47 @@ const FOCUSABLE_SELECTOR =
 const INNER_FOCUSABLE_SELECTOR =
   '[data-focusable="true"], button:not([disabled]), input:not([disabled]):not([type="hidden"]):not([type="file"]), textarea:not([disabled]), select:not([disabled])';
 
+export const HORIZONTAL_RAIL_SELECTOR =
+  '.home-rail-track, .cin-rail-track, .cin-seasons-bar, .cin-episodes-row, .cin-cast-row, [data-focus-rail="true"]';
+
 const TEXT_INPUT_TYPES = new Set(['', 'text', 'search', 'url', 'password', 'email', 'number', 'tel']);
+
+export function computePivotScrollLeft({
+  currentScrollLeft = 0,
+  railClientWidth = 0,
+  railScrollWidth = 0,
+  itemLeftRelToViewport = 0,
+  railLeftRelToViewport = 0,
+  keylinePx = 24
+} = {}) {
+  const maxScroll = Math.max(0, Number(railScrollWidth) - Number(railClientWidth));
+  if (maxScroll <= 2) return 0;
+  const itemContentLeft =
+    Number(currentScrollLeft) + (Number(itemLeftRelToViewport) - Number(railLeftRelToViewport));
+  if (itemContentLeft <= keylinePx + 8) return 0;
+  const rawTarget = itemContentLeft - keylinePx;
+  return Math.max(0, Math.min(maxScroll, Math.round(rawTarget)));
+}
+
+export function resolveRailRestoredCandidate({
+  direction,
+  sourceRail = null,
+  targetRail = null,
+  spatialCandidate = null,
+  rememberedEl = null,
+  isRememberedValid = false
+} = {}) {
+  if (direction !== 'ArrowUp' && direction !== 'ArrowDown') {
+    return spatialCandidate;
+  }
+  if (!targetRail || sourceRail === targetRail) {
+    return spatialCandidate;
+  }
+  if (rememberedEl && isRememberedValid) {
+    return rememberedEl;
+  }
+  return spatialCandidate;
+}
 
 export function isTextEditableInput(el) {
   if (!el || !el.tagName) return false;
@@ -123,6 +164,8 @@ class FocusManager {
     this.handlers = new Set();
     this.initialized = false;
     this.lastFocusedByTab = new Map();
+    this.lastFocusedByRail = new WeakMap();
+    this.lastFocusedIndexByRailKey = new Map();
     this.activeFocusGroup = null;
     this.editingInputEl = null;
     this.editStartedAt = 0;
@@ -130,6 +173,79 @@ class FocusManager {
     this.reenterTimer = null;
     this.showKbTimer = null;
     this.inputObserver = null;
+  }
+
+  getRailKey(railEl) {
+    if (!railEl) return '';
+    return String(railEl.dataset?.scrollId || railEl.dataset?.railId || railEl.id || '').trim();
+  }
+
+  getRailTopLevelItems(railEl) {
+    if (!railEl?.querySelectorAll) return [];
+    const nodes = railEl.querySelectorAll(FOCUSABLE_SELECTOR);
+    const items = [];
+    for (let i = 0; i < nodes.length; i++) {
+      const node = nodes[i];
+      if (node === railEl) continue;
+      if (node.closest('.hidden') || node.dataset?.tvSkip === 'true') continue;
+      const parentGroup = node.parentElement ? node.parentElement.closest('[data-focus-group="true"]') : null;
+      if (parentGroup && railEl.contains(parentGroup)) continue;
+      items.push(node);
+    }
+    return items;
+  }
+
+  recordRailFocus(el) {
+    if (!el || !el.isConnected || typeof el.closest !== 'function') return;
+    const rail = el.closest(HORIZONTAL_RAIL_SELECTOR);
+    if (!rail) return;
+    const parentGroup = el.parentElement ? el.parentElement.closest('[data-focus-group="true"]') : null;
+    const tracked = parentGroup && rail.contains(parentGroup) ? parentGroup : el;
+    this.lastFocusedByRail.set(rail, tracked);
+
+    const railKey = this.getRailKey(rail);
+    if (railKey) {
+      const items = this.getRailTopLevelItems(rail);
+      const idx = items.indexOf(tracked);
+      if (idx >= 0) {
+        if (this.lastFocusedIndexByRailKey.size >= 64 && !this.lastFocusedIndexByRailKey.has(railKey)) {
+          const oldest = this.lastFocusedIndexByRailKey.keys().next().value;
+          this.lastFocusedIndexByRailKey.delete(oldest);
+        }
+        this.lastFocusedIndexByRailKey.set(railKey, idx);
+      }
+    }
+  }
+
+  getRememberedForRail(targetRail) {
+    if (!targetRail) return { el: null, valid: false };
+    const isValid = (node) =>
+      Boolean(
+        node &&
+          node.isConnected &&
+          targetRail.contains(node) &&
+          !node.disabled &&
+          !node.closest('.hidden') &&
+          node.dataset?.tvSkip !== 'true'
+      );
+
+    const saved = this.lastFocusedByRail.get(targetRail);
+    if (isValid(saved)) {
+      return { el: saved, valid: true };
+    }
+
+    const railKey = this.getRailKey(targetRail);
+    if (railKey && this.lastFocusedIndexByRailKey.has(railKey)) {
+      const idx = this.lastFocusedIndexByRailKey.get(railKey);
+      const items = this.getRailTopLevelItems(targetRail);
+      const candidate = items[Math.min(idx, items.length - 1)] || null;
+      if (isValid(candidate)) {
+        this.lastFocusedByRail.set(targetRail, candidate);
+        return { el: candidate, valid: true };
+      }
+    }
+
+    return { el: null, valid: false };
   }
 
   /**
@@ -334,6 +450,7 @@ class FocusManager {
       if (this.isTvInputGuardEnabled() && isTextEditableInput(target) && target !== this.editingInputEl) {
         this.lockInputForTv(target);
       }
+      this.recordRailFocus(target);
     });
 
     window.addEventListener('focusout', (event) => {
@@ -694,6 +811,35 @@ class FocusManager {
       this.lockInputForTv(el);
     }
     el.focus({ preventScroll: true });
+    this.recordRailFocus(el);
+
+    const rail = typeof el.closest === 'function' ? el.closest(HORIZONTAL_RAIL_SELECTOR) : null;
+    if (rail && this.isTvNavigationActive() && rail.scrollWidth > rail.clientWidth + 4) {
+      const railRect = rail.getBoundingClientRect();
+      const itemRect = el.getBoundingClientRect();
+      const nextLeft = computePivotScrollLeft({
+        currentScrollLeft: rail.scrollLeft,
+        railClientWidth: rail.clientWidth,
+        railScrollWidth: rail.scrollWidth,
+        itemLeftRelToViewport: itemRect.left,
+        railLeftRelToViewport: railRect.left,
+        keylinePx: 24
+      });
+      if (Math.abs(rail.scrollLeft - nextLeft) > 2) {
+        const reduceMotion =
+          typeof window.matchMedia === 'function' &&
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (typeof rail.scrollTo === 'function') {
+          rail.scrollTo({ left: nextLeft, behavior: reduceMotion ? 'auto' : 'smooth' });
+        } else {
+          rail.scrollLeft = nextLeft;
+        }
+      }
+      const verticalSection = rail.closest('.home-rail-section, .cin-rail') || rail;
+      verticalSection.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+      return;
+    }
+
     el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'auto' });
   }
 
@@ -767,6 +913,25 @@ class FocusManager {
       const firstContent = candidates.find((c) => !c.inTopNav);
       if (firstContent) {
         bestEl = firstContent.el;
+      }
+    }
+
+    // Focus Restorer (10-Foot UI): ao entrar verticalmente numa prateleira horizontal, restaurar o último cartão visitado nessa linha
+    if (bestEl && !activeGroup && (direction === 'ArrowUp' || direction === 'ArrowDown')) {
+      const sourceRail =
+        active && typeof active.closest === 'function' ? active.closest(HORIZONTAL_RAIL_SELECTOR) : null;
+      const targetRail =
+        typeof bestEl.closest === 'function' ? bestEl.closest(HORIZONTAL_RAIL_SELECTOR) : null;
+      if (targetRail && sourceRail !== targetRail) {
+        const remembered = this.getRememberedForRail(targetRail);
+        bestEl = resolveRailRestoredCandidate({
+          direction,
+          sourceRail,
+          targetRail,
+          spatialCandidate: bestEl,
+          rememberedEl: remembered.el,
+          isRememberedValid: remembered.valid
+        });
       }
     }
 
