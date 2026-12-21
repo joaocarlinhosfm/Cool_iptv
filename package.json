@@ -1,6 +1,6 @@
 {
   "name": "vorta-tv",
-  "version": "2.43.0",
+  "version": "2.43.1",
   "private": true,
   "description": "VORTA - TV em Direto & Cinema (v2.43.0: Android TV Fase 4 — Zapping de Operadora no ExoPlayer: Teclas 0-9, Banner Compacto 3,5s e Último Canal)",
   "scripts": {

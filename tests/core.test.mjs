@@ -2422,6 +2422,8 @@ test('Android TV Fase 4 (v2.43.0): Zapping de Operadora no ExoPlayer TV — Tecl
   assert.equal(ovSrc.includes('boolean commitNumericChannelIfPending()'), true);
   assert.equal(ovSrc.includes('this.channelDigitsCommitRunnable = this::commitNumericChannelIfPending;'), true);
   assert.equal(ovSrc.includes('KeyEvent.KEYCODE_NUMPAD_0'), true);
+  assert.equal(ovSrc.includes('showToast('), false, 'PlayerOverlayController deve usar showGlassToast(');
+  assert.equal(ovSrc.includes('showGlassToast("Canal · "'), true);
 
   const exoSrc = fs.readFileSync(new URL('scripts/native-templates/ExoPlayerActivity.java', rootDir), 'utf8');
   assert.equal(exoSrc.includes('ui.showZappingBanner();'), true);

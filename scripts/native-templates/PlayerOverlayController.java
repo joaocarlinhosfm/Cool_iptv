@@ -599,7 +599,7 @@ final class PlayerOverlayController {
             channelDigits.setLength(0);
         }
         channelDigits.append(digit);
-        showToast("Canal · " + channelDigits.toString() + "_");
+        showGlassToast("Canal · " + channelDigits.toString() + "_");
         handler.removeCallbacks(channelDigitsCommitRunnable);
         handler.postDelayed(channelDigitsCommitRunnable, NUMERIC_COMMIT_DELAY_MS);
         return true;
@@ -621,7 +621,7 @@ final class PlayerOverlayController {
         if (chNum >= 1 && chNum <= total) {
             host.onDrawerItemPicked(chNum - 1);
         } else {
-            showToast("Canal #" + chNum + " não encontrado");
+            showGlassToast("Canal #" + chNum + " não encontrado");
         }
         return true;
     }
