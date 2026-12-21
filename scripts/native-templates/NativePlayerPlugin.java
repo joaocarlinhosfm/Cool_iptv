@@ -273,7 +273,42 @@ public class NativePlayerPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void startChannelPreview(PluginCall call) {
+        String url = call.getString("url", "");
+        double left = call.getDouble("left", 0.0);
+        double top = call.getDouble("top", 0.0);
+        double width = call.getDouble("width", 0.0);
+        double height = call.getDouble("height", 0.0);
+        boolean muted = Boolean.TRUE.equals(call.getBoolean("muted", false));
+
+        if (url == null || url.trim().isEmpty() || width < 40 || height < 24) {
+            TvPreviewOverlay.stopActive();
+            call.resolve();
+            return;
+        }
+        TvPreviewOverlay.start(
+            getActivity(),
+            url,
+            (float) left,
+            (float) top,
+            (float) width,
+            (float) height,
+            muted
+        );
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void stopChannelPreview(PluginCall call) {
+        TvPreviewOverlay.stopActive();
+        call.resolve();
+    }
+
+    @PluginMethod
     public void play(PluginCall call) {
+        // Liberta imediatamente o mini-player de preview para nunca usar 2 ligações IPTV simultâneas
+        TvPreviewOverlay.stopActive();
+
         JSArray playlist = call.getArray("playlist");
         JSArray liveMatches = call.getArray("liveMatches");
         int startIndex = call.getInt("startIndex", 0);

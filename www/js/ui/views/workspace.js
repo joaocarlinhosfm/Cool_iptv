@@ -43,8 +43,13 @@ import {
   buildTvChannelDetailHtml,
   buildTvChannelHeaderHtml,
   createChannelsDpadHandler,
+  createTvLivePreviewController,
   filterChannelsByQuery,
-  patchChannelRowNode
+  getLastCatKey,
+  isTvLivePreviewEnabled,
+  patchChannelRowNode,
+  setLastCatKey,
+  setTvLivePreviewEnabled
 } from './channels-panel.js';
 import { triggerHapticTap } from '../../core/themes.js';
 import { createProfileTabOptions, resolveMatchWatchPlaylist } from './workspace-profile-actions.js';
@@ -62,22 +67,6 @@ import { applyNativeProxy, getNativeWireGuardStatus } from '../../core/network.j
 
 const CLOCK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>`;
 const FILTER_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 5 21 5 14 13 14 19 10 21 10 13 3 5"/></svg>`;
-
-function getLastCatKey(profileId) {
-  try {
-    return localStorage.getItem(`vorta_last_cat_${profileId}`) || '';
-  } catch {
-    return '';
-  }
-}
-
-function setLastCatKey(profileId, key) {
-  try {
-    if (key) localStorage.setItem(`vorta_last_cat_${profileId}`, key);
-  } catch (err) {
-    logWarn('workspace', err);
-  }
-}
 
 export async function renderWorkspaceView(container, profile, ctx) {
   let activeProfile = profile;
@@ -197,8 +186,15 @@ export async function renderWorkspaceView(container, profile, ctx) {
     toast: ctx.toast
   });
   const tvChHeaderEl = container.querySelector('#tv-ch-header');
+  let lastTvHeading = 'Canais';
   tvChHeaderEl.addEventListener('click', (ev) => {
-    if (ev.target.closest('#btn-tv-open-search')) selectTab('search');
+    if (!ev.target.closest('#btn-tv-preview-toggle')) return;
+    const next = !isTvLivePreviewEnabled();
+    setTvLivePreviewEnabled(next);
+    paintTvChannelHeader(lastTvHeading, currentChannels.length);
+    paintTvChannelDetail(focusedChannelForDetail);
+    if (!next) tvPreviewCtrl.stop();
+    ctx.toast(next ? 'Live Preview ativado' : 'Live Preview desativado');
   });
   const mobileHeroEl = container.querySelector('#mobile-ch-hero');
   const mobileToolbarEl = container.querySelector('#mobile-ch-toolbar');
@@ -444,9 +440,16 @@ export async function renderWorkspaceView(container, profile, ctx) {
     });
   }
 
+  const tvPreviewCtrl = createTvLivePreviewController({
+    getProfile: () => activeProfile,
+    getStageEl: () => tvDetailEl?.querySelector('#tv-preview-stage'),
+    isAllowed: () => !destroyed && activeTab === 'channels' && document.body.classList.contains('tv-layout') && !ctx.player.isOpen && !ctx.isModalOpen()
+  });
+
   function paintTvChannelHeader(heading, count) {
+    lastTvHeading = heading || 'Canais';
     if (!document.body.classList.contains('tv-layout') || !tvChHeaderEl) return;
-    tvChHeaderEl.innerHTML = buildTvChannelHeaderHtml(heading, count);
+    tvChHeaderEl.innerHTML = buildTvChannelHeaderHtml(lastTvHeading, count);
   }
 
   function paintTvChannelDetail(ch) {
@@ -459,6 +462,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
       epg: item ? getEpgNowNext(epgMap, item.tvgKey, shiftHours, Date.now()) : null,
       isFav: item ? favoritesSet.has(item.id) : false
     });
+    tvPreviewCtrl.schedule(item);
   }
 
   viewportEl.addEventListener('focusin', (event) => {
@@ -656,6 +660,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
 
   function openChannelDirect(channel, playlist = null) {
     if (!channel) return;
+    tvPreviewCtrl.stop();
     const list = buildEnrichedChannelPlaylist(channel, playlist, allProfileChannels, currentChannels);
     const startIdx = Math.max(0, list.findIndex((c) => c.id === channel.id));
 
@@ -981,6 +986,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
     ctx.setActiveNavTab(tab);
 
     const isChannels = tab === 'channels';
+    if (!isChannels) tvPreviewCtrl.stop();
     const isTvLayout = document.body.classList.contains('tv-layout');
     workspaceEl.classList.toggle('workspace-full-width', !isChannels);
     sidebarEl.classList.toggle('hidden', !isChannels);
@@ -1225,6 +1231,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
     },
     cleanup: () => {
       destroyed = true;
+      tvPreviewCtrl.stop();
       clearInterval(epgTickInterval);
       clearTimeout(mobileSearchTimer);
       unregisterFocus();

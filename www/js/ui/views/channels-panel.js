@@ -4,6 +4,110 @@
  */
 
 import { clampPct, escapeHtml, sanitizeMediaUrl } from '../../core/utils.js';
+import { buildXtreamLiveUrl } from '../../providers/xtream-adapter.js';
+
+const TV_PREVIEW_PREF_KEY = 'vorta_tv_live_preview';
+
+export function extractChannelQualityBadge(name) {
+  const s = String(name || '');
+  if (/\b(?:4K|UHD|2160P)\b/i.test(s)) return '4K';
+  if (/\b(?:FHD|1080P)\b/i.test(s)) return 'FHD';
+  if (/\b(?:HD|720P)\b/i.test(s)) return 'HD';
+  return '';
+}
+
+export function isTvLivePreviewEnabled() {
+  try {
+    return localStorage.getItem(TV_PREVIEW_PREF_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+export function setTvLivePreviewEnabled(enabled) {
+  try {
+    localStorage.setItem(TV_PREVIEW_PREF_KEY, enabled ? 'on' : 'off');
+  } catch {
+    // Ignorar storage bloqueado
+  }
+}
+
+export function resolveChannelPreviewUrl(profile, channel) {
+  if (!channel) return '';
+  if (profile?.type === 'xtream' && channel.streamId) {
+    const ext = profile.preferences?.liveFormat === 'ts' ? 'ts' : 'm3u8';
+    return buildXtreamLiveUrl(profile, channel.streamId, ext) || String(channel.url || '').trim();
+  }
+  return String(channel.url || '').trim();
+}
+
+export function createTvLivePreviewController({ getProfile, getStageEl, isAllowed }) {
+  let timer = null;
+  let lastUrl = '';
+
+  const stop = () => {
+    clearTimeout(timer);
+    timer = null;
+    if (!lastUrl) return;
+    lastUrl = '';
+    const np = typeof window !== 'undefined' ? window.Capacitor?.Plugins?.NativePlayer : null;
+    if (np && typeof np.stopChannelPreview === 'function') {
+      np.stopChannelPreview().catch(() => {});
+    }
+  };
+
+  const schedule = (channel) => {
+    clearTimeout(timer);
+    timer = null;
+    if (!isTvLivePreviewEnabled() || !isAllowed?.() || !channel) {
+      stop();
+      return;
+    }
+    const np = typeof window !== 'undefined' ? window.Capacitor?.Plugins?.NativePlayer : null;
+    if (!np || typeof np.startChannelPreview !== 'function') return;
+
+    const url = resolveChannelPreviewUrl(getProfile?.(), channel);
+    if (!url) {
+      stop();
+      return;
+    }
+    timer = setTimeout(() => {
+      timer = null;
+      if (!isTvLivePreviewEnabled() || !isAllowed?.()) return;
+      const stageEl = getStageEl?.();
+      if (!stageEl || !stageEl.isConnected) return;
+      const rect = stageEl.getBoundingClientRect();
+      if (rect.width < 40 || rect.height < 24) return;
+      lastUrl = url;
+      np.startChannelPreview({
+        url,
+        left: rect.left,
+        top: rect.top,
+        width: rect.width,
+        height: rect.height,
+        muted: false
+      }).catch(() => {});
+    }, 520);
+  };
+
+  return { schedule, stop };
+}
+
+export function getLastCatKey(profileId) {
+  try {
+    return localStorage.getItem(`vorta_last_cat_${profileId}`) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function setLastCatKey(profileId, key) {
+  try {
+    if (key) localStorage.setItem(`vorta_last_cat_${profileId}`, key);
+  } catch {
+    // Ignorar storage bloqueado
+  }
+}
 
 export function cleanChTitle(name) {
   return (
@@ -93,7 +197,7 @@ export function buildMobileChannelHeroHtml({ target, epg, isFav, starSvg, starOu
   `;
 }
 
-export function buildTvChannelHeaderHtml(heading, count) {
+export function buildTvChannelHeaderHtml(heading, count, { previewEnabled = isTvLivePreviewEnabled() } = {}) {
   const title = heading || 'Canais';
   const countLabel = `${count} ${count === 1 ? 'canal' : 'canais'}`;
   return `
@@ -102,7 +206,9 @@ export function buildTvChannelHeaderHtml(heading, count) {
       <span class="section-count">${escapeHtml(countLabel)}</span>
     </div>
     <div class="tv-ch-header-hints">
-      <button type="button" id="btn-tv-open-search" class="btn btn-secondary btn-compact" data-focusable="true">Pesquisar</button>
+      <button type="button" id="btn-tv-preview-toggle" class="btn btn-secondary btn-compact tv-preview-toggle${previewEnabled ? ' is-on' : ''}" data-focusable="true" aria-pressed="${previewEnabled ? 'true' : 'false'}">
+        ${previewEnabled ? 'Preview: ON' : 'Preview: OFF'}
+      </button>
       <span><strong>◀</strong> Categorias</span>
       <span><strong>CH±</strong> Página</span>
       <span><strong>OK</strong> Ver · Manter ★</span>
@@ -110,41 +216,57 @@ export function buildTvChannelHeaderHtml(heading, count) {
   `;
 }
 
-export function buildTvChannelDetailHtml({ channel, epg, isFav }) {
+export function buildTvChannelDetailHtml({ channel, epg, isFav, previewEnabled = isTvLivePreviewEnabled() }) {
   if (!channel) {
-    return '<div class="tv-epg-bar-empty">Seleciona um canal para ver o guia EPG.</div>';
+    return '<div class="tv-epg-bar-empty">Seleciona um canal para ver a pré-visualização e o guia EPG.</div>';
   }
   const cleanName = cleanChTitle(channel.name);
+  const initials = cleanName.slice(0, 3).toUpperCase();
+  const safeLogo = sanitizeMediaUrl(channel.logo);
+  const quality = extractChannelQualityBadge(channel.name);
   const nowTitle = epg?.current?.title || 'Emissão em direto';
-  const nowTime = epg?.current?.timeRange || '';
+  const nowTime = epg?.current?.timeRange || 'Em direto agora';
   const nowPct = epg?.current ? clampPct(epg.current.progressPct) : 0;
   const nextText = epg?.next ? `${epg.next.time} · ${epg.next.title}` : 'Sem informação seguinte';
 
   return `
-    <div class="tv-epg-bar-left">
-      <span class="tv-epg-live-pill"><span class="live-dot"></span>A DAR</span>
-      <div class="tv-epg-now-col">
-        <div class="tv-epg-now-line">
-          <span class="tv-epg-ch-name">${escapeHtml(cleanName)}</span>
-          <span class="tv-epg-now-title">${escapeHtml(nowTitle)}</span>
-          ${nowTime ? `<span class="tv-epg-time-range">${escapeHtml(nowTime)}</span>` : ''}
-        </div>
-        ${
-          epg?.current
-            ? `<span class="tv-epg-detail-track"><span class="tv-epg-detail-fill" style="width:${nowPct}%"></span></span>`
-            : ''
-        }
+    <div id="tv-preview-stage" class="tv-preview-stage">
+      ${
+        safeLogo
+          ? `<img decoding="async" class="tv-preview-logo" src="${escapeHtml(safeLogo)}" alt="${escapeHtml(cleanName)}" referrerpolicy="no-referrer" data-img-fallback="next" />
+             <span class="tv-preview-initials" style="display:none">${escapeHtml(initials)}</span>`
+          : `<span class="tv-preview-initials">${escapeHtml(initials)}</span>`
+      }
+      <div class="tv-preview-badges">
+        <span class="tv-epg-live-pill"><span class="live-dot"></span>EM DIRETO</span>
+        ${quality ? `<span class="ch-quality-badge">${escapeHtml(quality)}</span>` : ''}
       </div>
+      <span class="tv-preview-status">${previewEnabled ? 'A carregar preview ao vivo...' : 'Preview desativado'}</span>
     </div>
 
-    <div class="tv-epg-bar-next">
-      <span class="tv-epg-next-label">A SEGUIR</span>
-      <span class="tv-epg-next-title">${escapeHtml(nextText)}</span>
-    </div>
-
-    <div class="tv-epg-bar-right">
+    <div class="tv-spot-head">
+      <span class="tv-spot-ch">${escapeHtml(cleanName)}</span>
       ${isFav ? '<span class="tv-epg-fav-badge">★ Favorito</span>' : ''}
-      <span class="tv-epg-ok-pill">OK · Ver · Manter ★</span>
+    </div>
+
+    <div class="tv-spot-now">
+      <span class="tv-spot-prog">${escapeHtml(nowTitle)}</span>
+      <span class="tv-spot-time">${escapeHtml(nowTime)}</span>
+      ${
+        epg?.current
+          ? `<span class="tv-epg-detail-track"><span class="tv-epg-detail-fill" style="width:${nowPct}%"></span></span>`
+          : ''
+      }
+    </div>
+
+    <div class="tv-spot-next">
+      <span class="tv-epg-next-label">A SEGUIR</span>
+      <span class="tv-spot-next-title">${escapeHtml(nextText)}</span>
+    </div>
+
+    <div class="tv-spot-foot">
+      <span><strong>OK</strong> Ecrã inteiro</span>
+      <span><strong>Manter OK</strong> ${isFav ? 'Remover ★' : 'Favorito ★'}</span>
     </div>
   `;
 }
@@ -227,6 +349,7 @@ export function buildChannelListRowNode(ch, idx, { isFav, isPlaying, isSelected,
   row.dataset.chIndex = String(idx);
 
   const primaryTitle = epg?.current?.title || epg?.next?.title || cleanName;
+  const quality = extractChannelQualityBadge(ch.name);
   const subText = epg?.current
     ? `${cleanName} · ${epg.current.timeRange}`
     : epg?.next
@@ -249,6 +372,7 @@ export function buildChannelListRowNode(ch, idx, { isFav, isPlaying, isSelected,
         <span class="ch-title-line">
           <span class="live-dot${isPlaying ? '' : ' hidden'}"></span>
           <span class="ch-prog-title">${escapeHtml(primaryTitle)}</span>
+          ${quality ? `<span class="ch-quality-badge">${escapeHtml(quality)}</span>` : ''}
         </span>
         <span class="ch-sub-meta">${escapeHtml(subText)}</span>
         <span class="ch-inline-epg-track${epg?.current ? '' : ' hidden'}">

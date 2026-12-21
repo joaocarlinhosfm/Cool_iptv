@@ -85,4 +85,10 @@ public class MainActivity extends BridgeActivity {
             return WindowInsetsCompat.CONSUMED;
         });
     }
+
+    @Override
+    public void onPause() {
+        TvPreviewOverlay.stopActive();
+        super.onPause();
+    }
 }

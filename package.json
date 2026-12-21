@@ -1,8 +1,8 @@
 {
   "name": "vorta-tv",
-  "version": "2.43.1",
+  "version": "2.44.0",
   "private": true,
-  "description": "VORTA - TV em Direto & Cinema (v2.43.0: Android TV Fase 4 — Zapping de Operadora no ExoPlayer: Teclas 0-9, Banner Compacto 3,5s e Último Canal)",
+  "description": "VORTA - TV em Direto & Cinema (v2.44.0: Redesign Menu de Canais Android TV em 3 Colunas com EPG Spotlight, Badges 4K/FHD/HD e Live Preview Nativo Media3)",
   "scripts": {
     "test": "node --test tests/core.test.mjs",
     "android:prepare": "npx cap add android && npx cap sync android && node scripts/patch-android.js",

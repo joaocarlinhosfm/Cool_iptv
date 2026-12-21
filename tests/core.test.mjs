@@ -21,6 +21,7 @@ import {
   buildTvChannelDetailHtml,
   buildTvChannelHeaderHtml,
   computeChannelPageTargetIndex,
+  extractChannelQualityBadge,
   filterChannelsByQuery
 } from '../www/js/ui/views/channels-panel.js';
 import { buildInspectorReadoutInnerHtml, buildStatsTabHtml } from '../www/js/ui/views/match-detail-tabs.js';
@@ -2433,7 +2434,60 @@ test('Android TV Fase 4 (v2.43.0): Zapping de Operadora no ExoPlayer TV — Tecl
   assert.equal(exoSrc.includes('KeyEvent.KEYCODE_LAST_CHANNEL'), true);
 });
 
+test('Menu Canais Android TV 3 Colunas + EPG Spotlight + Live Preview Nativo Media3 (v2.44.0)', () => {
+  const rootDir = new URL('../', import.meta.url);
 
+  // 1. Deteção de qualidade 4K / FHD / HD + cabeçalho com toggle Preview ON/OFF
+  assert.equal(extractChannelQualityBadge('PT: Sport TV 1 4K UHD'), '4K');
+  assert.equal(extractChannelQualityBadge('PT: Eleven Sports 1 FHD'), 'FHD');
+  assert.equal(extractChannelQualityBadge('RTP 1 HD'), 'HD');
+  assert.equal(extractChannelQualityBadge('SIC Notícias'), '');
+
+  const hdrOn = buildTvChannelHeaderHtml('Desporto', 24, { previewEnabled: true });
+  assert.equal(hdrOn.includes('id="btn-tv-preview-toggle"'), true);
+  assert.equal(hdrOn.includes('Preview: ON'), true);
+
+  // 2. Painel EPG Spotlight (coluna 3) com palco 16:9 #tv-preview-stage, qualidade e A SEGUIR
+  const spotHtml = buildTvChannelDetailHtml({
+    channel: { id: 'c1', name: 'PT: Sport TV 1 FHD', logo: 'https://cdn.example.com/sptv1.png' },
+    epg: {
+      current: { title: 'Liga Portugal: Clássico', timeRange: '20:30 - 22:30', progressPct: 50 },
+      next: { time: '22:30', title: 'Análise Pós-Jogo' }
+    },
+    isFav: true,
+    previewEnabled: true
+  });
+  assert.equal(spotHtml.includes('id="tv-preview-stage"'), true);
+  assert.equal(spotHtml.includes('>FHD<'), true);
+  assert.equal(spotHtml.includes('Liga Portugal: Clássico'), true);
+  assert.equal(spotHtml.includes('Análise Pós-Jogo'), true);
+
+  // 3. Layout 3 colunas + linha calibrada 74px/66px sem espaço morto
+  const layoutCss = fs.readFileSync(new URL('www/css/layout.css', rootDir), 'utf8');
+  assert.equal(layoutCss.includes('grid-template-columns: minmax(0, 1fr) 340px;'), true);
+  const vcSrc = fs.readFileSync(new URL('www/js/ui/virtual-channels.js', rootDir), 'utf8');
+  assert.equal(vcSrc.includes('isTv3Col ? 74'), true);
+
+  // 4. Mini-ExoPlayer nativo TvPreviewOverlay registado e protegido para contas 1-ligação
+  const prevJava = fs.readFileSync(new URL('scripts/native-templates/TvPreviewOverlay.java', rootDir), 'utf8');
+  assert.equal(prevJava.startsWith('package com.vorta.tv;'), true);
+  assert.equal(prevJava.includes('VortaHttpClient.getStreamClient()'), true);
+  assert.equal(prevJava.includes('static void stopActive()'), true);
+  const opens = (prevJava.match(/\{/g) || []).length;
+  const closes = (prevJava.match(/\}/g) || []).length;
+  assert.equal(opens, closes, 'Chavetas balanceadas em TvPreviewOverlay.java');
+
+  const nppSrc = fs.readFileSync(new URL('scripts/native-templates/NativePlayerPlugin.java', rootDir), 'utf8');
+  assert.equal(nppSrc.includes('public void startChannelPreview('), true);
+  assert.equal(nppSrc.includes('public void stopChannelPreview('), true);
+  assert.equal(nppSrc.includes('TvPreviewOverlay.stopActive();'), true);
+
+  const maSrc = fs.readFileSync(new URL('scripts/native-templates/MainActivity.java', rootDir), 'utf8');
+  assert.equal(maSrc.includes('TvPreviewOverlay.stopActive();'), true);
+
+  const patchSrc = fs.readFileSync(new URL('scripts/patch-android.js', rootDir), 'utf8');
+  assert.equal(patchSrc.includes("'TvPreviewOverlay.java'"), true);
+});
 
 
 

@@ -354,6 +354,7 @@ for (const javaFile of [
   'PlayerPipHelper.java',
   'PlayerTrackDiagnostics.java',
   'PlayerOverlayController.java',
+  'TvPreviewOverlay.java',
   'ExoPlayerActivity.java',
   'NativePlayerPlugin.java',
   'MainActivity.java'
