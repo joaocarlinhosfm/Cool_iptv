@@ -2489,6 +2489,142 @@ test('Menu Canais Android TV 3 Colunas + EPG Spotlight + Live Preview Nativo Med
   assert.equal(patchSrc.includes("'TvPreviewOverlay.java'"), true);
 });
 
+test('Modernização Web Platform (v2.45.0): APIs modernas CSS/JS/DOM aplicadas', () => {
+  const rootDir = new URL('../', import.meta.url);
+  const baseCss = fs.readFileSync(new URL('www/css/base.css', rootDir), 'utf8');
+  assert.equal(baseCss.includes('interpolate-size: allow-keywords'), true);
+  assert.equal(baseCss.includes('scrollbar-width: thin'), true);
+  assert.equal(baseCss.includes('scrollbar-color:'), true);
+  assert.equal(baseCss.includes('@supports not (scrollbar-color: auto)'), true);
+
+  const chCss = fs.readFileSync(new URL('www/css/channels.css', rootDir), 'utf8');
+  assert.equal(chCss.includes('block-size: auto'), true);
+  assert.equal(chCss.includes('prefers-reduced-motion: reduce'), true);
+
+  const httpSrc = fs.readFileSync(new URL('www/js/core/http.js', rootDir), 'utf8');
+  assert.equal(httpSrc.includes('AbortSignal.timeout('), true);
+  assert.equal(httpSrc.includes('new AbortController()'), false);
+
+  const themesSrc = fs.readFileSync(new URL('www/js/core/themes.js', rootDir), 'utf8');
+  assert.equal(themesSrc.includes('meta[name="color-scheme"]'), true);
+
+  const themeInitSrc = fs.readFileSync(new URL('www/js/theme-init.js', rootDir), 'utf8');
+  assert.equal(themeInitSrc.includes('meta[name="color-scheme"]'), true);
+
+  const matchesSrc = fs.readFileSync(new URL('www/js/ui/views/matches.js', rootDir), 'utf8');
+  assert.equal(matchesSrc.includes('e.isComposing || e.keyCode === 229'), true);
+
+  const loggerSrc = fs.readFileSync(new URL('www/js/core/logger.js', rootDir), 'utf8');
+  assert.equal(loggerSrc.includes('.toReversed()'), true);
+
+  const catalogSrc = fs.readFileSync(new URL('www/js/providers/sports-catalog.js', rootDir), 'utf8');
+  assert.equal(catalogSrc.includes('TEAM_CATALOG.toSorted('), true);
+});
+
+test('Isolamento nativo de foco em modais com inert (v2.46.0): body-level, nested e aria-live', async () => {
+  const { computeInertTargets } = await import('../www/js/core/focus.js');
+
+  const mkNode = (tagName, id, { ariaLive = null } = {}) => {
+    const node = {
+      nodeType: 1,
+      tagName,
+      id,
+      parentElement: null,
+      children: [],
+      getAttribute: (attr) => (attr === 'aria-live' ? ariaLive : null)
+    };
+    return node;
+  };
+  const append = (parent, child) => {
+    child.parentElement = parent;
+    parent.children.push(child);
+    return child;
+  };
+
+  // Árvore realista da VORTA: body -> [app-shell -> [header, app-view -> [panels, ws-cinema-detail], nav], confirm-modal, toast, script]
+  const body = mkNode('BODY', 'body');
+  const appShell = append(body, mkNode('DIV', 'app-shell'));
+  const header = append(appShell, mkNode('HEADER', 'app-header'));
+  const appView = append(appShell, mkNode('MAIN', 'app-view'));
+  const panels = append(appView, mkNode('DIV', 'ws-panels'));
+  const cinemaDetail = append(appView, mkNode('DIV', 'ws-cinema-detail'));
+  const appNav = append(appShell, mkNode('NAV', 'app-nav'));
+  const confirmModal = append(body, mkNode('DIV', 'confirm-modal'));
+  const toastRegion = append(body, mkNode('DIV', 'toast-container', { ariaLive: 'polite' }));
+  const scriptEl = append(body, mkNode('SCRIPT', 'app-script'));
+
+  // 1. Modal de topo (#confirm-modal): só #app-shell fica inert; toast aria-live e <script> são preservados
+  const t1 = computeInertTargets(confirmModal, body);
+  assert.equal(t1.has(appShell), true);
+  assert.equal(t1.has(confirmModal), false);
+  assert.equal(t1.has(toastRegion), false);
+  assert.equal(t1.has(scriptEl), false);
+
+  // 2. Overlay aninhado dentro de #app-view (#ws-cinema-detail): isola panels, header, nav e confirmModal, mas NUNCA appShell/appView/cinemaDetail
+  const t2 = computeInertTargets(cinemaDetail, body);
+  assert.equal(t2.has(panels), true);
+  assert.equal(t2.has(header), true);
+  assert.equal(t2.has(appNav), true);
+  assert.equal(t2.has(confirmModal), true);
+  assert.equal(t2.has(appShell), false);
+  assert.equal(t2.has(appView), false);
+  assert.equal(t2.has(cinemaDetail), false);
+  assert.equal(t2.has(toastRegion), false);
+
+  // 3. Sem modal ativo (body / null): conjunto vazio
+  assert.equal(computeInertTargets(body, body).size, 0);
+  assert.equal(computeInertTargets(null, body).size, 0);
+
+  // 4. Verificação estática do observador e guardas [inert] em focus.js
+  const rootDir = new URL('../', import.meta.url);
+  const focusSrc = fs.readFileSync(new URL('www/js/core/focus.js', rootDir), 'utf8');
+  assert.equal(focusSrc.includes('syncModalInert()'), true);
+  assert.equal(focusSrc.includes("el.closest('[inert]')"), true);
+  assert.equal(focusSrc.includes('#mobile-cat-sheet:not(.hidden)'), true);
+  assert.equal(focusSrc.includes('#player-settings-scrim:not(.hidden)'), true);
+});
+
+test('Renderização diferida abaixo da dobra (v2.47.0): content-visibility: auto + contain-intrinsic-size', () => {
+  const rootDir = new URL('../', import.meta.url);
+  const checks = [
+    ['www/css/home.css', '.home-rail-section:nth-child(n + 2)'],
+    ['www/css/cinema.css', '.cin-rail:nth-child(n + 2)'],
+    ['www/css/matches.css', '.match-comp-card:nth-child(n + 3)']
+  ];
+  for (const [relPath, selector] of checks) {
+    const css = fs.readFileSync(new URL(relPath, rootDir), 'utf8');
+    assert.equal(css.includes(selector), true, `${relPath} deve limitar content-visibility a blocos abaixo da dobra`);
+    assert.equal(css.includes('content-visibility: auto;'), true, `${relPath} deve declarar content-visibility: auto`);
+    assert.equal(
+      /contain-intrinsic-size:\s*auto\s+none\s+auto\s+\d+px;/.test(css),
+      true,
+      `${relPath} deve parear content-visibility: auto com contain-intrinsic-size`
+    );
+  }
+});
+
+test('Contenção de scroll sob modais e overlays (v2.48.0): overscroll-behavior: contain', () => {
+  const rootDir = new URL('../', import.meta.url);
+  const files = [
+    'www/css/theme.css',
+    'www/css/layout.css',
+    'www/css/cinema.css',
+    'www/css/match-center.css',
+    'www/css/screens.css'
+  ];
+  for (const relPath of files) {
+    const css = fs.readFileSync(new URL(relPath, rootDir), 'utf8');
+    assert.equal(css.includes('overscroll-behavior: contain;'), true, `${relPath} deve conter overscroll-behavior: contain`);
+  }
+});
+
+
+
+
+
+
+
+
 
 
 

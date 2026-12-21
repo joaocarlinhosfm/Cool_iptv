@@ -772,6 +772,7 @@ export function createSportsPrefsModal(modalEl) {
   customInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
       e.preventDefault();
+      if (e.isComposing || e.keyCode === 229) return;
       addCustomTerm();
     }
   });

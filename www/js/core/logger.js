@@ -41,8 +41,7 @@ export function clearLogs() {
 export function formatLogsText() {
   if (entries.length === 0) return 'Sem erros ou avisos registados nesta sessão.';
   return entries
-    .slice()
-    .reverse()
+    .toReversed()
     .map((e) => `[${e.ts}] ${e.level} (${e.scope}): ${e.message}`)
     .join('\n');
 }

@@ -258,7 +258,7 @@ function getOrBuildChannelIndex(channels, favoritesSet) {
   normalizedList.sort((a, b) => b.score - a.score);
 
   const sortByQuality = (arr) =>
-    [...arr].sort((a, b) => (qualityScoreMap.get(b.id) || 0) - (qualityScoreMap.get(a.id) || 0));
+    arr.toSorted((a, b) => (qualityScoreMap.get(b.id) || 0) - (qualityScoreMap.get(a.id) || 0));
 
   const tvgResolutionCache = new Map();
   const slotResultCache = new Map();

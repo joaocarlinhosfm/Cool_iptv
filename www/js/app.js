@@ -148,7 +148,7 @@ function confirmAction({
 function closeMatchChannelModal(selectedOption = null) {
   if (matchChannelModal.classList.contains('hidden')) return false;
   matchChannelModal.classList.add('hidden');
-  matchChannelListEl.innerHTML = '';
+  matchChannelListEl.replaceChildren();
   matchChannelOptions = [];
   const res = matchChannelResolver;
   matchChannelResolver = null;

@@ -92,28 +92,22 @@ async function nativeHttpGetTextDirect(nativeHttp, url, timeoutMs, userAgent) {
 }
 
 async function fetchJsonDirect(fullUrl, timeoutMs, extraHeaders = null) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const res = await fetch(fullUrl, {
+    method: 'GET',
+    headers: {
+      Accept: 'application/json, text/plain, */*',
+      ...(extraHeaders || {})
+    },
+    signal: AbortSignal.timeout(timeoutMs)
+  });
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status}`);
+  }
+  const text = await res.text();
   try {
-    const res = await fetch(fullUrl, {
-      method: 'GET',
-      headers: {
-        Accept: 'application/json, text/plain, */*',
-        ...(extraHeaders || {})
-      },
-      signal: controller.signal
-    });
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status}`);
-    }
-    const text = await res.text();
-    try {
-      return JSON.parse(text);
-    } catch {
-      throw new Error('Resposta recebida não é JSON válido.');
-    }
-  } finally {
-    clearTimeout(timer);
+    return JSON.parse(text);
+  } catch {
+    throw new Error('Resposta recebida não é JSON válido.');
   }
 }
 
@@ -176,19 +170,13 @@ export async function httpGetPublicText(url, { timeoutMs = 12000 } = {}) {
     }
   }
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const res = await fetch(url, { signal: controller.signal });
-    if (!res.ok) {
-      const err = new Error(`HTTP ${res.status}`);
-      err.httpStatus = res.status;
-      throw err;
-    }
-    return await res.text();
-  } finally {
-    clearTimeout(timer);
+  const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
+  if (!res.ok) {
+    const err = new Error(`HTTP ${res.status}`);
+    err.httpStatus = res.status;
+    throw err;
   }
+  return await res.text();
 }
 
 export async function httpGetText(url, { timeoutMs = 65000 } = {}) {
@@ -205,17 +193,11 @@ export async function httpGetText(url, { timeoutMs = 65000 } = {}) {
     }
   }
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const res = await fetch(url, { signal: controller.signal });
-    if (!res.ok) {
-      throw new Error(`Falha ao descarregar dados (HTTP ${res.status})`);
-    }
-    return await res.text();
-  } finally {
-    clearTimeout(timer);
+  const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
+  if (!res.ok) {
+    throw new Error(`Falha ao descarregar dados (HTTP ${res.status})`);
   }
+  return await res.text();
 }
 
 async function nativeDownloadToCacheDirect(nativeHttp, url, timeoutMs, userAgent) {

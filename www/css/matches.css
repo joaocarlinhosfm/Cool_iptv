@@ -356,6 +356,11 @@ body.tv-layout .match-live-chip {
   flex-direction: column;
 }
 
+.match-comp-card:nth-child(n + 3) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 220px;
+}
+
 .match-comp-head {
   width: 100%;
   min-height: 52px;

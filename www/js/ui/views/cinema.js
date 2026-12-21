@@ -276,7 +276,7 @@ export function createCinemaController(panelEl, { onOpenDetail, onOpenProfileSet
     const heroSlot = panelEl.querySelector('#cin-hero-slot');
     if (!heroSlot) return;
     if (!heroItem) {
-      heroSlot.innerHTML = '';
+      heroSlot.replaceChildren();
       return;
     }
     const inList = watchlistSet.has(`${heroItem.type}:${heroItem.tmdbId}`);

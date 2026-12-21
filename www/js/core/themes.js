@@ -97,6 +97,10 @@ export function applyTheme(themeId, { persist = true } = {}) {
     } else {
       delete document.documentElement.dataset.theme;
     }
+    const csMeta = document.querySelector('meta[name="color-scheme"]');
+    if (csMeta) {
+      csMeta.content = normalized === 'light' ? 'light' : normalized === 'dark' || normalized === 'oled' ? 'dark' : 'dark light';
+    }
   }
   if (persist) {
     try {

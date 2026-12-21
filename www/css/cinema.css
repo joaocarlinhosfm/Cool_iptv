@@ -182,6 +182,11 @@
   gap: 8px;
 }
 
+.cin-rail:nth-child(n + 2) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 280px;
+}
+
 .cin-rail-head {
   display: flex;
   align-items: center;
@@ -320,6 +325,7 @@
   z-index: var(--z-cinema-detail);
   background: var(--bg);
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 @keyframes cinOverlayIn {

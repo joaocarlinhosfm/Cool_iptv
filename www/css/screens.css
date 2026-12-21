@@ -430,6 +430,7 @@ body.in-profile-tab .main-content {
   z-index: var(--z-overlay);
   background: var(--bg);
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .ob-shell {

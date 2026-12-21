@@ -19,6 +19,42 @@ export const HORIZONTAL_RAIL_SELECTOR =
 
 const TEXT_INPUT_TYPES = new Set(['', 'text', 'search', 'url', 'password', 'email', 'number', 'tel']);
 
+const MODAL_OVERLAY_SELECTOR =
+  '#confirm-modal, #match-channel-modal, #sports-modal, #loading-overlay, #ws-sports-wizard, #player-settings-scrim, #player-overlay, #mobile-cat-sheet, #ws-match-detail, #ws-cinema-detail';
+
+const INERT_SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'TEMPLATE', 'SVG', 'LINK', 'META']);
+
+/**
+ * Calcula o conjunto exato de elementos irmãos ao longo da cadeia de ancestrais
+ * entre o modal ativo e rootBody que devem receber o atributo nativo `inert`.
+ * Garante que o próprio modal (mesmo quando montado dentro de #app-view) nunca fica inert
+ * e preserva regiões aria-live (toasts).
+ */
+export function computeInertTargets(activeModal, rootBody) {
+  const targets = new Set();
+  if (!activeModal || !rootBody || activeModal === rootBody || activeModal.nodeType !== 1) {
+    return targets;
+  }
+
+  let current = activeModal;
+  while (current && current !== rootBody) {
+    const parent = current.parentElement;
+    if (!parent) break;
+    const children = parent.children || [];
+    for (let i = 0; i < children.length; i++) {
+      const sibling = children[i];
+      if (sibling === current) continue;
+      const tag = String(sibling.tagName || '').toUpperCase();
+      if (INERT_SKIP_TAGS.has(tag)) continue;
+      if (typeof sibling.getAttribute === 'function' && sibling.getAttribute('aria-live')) continue;
+      targets.add(sibling);
+    }
+    current = parent;
+  }
+
+  return targets;
+}
+
 export function computePivotScrollLeft({
   currentScrollLeft = 0,
   railClientWidth = 0,
@@ -173,6 +209,9 @@ class FocusManager {
     this.reenterTimer = null;
     this.showKbTimer = null;
     this.inputObserver = null;
+    this.modalObserver = null;
+    this.inertElements = new Set();
+    this.inertSyncQueued = false;
   }
 
   getRailKey(railEl) {
@@ -482,9 +521,84 @@ class FocusManager {
         }
       });
       this.inputObserver.observe(document.body, { childList: true, subtree: true });
+
+      this.modalObserver = new MutationObserver((mutations) => {
+        for (let i = 0; i < mutations.length; i++) {
+          const m = mutations[i];
+          if (m.type === 'attributes') {
+            if (m.target?.matches?.(MODAL_OVERLAY_SELECTOR)) {
+              this.scheduleModalInertSync();
+              return;
+            }
+          } else if (m.type === 'childList') {
+            for (let j = 0; j < m.addedNodes.length; j++) {
+              const n = m.addedNodes[j];
+              if (n.nodeType === 1 && (n.matches?.(MODAL_OVERLAY_SELECTOR) || n.querySelector?.(MODAL_OVERLAY_SELECTOR))) {
+                this.scheduleModalInertSync();
+                return;
+              }
+            }
+            for (let j = 0; j < m.removedNodes.length; j++) {
+              const n = m.removedNodes[j];
+              if (n.nodeType === 1 && (n.matches?.(MODAL_OVERLAY_SELECTOR) || n.querySelector?.(MODAL_OVERLAY_SELECTOR))) {
+                this.scheduleModalInertSync();
+                return;
+              }
+            }
+          }
+        }
+      });
+      this.modalObserver.observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['class']
+      });
     }
 
     this.syncTvInputGuard();
+    this.syncModalInert();
+  }
+
+  scheduleModalInertSync() {
+    if (this.inertSyncQueued) return;
+    this.inertSyncQueued = true;
+    queueMicrotask(() => {
+      this.inertSyncQueued = false;
+      this.syncModalInert();
+    });
+  }
+
+  syncModalInert() {
+    if (typeof document === 'undefined' || !document.body) return;
+    const activeModal = this.getActiveModalRoot();
+    const nextInert =
+      activeModal && activeModal !== document
+        ? computeInertTargets(activeModal, document.body)
+        : new Set();
+
+    for (const el of this.inertElements) {
+      if (!nextInert.has(el)) {
+        el.inert = false;
+        el.removeAttribute?.('data-vorta-inert');
+      }
+    }
+
+    for (const el of nextInert) {
+      if (!this.inertElements.has(el)) {
+        el.inert = true;
+        el.setAttribute?.('data-vorta-inert', 'true');
+      }
+    }
+
+    this.inertElements = nextInert;
+
+    if (activeModal && activeModal !== document) {
+      const focused = document.activeElement;
+      if (focused && focused !== document.body && !activeModal.contains(focused)) {
+        focused.blur?.();
+      }
+    }
   }
 
   getActiveModalRoot() {
@@ -492,8 +606,11 @@ class FocusManager {
       document.querySelector('#confirm-modal:not(.hidden)') ||
       document.querySelector('#match-channel-modal:not(.hidden)') ||
       document.querySelector('#sports-modal:not(.hidden)') ||
+      document.querySelector('#loading-overlay:not(.hidden)') ||
       document.querySelector('#ws-sports-wizard:not(.hidden)') ||
+      document.querySelector('#player-settings-scrim:not(.hidden)') ||
       document.querySelector('#player-overlay:not(.hidden)') ||
+      document.querySelector('#mobile-cat-sheet:not(.hidden)') ||
       document.querySelector('#ws-match-detail:not(.hidden)') ||
       document.querySelector('#ws-cinema-detail:not(.hidden)') ||
       document
@@ -546,7 +663,7 @@ class FocusManager {
     for (let i = 0; i < nodes.length; i++) {
       const el = nodes[i];
       if (el === groupEl) continue;
-      if (el.closest('.hidden')) continue;
+      if (el.closest('.hidden') || el.closest('[inert]')) continue;
       if (el.dataset.tvSkip === 'true') continue;
       if (el.matches('[data-focus-group="true"]')) continue;
       const rect = el.getBoundingClientRect();
@@ -774,7 +891,7 @@ class FocusManager {
     for (let i = 0; i < nodes.length; i++) {
       const el = nodes[i];
       if (groupScope && el === groupScope) continue;
-      if (el.closest('.hidden')) continue;
+      if (el.closest('.hidden') || el.closest('[inert]')) continue;
       if (el.closest('.sidebar-collapsed .tv-sidebar')) continue;
       if (el.dataset.tvSkip === 'true') continue;
 

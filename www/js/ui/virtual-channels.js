@@ -20,7 +20,7 @@ export class VirtualChannelView {
     this.rafId = null;
     this.resizeRafId = null;
 
-    this.viewport.innerHTML = '';
+    this.viewport.replaceChildren();
     this.spacer = document.createElement('div');
     this.spacer.className = 'vview-spacer';
     this.viewport.appendChild(this.spacer);
@@ -92,7 +92,7 @@ export class VirtualChannelView {
       return;
     }
 
-    this.spacer.innerHTML = '';
+    this.spacer.replaceChildren();
     this.recomputeLayout(false);
     this.updateSpacerHeight();
 

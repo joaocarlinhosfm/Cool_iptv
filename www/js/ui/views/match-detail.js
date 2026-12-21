@@ -55,7 +55,7 @@ export function createMatchDetailController(hostEl, { onWatchMatch }) {
     openToken += 1;
     stopPolling();
     overlayEl.classList.add('hidden');
-    overlayEl.innerHTML = '';
+    overlayEl.replaceChildren();
     activeMatch = null;
     activeSummary = null;
     selectedActivityMinute = null;

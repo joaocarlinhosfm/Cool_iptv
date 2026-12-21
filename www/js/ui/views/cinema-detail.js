@@ -31,7 +31,7 @@ export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChange
     if (overlayEl.classList.contains('hidden')) return false;
     openToken += 1;
     overlayEl.classList.add('hidden');
-    overlayEl.innerHTML = '';
+    overlayEl.replaceChildren();
     details = null;
     streams = [];
     episodes = [];

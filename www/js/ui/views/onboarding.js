@@ -275,7 +275,7 @@ export function createSportsWizardOverlay(hostEl, { onOpenLegacyCustom } = {}) {
     cleanupStep();
     if (overlayEl.classList.contains('hidden')) return false;
     overlayEl.classList.add('hidden');
-    overlayEl.innerHTML = '';
+    overlayEl.replaceChildren();
     onSaveCb = null;
     const toFocus = openerEl;
     openerEl = null;

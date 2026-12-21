@@ -758,7 +758,7 @@ export class PlayerOverlay {
 
     const start = Math.max(0, this.currentIndex - 40);
     const end = Math.min(this.playlist.length, start + 200);
-    this.els.drawerList.innerHTML = '';
+    this.els.drawerList.replaceChildren();
 
     for (let i = start; i < end; i++) {
       const ch = this.playlist[i];

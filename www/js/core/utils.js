@@ -1,8 +1,8 @@
 /**
- * Utilitários e ícones partilhados VORTA (v2.44.0)
+ * Utilitários e ícones partilhados VORTA (v2.48.0)
  */
 
-export const APP_VERSION = '2.44.0';
+export const APP_VERSION = '2.48.0';
 export const MATCH_OBS_TTL_MS = 7 * 24 * 3600 * 1000;
 
 export const PLAY_SVG = `<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="8 4.8 20 12 8 19.2 8 4.8"/></svg>`;

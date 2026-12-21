@@ -213,7 +213,7 @@ width: 34px;
 }
 
 .player-settings-scrim {
-position: absolute;
+  position: absolute;
   inset: 0;
   z-index: 30;
   background: rgba(10, 15, 24, 0.72);
@@ -221,6 +221,8 @@ position: absolute;
   align-items: flex-end;
   justify-content: center;
   padding: 16px;
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
 
 .player-settings-card {

@@ -99,9 +99,9 @@ export function renderSearchTab(containerEl, {
       lastResults = [];
       lastMatchedGames = [];
       gamesWrapEl.classList.add('hidden');
-      gamesListEl.innerHTML = '';
+      gamesListEl.replaceChildren();
       statusEl.textContent = 'Escolhe uma sugestão rápida ou pesquisa canais, programas e jogos.';
-      gridEl.innerHTML = '';
+      gridEl.replaceChildren();
       return;
     }
 
@@ -142,7 +142,7 @@ export function renderSearchTab(containerEl, {
         .join('');
     } else {
       gamesWrapEl.classList.add('hidden');
-      gamesListEl.innerHTML = '';
+      gamesListEl.replaceChildren();
     }
 
     // 2. Pesquisar canais (nome + programa atual no EPG)
@@ -169,7 +169,7 @@ export function renderSearchTab(containerEl, {
         foundGames.length > 0
           ? `Sem canais diretos para "${currentQuery}".`
           : `Sem resultados para "${currentQuery}".`;
-      gridEl.innerHTML = '';
+      gridEl.replaceChildren();
       return;
     }
 

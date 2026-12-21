@@ -589,7 +589,7 @@ export function getDefaultSportsPrefs() {
 }
 
 export function getOnboardingTeams() {
-  return TEAM_CATALOG.slice().sort(
+  return TEAM_CATALOG.toSorted(
     (a, b) => (a.featuredOrder ?? 999) - (b.featuredOrder ?? 999) || a.name.localeCompare(b.name)
   );
 }

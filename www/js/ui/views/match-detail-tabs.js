@@ -282,7 +282,7 @@ export function buildTimelineTabHtml(summary, match, selectedMin = null, videos 
     `;
   }
 
-  const eventsDesc = eventsAsc.slice().reverse();
+  const eventsDesc = eventsAsc.toReversed();
   const hasSecondHalf = eventsDesc.some((e) => e.minute > 45);
   const hasFirstHalf = eventsDesc.some((e) => e.minute <= 45);
   let insertedHalfDivider = false;

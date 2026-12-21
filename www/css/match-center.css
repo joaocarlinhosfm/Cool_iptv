@@ -1,10 +1,11 @@
 /* VORTA · Centro de Jogo (Hero, Gráfico de Atividade, Cronologia, Estatísticas, H2H) */
 
 .match-center-overlay {
-position: fixed;
+  position: fixed;
   inset: 0;
   z-index: var(--z-overlay);
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: calc(12px + var(--safe-top)) 12px calc(96px + var(--safe-bottom));
   background: var(--bg);
 }

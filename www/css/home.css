@@ -14,9 +14,14 @@ display: flex;
 }
 
 .home-rail-section {
-display: flex;
+  display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.home-rail-section:nth-child(n + 2) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 220px;
 }
 
 .home-rail-head {
