@@ -128,7 +128,8 @@ font-size: 0.74rem;
 }
 
 .app-shell.is-home-hero .home-panel {
-max-height: 100vh;
+  max-height: 100vh;
+  max-height: 100dvh;
 }
 
 .fb-hero-carousel-wrap {
@@ -1006,4 +1007,185 @@ body.tv-layout.tv-mode .a1-ch-card .a1-live-badge {
 body.tv-layout.tv-mode .a1-ch-card:focus .a1-live-badge,
 body.tv-layout.tv-mode .a1-ch-card:hover .a1-live-badge {
   opacity: 1;
+}
+
+/* ============================================================================
+   VORTA v2.49.1 · Tablets (Hero Full-Bleed Estilo Netflix >= 768px e 84vh >= 900px)
+   ============================================================================ */
+@media (min-width: 768px) {
+  body:not(.tv-layout) .fb-hero-carousel-wrap {
+    padding: 0;
+    position: relative;
+    z-index: 1;
+  }
+
+  body:not(.tv-layout) .fb-hero-track {
+    border-radius: 0;
+    border: 0;
+  }
+
+  body:not(.tv-layout) .fb-hero-slide,
+  body:not(.tv-layout) .a1-hero-slide {
+    justify-content: center;
+    min-height: 76vh;
+    min-height: 76dvh;
+    max-height: 76vh;
+    max-height: 76dvh;
+    padding: 96px 32px 64px;
+    border-radius: 0;
+    background: #0a0f18;
+  }
+
+  body:not(.tv-layout) .fb-hero-stadium {
+    opacity: 0.84;
+    object-position: center 34%;
+    filter: saturate(1.1) contrast(1.06);
+  }
+
+  body:not(.tv-layout) .a1-hero-arena {
+    top: 0;
+    left: auto;
+    right: -40px;
+    width: 66%;
+    height: 112%;
+    opacity: 0.24;
+  }
+
+  body:not(.tv-layout) .fb-hero-vignette,
+  body:not(.tv-layout) .a1-hero-vignette {
+    background:
+      linear-gradient(
+        90deg,
+        rgba(10, 15, 24, 0.92) 0%,
+        rgba(10, 15, 24, 0.66) 36%,
+        rgba(10, 15, 24, 0.18) 68%,
+        rgba(10, 15, 24, 0.08) 100%
+      ),
+      linear-gradient(
+        to top,
+        var(--bg) 0%,
+        rgba(var(--bg-rgb), 0.86) 14%,
+        rgba(10, 15, 24, 0.28) 42%,
+        rgba(10, 15, 24, 0.44) 100%
+      );
+  }
+
+  body:not(.tv-layout) .a1-hero-inner {
+    margin: 0;
+    max-width: 640px;
+    gap: 12px;
+  }
+
+  body:not(.tv-layout) .a1-hero-title {
+    font-size: clamp(2.15rem, 4vw, 3.1rem);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1.06;
+    color: #f2f5f9;
+    margin-top: 4px;
+  }
+
+  body:not(.tv-layout) .a1-hero-sub {
+    font-size: 1.02rem;
+    color: rgba(242, 245, 249, 0.84);
+  }
+
+  body:not(.tv-layout) .a1-hero-actions {
+    width: auto;
+    margin-top: 16px;
+    gap: 12px;
+  }
+
+  body:not(.tv-layout) .a1-hero-btn {
+    flex: 0 0 auto;
+    min-height: 48px;
+    padding: 0 24px;
+  }
+
+  body:not(.tv-layout) .a1-hero-actions .btn-secondary {
+    background: rgba(14, 21, 34, 0.78);
+    border-color: rgba(255, 255, 255, 0.22);
+    color: #f2f5f9;
+  }
+
+  body:not(.tv-layout) .a1-hero-fav {
+    background: rgba(14, 21, 34, 0.78);
+    border-color: rgba(255, 255, 255, 0.22);
+    color: #f2f5f9;
+  }
+
+  body:not(.tv-layout) .a1-hero-dots {
+    position: absolute;
+    right: 32px;
+    bottom: 128px;
+    width: auto;
+    max-width: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    z-index: 6;
+    pointer-events: none;
+  }
+
+  body:not(.tv-layout) .a1-hero-dots .hero-dot {
+    min-width: 32px;
+    min-height: 20px;
+  }
+
+  body:not(.tv-layout) .a1-hero-dots .hero-dot::before {
+    width: 6px;
+    height: 6px;
+    background: rgba(242, 245, 249, 0.36);
+  }
+
+  body:not(.tv-layout) .a1-hero-dots .hero-dot.active::before {
+    width: 6px;
+    height: 22px;
+    background: var(--accent);
+  }
+
+  body:not(.tv-layout) .tv-hero-counter {
+    display: block;
+    margin-top: 4px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    font-variant-numeric: tabular-nums;
+    color: rgba(242, 245, 249, 0.86);
+  }
+
+  body:not(.tv-layout) .tv-rail-count {
+    display: inline;
+    font-weight: 500;
+    color: var(--text-3);
+    font-variant-numeric: tabular-nums;
+  }
+
+  body:not(.tv-layout) .a1-rails-body {
+    max-width: 100%;
+    position: relative;
+    z-index: 4;
+    background: transparent;
+    margin-top: -64px;
+    padding: 16px 32px 96px;
+    gap: 24px;
+  }
+}
+
+@media (min-width: 900px) {
+  body:not(.tv-layout) .fb-hero-slide,
+  body:not(.tv-layout) .a1-hero-slide {
+    min-height: 84vh;
+    min-height: 84dvh;
+    max-height: 84vh;
+    max-height: 84dvh;
+    padding: 96px 48px 64px;
+  }
+
+  body:not(.tv-layout) .a1-rails-body {
+    padding-bottom: 48px;
+  }
 }

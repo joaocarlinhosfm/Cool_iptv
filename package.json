@@ -1,8 +1,8 @@
 {
   "name": "vorta-tv",
-  "version": "2.49.0",
+  "version": "2.49.1",
   "private": true,
-  "description": "VORTA - TV em Direto & Cinema (v2.49.0: Redesign Android TV estilo Netflix com hero full-bleed 84vh e barra flutuante)",
+  "description": "VORTA - TV em Direto & Cinema (v2.49.1: Hero full-bleed estilo Netflix também em Tablets retrato/paisagem)",
   "scripts": {
     "test": "node --test tests/core.test.mjs",
     "android:prepare": "npx cap add android && npx cap sync android && node scripts/patch-android.js",

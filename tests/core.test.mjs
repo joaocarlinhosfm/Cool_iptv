@@ -2643,3 +2643,22 @@ test('Android TV estilo Netflix (v2.49.0): hero full-bleed 84vh com fade, barra 
   assert.equal(homeJs.includes('tv-rail-count'), true);
   assert.equal(homeJs.includes("containerEl.addEventListener('focusin'"), true);
 });
+
+test('Tablets Hero Full-Bleed estilo Netflix (v2.49.1): retrato 76vh + paisagem 84vh e cabeçalho/barra flutuantes', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  const homeCss = fs.readFileSync(new URL('www/css/home.css', rootDir), 'utf8');
+  assert.equal(homeCss.includes('@media (min-width: 768px)'), true, 'home.css deve ativar hero full-bleed a partir de 768px (tablets)');
+  assert.equal(homeCss.includes('min-height: 76vh;'), true, 'Tablet retrato deve usar hero full-bleed 76vh');
+  assert.equal(homeCss.includes('body:not(.tv-layout) .fb-hero-carousel-wrap'), true);
+  assert.equal(homeCss.includes('body:not(.tv-layout) .tv-hero-counter'), true);
+
+  const layoutCss = fs.readFileSync(new URL('www/css/layout.css', rootDir), 'utf8');
+  assert.equal(layoutCss.includes('@media (min-width: 768px) and (max-width: 899px)'), true, 'layout.css deve flutuar o cabeçalho em tablet retrato');
+
+  const screensCss = fs.readFileSync(new URL('www/css/screens.css', rootDir), 'utf8');
+  assert.equal(screensCss.includes('.app-shell.is-home-hero .nav:not(.is-scrolled) .nav-links'), true, 'screens.css deve aplicar cápsula flutuante em tablet paisagem');
+
+  const appJs = fs.readFileSync(new URL('www/js/app.js', rootDir), 'utf8');
+  assert.equal(appJs.includes("glassHeader.classList.toggle('is-scrolled'"), true, 'app.js deve sincronizar is-scrolled no glassHeader');
+});

@@ -585,3 +585,43 @@ body:not(.tv-layout) .app-shell.is-home-hero .glass-header .icon-btn.is-surface 
   border-radius: var(--r-md);
   background: var(--surface);
 }
+
+/* Tablet retrato (768px–899px): cabeçalho flutuante sobre o hero full-bleed */
+@media (min-width: 768px) and (max-width: 899px) {
+  body:not(.tv-layout) .app-shell.is-home-hero .glass-header {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    padding: calc(12px + var(--safe-top)) 32px 8px;
+    background: linear-gradient(180deg, rgba(10, 15, 24, 0.78) 0%, rgba(10, 15, 24, 0.24) 68%, transparent 100%) !important;
+    color: #f2f5f9;
+    transition: background-color var(--dur) var(--ease);
+  }
+
+  body:not(.tv-layout) .app-shell.is-home-hero .glass-header .brand-wordmark {
+    color: #f2f5f9;
+  }
+
+  body:not(.tv-layout) .app-shell.is-home-hero .glass-header .icon-btn.is-surface {
+    background: rgba(14, 21, 34, 0.78);
+    border-color: rgba(255, 255, 255, 0.22);
+    color: #f2f5f9;
+  }
+
+  body:not(.tv-layout) .app-shell.is-home-hero .glass-header.is-scrolled {
+    background: var(--bg) !important;
+    border-bottom: 1px solid var(--line) !important;
+    color: var(--text);
+  }
+
+  body:not(.tv-layout) .app-shell.is-home-hero .glass-header.is-scrolled .brand-wordmark {
+    color: var(--text);
+  }
+
+  body:not(.tv-layout) .app-shell.is-home-hero .glass-header.is-scrolled .icon-btn.is-surface {
+    background: var(--surface);
+    border-color: var(--line-strong);
+    color: var(--text);
+  }
+}

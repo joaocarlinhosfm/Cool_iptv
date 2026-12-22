@@ -10,6 +10,7 @@
 
 .app-shell.is-home-hero .cinema-panel {
   max-height: 100vh;
+  max-height: 100dvh;
 }
 
 .cin-setup-box {
@@ -695,4 +696,11 @@ body.tv-layout.tv-mode .cin-poster-card:hover .cin-poster-sub {
 body.tv-layout .cin-search-grid {
   grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
   gap: 16px;
+}
+
+@media (min-width: 900px) {
+  body:not(.tv-layout) .cin-hero {
+    min-height: 62vh;
+    padding: 96px 32px 32px;
+  }
 }
