@@ -1163,7 +1163,7 @@ body:not(.tv-layout) .ch-list-row {
 }
 
 body.tv-layout .tv-search-panel {
-  max-height: calc(100vh - 54px);
+  max-height: calc(100vh - 76px);
 }
 
 body.tv-layout .tv-search-stage {

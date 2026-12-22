@@ -519,165 +519,6 @@ display: none;
     }
 }
 
-body.tv-layout .home-panel {
-padding-bottom: 48px;
-  max-height: calc(100vh - 54px);
-}
-
-body.tv-layout .fb-hero-slide {
-justify-content: center;
-  min-height: 215px;
-  max-height: 265px;
-  padding: 64px 32px 24px;
-}
-
-body.tv-layout .fb-hero-vignette {
-background: linear-gradient(90deg, rgba(10, 15, 24, 0.90) 0%, rgba(10, 15, 24, 0.56) 44%, rgba(10, 15, 24, 0.22) 100%), linear-gradient(to top, rgba(10, 15, 24, 0.94) 0%, rgba(10, 15, 24, 0.36) 44%, rgba(10, 15, 24, 0.45) 100%);
-}
-
-body.tv-layout .fb-hero-inner {
-margin: 0;
-  max-width: 620px;
-  align-items: flex-start;
-  gap: 8px;
-}
-
-body.tv-layout .hero-dots {
-justify-content: flex-start;
-  max-width: none;
-  padding: 0 32px;
-  margin-top: -24px;
-  margin-bottom: 8px;
-}
-
-body.tv-layout .home-rails-body {
-border-radius: 0;
-  border-top: none;
-  background: var(--bg);
-  margin-top: 0;
-  box-shadow: none;
-  padding: 12px 32px 24px;
-  gap: 16px;
-}
-
-body.tv-layout .home-rail-title {
-font-size: 1rem;
-}
-
-body.tv-layout .home-ch-card {
-flex: 0 0 calc((100% - 48px) / 5);
-  width: calc((100% - 48px) / 5);
-  min-width: 152px;
-  padding: 12px;
-  border-radius: 16px;
-}
-
-body.tv-layout .home-ch-visual {
-height: 50px;
-}
-
-body.tv-layout .home-ch-name {
-font-size: 0.82rem;
-}
-
-body.tv-layout .home-ch-epg {
-font-size: 0.72rem;
-}
-
-body.tv-layout .tv-hero-slide {
-justify-content: center;
-  min-height: 215px;
-  max-height: 265px;
-  padding: 64px 32px 24px;
-}
-
-body.tv-layout .tv-hero-stadium {
-opacity: 0.72;
-  object-position: right center;
-  filter: saturate(1.08) contrast(1.06);
-}
-
-body.tv-layout .tv-hero-inner {
-margin: 0;
-  max-width: 560px;
-  align-items: flex-start;
-  gap: 8px;
-}
-
-body.tv-layout .a1-hero-dots {
-justify-content: flex-start;
-  pointer-events: none;
-  padding: 0 32px;
-  margin-top: -24px;
-  margin-bottom: 8px;
-}
-
-body.tv-layout .a1-rails-body {
-background: var(--bg);
-  margin-top: 0;
-  box-shadow: none;
-  padding: 12px 32px 24px;
-  gap: 16px;
-}
-
-body.tv-layout .a1-edge-fade {
--webkit-mask-image: none;
-  mask-image: none;
-}
-
-body.tv-layout .home-rail-track {
-padding: 8px 4px 12px;
-  margin: -4px -4px 0;
-  gap: 12px;
-}
-
-body.tv-layout .a1-ch-card {
-height: 156px;
-  background: var(--surface);
-  border: 0;
-  box-shadow: none;
-  flex: 0 0 calc((100% - 48px) / 5);
-  width: calc((100% - 48px) / 5);
-  min-width: 152px;
-  padding: 12px;
-  border-radius: 16px;
-}
-
-body.tv-layout .a1-ch-visual {
-border-radius: 12px;
-  background: radial-gradient(circle at center, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0.03) 56%, transparent 78%);
-  height: 50px;
-}
-
-body.tv-layout .a1-ch-visual img {
-max-width: 78%;
-  max-height: 82%;
-  filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.16));
-}
-
-body.tv-layout .a1-ch-program {
-font-size: 0.82rem;
-}
-
-body.tv-layout .a1-today-pill {
-background: var(--surface);
-  border: 1px solid transparent;
-  box-shadow: none;
-  height: 44px;
-  padding: 0 12px;
-  border-radius: 12px;
-  gap: 8px;
-}
-
-body.tv-layout .a1-pill-crest {
-width: 22px;
-  height: 22px;
-}
-
-body.tv-layout .a1-pill-time {
-font-size: 0.82rem;
-}
-
 body:not(.tv-layout) .a1-rails-body {
 padding-bottom: 96px;
   gap: 24px;
@@ -686,14 +527,6 @@ padding-bottom: 96px;
 body:not(.tv-layout) .a1-ch-visual {
 background: radial-gradient(circle at center, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.02) 62%, transparent 82%);
   border-radius: 10px;
-}
-
-body.tv-layout .tv-hero-vignette {
-background: linear-gradient(90deg, rgba(10, 15, 24, 0.90) 0%, rgba(10, 15, 24, 0.56) 44%, rgba(10, 15, 24, 0.22) 100%), linear-gradient(to top, rgba(10, 15, 24, 0.94) 0%, rgba(10, 15, 24, 0.36) 44%, rgba(10, 15, 24, 0.45) 100%);
-}
-
-body.tv-layout .hero-step-btn {
-display: inline-grid;
 }
 
 body:not(.tv-layout) .fb-hero-carousel-wrap {
@@ -851,39 +684,88 @@ body:not(.tv-layout) .a1-ch-visual {
 }
 
 /* ============================================================================
-   VORTA v2.38.0 · Novo Visual Android TV (Hero Contido + Pílulas + Cartões)
+   VORTA v2.49.0 · Android TV 10-Foot UI (Hero Full-Bleed 84vh Estilo Netflix)
    ============================================================================ */
+body.tv-layout .home-panel {
+  max-height: 100vh;
+  max-height: 100dvh;
+  padding-bottom: 48px;
+}
+
+body.tv-layout .a1-home-stage {
+  position: relative;
+  background: radial-gradient(
+    ellipse 70% 42% at 78% 0%,
+    var(--tv-ambient-glow, rgba(var(--accent-rgb), 0.14)) 0%,
+    transparent 70%
+  );
+}
+
 body.tv-layout .fb-hero-carousel-wrap {
-  padding: 16px 32px 0;
+  padding: 0;
+  position: relative;
+  z-index: 1;
 }
 
 body.tv-layout .fb-hero-track {
-  border-radius: 24px;
-  border: 1px solid var(--line);
+  border-radius: 0;
+  border: 0;
 }
 
+body.tv-layout .fb-hero-slide,
 body.tv-layout .tv-hero-slide {
-  justify-content: flex-end;
-  min-height: 264px;
-  max-height: 304px;
-  padding: 24px 32px 24px;
-  border-radius: 24px;
-  background: linear-gradient(100deg, #16233a 0%, #0e1726 60%, var(--bg) 100%);
+  justify-content: center;
+  min-height: 84vh;
+  min-height: 84dvh;
+  max-height: 84vh;
+  max-height: 84dvh;
+  padding: 96px 48px 64px;
+  border-radius: 0;
+  background: var(--bg);
 }
 
 body.tv-layout .tv-hero-arena {
   position: absolute;
   right: -40px;
-  top: -20px;
-  width: 62%;
-  height: 115%;
+  top: 0;
+  width: 66%;
+  height: 112%;
   pointer-events: none;
-  opacity: 0.72;
+  opacity: 0.28;
 }
 
+body.tv-layout .fb-hero-stadium,
+body.tv-layout .tv-hero-stadium {
+  opacity: 0.84;
+  object-position: center 34%;
+  filter: saturate(1.1) contrast(1.06);
+}
+
+body.tv-layout .fb-hero-vignette,
+body.tv-layout .tv-hero-vignette {
+  background:
+    linear-gradient(
+      90deg,
+      rgba(var(--bg-rgb), 0.94) 0%,
+      rgba(var(--bg-rgb), 0.72) 34%,
+      rgba(var(--bg-rgb), 0.2) 66%,
+      rgba(var(--bg-rgb), 0.08) 100%
+    ),
+    linear-gradient(
+      to top,
+      var(--bg) 0%,
+      rgba(var(--bg-rgb), 0.86) 16%,
+      rgba(var(--bg-rgb), 0.24) 44%,
+      rgba(var(--bg-rgb), 0.44) 100%
+    );
+}
+
+body.tv-layout .fb-hero-inner,
 body.tv-layout .tv-hero-inner {
-  max-width: 660px;
-  gap: 8px;
+  margin: 0;
+  max-width: 640px;
+  align-items: flex-start;
+  gap: 12px;
 }
 
 body.tv-layout .tv-hero-slide .a1-crests-pair {
@@ -891,11 +773,11 @@ body.tv-layout .tv-hero-slide .a1-crests-pair {
 }
 
 body.tv-layout .tv-hero-slide .a1-mini-crest {
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
-  background: var(--surface-2);
-  border: 2px solid var(--surface-2);
+  background: rgba(14, 21, 34, 0.86);
+  border: 2px solid rgba(255, 255, 255, 0.16);
   overflow: hidden;
 }
 
@@ -904,51 +786,145 @@ body.tv-layout .tv-hero-slide .a1-mini-crest + .a1-mini-crest {
 }
 
 body.tv-layout .tv-hero-title {
-  font-size: 2.5rem;
+  font-size: clamp(2.3rem, 4.1vw, 3.25rem);
   font-weight: 800;
   letter-spacing: -0.03em;
-  line-height: 1.06;
+  line-height: 1.05;
   color: #f2f5f9;
   margin-top: 4px;
 }
 
 body.tv-layout .tv-hero-sub {
-  font-size: 1.04rem;
+  font-size: 1.06rem;
   font-weight: 500;
-  color: var(--text-2);
+  color: rgba(242, 245, 249, 0.84);
 }
 
 body.tv-layout .tv-hero-cta-row {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-top: 12px;
+  margin-top: 16px;
 }
 
 body.tv-layout .tv-hero-cta-row .btn {
-  min-height: 44px;
-  padding: 0 24px;
+  min-height: 48px;
+  padding: 0 32px;
+}
+
+body.tv-layout .tv-hero-cta-row .btn:has(> svg:first-child) {
+  padding: 0 32px 0 24px;
+}
+
+body.tv-layout .tv-hero-circle-btn {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: rgba(14, 21, 34, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #f2f5f9;
 }
 
 body.tv-layout .tv-hero-cta-row .a1-hero-fav {
+  width: 48px;
+  height: 48px;
+}
+
+body.tv-layout .hero-dots,
+body.tv-layout .a1-hero-dots {
+  position: absolute;
+  right: 32px;
+  bottom: 128px;
+  width: auto;
+  max-width: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+  z-index: 6;
+  pointer-events: none;
+}
+
+body.tv-layout .hero-step-btn {
+  display: inline-grid;
   width: 44px;
   height: 44px;
+  pointer-events: auto;
+  opacity: 0.72;
+  transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease);
 }
 
-body.tv-layout .a1-hero-dots {
-  justify-content: flex-end;
-  padding: 0 48px;
-  margin-top: -48px;
-  margin-bottom: 12px;
+body.tv-layout .hero-step-btn:hover,
+body.tv-layout .hero-step-btn:focus {
+  opacity: 1;
 }
 
-body.tv-layout .home-rails-body {
+body.tv-layout .hero-dot {
+  min-width: 16px;
+  min-height: 12px;
+  pointer-events: auto;
+}
+
+body.tv-layout .hero-dot::before {
+  width: 6px;
+  height: 6px;
+  background: rgba(242, 245, 249, 0.36);
+}
+
+body.tv-layout .hero-dot.active::before {
+  width: 6px;
+  height: 22px;
+  background: var(--accent);
+}
+
+.tv-hero-counter {
+  display: none;
+}
+
+body.tv-layout .tv-hero-counter {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+  color: rgba(242, 245, 249, 0.86);
+}
+
+.tv-rail-count {
+  display: none;
+}
+
+body.tv-layout .tv-rail-count {
+  display: inline;
+  font-weight: 500;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+body.tv-layout .home-rails-body,
+body.tv-layout .a1-rails-body {
   max-width: 100%;
+  position: relative;
+  z-index: 4;
+  border-radius: 0;
+  border-top: none;
+  background: transparent;
+  box-shadow: none;
+  margin-top: -64px;
   padding: 16px 32px 32px;
   gap: 24px;
 }
 
-body.tv-layout .home-rail-head h3 {
+body.tv-layout .a1-edge-fade {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+body.tv-layout .home-rail-head h3,
+body.tv-layout .home-rail-title {
   font-size: var(--fs-section);
 }
 
@@ -959,8 +935,8 @@ body.tv-layout .home-rail-track {
 }
 
 body.tv-layout .a1-today-pill {
-  min-width: 212px;
-  height: 60px;
+  min-width: 220px;
+  height: 64px;
   padding: 0 16px;
   justify-content: center;
   border-radius: 16px;
@@ -982,6 +958,7 @@ body.tv-layout .a1-pill-time {
   font-size: 1.06rem;
 }
 
+body.tv-layout .home-ch-card,
 body.tv-layout .a1-ch-card {
   flex: 0 0 232px;
   width: 232px;
@@ -993,6 +970,7 @@ body.tv-layout .a1-ch-card {
   justify-content: flex-end;
 }
 
+body.tv-layout .home-ch-visual,
 body.tv-layout .a1-ch-visual {
   height: 50px;
   background: transparent;
@@ -1006,12 +984,8 @@ body.tv-layout .home-ch-epg {
   font-size: 0.84rem;
 }
 
-body.tv-layout .a1-home-stage {
-  background: radial-gradient(
-    ellipse 70% 42% at 78% 0%,
-    var(--tv-ambient-glow, rgba(var(--accent-rgb), 0.14)) 0%,
-    transparent 70%
-  );
+body.tv-layout .a1-ch-program {
+  font-size: 0.84rem;
 }
 
 body.tv-layout.tv-mode .a1-ch-card .home-ch-epg {

@@ -1,6 +1,6 @@
 # VORTA — TV em Direto, Futebol & Cinema (Android & Android TV)
 
-Aplicação híbrida de IPTV, acompanhamento desportivo em direto e catálogo Cinema/Séries (TMDB + Real-Debrid), desenhada na identidade **Broadcast Nórdico** (**Automático**, **Claro** `#EEF2F6`/`#0369A1` e **Escuro Noturno** `#0A0F18`/`#6EC6F0` + coral `#FF5A4E`) para **Android Mobile** e **Android TV (10-Foot UI)**.
+Aplicação híbrida de IPTV, acompanhamento desportivo em direto e catálogo Cinema/Séries (TMDB + Real-Debrid), desenhada na identidade **Broadcast Nórdico** (**Automático**, **Claro** `#EEF2F6`/`#0369A1` e **Escuro Noturno** `#0A0F18`/`#6EC6F0` + coral `#FF5A4E`) para **Android Mobile** e **Android TV (10-Foot UI v2.49.0 com hero full-bleed 84vh estilo Netflix e barra de navegação flutuante)**.
 
 ## Funcionalidades Principais
 - **Configuração Inicial Guiada:** Assistente em 4 passos no primeiro arranque (**Clubes favoritos → Competições favoritas → Fonte IPTV → Dados da conta**) com emblemas oficiais e pré-seleção automática de ligas e taças, reutilizável em 2 passos em **Perfil → O Meu Futebol**.

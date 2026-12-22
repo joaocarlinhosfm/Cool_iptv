@@ -508,7 +508,7 @@ body.tv-layout .tv-workspace:not(.workspace-full-width) .tv-stage {
 
 body.tv-layout .profile-tab-panel {
   padding: 24px 32px 32px;
-  max-height: calc(100vh - 54px);
+  max-height: calc(100vh - 76px);
 }
 
 body.tv-layout .tv-workspace:not(.workspace-full-width) {
@@ -517,7 +517,7 @@ body.tv-layout .tv-workspace:not(.workspace-full-width) {
   gap: 16px;
   background: transparent;
   grid-template-columns: 240px minmax(0, 1fr);
-  height: calc(100vh - 54px);
+  height: calc(100vh - 76px);
 }
 
 body.tv-layout .tv-workspace:not(.workspace-full-width) .tv-sidebar {

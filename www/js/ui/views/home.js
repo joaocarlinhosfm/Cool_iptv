@@ -1,7 +1,7 @@
 import { PLAY_SVG, STAR_OUTLINE_SVG, clampPct, escapeHtml, sanitizeMediaUrl, teamInitials } from '../../core/utils.js';
 import { focusManager } from '../../core/focus.js';
 /**
- * Ecrã Principal "Início" VORTA (v2.33.0 — Hero de Jogos + Faixas Curadas de Categorias)
+ * Ecrã Principal "Início" VORTA (v2.49.0 — Hero de Jogos + Faixas Curadas de Categorias)
  * - Hero Full-Bleed no topo com os jogos do dia (estádio fundido em #04060A, emblemas, placar/hora, CTA direto)
  * - Faixa "Jogos Hoje" em pílulas compactas
  * - Faixa "Continuar a Ver" (quando existe histórico) ou "Canais em Destaque"
@@ -417,6 +417,7 @@ function captureHomeFocus(containerEl) {
 
   if (active.dataset.heroSlide !== undefined) return { sel: `[data-hero-slide="${active.dataset.heroSlide}"]` };
   if (active.dataset.heroWatch !== undefined) return { sel: `[data-hero-watch="${active.dataset.heroWatch}"]` };
+  if (active.dataset.heroDetail !== undefined) return { sel: `[data-hero-detail="${active.dataset.heroDetail}"]` };
   if (active.dataset.heroStep !== undefined) return { sel: `[data-hero-step="${active.dataset.heroStep}"]` };
   if (active.dataset.heroFav !== undefined) return { sel: `[data-hero-fav="${active.dataset.heroFav}"]` };
   if (active.dataset.todayIdx !== undefined) return { sel: `[data-today-idx="${active.dataset.todayIdx}"]` };
@@ -668,10 +669,10 @@ export function renderHomeView(containerEl, {
                       ? `<button type="button" class="btn btn-primary btn-pill" data-hero-watch="${idx}" data-focusable="true">
                            ${PLAY_SVG}<span>${isLiveNow ? 'Ver agora' : 'Abrir canal'}</span>
                          </button>
-                         <button type="button" class="btn btn-secondary btn-pill" data-hero-detail="${idx}" data-focusable="true">
-                           Centro de jogo
+                         <button type="button" class="icon-btn is-over-media tv-hero-circle-btn" data-hero-detail="${idx}" data-focusable="true" aria-label="Centro de jogo" title="Centro de jogo">
+                           <svg class="icon" aria-hidden="true"><use href="#i-info"/></svg>
                          </button>
-                         <button type="button" class="icon-btn a1-hero-fav${isPrimaryFav ? ' is-active' : ''}" aria-pressed="${isPrimaryFav ? 'true' : 'false'}" data-hero-fav="${idx}" data-focusable="true" aria-label="Favorito">
+                         <button type="button" class="icon-btn is-over-media tv-hero-circle-btn a1-hero-fav${isPrimaryFav ? ' is-active' : ''}" aria-pressed="${isPrimaryFav ? 'true' : 'false'}" data-hero-fav="${idx}" data-focusable="true" aria-label="Favorito" title="Favorito">
                            ${isPrimaryFav ? STAR_FILLED_SVG : STAR_OUTLINE_SVG}
                          </button>`
                       : `<button type="button" class="btn btn-primary btn-pill" data-hero-detail="${idx}" data-focusable="true">
@@ -733,6 +734,7 @@ export function renderHomeView(containerEl, {
       })
       .join('');
 
+    const totalCounterStr = String(heroMatches.length).padStart(2, '0');
     const dotsHtml =
       heroMatches.length > 1
         ? `<div class="hero-dots a1-hero-dots" id="hero-carousel-dots">
@@ -744,6 +746,7 @@ export function renderHomeView(containerEl, {
                )
                .join('')}
              <button type="button" class="icon-btn is-over-media hero-step-btn" data-hero-step="1" data-focusable="true" aria-label="Jogo seguinte"><svg class="icon" aria-hidden="true"><use href="#i-chev"/></svg></button>
+             <span class="tv-hero-counter" data-tv-hero-counter="true" aria-hidden="true">01 / ${totalCounterStr}</span>
            </div>`
         : '';
 
@@ -808,7 +811,7 @@ export function renderHomeView(containerEl, {
       ? `
         <section class="home-rail-section">
           <div class="home-rail-head">
-            <h3 class="home-rail-title">Jogos Hoje</h3>
+            <h3 class="home-rail-title">Jogos Hoje<span class="tv-rail-count"> · ${todayMatches.length}</span></h3>
             <button type="button" class="btn-link a1-rail-more" data-tv-skip="true" data-home-action="open-games" data-focusable="true">
               Ver todos
             </button>
@@ -970,6 +973,12 @@ export function renderHomeView(containerEl, {
         heroDotsWrap.querySelectorAll('.hero-dot').forEach((d, idx) => {
           d.classList.toggle('active', idx === activeIdx);
         });
+        const counterEl = heroDotsWrap.querySelector('[data-tv-hero-counter]');
+        if (counterEl) {
+          const curStr = String(activeIdx + 1).padStart(2, '0');
+          const totStr = String(heroMatches.length).padStart(2, '0');
+          counterEl.textContent = `${curStr} / ${totStr}`;
+        }
       }
       const focusedHeroMatch = heroMatches[activeIdx] || null;
       applyAmbientMatchGlow(focusedHeroMatch);
@@ -1010,6 +1019,10 @@ export function renderHomeView(containerEl, {
         if (!track || !track.clientWidth) return;
         st.activeHeroSlideIdx = slideIdx;
         syncHeroSlideFocusability(containerEl, slideIdx);
+        const counterEl = containerEl.querySelector('[data-tv-hero-counter]');
+        if (counterEl) {
+          counterEl.textContent = `${String(slideIdx + 1).padStart(2, '0')} / ${String(st.heroMatches.length).padStart(2, '0')}`;
+        }
         const reduceMotion =
           typeof window.matchMedia === 'function' &&
           window.matchMedia('(prefers-reduced-motion: reduce)').matches;

@@ -168,6 +168,16 @@ body.tv-layout.tv-mode .nav-search-btn:focus {
     0 8px 22px rgba(0, 0, 0, 0.5) !important;
 }
 
+body.tv-layout.tv-mode .nav-tab:focus .nav-pill {
+  color: var(--invert-ink) !important;
+}
+
+body.tv-layout.tv-mode .tv-hero-circle-btn:focus {
+  background: var(--invert-bg) !important;
+  color: var(--invert-ink) !important;
+  transform: scale(1.06);
+}
+
 /* Cartões de destaque 10-Foot UI (estilo ClickableSurfaceDefaults Material 3 TV): scale + halo luminoso */
 body.tv-mode .btn-primary:focus,
 body.tv-mode .btn-invert:focus,

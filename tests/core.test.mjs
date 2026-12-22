@@ -2618,13 +2618,28 @@ test('Contenção de scroll sob modais e overlays (v2.48.0): overscroll-behavior
   }
 });
 
+test('Android TV estilo Netflix (v2.49.0): hero full-bleed 84vh com fade, barra flutuante expansível, indicador 01/0N e troca automática no foco', () => {
+  const rootDir = new URL('../', import.meta.url);
 
+  const html = fs.readFileSync(new URL('www/index.html', rootDir), 'utf8');
+  assert.equal(html.includes('id="i-info"'), true, 'Sprite SVG deve incluir ícone #i-info');
+  assert.equal((html.match(/class="nav-tab-label"/g) || []).length, 5, 'As 5 abas principais devem usar .nav-tab-label');
 
+  const screensCss = fs.readFileSync(new URL('www/css/screens.css', rootDir), 'utf8');
+  assert.equal(screensCss.includes('body.tv-layout .app-shell.is-home-hero .nav'), true);
+  assert.equal(screensCss.includes('position: fixed;'), true);
+  assert.equal(screensCss.includes('body.tv-layout .nav-tab .nav-tab-label'), true);
 
+  const homeCss = fs.readFileSync(new URL('www/css/home.css', rootDir), 'utf8');
+  assert.equal(homeCss.includes('min-height: 84vh;'), true, 'Hero TV deve ocupar 84vh');
+  assert.equal(homeCss.includes('max-height: 84vh;'), true);
+  assert.equal(homeCss.includes('var(--bg) 0%'), true, 'Fade inferior do hero deve fundir em var(--bg)');
+  assert.equal(homeCss.includes('body.tv-layout .tv-hero-counter'), true);
+  assert.equal(homeCss.includes('body.tv-layout .tv-hero-circle-btn'), true);
 
-
-
-
-
-
-
+  const homeJs = fs.readFileSync(new URL('www/js/ui/views/home.js', rootDir), 'utf8');
+  assert.equal(homeJs.includes('data-tv-hero-counter="true"'), true);
+  assert.equal(homeJs.includes('tv-hero-circle-btn'), true);
+  assert.equal(homeJs.includes('tv-rail-count'), true);
+  assert.equal(homeJs.includes("containerEl.addEventListener('focusin'"), true);
+});

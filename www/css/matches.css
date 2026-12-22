@@ -250,7 +250,7 @@ background: var(--surface-2);
 }
 
 body.tv-layout .matches-panel {
-  max-height: calc(100vh - 54px);
+  max-height: calc(100vh - 76px);
   padding: 24px 32px 32px;
 }
 

@@ -1,4 +1,4 @@
-/* VORTA v2.38.0 · Composição dos Ecrãs Minimalistas (Mobile + Android TV) */
+/* VORTA v2.49.0 · Composição dos Ecrãs Minimalistas (Mobile + Android TV) */
 
 .profile {
   display: flex;
@@ -155,30 +155,8 @@ body.in-profile-tab .main-content {
     font-weight: 700;
   }
 
-  body.tv-layout .nav {
-    background: linear-gradient(180deg, rgba(var(--bg-rgb), 0.96) 0%, rgba(var(--bg-rgb), 0.86) 100%);
-    border-bottom-color: transparent;
-  }
-
-  body.tv-layout .nav-links {
-    padding: 4px;
-    gap: 4px;
-    border-radius: 999px;
-    background: var(--surface);
-    border: 1px solid var(--line);
-  }
-
-  body.tv-layout .nav-tab {
-    min-height: 36px;
-    padding: 0 16px;
-    font-size: 15px;
-    color: var(--text-2);
-  }
-
-  body.tv-layout .nav-tab[aria-current="page"] {
-    background: var(--surface-2);
-    color: var(--text);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  .nav-brand-emblem {
+    display: none;
   }
 
   .nav-pill,
@@ -189,6 +167,134 @@ body.in-profile-tab .main-content {
   .nav-dot {
     position: static;
     margin-left: 4px;
+  }
+
+  body.tv-layout .nav {
+    height: 76px;
+    padding: 12px 32px;
+    background: linear-gradient(180deg, rgba(var(--bg-rgb), 0.96) 0%, rgba(var(--bg-rgb), 0.86) 100%);
+    border-bottom-color: transparent;
+    transition: background-color var(--dur) var(--ease);
+  }
+
+  body.tv-layout .app-shell.is-home-hero .nav {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: var(--z-nav);
+    background: linear-gradient(180deg, rgba(10, 15, 24, 0.78) 0%, rgba(10, 15, 24, 0.24) 68%, transparent 100%);
+    border-bottom-color: transparent;
+  }
+
+  body.tv-layout .app-shell.is-home-hero .nav.is-scrolled {
+    background: linear-gradient(180deg, rgba(var(--bg-rgb), 0.96) 0%, rgba(var(--bg-rgb), 0.9) 100%);
+    border-bottom-color: var(--line);
+  }
+
+  body.tv-layout .nav-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    color: #f2f5f9;
+  }
+
+  body.tv-layout .nav-brand-emblem {
+    display: block;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+  }
+
+  body.tv-layout .nav-links {
+    padding: 4px;
+    gap: 4px;
+    border-radius: 999px;
+    background: rgba(14, 21, 34, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.48);
+  }
+
+  body.tv-layout .nav-pill {
+    display: inline-grid;
+    place-items: center;
+    width: auto;
+    height: auto;
+    background: transparent;
+    color: inherit;
+  }
+
+  body.tv-layout .nav-tab .icon {
+    display: block;
+    width: 18px;
+    height: 18px;
+  }
+
+  body.tv-layout .nav-tab {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 12px;
+    gap: 0;
+    font-size: 14.5px;
+    color: rgba(242, 245, 249, 0.72);
+    transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease), padding var(--dur) var(--ease);
+  }
+
+  body.tv-layout .nav-tab .nav-tab-label {
+    display: none;
+  }
+
+  body.tv-layout .nav-tab[aria-current="page"],
+  body.tv-layout .nav-tab:focus,
+  body.tv-layout .nav-tab:hover {
+    padding: 0 16px;
+    gap: 8px;
+    color: #f2f5f9;
+  }
+
+  body.tv-layout .nav-tab[aria-current="page"] .nav-tab-label,
+  body.tv-layout .nav-tab:focus .nav-tab-label,
+  body.tv-layout .nav-tab:hover .nav-tab-label {
+    display: inline;
+  }
+
+  body.tv-layout .nav-tab[aria-current="page"] {
+    background: rgba(110, 198, 240, 0.2);
+    color: #f2f5f9;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  }
+
+  body.tv-layout .nav-tab[aria-current="page"] .nav-pill {
+    background: transparent;
+    color: var(--accent);
+  }
+
+  body.tv-layout .nav-dot {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    margin-left: 0;
+  }
+
+  body.tv-layout .nav-tab[aria-current="page"] .nav-dot,
+  body.tv-layout .nav-tab:focus .nav-dot {
+    position: static;
+    margin-left: 4px;
+  }
+
+  body.tv-layout .nav-clock:not(.hidden) {
+    color: rgba(242, 245, 249, 0.84);
+  }
+
+  body.tv-layout .nav-search-btn:not(.hidden) {
+    width: 44px;
+    height: 44px;
+    background: rgba(14, 21, 34, 0.88);
+    border-color: rgba(255, 255, 255, 0.16);
+    color: #f2f5f9;
   }
 
   .nav-right {

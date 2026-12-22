@@ -55,6 +55,7 @@
     <symbol id="i-aspect" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.2"/><path d="M7 10V8h2.5M17 14v2h-2.5"/></symbol>
     <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2.5 12h2M19.5 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
     <symbol id="i-volume" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="12" y1="16" x2="12" y2="11.5"/><circle cx="12" cy="8.2" r="0.9" fill="currentColor" stroke="none"/></symbol>
     <symbol id="i-ch-stack" viewBox="0 0 24 24"><rect fill="currentColor" stroke="none" x="3" y="5.5" width="14.5" height="11.5" rx="2"/><path d="M7 19h11.5a2 2 0 0 0 2-2V9.5"/></symbol>
   </defs></svg>
 
@@ -92,28 +93,31 @@
     <main id="app-view" class="main-content"></main>
 
     <nav id="app-nav" class="nav hidden" aria-label="Principal">
-      <span class="nav-brand">VORTA</span>
+      <span class="nav-brand">
+        <img decoding="async" src="assets/vorta-logo.webp" alt="" width="24" height="24" class="nav-brand-emblem" />
+        <span>VORTA</span>
+      </span>
       <div class="nav-links">
         <button type="button" class="nav-tab" data-nav-tab="home" data-focusable="true" aria-current="page">
           <span class="nav-pill"><svg class="icon" aria-hidden="true"><use href="#i-home"/></svg></span>
-          <span>Início</span>
+          <span class="nav-tab-label">Início</span>
         </button>
         <button type="button" class="nav-tab" data-nav-tab="games" data-focusable="true">
           <span class="nav-pill"><svg class="icon" aria-hidden="true"><use href="#i-jogos"/></svg></span>
-          <span>Jogos</span>
+          <span class="nav-tab-label">Jogos</span>
           <span id="nav-games-dot" class="nav-dot hidden"></span>
         </button>
         <button type="button" class="nav-tab" data-nav-tab="cinema" data-focusable="true">
           <span class="nav-pill"><svg class="icon" aria-hidden="true"><use href="#i-cinema"/></svg></span>
-          <span>Cinema</span>
+          <span class="nav-tab-label">Cinema</span>
         </button>
         <button type="button" class="nav-tab" data-nav-tab="channels" data-focusable="true">
           <span class="nav-pill"><svg class="icon" aria-hidden="true"><use href="#i-channels"/></svg></span>
-          <span>Canais</span>
+          <span class="nav-tab-label">Canais</span>
         </button>
         <button type="button" class="nav-tab" data-nav-tab="profile" data-focusable="true">
           <span class="nav-pill"><svg class="icon" aria-hidden="true"><use href="#i-perfil"/></svg></span>
-          <span>Perfil</span>
+          <span class="nav-tab-label">Perfil</span>
         </button>
       </div>
       <div class="nav-right">

@@ -1,4 +1,4 @@
-# VORTA — Arquitetura Técnica (`v2.39.0`)
+# VORTA — Arquitetura Técnica (`v2.49.0`)
 
 ## 1. Visão Geral das Camadas
 A aplicação é uma SPA Vanilla ES Modules executada dentro de uma WebView Capacitor 6, comunicando com um plugin nativo Android (`NativePlayerPlugin`) para reprodução Media3/FFmpeg, encriptação no `AndroidKeyStore`, atualizações OTA e tema das barras de sistema.
@@ -60,4 +60,4 @@ Injetada automaticamente no projeto Capacitor por `scripts/patch-android.js`:
 ## 4. Sistema de Design CSS (`www/css/`)
 - `tokens.css`: Identidade **Broadcast Nórdico** (Escuro Noturno `#0A0F18`/`#111A28` + `#6EC6F0`, Claro `#EEF2F6`/`#FFFFFF` + `#0369A1`, Automático), fonte `Inter` offline (`.woff2`), escala tipográfica de 3 degraus e escala semântica `--z-*`.
 - `base.css`, `components.css`, `screens.css`: Reset, 5 primitivos de botão, controlos `.segmented`, `.tabs-strip`, `.menu-list`, assistente guiado `.ob-*` e layouts `welcome`/`split`/`profile`.
-- `theme.css`, `layout.css`, `channels.css`, `player.css`, `home.css`, `matches.css`, `match-center.css`, `match-pitch-videos.css`, `cinema.css`, `tv-focus.css`: Folhas de estilo modulares por domínio (< 1.000 linhas cada), fonte única por seletor, tokens canónicos, escala 4-pt a 100%, HTML5 válido dentro de `<button>` e anel de foco 10-Foot UI (zero `backdrop-filter`, zero `transition: all`).
+- `theme.css`, `layout.css`, `channels.css`, `player.css`, `home.css`, `matches.css`, `match-center.css`, `match-pitch-videos.css`, `cinema.css`, `tv-focus.css`: Folhas de estilo modulares por domínio (< 1.000 linhas cada), fonte única por seletor, tokens canónicos, escala 4-pt a 100%, HTML5 válido dentro de `<button>` hero full-bleed 84vh estilo Netflix com barra flutuante expansível na Android TV e anel de foco 10-Foot UI (zero `backdrop-filter`, zero `transition: all`).

@@ -596,13 +596,14 @@
 }
 
 body.tv-layout .cinema-panel {
-  max-height: calc(100vh - 54px);
+  max-height: 100vh;
+  max-height: 100dvh;
   padding-bottom: 32px;
 }
 
 body.tv-layout .cin-hero {
-  min-height: 248px;
-  padding: 64px 32px 24px;
+  min-height: 62vh;
+  padding: 96px 32px 32px;
 }
 
 body.tv-layout .cin-rails-body {
