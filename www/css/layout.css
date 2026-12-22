@@ -586,7 +586,7 @@ body:not(.tv-layout) .app-shell.is-home-hero .glass-header .icon-btn.is-surface 
   background: var(--surface);
 }
 
-/* Tablet retrato (768px–899px): cabeçalho flutuante sobre o hero full-bleed */
+/* Tablet retrato (768px–899px): cabeçalho flutuante limpo sem linha nem fundo sólido */
 @media (min-width: 768px) and (max-width: 899px) {
   body:not(.tv-layout) .app-shell.is-home-hero .glass-header {
     position: fixed;
@@ -594,9 +594,19 @@ body:not(.tv-layout) .app-shell.is-home-hero .glass-header .icon-btn.is-surface 
     left: 0;
     right: 0;
     padding: calc(12px + var(--safe-top)) 32px 8px;
-    background: linear-gradient(180deg, rgba(10, 15, 24, 0.78) 0%, rgba(10, 15, 24, 0.24) 68%, transparent 100%) !important;
+    background: transparent !important;
+    border-bottom: 0 !important;
     color: #f2f5f9;
-    transition: background-color var(--dur) var(--ease);
+    pointer-events: none;
+  }
+
+  body:not(.tv-layout) .app-shell.is-home-hero .glass-header .header-left,
+  body:not(.tv-layout) .app-shell.is-home-hero .glass-header .header-right {
+    pointer-events: auto;
+  }
+
+  body:not(.tv-layout) .app-shell.is-home-hero .glass-header .brand-lockup {
+    transition: opacity var(--dur) var(--ease);
   }
 
   body:not(.tv-layout) .app-shell.is-home-hero .glass-header .brand-wordmark {
@@ -604,24 +614,13 @@ body:not(.tv-layout) .app-shell.is-home-hero .glass-header .icon-btn.is-surface 
   }
 
   body:not(.tv-layout) .app-shell.is-home-hero .glass-header .icon-btn.is-surface {
-    background: rgba(14, 21, 34, 0.78);
-    border-color: rgba(255, 255, 255, 0.22);
+    background: rgba(14, 21, 34, 0.86);
+    border-color: rgba(255, 255, 255, 0.2);
     color: #f2f5f9;
   }
 
-  body:not(.tv-layout) .app-shell.is-home-hero .glass-header.is-scrolled {
-    background: var(--bg) !important;
-    border-bottom: 1px solid var(--line) !important;
-    color: var(--text);
-  }
-
-  body:not(.tv-layout) .app-shell.is-home-hero .glass-header.is-scrolled .brand-wordmark {
-    color: var(--text);
-  }
-
-  body:not(.tv-layout) .app-shell.is-home-hero .glass-header.is-scrolled .icon-btn.is-surface {
-    background: var(--surface);
-    border-color: var(--line-strong);
-    color: var(--text);
+  body:not(.tv-layout) .app-shell.is-home-hero .glass-header.is-scrolled .brand-lockup {
+    opacity: 0;
+    pointer-events: none;
   }
 }

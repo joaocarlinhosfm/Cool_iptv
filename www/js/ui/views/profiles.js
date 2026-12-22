@@ -1,5 +1,5 @@
 /**
- * Ecrã de Configuração Inicial, Perfis Guardados e Formulários (VORTA v2.36.0 — Configuração Inicial Guiada)
+ * Ecrã de Configuração Inicial, Perfis Guardados e Formulários (VORTA — Configuração Inicial Guiada)
  */
 
 import { deleteProfile, getProfiles, saveProfile } from '../../core/db.js';

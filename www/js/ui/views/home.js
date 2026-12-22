@@ -1,13 +1,12 @@
 import { PLAY_SVG, STAR_OUTLINE_SVG, clampPct, escapeHtml, sanitizeMediaUrl, teamInitials } from '../../core/utils.js';
 import { focusManager } from '../../core/focus.js';
 /**
- * Ecrã Principal "Início" VORTA (v2.49.0 — Hero de Jogos + Faixas Curadas de Categorias)
- * - Hero Full-Bleed no topo com os jogos do dia (estádio fundido em #04060A, emblemas, placar/hora, CTA direto)
- * - Faixa "Jogos Hoje" em pílulas compactas
- * - Faixa "Continuar a Ver" (quando existe histórico) ou "Canais em Destaque"
- * - Faixas horizontais curadas por categoria (Desporto, Generalistas, Cinema & Séries, Notícias, etc.)
- *   com 12 canais por faixa, badge ● LIVE, programa EPG atual e barra de progresso ciano,
- *   plus ação no cabeçalho para abrir a categoria completa no separador Canais.
+ * Ecrã Principal "Início" VORTA (Hero de Jogos + Faixas Curadas de Categorias)
+ * - Hero estilo Netflix (84vh full-bleed TV/Tablet paisagem, 76vh Tablet retrato; cartão vertical poster 56dvh com sombreado em Mobile)
+ *   com estádio fundido em var(--bg), emblemas, placar/hora, ações diretas e rotação automática a cada 8 s
+ * - Faixa "Jogos Hoje" em pílulas compactas (seleção no hero + abertura direta)
+ * - Faixa "Continuar a Ver" (quando existe histórico) ou "Canais em Destaque" + "Favoritos"
+ * - Faixas horizontais curadas por categoria com até 12 canais, badge AO VIVO, EPG atual e barra de progresso
  */
 
 import { getEpgNowNext } from '../../providers/epg-importer.js';
@@ -39,6 +38,8 @@ function buildMiniCrestHtml(badgeUrl, teamName, cls = 'a1-mini-crest') {
 }
 
 const STAR_FILLED_SVG = `<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2.8 14.9 8.7 21.4 9.6 16.7 14.2 17.8 20.6 12 17.5 6.2 20.6 7.3 14.2 2.6 9.6 9.1 8.7 12 2.8"/></svg>`;
+
+export const HERO_AUTO_ADVANCE_MS = 8000;
 
 const FEATURED_CHANNEL_PATTERNS = [
   /\bsport\s*\.?\s*tv\s*1\b/i,
@@ -304,11 +305,11 @@ function pickHeroMatches(matches, nowTs) {
   const nearPool = matches.filter(
     (m) => !m.isFinished && (m.isNow || m.artwork?.liveScore?.state === 'in' || m.startTs <= horizon48h)
   );
-  if (nearPool.length > 0) return nearPool.slice(0, 6);
+  if (nearPool.length > 0) return nearPool.slice(0, 12);
   const horizon10d = nowTs + 10 * 24 * 3600 * 1000;
   return matches
     .filter((m) => !m.isFinished && m.startTs >= nowTs - 3 * 3600 * 1000 && m.startTs <= horizon10d)
-    .slice(0, 6);
+    .slice(0, 12);
 }
 
 function pickTodayMatches(matches, nowTs) {
@@ -397,11 +398,6 @@ function syncHeroSlideFocusability(containerEl, activeSlideIdx) {
   slides.forEach((slide) => {
     const idx = Number(slide.dataset.heroSlide);
     const isActive = idx === activeSlideIdx;
-    if (slide.matches('[data-focus-group="true"]')) {
-      slide.tabIndex = isActive ? 0 : -1;
-      if (isActive) slide.removeAttribute('data-tv-skip');
-      else slide.setAttribute('data-tv-skip', 'true');
-    }
     slide.querySelectorAll('[data-focusable="true"], button').forEach((btn) => {
       if (btn.classList.contains('hero-dot')) return;
       btn.tabIndex = isActive ? 0 : -1;
@@ -418,7 +414,6 @@ function captureHomeFocus(containerEl) {
   if (active.dataset.heroSlide !== undefined) return { sel: `[data-hero-slide="${active.dataset.heroSlide}"]` };
   if (active.dataset.heroWatch !== undefined) return { sel: `[data-hero-watch="${active.dataset.heroWatch}"]` };
   if (active.dataset.heroDetail !== undefined) return { sel: `[data-hero-detail="${active.dataset.heroDetail}"]` };
-  if (active.dataset.heroStep !== undefined) return { sel: `[data-hero-step="${active.dataset.heroStep}"]` };
   if (active.dataset.heroFav !== undefined) return { sel: `[data-hero-fav="${active.dataset.heroFav}"]` };
   if (active.dataset.todayIdx !== undefined) return { sel: `[data-today-idx="${active.dataset.todayIdx}"]` };
   if (active.dataset.homeRail !== undefined && active.dataset.homeIdx !== undefined) {
@@ -431,7 +426,12 @@ function captureHomeFocus(containerEl) {
 
 function restoreHomeFocus(containerEl, snap) {
   if (!snap || !snap.sel) return;
-  const target = containerEl.querySelector(snap.sel);
+  let target = containerEl.querySelector(snap.sel);
+  if (!target || !target.isConnected || target.closest('.hidden') || target.dataset.tvSkip === 'true') {
+    target =
+      containerEl.querySelector('[data-hero-watch]:not([data-tv-skip="true"]), [data-hero-detail]:not([data-tv-skip="true"])') ||
+      containerEl.querySelector('[data-focusable="true"]:not([data-tv-skip="true"])');
+  }
   if (target && target.isConnected && !target.closest('.hidden') && target.dataset.tvSkip !== 'true') {
     target.focus({ preventScroll: true });
     focusManager.syncGroupForElement(target);
@@ -439,6 +439,110 @@ function restoreHomeFocus(containerEl, snap) {
 }
 
 const homeStateMap = new WeakMap();
+
+function toAmbientGlow(hex) {
+  const clean = String(hex || '').trim().replace(/^#/, '');
+  if (!/^[0-9a-f]{6}$/i.test(clean)) return '';
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, 0.22)`;
+}
+
+function applyAmbientMatchGlow(containerEl, matchObj) {
+  const stageEl = containerEl.querySelector('.a1-home-stage');
+  if (!stageEl) return;
+  const glow = toAmbientGlow(matchObj?.artwork?.homeColor);
+  if (glow) stageEl.style.setProperty('--tv-ambient-glow', glow);
+  else stageEl.style.removeProperty('--tv-ambient-glow');
+}
+
+function syncHeroActiveIndicators(containerEl, st, activeIdx) {
+  const focusedHeroMatch = st.heroMatches?.[activeIdx] || null;
+  applyAmbientMatchGlow(containerEl, focusedHeroMatch);
+  const focusedHeroId = String(focusedHeroMatch?.id || '');
+  if (focusedHeroId) {
+    containerEl.querySelectorAll('[data-today-match-id]').forEach((pill) => {
+      pill.classList.toggle('is-focus', pill.dataset.todayMatchId === focusedHeroId);
+    });
+  }
+  const dotsWrap = containerEl.querySelector('#hero-carousel-dots');
+  if (dotsWrap) {
+    dotsWrap.querySelectorAll('.hero-dot').forEach((d, idx) => {
+      d.classList.toggle('active', idx === activeIdx);
+    });
+  }
+}
+
+function goToHeroSlide(containerEl, nextIdx, { transferFocus = false } = {}) {
+  const st = homeStateMap.get(containerEl);
+  if (!st || !st.heroMatches?.length) return;
+  const total = st.heroMatches.length;
+  const targetIdx = ((nextIdx % total) + total) % total;
+  const track = containerEl.querySelector('#hero-carousel-track');
+  if (!track || !track.clientWidth) return;
+
+  const activeEl = document.activeElement;
+  let focusKind = '';
+  if (transferFocus && activeEl && track.contains(activeEl)) {
+    if (activeEl.dataset?.heroWatch !== undefined) focusKind = 'watch';
+    else if (activeEl.dataset?.heroDetail !== undefined) focusKind = 'detail';
+    else if (activeEl.dataset?.heroFav !== undefined) focusKind = 'fav';
+  }
+
+  st.activeHeroSlideIdx = targetIdx;
+  syncHeroSlideFocusability(containerEl, targetIdx);
+  syncHeroActiveIndicators(containerEl, st, targetIdx);
+
+  if (focusKind) {
+    const nextBtn =
+      track.querySelector(`[data-hero-${focusKind}="${targetIdx}"]`) ||
+      track.querySelector(`[data-hero-watch="${targetIdx}"], [data-hero-detail="${targetIdx}"]`);
+    if (nextBtn && nextBtn.isConnected) {
+      nextBtn.focus({ preventScroll: true });
+    }
+  }
+
+  const reduceMotion =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  track.scrollTo({ left: targetIdx * track.clientWidth, behavior: reduceMotion ? 'auto' : 'smooth' });
+}
+
+export function stopHomeAutoRotate(containerEl) {
+  const st = containerEl ? homeStateMap.get(containerEl) : null;
+  if (st?.autoRotateTimer) {
+    clearTimeout(st.autoRotateTimer);
+    st.autoRotateTimer = null;
+  }
+}
+
+function scheduleHomeAutoRotate(containerEl) {
+  const st = homeStateMap.get(containerEl);
+  if (!st) return;
+  stopHomeAutoRotate(containerEl);
+  if (!st.heroMatches || st.heroMatches.length <= 1) return;
+
+  st.autoRotateTimer = setTimeout(() => {
+    st.autoRotateTimer = null;
+    const latest = homeStateMap.get(containerEl);
+    if (!latest || !latest.heroMatches || latest.heroMatches.length <= 1) return;
+    if (!containerEl.isConnected || containerEl.classList.contains('hidden')) return;
+
+    const isVisible = typeof document === 'undefined' || !document.hidden;
+    const hasOpenOverlay = Boolean(
+      document.querySelector(
+        '#player-overlay:not(.hidden), #ws-match-detail:not(.hidden), #ws-cinema-detail:not(.hidden), .modal-scrim:not(.hidden)'
+      )
+    );
+    const browsingTodayRail = Boolean(document.activeElement?.closest?.('[data-today-match-id]'));
+
+    if (isVisible && !hasOpenOverlay && !browsingTodayRail && containerEl.scrollTop < 120) {
+      goToHeroSlide(containerEl, latest.activeHeroSlideIdx + 1, { transferFocus: true });
+    }
+    scheduleHomeAutoRotate(containerEl);
+  }, HERO_AUTO_ADVANCE_MS);
+}
 
 export function renderHomeView(containerEl, {
   matches,
@@ -584,6 +688,9 @@ export function renderHomeView(containerEl, {
         }
       }
     }
+    if (!prevState.autoRotateTimer && heroMatches.length > 1) {
+      scheduleHomeAutoRotate(containerEl);
+    }
     return;
   }
 
@@ -714,7 +821,7 @@ export function renderHomeView(containerEl, {
               <div class="a1-hero-actions">
                 ${
                   primaryCh
-                    ? `<button type="button" class="btn btn-primary btn-pill a1-hero-btn" data-hero-watch="${idx}" data-focusable="true" data-group-default="true">
+                    ? `<button type="button" class="btn btn-primary btn-pill a1-hero-btn" data-hero-watch="${idx}" data-focusable="true">
                          ${PLAY_SVG}<span>${isLiveNow ? 'Ver agora' : 'Abrir canal'}</span>
                        </button>
                        <button type="button" class="btn btn-secondary btn-pill a1-hero-btn" data-hero-detail="${idx}" data-focusable="true">
@@ -723,7 +830,7 @@ export function renderHomeView(containerEl, {
                        <button type="button" class="icon-btn a1-hero-fav${isPrimaryFav ? ' is-active' : ''}" aria-pressed="${isPrimaryFav ? 'true' : 'false'}" data-hero-fav="${idx}" data-focusable="true" aria-label="Favorito">
                          ${isPrimaryFav ? STAR_FILLED_SVG : STAR_OUTLINE_SVG}
                        </button>`
-                    : `<button type="button" class="btn btn-primary btn-pill a1-hero-btn" data-hero-detail="${idx}" data-focusable="true" data-group-default="true">
+                    : `<button type="button" class="btn btn-primary btn-pill a1-hero-btn" data-hero-detail="${idx}" data-focusable="true">
                          Centro de jogo
                        </button>`
                 }
@@ -734,19 +841,16 @@ export function renderHomeView(containerEl, {
       })
       .join('');
 
-    const totalCounterStr = String(heroMatches.length).padStart(2, '0');
+    const showMobileHeroDots = !isTvLayout && typeof window !== 'undefined' && window.innerWidth < 768;
     const dotsHtml =
-      heroMatches.length > 1
+      showMobileHeroDots && heroMatches.length > 1
         ? `<div class="hero-dots a1-hero-dots" id="hero-carousel-dots">
-             <button type="button" class="icon-btn is-over-media hero-step-btn" data-hero-step="-1" data-focusable="true" aria-label="Jogo anterior"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button>
              ${heroMatches
                .map(
                  (_m, idx) =>
                    `<button type="button" class="hero-dot${idx === 0 ? ' active' : ''}" data-hero-dot="${idx}" data-tv-skip="true" aria-label="Jogo ${idx + 1}"></button>`
                )
                .join('')}
-             <button type="button" class="icon-btn is-over-media hero-step-btn" data-hero-step="1" data-focusable="true" aria-label="Jogo seguinte"><svg class="icon" aria-hidden="true"><use href="#i-chev"/></svg></button>
-             <span class="tv-hero-counter" data-tv-hero-counter="true" aria-hidden="true">01 / ${totalCounterStr}</span>
            </div>`
         : '';
 
@@ -767,13 +871,13 @@ export function renderHomeView(containerEl, {
             <div class="fb-hero-vignette a1-hero-vignette"></div>
           </div>
           <div class="fb-hero-inner a1-hero-inner">
-            <span class="meta-live" style="align-self:flex-start;"><span class="live-dot"></span>Em direto</span>
+            <span class="meta-live"><span class="live-dot"></span>Em direto</span>
             <h2 class="a1-hero-title">${escapeHtml(cleanChannelLabel(heroChannel.name) || heroChannel.name)}</h2>
             <p class="a1-hero-sub">${escapeHtml(
               epg?.current ? `${epg.current.timeRange} · ${epg.current.title}` : 'Emissão em direto'
             )}</p>
             <div class="a1-hero-actions">
-              <button type="button" class="btn btn-primary btn-pill" data-home-action="watch-hero-ch" data-focusable="true">
+              <button type="button" class="btn btn-primary btn-pill a1-hero-btn" data-home-action="watch-hero-ch" data-focusable="true">
                 ${PLAY_SVG}<span>Ver agora</span>
               </button>
             </div>
@@ -792,10 +896,10 @@ export function renderHomeView(containerEl, {
             <h2 class="a1-hero-title">VORTA</h2>
             <p class="a1-hero-sub">Os teus canais de televisão e jogos de futebol num só lugar.</p>
             <div class="a1-hero-actions">
-              <button type="button" class="btn btn-primary btn-pill" data-home-action="open-channels" data-focusable="true">
+              <button type="button" class="btn btn-primary btn-pill a1-hero-btn" data-home-action="open-channels" data-focusable="true">
                 ${PLAY_SVG}<span>Ver canais</span>
               </button>
-              <button type="button" class="btn btn-ghost is-over-media" data-home-action="open-sports-prefs" data-focusable="true">
+              <button type="button" class="btn btn-secondary btn-pill a1-hero-btn" data-home-action="open-sports-prefs" data-focusable="true">
                 O Meu Futebol
               </button>
             </div>
@@ -926,12 +1030,14 @@ export function renderHomeView(containerEl, {
     if (sl) el.scrollLeft = sl;
   });
 
+  stopHomeAutoRotate(containerEl);
   const initialSlideIdx = Math.max(0, Math.min(Math.max(0, heroMatches.length - 1), prevState?.activeHeroSlideIdx || 0));
   const stateObj = {
     sig,
     heroMatches,
     heroChannel,
     activeHeroSlideIdx: initialSlideIdx,
+    autoRotateTimer: null,
     railsByKey,
     categoryRails,
     todayMatches,
@@ -939,25 +1045,7 @@ export function renderHomeView(containerEl, {
   };
   homeStateMap.set(containerEl, stateObj);
 
-  const toAmbientGlow = (hex) => {
-    const clean = String(hex || '').trim().replace(/^#/, '');
-    if (!/^[0-9a-f]{6}$/i.test(clean)) return '';
-    const r = parseInt(clean.slice(0, 2), 16);
-    const g = parseInt(clean.slice(2, 4), 16);
-    const b = parseInt(clean.slice(4, 6), 16);
-    return `rgba(${r}, ${g}, ${b}, 0.22)`;
-  };
-
-  const applyAmbientMatchGlow = (matchObj) => {
-    const stageEl = containerEl.querySelector('.a1-home-stage');
-    if (!stageEl) return;
-    const glow = toAmbientGlow(matchObj?.artwork?.homeColor);
-    if (glow) stageEl.style.setProperty('--tv-ambient-glow', glow);
-    else stageEl.style.removeProperty('--tv-ambient-glow');
-  };
-
   const heroTrack = containerEl.querySelector('#hero-carousel-track');
-  const heroDotsWrap = containerEl.querySelector('#hero-carousel-dots');
   if (heroTrack) {
     if (initialSlideIdx > 0 && heroTrack.clientWidth > 0) {
       heroTrack.scrollLeft = initialSlideIdx * heroTrack.clientWidth;
@@ -969,25 +1057,7 @@ export function renderHomeView(containerEl, {
       const activeIdx = Math.max(0, Math.min(heroMatches.length - 1, Math.round(heroTrack.scrollLeft / w)));
       stateObj.activeHeroSlideIdx = activeIdx;
       syncHeroSlideFocusability(containerEl, activeIdx);
-      if (heroDotsWrap) {
-        heroDotsWrap.querySelectorAll('.hero-dot').forEach((d, idx) => {
-          d.classList.toggle('active', idx === activeIdx);
-        });
-        const counterEl = heroDotsWrap.querySelector('[data-tv-hero-counter]');
-        if (counterEl) {
-          const curStr = String(activeIdx + 1).padStart(2, '0');
-          const totStr = String(heroMatches.length).padStart(2, '0');
-          counterEl.textContent = `${curStr} / ${totStr}`;
-        }
-      }
-      const focusedHeroMatch = heroMatches[activeIdx] || null;
-      applyAmbientMatchGlow(focusedHeroMatch);
-      const focusedHeroId = String(focusedHeroMatch?.id || '');
-      if (focusedHeroId) {
-        containerEl.querySelectorAll('[data-today-match-id]').forEach((pill) => {
-          pill.classList.toggle('is-focus', pill.dataset.todayMatchId === focusedHeroId);
-        });
-      }
+      syncHeroActiveIndicators(containerEl, stateObj, activeIdx);
     };
     heroTrack.addEventListener(
       'scroll',
@@ -997,6 +1067,7 @@ export function renderHomeView(containerEl, {
       { passive: true }
     );
     syncDots();
+    scheduleHomeAutoRotate(containerEl);
   }
 
   restoreHomeFocus(containerEl, homeFocusSnap);
@@ -1004,6 +1075,13 @@ export function renderHomeView(containerEl, {
   if (!containerEl._vortaHomeDelegated) {
     containerEl._vortaHomeDelegated = true;
     let ambientFocusTimer = null;
+    containerEl.addEventListener(
+      'pointerdown',
+      () => {
+        scheduleHomeAutoRotate(containerEl);
+      },
+      { passive: true }
+    );
     containerEl.addEventListener('focusin', (event) => {
       if (!document.body.classList.contains('tv-layout')) return;
       const pill = event.target?.closest?.('[data-today-match-id]');
@@ -1012,48 +1090,22 @@ export function renderHomeView(containerEl, {
       if (!st || !st.heroMatches?.length) return;
       const matchId = pill.dataset.todayMatchId;
       const slideIdx = st.heroMatches.findIndex((m) => String(m.id) === matchId);
-      if (slideIdx < 0 || slideIdx === st.activeHeroSlideIdx) return;
+      if (slideIdx < 0) return;
+      scheduleHomeAutoRotate(containerEl);
+      if (slideIdx === st.activeHeroSlideIdx) return;
       clearTimeout(ambientFocusTimer);
       ambientFocusTimer = setTimeout(() => {
-        const track = containerEl.querySelector('#hero-carousel-track');
-        if (!track || !track.clientWidth) return;
-        st.activeHeroSlideIdx = slideIdx;
-        syncHeroSlideFocusability(containerEl, slideIdx);
-        const counterEl = containerEl.querySelector('[data-tv-hero-counter]');
-        if (counterEl) {
-          counterEl.textContent = `${String(slideIdx + 1).padStart(2, '0')} / ${String(st.heroMatches.length).padStart(2, '0')}`;
-        }
-        const reduceMotion =
-          typeof window.matchMedia === 'function' &&
-          window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        track.scrollTo({ left: slideIdx * track.clientWidth, behavior: reduceMotion ? 'auto' : 'smooth' });
+        goToHeroSlide(containerEl, slideIdx);
       }, 110);
     });
     containerEl.addEventListener('click', (event) => {
       const st = homeStateMap.get(containerEl);
       if (!st) return;
 
-      const stepBtn = event.target.closest('[data-hero-step]');
-      if (stepBtn) {
-        const track = containerEl.querySelector('#hero-carousel-track');
-        if (track && st.heroMatches.length > 1) {
-          const w = track.clientWidth || 1;
-          const curIdx = Math.round(track.scrollLeft / w);
-          const nextIdx = (curIdx + Number(stepBtn.dataset.heroStep) + st.heroMatches.length) % st.heroMatches.length;
-          st.activeHeroSlideIdx = nextIdx;
-          syncHeroSlideFocusability(containerEl, nextIdx);
-          track.scrollTo({ left: nextIdx * w, behavior: 'smooth' });
-        }
-        return;
-      }
-
       const dotBtn = event.target.closest('[data-hero-dot]');
       if (dotBtn) {
-        const track = containerEl.querySelector('#hero-carousel-track');
-        if (track) {
-          const idx = Number(dotBtn.dataset.heroDot);
-          track.scrollTo({ left: idx * track.clientWidth, behavior: 'smooth' });
-        }
+        goToHeroSlide(containerEl, Number(dotBtn.dataset.heroDot));
+        scheduleHomeAutoRotate(containerEl);
         return;
       }
 
@@ -1087,6 +1139,13 @@ export function renderHomeView(containerEl, {
       if (todayBtn) {
         const m = st.todayMatches?.[Number(todayBtn.dataset.todayIdx)];
         if (m) {
+          const isTv = document.body.classList.contains('tv-layout');
+          const slideIdx = st.heroMatches?.findIndex((hm) => String(hm.id) === String(m.id)) ?? -1;
+          if (!isTv && slideIdx >= 0 && slideIdx !== st.activeHeroSlideIdx) {
+            goToHeroSlide(containerEl, slideIdx);
+            scheduleHomeAutoRotate(containerEl);
+            return;
+          }
           const isLive = Boolean(m.isNow || m.artwork?.liveScore?.state === 'in');
           if (isLive && m.sources?.length > 0) {
             st.callbacks.onWatchMatch?.(m);

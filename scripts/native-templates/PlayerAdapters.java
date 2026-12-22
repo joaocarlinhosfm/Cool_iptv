@@ -17,7 +17,7 @@ import org.json.JSONObject;
 import java.util.List;
 
 /**
- * Adaptadores ViewHolder minimalistas para o Sheet de Opções e Gaveta de Canais do ExoPlayerActivity.
+ * Adaptadores ViewHolder Broadcast Nórdico para o Sheet de Opções e Gaveta de Canais do ExoPlayerActivity.
  */
 final class PlayerAdapters {
 

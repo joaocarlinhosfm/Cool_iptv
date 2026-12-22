@@ -108,7 +108,7 @@ export function createCinemaController(panelEl, { onOpenDetail, onOpenProfileSet
         <div class="cin-rails-body">
           <div class="cin-toolbar">
             <div class="segmented" role="radiogroup" aria-label="Filtro de cinema">
-              <button type="button" class="segmented-btn active" role="radio" aria-checked="true" data-cin-filter="all" data-focusable="true" data-group-default="true">Destaque</button>
+              <button type="button" class="segmented-btn active" role="radio" aria-checked="true" data-cin-filter="all" data-focusable="true">Destaque</button>
               <button type="button" class="segmented-btn" role="radio" aria-checked="false" data-cin-filter="movie" data-focusable="true">Filmes</button>
               <button type="button" class="segmented-btn" role="radio" aria-checked="false" data-cin-filter="series" data-focusable="true">Séries</button>
               <button type="button" class="segmented-btn" role="radio" aria-checked="false" data-cin-filter="watchlist" data-focusable="true">Minha lista</button>
@@ -147,8 +147,29 @@ export function createCinemaController(panelEl, { onOpenDetail, onOpenProfileSet
     }
   }
 
+  function captureCinemaFocus() {
+    const active = document.activeElement;
+    if (!active || !panelEl.contains(active)) return null;
+    if (active.id === 'cin-search-input') return { sel: '#cin-search-input' };
+    if (active.dataset.cinWatchlist) return { sel: `[data-cin-watchlist="${CSS.escape(active.dataset.cinWatchlist)}"]` };
+    if (active.dataset.cinOpen && active.closest('#cin-hero-slot')) return { sel: `#cin-hero-slot [data-cin-open="${CSS.escape(active.dataset.cinOpen)}"]` };
+    if (active.dataset.cinOpen) return { sel: `#cin-body-slot [data-cin-open="${CSS.escape(active.dataset.cinOpen)}"]` };
+    if (active.dataset.cinFilter) return { sel: `[data-cin-filter="${CSS.escape(active.dataset.cinFilter)}"]` };
+    if (active.dataset.cinAction) return { sel: `[data-cin-action="${CSS.escape(active.dataset.cinAction)}"]` };
+    return null;
+  }
+
+  function restoreCinemaFocus(snap) {
+    if (!snap?.sel) return;
+    const target = panelEl.querySelector(snap.sel);
+    if (target && target.isConnected && !target.closest('.hidden') && document.activeElement !== target) {
+      target.focus({ preventScroll: true });
+    }
+  }
+
   function patchContent() {
     if (!activeProfile) return;
+    const focusSnap = captureCinemaFocus();
 
     if (!engine?.hasTmdb()) {
       if (shellMode !== 'setup') {
@@ -184,8 +205,6 @@ export function createCinemaController(panelEl, { onOpenDetail, onOpenProfileSet
       const isAct = btn.dataset.cinFilter === activeFilter && !trimmedQuery;
       btn.classList.toggle('active', isAct);
       btn.setAttribute('aria-checked', isAct ? 'true' : 'false');
-      if (isAct) btn.setAttribute('data-group-default', 'true');
-      else btn.removeAttribute('data-group-default');
     });
 
     const inputEl = panelEl.querySelector('#cin-search-input');
@@ -238,6 +257,7 @@ export function createCinemaController(panelEl, { onOpenDetail, onOpenProfileSet
     if (bodySlot) {
       bodySlot.innerHTML = bodyContent;
     }
+    restoreCinemaFocus(focusSnap);
   }
 
   function findItemByKey(key) {
@@ -298,7 +318,7 @@ export function createCinemaController(panelEl, { onOpenDetail, onOpenProfileSet
           <h1 class="cin-hero-title">${escapeHtml(heroItem.title)}</h1>
           ${heroItem.overview ? `<p class="cin-hero-overview">${escapeHtml(heroItem.overview)}</p>` : ''}
           <div class="cin-hero-actions">
-            <button type="button" class="btn btn-primary btn-pill" data-cin-open="${heroKey}" data-focusable="true" data-group-default="true">
+            <button type="button" class="btn btn-primary btn-pill" data-cin-open="${heroKey}" data-focusable="true">
               ${PLAY_SVG}<span>Ver fontes</span>
             </button>
             <button type="button" class="icon-btn is-over-media${inList ? ' is-saved' : ''}" aria-pressed="${inList ? 'true' : 'false'}" aria-label="${inList ? 'Remover da minha lista' : 'Adicionar à minha lista'}" title="${inList ? 'Na minha lista' : 'Minha lista'}" data-cin-watchlist="${heroKey}" data-focusable="true">

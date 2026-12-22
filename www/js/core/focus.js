@@ -1,11 +1,9 @@
 /**
- * Motor de navegação espacial D-Pad, Focus Restorer, Pivot Scroll e guarda de teclado Android TV (VORTA v2.40.0)
- * - Guarda de teclado TV: mantém <input>/<textarea> em modo navegação (readOnly + inputMode=none)
- *   para o teclado virtual NUNCA abrir sozinho ao passar com o comando; só abre ao premir OK/Enter
- *   e fecha imediatamente com Voltar/Escape ou Enter (em campos de 1 linha), preservando o foco.
- * - Algoritmo espacial por sobreposição de bordas + Focus Restorer por prateleira horizontal (rail)
- *   e Pivot/Keyline Scroll para manter sempre visíveis os próximos cartões à direita na Android TV.
- * - Zero armadilhas de foco: grupos de foco libertam automaticamente ao chegar ao limite vertical/horizontal.
+ * Motor de navegação espacial D-Pad, confinamento horizontal, Focus Restorer, Pivot Scroll e guarda de teclado Android TV (VORTA)
+ * - Normalização de keyCodes Android DPAD (19–23, 66, 4) e prevenção de fuga de foco para a WebView nos limites.
+ * - Confinamento linear horizontal em barras/prateleiras (#app-nav, rails, tabs, segmented, CTAs do hero) por ordem DOM.
+ * - Isolamento de #app-nav fixo durante scroll vertical (ArrowUp sobe pelo conteúdo antes de entrar na barra de topo).
+ * - Guarda de teclado TV (readOnly + inputmode=none) e isolamento nativo de modais via inert.
  */
 
 const FOCUSABLE_SELECTOR =
@@ -15,7 +13,36 @@ const INNER_FOCUSABLE_SELECTOR =
   '[data-focusable="true"], button:not([disabled]), input:not([disabled]):not([type="hidden"]):not([type="file"]), textarea:not([disabled]), select:not([disabled])';
 
 export const HORIZONTAL_RAIL_SELECTOR =
-  '.home-rail-track, .cin-rail-track, .cin-seasons-bar, .cin-episodes-row, .cin-cast-row, [data-focus-rail="true"]';
+  '.home-rail-track, .cin-rail-track, .cin-seasons-bar, .cin-episodes-row, .cin-cast-row, .tabs-strip, .segmented, [data-focus-rail="true"]';
+
+const HORIZONTAL_CONTAINER_SELECTOR =
+  '#app-nav, .home-rail-track, .cin-rail-track, .cin-seasons-bar, .cin-episodes-row, .cin-cast-row, .tabs-strip, .segmented, .tv-hero-cta-row, .a1-hero-actions, .cin-hero-actions, .cin-detail-actions, [data-focus-rail="true"]';
+
+const SCROLL_PANEL_SELECTOR =
+  '.home-panel, .matches-panel, .cinema-panel, .profile-tab-panel, .tv-search-panel, .tv-sidebar-list, .match-center-overlay, .cinema-detail-overlay, .ob-overlay';
+
+export function normalizeRemoteKey(event) {
+  if (!event) return '';
+  const raw = String(event.key || '');
+  const code = Number(event.keyCode || 0);
+  if (raw === 'ArrowUp' || raw === 'Up' || raw === 'DPadUp' || code === 19) return 'ArrowUp';
+  if (raw === 'ArrowDown' || raw === 'Down' || raw === 'DPadDown' || code === 20) return 'ArrowDown';
+  if (raw === 'ArrowLeft' || raw === 'Left' || raw === 'DPadLeft' || code === 21) return 'ArrowLeft';
+  if (raw === 'ArrowRight' || raw === 'Right' || raw === 'DPadRight' || code === 22) return 'ArrowRight';
+  if (raw === 'Enter' || raw === 'Select' || raw === 'Accept' || raw === 'DPadCenter' || code === 23 || code === 66) return 'Enter';
+  if (raw === 'Escape' || raw === 'GoBack' || raw === 'BrowserBack' || code === 4) return 'Escape';
+  return raw;
+}
+
+export function resolveLinearHorizontalCandidate(items, activeEl, direction) {
+  if (!Array.isArray(items) || items.length === 0 || !activeEl) return null;
+  if (direction !== 'ArrowLeft' && direction !== 'ArrowRight') return null;
+  const idx = items.indexOf(activeEl);
+  if (idx < 0) return null;
+  const nextIdx = direction === 'ArrowRight' ? idx + 1 : idx - 1;
+  if (nextIdx < 0 || nextIdx >= items.length) return null;
+  return items[nextIdx];
+}
 
 const TEXT_INPUT_TYPES = new Set(['', 'text', 'search', 'url', 'password', 'email', 'number', 'tel']);
 
@@ -109,7 +136,7 @@ export function isElementInsideOtherFocusGroup(el, activeGroup = null) {
   return true;
 }
 
-export function resolveSpatialCandidate(candidates, activeEntry, direction, { inTopNav = false } = {}) {
+export function resolveSpatialCandidate(candidates, activeEntry, direction, { inTopNav = false, excludeTopNav = false } = {}) {
   if (!Array.isArray(candidates) || candidates.length === 0 || !activeEntry) return null;
 
   const from = activeEntry.rect;
@@ -130,6 +157,8 @@ export function resolveSpatialCandidate(candidates, activeEntry, direction, { in
 
     // Ao sair da barra superior para baixo, ignorar elementos dentro da própria barra
     if (inTopNav && direction === 'ArrowDown' && entry.inTopNav) continue;
+    // Ao navegar dentro do conteúdo, ignorar #app-nav fixo para não sequestrar ArrowUp durante scroll
+    if (excludeTopNav && entry.inTopNav) continue;
 
     const rLeft = rect.left;
     const rRight = rect.left + rect.width;
@@ -296,7 +325,10 @@ class FocusManager {
   }
 
   isTvNavigationActive() {
-    return this.isTvInputGuardEnabled();
+    return (
+      this.isTvInputGuardEnabled() ||
+      (typeof document !== 'undefined' && Boolean(document.body?.classList?.contains('tv-mode')))
+    );
   }
 
   unlockInputFromTv(el) {
@@ -679,15 +711,6 @@ class FocusManager {
     const inner = this.getInnerGroupFocusables(groupEl);
     if (inner.length === 0) return false;
 
-    if (groupEl.dataset.focusDirect === 'true') {
-      const directTarget =
-        groupEl.querySelector('[data-group-default="true"]') || inner[0].el;
-      if (directTarget && typeof directTarget.click === 'function') {
-        directTarget.click();
-        return true;
-      }
-    }
-
     if (this.activeFocusGroup && this.activeFocusGroup !== groupEl) {
       this.activeFocusGroup.classList.remove('is-focus-group-active');
     }
@@ -727,9 +750,21 @@ class FocusManager {
     this.lastFocusedByTab.set(tabKey, outerGroup || el);
   }
 
+  isNodeFocusableNow(el) {
+    return Boolean(
+      el &&
+        el.isConnected &&
+        !el.disabled &&
+        !el.closest('.hidden') &&
+        !el.closest('[inert]') &&
+        el.dataset?.tvSkip !== 'true' &&
+        el.tabIndex !== -1
+    );
+  }
+
   restoreTabFocus(tabKey, fallbackSelector = null) {
     const saved = this.lastFocusedByTab.get(tabKey);
-    if (saved && saved.isConnected && !saved.closest('.hidden')) {
+    if (this.isNodeFocusableNow(saved)) {
       if (this.isTvNavigationActive() && isTextEditableInput(saved)) {
         this.lockInputForTv(saved);
       }
@@ -737,8 +772,10 @@ class FocusManager {
       return true;
     }
     if (fallbackSelector) {
-      const el = document.querySelector(fallbackSelector);
-      if (el && !el.closest('.hidden')) {
+      const list = document.querySelectorAll(fallbackSelector);
+      for (let i = 0; i < list.length; i++) {
+        const el = list[i];
+        if (!this.isNodeFocusableNow(el)) continue;
         if (this.isTvNavigationActive() && isTextEditableInput(el)) {
           this.lockInputForTv(el);
         }
@@ -756,14 +793,16 @@ class FocusManager {
 
   handleKeyDown(event) {
     const key = event.key;
-    const isOkKey = key === 'Enter' || key === 'Select' || key === 'Accept' || event.keyCode === 23;
-    const isBackKey = key === 'Escape' || key === 'Backspace' || key === 'GoBack' || key === 'BrowserBack';
-    const isArrowKey = key === 'ArrowUp' || key === 'ArrowDown' || key === 'ArrowLeft' || key === 'ArrowRight';
+    const normKey = normalizeRemoteKey(event);
+    const isOkKey = normKey === 'Enter';
+    const isBackKey = normKey === 'Escape' || key === 'Backspace';
+    const isArrowKey =
+      normKey === 'ArrowUp' || normKey === 'ArrowDown' || normKey === 'ArrowLeft' || normKey === 'ArrowRight';
     const isNavKey =
       isOkKey ||
       isBackKey ||
       isArrowKey ||
-      ['PageUp', 'PageDown', 'ChannelUp', 'ChannelDown'].includes(key);
+      ['PageUp', 'PageDown', 'ChannelUp', 'ChannelDown'].includes(normKey);
 
     if (!isNavKey) return;
 
@@ -779,7 +818,7 @@ class FocusManager {
     if (isTextField && this.isEditingInput() && active === this.editingInputEl) {
       const elapsedMs = Date.now() - this.editStartedAt;
 
-      if (key === 'Escape' || key === 'GoBack' || key === 'BrowserBack') {
+      if (normKey === 'Escape') {
         event.preventDefault();
         event.stopPropagation();
         this.endInputEdit(active, { keepFocus: true });
@@ -802,11 +841,11 @@ class FocusManager {
       }
 
       // Permitir edição livre (Backspace, setas laterais e setas verticais em textarea)
-      if (['ArrowLeft', 'ArrowRight', 'Backspace'].includes(key) || active.tagName === 'TEXTAREA') {
+      if (['ArrowLeft', 'ArrowRight', 'Backspace'].includes(normKey) || active.tagName === 'TEXTAREA') {
         return;
       }
 
-      if (key === 'ArrowUp' || key === 'ArrowDown') {
+      if (normKey === 'ArrowUp' || normKey === 'ArrowDown') {
         if (elapsedMs < 450) {
           event.preventDefault();
           return;
@@ -873,17 +912,17 @@ class FocusManager {
     }
 
     if (isArrowKey) {
-      this.moveSpatially(event, key);
+      this.moveSpatially(event, normKey);
     }
   }
 
-  getVisibleFocusables(root = document, { groupScope = null, direction = null } = {}) {
+  getVisibleFocusables(root = document, { groupScope = null, direction = null, ignoreViewportClip = false } = {}) {
     const selector = groupScope ? INNER_FOCUSABLE_SELECTOR : FOCUSABLE_SELECTOR;
     const nodes = root.querySelectorAll(selector);
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const padTop = direction === 'ArrowUp' ? 640 : 80;
-    const padBottom = direction === 'ArrowDown' ? 640 : 80;
+    const padTop = direction === 'ArrowUp' ? 960 : 80;
+    const padBottom = direction === 'ArrowDown' ? 960 : 80;
     const padLeft = direction === 'ArrowLeft' ? 480 : 80;
     const padRight = direction === 'ArrowRight' ? 480 : 80;
     const result = [];
@@ -893,7 +932,7 @@ class FocusManager {
       if (groupScope && el === groupScope) continue;
       if (el.closest('.hidden') || el.closest('[inert]')) continue;
       if (el.closest('.sidebar-collapsed .tv-sidebar')) continue;
-      if (el.dataset.tvSkip === 'true') continue;
+      if (el.dataset.tvSkip === 'true' || el.tabIndex === -1) continue;
 
       if (groupScope) {
         if (!groupScope.contains(el)) continue;
@@ -905,10 +944,11 @@ class FocusManager {
       const rect = el.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) continue;
       if (
-        rect.bottom < -padTop ||
-        rect.top > vh + padBottom ||
-        rect.right < -padLeft ||
-        rect.left > vw + padRight
+        !ignoreViewportClip &&
+        (rect.bottom < -padTop ||
+          rect.top > vh + padBottom ||
+          rect.right < -padLeft ||
+          rect.left > vw + padRight)
       ) {
         continue;
       }
@@ -920,6 +960,22 @@ class FocusManager {
     }
 
     return result;
+  }
+
+  getHorizontalContainerItems(containerEl) {
+    if (!containerEl?.querySelectorAll) return [];
+    const nodes = containerEl.querySelectorAll(FOCUSABLE_SELECTOR);
+    const items = [];
+    for (let i = 0; i < nodes.length; i++) {
+      const el = nodes[i];
+      if (el === containerEl) continue;
+      if (!this.isNodeFocusableNow(el)) continue;
+      if (isElementInsideOtherFocusGroup(el, this.activeFocusGroup)) continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) continue;
+      items.push(el);
+    }
+    return items;
   }
 
   focusElementSafely(el) {
@@ -943,14 +999,7 @@ class FocusManager {
         keylinePx: 24
       });
       if (Math.abs(rail.scrollLeft - nextLeft) > 2) {
-        const reduceMotion =
-          typeof window.matchMedia === 'function' &&
-          window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        if (typeof rail.scrollTo === 'function') {
-          rail.scrollTo({ left: nextLeft, behavior: reduceMotion ? 'auto' : 'smooth' });
-        } else {
-          rail.scrollLeft = nextLeft;
-        }
+        rail.scrollLeft = nextLeft;
       }
       const verticalSection = rail.closest('.home-rail-section, .cin-rail') || rail;
       verticalSection.scrollIntoView({ block: 'nearest', behavior: 'auto' });
@@ -961,6 +1010,10 @@ class FocusManager {
   }
 
   moveSpatially(event, direction) {
+    if (this.isTvNavigationActive()) {
+      event.preventDefault();
+    }
+
     const active = document.activeElement;
     const modalRoot = this.getActiveModalRoot();
     let activeGroup = this.validateActiveGroup(modalRoot);
@@ -971,6 +1024,28 @@ class FocusManager {
         this.activeFocusGroup = enclosing;
         enclosing.classList.add('is-focus-group-active');
         activeGroup = enclosing;
+      }
+    }
+
+    // Confinamento linear em contentores horizontais (#app-nav, rails, tabs, segmented, CTAs do hero)
+    if (
+      !activeGroup &&
+      (direction === 'ArrowLeft' || direction === 'ArrowRight') &&
+      active &&
+      active !== document.body &&
+      modalRoot.contains(active)
+    ) {
+      const hContainer = typeof active.closest === 'function' ? active.closest(HORIZONTAL_CONTAINER_SELECTOR) : null;
+      if (hContainer && (modalRoot === document || modalRoot.contains(hContainer))) {
+        const items = this.getHorizontalContainerItems(hContainer);
+        if (items.length > 0 && items.includes(active)) {
+          event.preventDefault();
+          const linearNext = resolveLinearHorizontalCandidate(items, active, direction);
+          if (linearNext) {
+            this.focusElementSafely(linearNext);
+          }
+          return;
+        }
       }
     }
 
@@ -988,12 +1063,16 @@ class FocusManager {
 
     if (!activeEntry) {
       event.preventDefault();
-      this.focusElementSafely(candidates[0].el);
+      const firstPreferred = candidates.find((c) => !c.inTopNav) || candidates[0];
+      this.focusElementSafely(firstPreferred.el);
       return;
     }
 
     const inTopNav = Boolean(active && active.closest('#app-nav'));
-    let bestEl = resolveSpatialCandidate(candidates, activeEntry, direction, { inTopNav });
+    let bestEl = resolveSpatialCandidate(candidates, activeEntry, direction, {
+      inTopNav,
+      excludeTopNav: !inTopNav
+    });
 
     // Sem armadilhas: se estiver num grupo e não houver candidato nessa direção, sair do grupo e procurar no ecrã exterior
     if (!bestEl && activeGroup) {
@@ -1005,14 +1084,34 @@ class FocusManager {
         rect: exitedGroup.getBoundingClientRect(),
         inTopNav: false
       };
-      bestEl = resolveSpatialCandidate(outerCandidates, outerEntry, direction, { inTopNav: false });
+      bestEl = resolveSpatialCandidate(outerCandidates, outerEntry, direction, {
+        inTopNav: false,
+        excludeTopNav: true
+      });
       activeGroup = null;
     }
 
-    // Se carregar Cima no topo do ecrã (fora de modais), entrar no separador ativo da barra superior
+    // Ao subir no conteúdo com scroll ativo, procurar primeiro elementos acima fora do viewport antes de saltar para #app-nav
+    if (!bestEl && !activeGroup && !inTopNav && direction === 'ArrowUp' && modalRoot === document) {
+      const scrollPanel = typeof active.closest === 'function' ? active.closest(SCROLL_PANEL_SELECTOR) : null;
+      if (scrollPanel && scrollPanel.scrollTop > 16) {
+        const panelCandidates = this.getVisibleFocusables(scrollPanel, {
+          groupScope: null,
+          direction,
+          ignoreViewportClip: true
+        });
+        bestEl = resolveSpatialCandidate(panelCandidates, activeEntry, 'ArrowUp', {
+          inTopNav: false,
+          excludeTopNav: true
+        });
+      }
+    }
+
+    // Se carregar Cima no topo do ecrã (fora de modais e sem conteúdo acima), entrar no separador ativo da barra superior
     if (
       !bestEl &&
       !activeGroup &&
+      !inTopNav &&
       direction === 'ArrowUp' &&
       modalRoot === document &&
       (document.body.classList.contains('tv-layout') || window.innerWidth >= 900)

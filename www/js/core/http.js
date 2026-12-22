@@ -1,5 +1,5 @@
 /**
- * Cliente HTTP unificado VORTA (v2.33.0):
+ * Cliente HTTP unificado VORTA:
  * - No Android APK, as chamadas passam por NativePlayer.httpGet (OkHttp + Cloudflare 1.1.1.1 DoH):
  *   - APIs IPTV/Streams: com Anti-DPI (Android 10+) ou Proxy SOCKS5/HTTP opcional e fallback UA VLC -> Chrome.
  *   - APIs públicas HTTPS (ESPN, TMDB, Wikipedia, OTA): via pool dedicado sem fragmentação Anti-DPI.

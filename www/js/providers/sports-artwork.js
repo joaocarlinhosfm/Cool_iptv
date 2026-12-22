@@ -1,6 +1,6 @@
 import { logWarn } from '../core/logger.js';
 /**
- * Motor Oficial de Calendário, Emblemas e Resultados em Direto via ESPN (VORTA v2.36.3)
+ * Motor Oficial de Calendário, Emblemas e Resultados em Direto via ESPN (VORTA)
  * - Carregamento por intervalo exato (?dates=YYYYMMDD-YYYYMMDD, -1d a +9d) com verificação de hoje e fallback diário
  * - Fallback automático de host (site.api.espn.com -> site.web.api.espn.com)
  * - Pool de concorrência limitado a 6 pedidos HTTPS simultâneos + cache O(1) no IndexedDB (TTL 12h)
@@ -412,8 +412,8 @@ export async function getCachedEspnSchedule() {
 }
 
 /**
- * Descarrega os jogos oficiais da ESPN (ontem até +10 dias) em 1 chamada mensal por liga (?dates=YYYYMM),
- * com fallback automático para jornada ativa (?limit=100), diário e /soccer/all/scoreboard.
+ * Descarrega os jogos oficiais da ESPN (ontem até +9 dias) por intervalo exato (?dates=YYYYMMDD-YYYYMMDD),
+ * com verificação de hoje, fallback diário, jornada ativa (?limit=100) e /soccer/all/scoreboard.
  */
 export async function fetchEspnSchedule(
   slugs,
@@ -513,7 +513,7 @@ export async function fetchEspnSchedule(
 
 
 /* ============================================================================
-   FOTOGRAFIAS REAIS DE ESTÁDIOS (Wikimedia/Wikipedia + TheSportsDB + Cache 30d)
+   ESTATÍSTICAS, EVENTOS, ONZES INICIAIS E SUMÁRIO DE JOGO (ESPN SUMMARY)
    ============================================================================ */
 
 
@@ -585,6 +585,51 @@ async function persistMatchObservation(obsRecord) {
   }
 }
 
+export function assignUniqueFormationPlaces(starters) {
+  if (!Array.isArray(starters) || starters.length === 0) return starters || [];
+  const used = new Set();
+  const pending = [];
+
+  for (let i = 0; i < starters.length; i++) {
+    const p = starters[i];
+    const num = Number.parseInt(String(p?.formationPlace || '').trim(), 10);
+    if (Number.isInteger(num) && num >= 1 && num <= 11 && !used.has(num)) {
+      used.add(num);
+      p.formationPlace = String(num);
+    } else {
+      p.formationPlace = '';
+      pending.push(p);
+    }
+  }
+
+  const pickFree = (preferGk) => {
+    if (preferGk && !used.has(1)) {
+      used.add(1);
+      return 1;
+    }
+    for (let slot = 2; slot <= 11; slot++) {
+      if (!used.has(slot)) {
+        used.add(slot);
+        return slot;
+      }
+    }
+    if (!used.has(1)) {
+      used.add(1);
+      return 1;
+    }
+    return 11;
+  };
+
+  for (let i = 0; i < pending.length; i++) {
+    const p = pending[i];
+    const pos = String(p?.position || '').toUpperCase();
+    const isGk = pos === 'G' || pos === 'GK';
+    p.formationPlace = String(pickFree(isGk));
+  }
+
+  return starters;
+}
+
 export function normalizeMatchSummary(raw, leagueSlug, eventId, savedObs = null) {
   const header = raw?.header || {};
   const comp = header?.competitions?.[0] || {};
@@ -632,7 +677,7 @@ export function normalizeMatchSummary(raw, leagueSlug, eventId, savedObs = null)
       .trim();
   }
 
-  function detectInvertX(formation, starters) {
+function detectInvertX(formation, starters) {
     let votesInvert = 0;
     let votesNormal = 0;
     for (let i = 0; i < starters.length; i++) {
@@ -669,7 +714,6 @@ export function normalizeMatchSummary(raw, leagueSlug, eventId, savedObs = null)
     const formation = String(rObj.formation || '').trim();
     const starters = [];
     const bench = [];
-    let nextFallbackPlace = 1;
 
     for (let i = 0; i < rObj.roster.length; i++) {
       const entry = rObj.roster[i];
@@ -680,7 +724,7 @@ export function normalizeMatchSummary(raw, leagueSlug, eventId, savedObs = null)
         ? String(entry.formationPlace).trim()
         : '';
       const isStarter = Boolean(entry?.starter);
-      const formationPlace = isStarter ? (rawPlace || String(nextFallbackPlace++)) : '';
+      const formationPlace = isStarter ? rawPlace : '';
       const headshotHref =
         typeof ath?.headshot === 'string'
           ? ath.headshot
@@ -716,6 +760,7 @@ export function normalizeMatchSummary(raw, leagueSlug, eventId, savedObs = null)
       else bench.push(playerObj);
     }
 
+    assignUniqueFormationPlaces(starters);
     const invertX = detectInvertX(formation, starters);
     for (let i = 0; i < starters.length; i++) {
       const st = starters[i];

@@ -1,7 +1,8 @@
 /**
  * Motor Virtualizado Adaptativo VORTA (60 FPS em Lista Compacta e Grelha de Cartões)
- * - Telemóvel (< 860px): Lista compacta (1 coluna, 76px por linha)
- * - TV / Ecrã Largo (>= 860px): Grelha premium de cartões (3 a 5 colunas consoante largura)
+ * - Telemóvel (< 860px): Lista compacta (1 coluna, 86px por linha)
+ * - Android TV (body.tv-layout): Lista dedicada na coluna central do layout 3 colunas (74px por linha)
+ * - Tablet / Ecrã Largo não-TV (>= 860px): Grelha de cartões (2 a 5 colunas consoante largura, 142px por linha)
  */
 
 export class VirtualChannelView {

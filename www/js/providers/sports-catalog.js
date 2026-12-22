@@ -1,5 +1,5 @@
 /**
- * Motor de Ligas, Equipas e Mapeamento de Canais IPTV (VORTA v2.33.0 — Alta Performance)
+ * Motor de Ligas, Equipas e Mapeamento de Canais IPTV (VORTA — 21 ligas, 41 clubes)
  * Otimizações:
  *  - Regexes pré-compilados no arranque (zero new RegExp em loops)
  *  - Memoização de canonicalTeamKey()

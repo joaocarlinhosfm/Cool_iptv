@@ -1,5 +1,5 @@
 /**
- * Assistente Guiado de Clubes e Competições Favoritas (VORTA v2.36.0 — Broadcast Nórdico)
+ * Assistente Guiado de Clubes e Competições Favoritas (VORTA — Broadcast Nórdico)
  * - Passo 1: Escolhe o teu clube (grelha 2 cols mobile / 3–4 cols TV, emblema + país + pesquisa em tempo real)
  * - Passo 2: Competições favoritas (emblema oficial + país/região + pré-seleção inteligente dos clubes escolhidos)
  * - Reutilizado tanto no primeiro arranque (4 passos com ligação IPTV) como em Perfil / Jogos (2 passos)

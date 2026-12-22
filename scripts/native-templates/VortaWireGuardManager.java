@@ -17,7 +17,7 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Gestor nativo WireGuard (userspace GoBackend) integrado na VORTA (v2.27.0).
+ * Gestor nativo WireGuard (userspace GoBackend) integrado na VORTA.
  * - Importa ficheiros .conf (ex.: Proton VPN Free, Mullvad ou VPS próprio).
  * - Sanitiza chaves desktop wg-quick incompatíveis com Android e aplica split-tunnel
  *   exclusivo para o pacote da VORTA (IncludedApplications = com.vorta.tv) por defeito.

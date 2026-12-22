@@ -47,6 +47,7 @@ import okhttp3.Request;
 import okhttp3.Response;
 import okhttp3.ResponseBody;
 
+/** Ponte Capacitor nativa VORTA: Media3, Live Preview TV, OkHttp DoH/Proxy, WireGuard, KeyStore AES-256-GCM, OTA, IME e haptics. */
 @CapacitorPlugin(name = "NativePlayer")
 public class NativePlayerPlugin extends Plugin {
 

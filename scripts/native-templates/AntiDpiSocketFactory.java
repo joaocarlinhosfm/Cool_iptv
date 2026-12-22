@@ -15,7 +15,7 @@ import java.nio.channels.SocketChannel;
 import javax.net.SocketFactory;
 
 /**
- * SocketFactory Anti-DPI nativa da VORTA (v2.26.0).
+ * SocketFactory Anti-DPI nativa da VORTA.
  * - Ativa TCP_NODELAY e fragmenta automaticamente o primeiro envio em 2 segmentos TCP:
  *   - HTTPS (TLS ClientHello): divide a meio do domínio SNI (fallback no byte 2 do cabeçalho TLS).
  *   - HTTP/1.1 (GET/HEAD/POST): divide a meio do valor do cabeçalho Host:.

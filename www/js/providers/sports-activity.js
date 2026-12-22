@@ -1,5 +1,5 @@
 /**
- * Motor de Cronologia e Série de Atividade Minuto-a-Minuto (VORTA v2.33.0)
+ * Motor de Cronologia e Série de Atividade Minuto-a-Minuto (VORTA)
  * Funções puras extraídas de sports-artwork.js (zero I/O, zero estado global).
  */
 

@@ -54,6 +54,8 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginLeft="10dp"
+        android:ellipsize="end"
+        android:maxLines="1"
         android:text=""
         android:textColor="#FF6EC6F0"
         android:textSize="12.5sp"

@@ -199,7 +199,7 @@ export function createMatchDetailController(hostEl, { onWatchMatch }) {
           }
         </header>
 
-        <nav class="tabs-strip tabs-strip-equal" role="tablist" aria-label="Secções do jogo">
+        <nav class="tabs-strip mc-tabs-strip" role="tablist" aria-label="Secções do jogo">
           <button type="button" class="tab-item ${activeTab === 'summary' ? 'active' : ''}" role="tab" aria-selected="${activeTab === 'summary' ? 'true' : 'false'}" data-mc-tab="summary" data-focusable="true">Resumo</button>
           <button type="button" class="tab-item ${activeTab === 'stats' ? 'active' : ''}" role="tab" aria-selected="${activeTab === 'stats' ? 'true' : 'false'}" data-mc-tab="stats" data-focusable="true">Estatísticas</button>
           <button type="button" class="tab-item ${activeTab === 'lineups' ? 'active' : ''}" role="tab" aria-selected="${activeTab === 'lineups' ? 'true' : 'false'}" data-mc-tab="lineups" data-focusable="true">11 Inicial</button>

@@ -1,4 +1,4 @@
-/* VORTA v2.33.0 · Cinema & Séries consolidado (tokens canónicos, escala 4-pt) */
+/* VORTA · Cinema & Séries consolidado (tokens canónicos, escala 4-pt) */
 
 .cinema-panel {
   position: relative;
@@ -186,6 +186,11 @@
 .cin-rail:nth-child(n + 2) {
   content-visibility: auto;
   contain-intrinsic-size: auto none auto 280px;
+}
+
+body.tv-layout .cin-rail:nth-child(n + 2),
+body.tv-mode .cin-rail:nth-child(n + 2) {
+  content-visibility: visible;
 }
 
 .cin-rail-head {

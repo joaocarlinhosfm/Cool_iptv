@@ -1,5 +1,5 @@
 /**
- * Web Worker M3U (v2.33.0) — 100% TV em Direto com escrita direta no IndexedDB:
+ * Web Worker M3U — 100% TV em Direto com escrita direta no IndexedDB:
  * - IDs estáveis resistentes a rotação de tokens (tvgId + nome; ou nome + URL sem query string).
  * - Migração automática de user_state (favoritos/histórico) a partir de channelSnapshot.
  * - Importação não-destrutiva: grava novos registos e limpa órfãos apenas se o parsing tiver sucesso (> 0 canais).

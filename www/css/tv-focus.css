@@ -1,4 +1,4 @@
-/* Foco 10-Foot UI & Material 3 Google TV (VORTA v2.40.0):
+/* Foco 10-Foot UI & Material 3 Google TV (VORTA):
    - Anel de alto contraste (3px) + halo luminoso + sombra de elevação visível a 3 metros
    - Escala suave (1.045x) em cartões de media/destaque sem cortar listas virtualizadas densas
    - Margens de scroll calibradas anti-overscan e guarda visual de teclado virtual */
@@ -17,7 +17,7 @@ body.tv-mode select {
 
 body.tv-layout .home-rail-section,
 body.tv-layout .cin-rail {
-  scroll-margin-top: 72px;
+  scroll-margin-top: 96px;
   scroll-margin-bottom: 48px;
 }
 
@@ -72,7 +72,7 @@ body.tv-mode .field-box:focus-within {
 body.tv-layout.tv-mode .field-box:focus-within:not(.is-tv-editing)::after {
   content: "OK · Editar";
   position: absolute;
-  top: -12px;
+  top: -14px;
   right: 12px;
   padding: 4px 8px;
   border-radius: 999px;
@@ -94,7 +94,7 @@ body.tv-layout.tv-mode .field-box.is-tv-editing {
 body.tv-layout.tv-mode .field-box.is-tv-editing::after {
   content: "A editar · Voltar";
   position: absolute;
-  top: -12px;
+  top: -14px;
   right: 12px;
   padding: 4px 8px;
   border-radius: 999px;
@@ -110,12 +110,11 @@ body.tv-mode [data-focus-group="true"] {
   position: relative;
 }
 
-body.tv-mode [data-focus-group="true"]:not([data-focus-direct="true"]):focus::after {
+body.tv-mode [data-focus-group="true"]:focus::after {
   content: "OK · Entrar";
   position: absolute;
-  top: 6px;
-  left: 50%;
-  transform: translateX(-50%);
+  top: -12px;
+  right: 16px;
   padding: 4px 8px;
   border-radius: 999px;
   font-size: 11.5px;

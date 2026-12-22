@@ -14,6 +14,7 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 
+/** Activity principal Capacitor: regista NativePlayerPlugin, edge-to-edge/safe-areas mobile, fundo #0A0F18 e limpeza do Live Preview TV. */
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {

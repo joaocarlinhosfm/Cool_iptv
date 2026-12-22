@@ -59,6 +59,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+/** Leitor nativo Media3 ExoPlayer + FFmpeg (Broadcast Nórdico), com OSD D-Pad/tátil, zapping 0–9, PiP e seletor de faixas. */
 @UnstableApi
 public class ExoPlayerActivity extends AppCompatActivity {
 

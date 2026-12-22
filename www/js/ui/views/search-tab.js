@@ -1,8 +1,8 @@
 import { clampPct, escapeHtml, sanitizeMediaUrl } from '../../core/utils.js';
 /**
- * Separador "Pesquisar" dedicado para Android TV (10-foot UI)
- * - Campo grande no topo + chips de sugestões rápidas (Sport TV, DAZN, Benfica, Sporting, Porto...)
- * - Resultados em grelha 16:9 navegáveis com D-Pad
+ * Separador "Pesquisa Global" VORTA (Android Mobile, Tablets e Android TV 10-Foot UI)
+ * - Campo no topo + sugestões rápidas (Sport TV, DAZN, Benfica, Sporting, Porto...)
+ * - Pesquisa unificada em Canais + EPG atual, Jogos do calendário e atalho direto para Cinema
  */
 
 import { getEpgNowNext } from '../../providers/epg-importer.js';

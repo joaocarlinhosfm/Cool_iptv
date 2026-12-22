@@ -1,5 +1,5 @@
 /**
- * Ponte de Rede Avançada VORTA (v2.33.0)
+ * Ponte de Rede Avançada VORTA
  * - Gestão de Túnel WireGuard (.conf da Proton VPN / VPS) com split-tunnel na VORTA
  * - Gestão de Proxy SOCKS5 / HTTP aplicado ao VortaHttpClient (Media3 + APIs + OTA)
  * - Teste de ligação integrado (IP de saída, país e latência)

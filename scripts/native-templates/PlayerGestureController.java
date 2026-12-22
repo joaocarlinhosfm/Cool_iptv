@@ -14,7 +14,7 @@ import android.view.ViewConfiguration;
 import android.view.WindowManager;
 
 /**
- * Controlador de gestos táteis moderno para o leitor móvel (v2.39.0):
+ * Controlador de gestos táteis para o leitor móvel VORTA:
  * - Brilho à esquerda, Volume à direita, toque simples confirmado alterna OSD.
  * - Duplo-toque esquerda/direita (±10s em VOD) e centro (Play/Pausa).
  * - Beliscar (Pinch-to-Zoom) com 2 dedos alterna preenchimento de ecrã 20:9 vs proporção original.

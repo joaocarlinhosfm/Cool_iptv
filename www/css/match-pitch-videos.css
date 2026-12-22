@@ -398,13 +398,13 @@ opacity: 0.8;
 
 @media (max-width: 380px) {
   .mc-pitch-board.is-full .mc-pitch-node {
-    --pitch-avatar-size: 28px;
-    max-width: 54px;
+    --pitch-avatar-size: 26px;
+    max-width: 48px;
   }
 
   .mc-pitch-board.is-full .mc-pitch-label {
-    max-width: 52px;
-    font-size: 0.56rem;
+    max-width: 46px;
+    font-size: 0.54rem;
   }
 
   .mc-pitch-board.is-full .mc-pitch-num {

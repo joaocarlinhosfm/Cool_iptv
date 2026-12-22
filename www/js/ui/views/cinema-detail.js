@@ -66,7 +66,7 @@ export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChange
   function restoreFocusSelector(selector) {
     const target =
       (selector ? overlayEl.querySelector(selector) : null) ||
-      overlayEl.querySelector('.cin-play-best-btn') ||
+      overlayEl.querySelector('[data-cd-action="play-best"]') ||
       overlayEl.querySelector('[data-cd-action="close"]');
     if (target) target.focus({ preventScroll: true });
   }
@@ -479,7 +479,10 @@ export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChange
       overlayEl.scrollTop = 0;
       mountShell();
 
-      overlayEl.querySelector('.cin-play-best-btn')?.focus({ preventScroll: true });
+      (
+        overlayEl.querySelector('[data-cd-action="play-best"]') ||
+        overlayEl.querySelector('[data-focusable="true"]')
+      )?.focus({ preventScroll: true });
 
       try {
         const fetched = await engine.getDetails(item.type, item.tmdbId);

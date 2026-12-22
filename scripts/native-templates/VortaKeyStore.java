@@ -16,7 +16,7 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 
 /**
- * Cofre de credenciais AES-256-GCM sobre AndroidKeyStore (VORTA v2.33.1).
+ * Cofre de credenciais AES-256-GCM sobre AndroidKeyStore (VORTA).
  * Distingue explicitamente ausência de segredo (found=false) de falha de decifragem (failed=true)
  * para nunca provocar perda silenciosa de credenciais em gravações subsequentes.
  */

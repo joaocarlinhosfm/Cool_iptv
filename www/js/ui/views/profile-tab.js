@@ -1,5 +1,5 @@
 /**
- * Separador "Perfil" VORTA (v2.33.0 — Minimalista)
+ * Separador "Perfil" VORTA (Broadcast Nórdico)
  */
 
 import { APP_VERSION, escapeHtml } from '../../core/utils.js';

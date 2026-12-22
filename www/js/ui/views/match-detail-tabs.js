@@ -37,6 +37,39 @@ export function buildSmallCrestHtml(badgeUrl, teamName) {
   return `<span class="mc-mom-crest"><span class="crest-fallback">${initials}</span></span>`;
 }
 
+export function computeSeparatedMarkerPositions(minutes, maxMin = 90, minGapPct = 5.5) {
+  const list = Array.isArray(minutes) ? minutes : [];
+  if (list.length === 0) return [];
+  const safeMax = Math.max(1, Number(maxMin) || 90);
+  const gap = Math.max(1, Number(minGapPct) || 5.5);
+  const entries = list.map((m, idx) => ({
+    idx,
+    pct: Math.max(3, Math.min(97, ((Number(m) || 0) / safeMax) * 100))
+  }));
+  entries.sort((a, b) => a.pct - b.pct || a.idx - b.idx);
+
+  for (let i = 1; i < entries.length; i++) {
+    if (entries[i].pct - entries[i - 1].pct < gap) {
+      entries[i].pct = entries[i - 1].pct + gap;
+    }
+  }
+  const overflow = entries[entries.length - 1].pct - 97;
+  if (overflow > 0) {
+    for (let i = entries.length - 1; i >= 0; i--) {
+      entries[i].pct = Math.max(3, entries[i].pct - overflow);
+      if (i < entries.length - 1 && entries[i + 1].pct - entries[i].pct < gap) {
+        entries[i].pct = Math.max(3, entries[i + 1].pct - gap);
+      }
+    }
+  }
+
+  const out = new Array(list.length);
+  for (let i = 0; i < entries.length; i++) {
+    out[entries[i].idx] = Math.max(3, Math.min(97, entries[i].pct));
+  }
+  return out;
+}
+
 export function resolveSelectedMinute(activity, requestedMin) {
   const activeMins = Array.isArray(activity?.activeMinutes) ? activity.activeMinutes : [];
   if (activeMins.length === 0) return null;
@@ -177,10 +210,14 @@ export function buildActivityBarsHtml(summary, match, selectedMin = null) {
     const list = keyEvents.filter((ev) => ev.side === targetSide);
     if (list.length === 0) return '';
     const markerColor = targetSide === 'home' ? homeColor : awayColor;
+    const positions = computeSeparatedMarkerPositions(
+      list.map((ev) => Number(ev.minute) || 0),
+      maxMin
+    );
     return list
-      .map((ev) => {
+      .map((ev, idx) => {
         const minNum = Number(ev.minute) || 0;
-        const pct = Math.max(3, Math.min(97, (minNum / maxMin) * 100)).toFixed(1);
+        const pct = positions[idx].toFixed(1);
         const isRed = ev.kind === 'red';
         const title = `${ev.displayClock || `${minNum}'`} ${ev.player || ev.label}`;
         if (isRed) {
@@ -420,12 +457,12 @@ export function buildStatsTabHtml(summary, match) {
             <span class="subtle-tag">Últimos 5 jogos</span>
           </div>
           <div class="mc-form-grid">
-            <div class="mc-form-row">
-              <span class="mc-form-team">${escapeHtml(art.homeName || match.homeTeam)}</span>
+            <div class="mc-form-side">
+              <span>${escapeHtml(art.homeName || match.homeTeam)}</span>
               <div class="mc-form-pills">${renderPills(hForm) || '<span class="muted-sm">—</span>'}</div>
             </div>
-            <div class="mc-form-row">
-              <span class="mc-form-team">${escapeHtml(art.awayName || match.awayTeam)}</span>
+            <div class="mc-form-side">
+              <span>${escapeHtml(art.awayName || match.awayTeam)}</span>
               <div class="mc-form-pills">${renderPills(aForm) || '<span class="muted-sm">—</span>'}</div>
             </div>
           </div>

@@ -345,9 +345,11 @@
 
                 <TextView
                     android:id="@+id/txt_exo_center_status"
+                    android:maxLines="1"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
+                    android:ellipsize="end"
                     android:gravity="center"
                     android:text="A carregar buffer..."
                     android:textColor="#FFF2F5F9"

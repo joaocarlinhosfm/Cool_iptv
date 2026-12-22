@@ -1,5 +1,5 @@
 /**
- * Cache mensal de fotos de plantéis e resolução em cascata (VORTA v2.39.1)
+ * Cache mensal de fotos de plantéis e resolução em cascata 4 níveis (VORTA)
  * Prioridade de avatar:
  *  1. Recorte strCutout / strRender / strThumb da TheSportsDB (cache IndexedDB TTL 30 dias)
  *  2. Headshot explícito da ESPN (athlete.headshot.href)

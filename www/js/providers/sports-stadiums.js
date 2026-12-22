@@ -1,5 +1,5 @@
 /**
- * Resolução e cache persistente de fotografias de estádios (VORTA v2.33.0)
+ * Resolução e cache persistente de fotografias de estádios (VORTA)
  * Extraído de sports-artwork.js — Wikipedia / Wikimedia + TheSportsDB + IndexedDB cache.
  */
 
@@ -202,7 +202,7 @@ async function resolveStadiumPhoto(homeName, teamKey, venueName) {
 }
 
 /**
- * Obtém em segundo plano as fotos reais dos estádios das equipas da casa para o Hero, Jogos e Centro de Jogo.
+ * Obtém em segundo plano as fotos reais dos estádios das equipas da casa para o Hero do ecrã Início.
  */
 export async function fetchStadiumPhotosForMatches(matches, onUpdated = null, maxMatches = 24) {
   if (!Array.isArray(matches) || matches.length === 0) return;

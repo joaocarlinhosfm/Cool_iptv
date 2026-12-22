@@ -361,6 +361,11 @@ body.tv-layout .match-live-chip {
   contain-intrinsic-size: auto none auto 220px;
 }
 
+body.tv-layout .match-comp-card:nth-child(n + 3),
+body.tv-mode .match-comp-card:nth-child(n + 3) {
+  content-visibility: visible;
+}
+
 .match-comp-head {
   width: 100%;
   min-height: 52px;
@@ -464,7 +469,7 @@ body.tv-layout .match-live-chip {
 .match-row-grid {
   width: 100%;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 76px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(76px, auto) minmax(0, 1fr);
   align-items: center;
   gap: 8px;
 }
@@ -641,7 +646,7 @@ body.tv-layout .match-live-chip {
     }
 
   .match-row-grid {
-      grid-template-columns: minmax(0, 1fr) 68px minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1fr) minmax(68px, auto) minmax(0, 1fr);
       gap: 4px;
     }
 

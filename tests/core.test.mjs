@@ -24,9 +24,9 @@ import {
   extractChannelQualityBadge,
   filterChannelsByQuery
 } from '../www/js/ui/views/channels-panel.js';
-import { buildInspectorReadoutInnerHtml, buildStatsTabHtml } from '../www/js/ui/views/match-detail-tabs.js';
+import { buildInspectorReadoutInnerHtml, buildStatsTabHtml, computeSeparatedMarkerPositions } from '../www/js/ui/views/match-detail-tabs.js';
 import { buildLineupsTabHtml, buildVideosTabHtml, formatPitchPlayerLabel } from '../www/js/ui/views/match-detail-pitch-videos.js';
-import { buildMatchActivitySeries, computeBoxscoreDelta, normalizeMatchSummary } from '../www/js/providers/sports-artwork.js';
+import { assignUniqueFormationPlaces, buildMatchActivitySeries, computeBoxscoreDelta, normalizeMatchSummary } from '../www/js/providers/sports-artwork.js';
 import { FORMATION_COORDS, generateDynamicFormation, getPlayerCoords } from '../www/js/providers/formations.js';
 import {
   buildEspnDirectHeadshotUrl,
@@ -52,6 +52,8 @@ import {
   computePivotScrollLeft,
   isElementInsideOtherFocusGroup,
   isTextEditableInput,
+  normalizeRemoteKey,
+  resolveLinearHorizontalCandidate,
   resolveRailRestoredCandidate,
   resolveSpatialCandidate
 } from '../www/js/core/focus.js';
@@ -2618,7 +2620,7 @@ test('Contenção de scroll sob modais e overlays (v2.48.0): overscroll-behavior
   }
 });
 
-test('Android TV estilo Netflix (v2.49.0): hero full-bleed 84vh com fade, barra flutuante expansível, indicador 01/0N e troca automática no foco', () => {
+test('Android TV estilo Netflix (v2.49.0): hero full-bleed 84vh com fade, barra flutuante expansível e troca automática no foco', () => {
   const rootDir = new URL('../', import.meta.url);
 
   const html = fs.readFileSync(new URL('www/index.html', rootDir), 'utf8');
@@ -2634,11 +2636,9 @@ test('Android TV estilo Netflix (v2.49.0): hero full-bleed 84vh com fade, barra 
   assert.equal(homeCss.includes('min-height: 84vh;'), true, 'Hero TV deve ocupar 84vh');
   assert.equal(homeCss.includes('max-height: 84vh;'), true);
   assert.equal(homeCss.includes('var(--bg) 0%'), true, 'Fade inferior do hero deve fundir em var(--bg)');
-  assert.equal(homeCss.includes('body.tv-layout .tv-hero-counter'), true);
   assert.equal(homeCss.includes('body.tv-layout .tv-hero-circle-btn'), true);
 
   const homeJs = fs.readFileSync(new URL('www/js/ui/views/home.js', rootDir), 'utf8');
-  assert.equal(homeJs.includes('data-tv-hero-counter="true"'), true);
   assert.equal(homeJs.includes('tv-hero-circle-btn'), true);
   assert.equal(homeJs.includes('tv-rail-count'), true);
   assert.equal(homeJs.includes("containerEl.addEventListener('focusin'"), true);
@@ -2651,14 +2651,218 @@ test('Tablets Hero Full-Bleed estilo Netflix (v2.49.1): retrato 76vh + paisagem 
   assert.equal(homeCss.includes('@media (min-width: 768px)'), true, 'home.css deve ativar hero full-bleed a partir de 768px (tablets)');
   assert.equal(homeCss.includes('min-height: 76vh;'), true, 'Tablet retrato deve usar hero full-bleed 76vh');
   assert.equal(homeCss.includes('body:not(.tv-layout) .fb-hero-carousel-wrap'), true);
-  assert.equal(homeCss.includes('body:not(.tv-layout) .tv-hero-counter'), true);
 
   const layoutCss = fs.readFileSync(new URL('www/css/layout.css', rootDir), 'utf8');
   assert.equal(layoutCss.includes('@media (min-width: 768px) and (max-width: 899px)'), true, 'layout.css deve flutuar o cabeçalho em tablet retrato');
 
   const screensCss = fs.readFileSync(new URL('www/css/screens.css', rootDir), 'utf8');
-  assert.equal(screensCss.includes('.app-shell.is-home-hero .nav:not(.is-scrolled) .nav-links'), true, 'screens.css deve aplicar cápsula flutuante em tablet paisagem');
+  assert.equal(screensCss.includes('.app-shell.is-home-hero .nav .nav-links'), true, 'screens.css deve manter cápsula flutuante em tablet paisagem');
 
   const appJs = fs.readFileSync(new URL('www/js/app.js', rootDir), 'utf8');
   assert.equal(appJs.includes("glassHeader.classList.toggle('is-scrolled'"), true, 'app.js deve sincronizar is-scrolled no glassHeader');
+});
+
+test('Pill limpa sem linha ao fazer scroll + Hero sem seletor e rotação automática 8s (v2.49.2)', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  const screensCss = fs.readFileSync(new URL('www/css/screens.css', rootDir), 'utf8');
+  assert.equal(screensCss.includes('border-bottom-color: var(--line)'), false, 'screens.css não deve desenhar linha divisória ao fazer scroll');
+  assert.equal(screensCss.includes('.app-shell.is-home-hero .nav.is-scrolled .nav-brand'), true);
+
+  const layoutCss = fs.readFileSync(new URL('www/css/layout.css', rootDir), 'utf8');
+  const tabletMediaSlice = layoutCss.slice(layoutCss.indexOf('@media (min-width: 768px) and (max-width: 899px)'));
+  assert.equal(tabletMediaSlice.includes('border-bottom: 1px solid'), false, 'Cabeçalho tablet retrato não deve desenhar linha ao fazer scroll');
+
+  const homeCss = fs.readFileSync(new URL('www/css/home.css', rootDir), 'utf8');
+  assert.equal(homeCss.includes('tv-hero-counter'), false, 'Seletor contador removido de home.css');
+  assert.equal(homeCss.includes('hero-step-btn'), false, 'Setas seletoras removidas de home.css');
+
+  const homeJs = fs.readFileSync(new URL('www/js/ui/views/home.js', rootDir), 'utf8');
+  assert.equal(homeJs.includes('data-hero-step'), false, 'home.js não deve renderizar setas seletoras no hero');
+  assert.equal(homeJs.includes('data-tv-hero-counter'), false, 'home.js não deve renderizar contador no hero');
+  assert.equal(homeJs.includes('export const HERO_AUTO_ADVANCE_MS = 8000;'), true, 'Rotação automática de 8s deve estar configurada');
+  assert.equal(homeJs.includes('export function stopHomeAutoRotate('), true, 'Cleanup do temporizador de rotação deve ser exportado');
+  assert.equal(homeJs.includes('goToHeroSlide(containerEl, slideIdx)'), true, 'Seleção na fila inferior deve atualizar o hero');
+
+  const wsJs = fs.readFileSync(new URL('www/js/ui/views/workspace.js', rootDir), 'utf8');
+  assert.equal(wsJs.includes('stopHomeAutoRotate(homePanelEl)'), true, 'workspace.js deve parar a rotação automática ao sair do Início ou desmontar');
+});
+
+test('Navegação por Comando / D-Pad 10-Foot UI (v2.50.0): normalização DPAD, confinamento horizontal, isolamento #app-nav, content-visibility TV e foco por ecrã', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  // 1. Normalização de teclas e keyCodes DPAD Android (19–23, 66, 4)
+  assert.equal(normalizeRemoteKey({ key: 'Unidentified', keyCode: 19 }), 'ArrowUp');
+  assert.equal(normalizeRemoteKey({ key: 'Unidentified', keyCode: 20 }), 'ArrowDown');
+  assert.equal(normalizeRemoteKey({ key: 'Unidentified', keyCode: 21 }), 'ArrowLeft');
+  assert.equal(normalizeRemoteKey({ key: 'Unidentified', keyCode: 22 }), 'ArrowRight');
+  assert.equal(normalizeRemoteKey({ key: 'DPadCenter', keyCode: 23 }), 'Enter');
+  assert.equal(normalizeRemoteKey({ key: 'Select', keyCode: 66 }), 'Enter');
+  assert.equal(normalizeRemoteKey({ key: 'GoBack', keyCode: 4 }), 'Escape');
+
+  // 2. Confinamento linear horizontal em barras/filas (não escapa nos limites)
+  const items = ['tab1', 'tab2', 'tab3'];
+  assert.equal(resolveLinearHorizontalCandidate(items, 'tab1', 'ArrowRight'), 'tab2');
+  assert.equal(resolveLinearHorizontalCandidate(items, 'tab3', 'ArrowRight'), null);
+  assert.equal(resolveLinearHorizontalCandidate(items, 'tab1', 'ArrowLeft'), null);
+  assert.equal(resolveLinearHorizontalCandidate(items, 'tab2', 'ArrowLeft'), 'tab1');
+  assert.equal(resolveLinearHorizontalCandidate(items, 'tab2', 'ArrowUp'), null);
+
+  // 3. Isolamento de #app-nav fixo ao subir dentro do conteúdo (excludeTopNav: true)
+  const navBtn = { el: 'navHome', rect: { left: 120, top: 16, width: 100, height: 44 }, inTopNav: true };
+  const rail1 = { el: 'rail1Card', rect: { left: 100, top: -180, width: 220, height: 120 }, inTopNav: false };
+  const rail2 = { el: 'rail2Card', rect: { left: 100, top: 220, width: 220, height: 120 }, inTopNav: false };
+  assert.equal(
+    resolveSpatialCandidate([navBtn, rail1, rail2], rail2, 'ArrowUp', { inTopNav: false, excludeTopNav: true }),
+    'rail1Card',
+    'ArrowUp no conteúdo deve subir para a fila anterior e ignorar #app-nav fixo'
+  );
+
+  // 4. content-visibility: visible em modo TV para não zerar geometria de filas abaixo da dobra
+  for (const relPath of ['www/css/home.css', 'www/css/cinema.css', 'www/css/matches.css']) {
+    const css = fs.readFileSync(new URL(relPath, rootDir), 'utf8');
+    assert.equal(css.includes('content-visibility: visible;'), true, `${relPath} deve reativar content-visibility: visible em TV`);
+  }
+
+  // 5. Foco inicial em Cinema Detail, Canais, Jogos, Cinema e Voltar unificado
+  const cdJs = fs.readFileSync(new URL('www/js/ui/views/cinema-detail.js', rootDir), 'utf8');
+  assert.equal(cdJs.includes('.cin-play-best-btn'), false, 'Seletor inexistente .cin-play-best-btn removido');
+  assert.equal(cdJs.includes('[data-cd-action="play-best"]'), true);
+
+  const wsJs = fs.readFileSync(new URL('www/js/ui/views/workspace.js', rootDir), 'utf8');
+  assert.equal(wsJs.includes("focusManager.restoreTabFocus('channels'"), true);
+
+  const cpJs = fs.readFileSync(new URL('www/js/ui/views/channels-panel.js', rootDir), 'utf8');
+  assert.equal(cpJs.includes('if (isTvLayout && cols === 1)'), true);
+
+  const appJs = fs.readFileSync(new URL('www/js/app.js', rootDir), 'utf8');
+  assert.equal(appJs.includes('function handleGlobalBackAction('), true);
+
+  const cinJs = fs.readFileSync(new URL('www/js/ui/views/cinema.js', rootDir), 'utf8');
+  assert.equal(cinJs.includes('function captureCinemaFocus()'), true);
+  assert.equal(cinJs.includes('restoreCinemaFocus(focusSnap)'), true);
+
+  const mtJs = fs.readFileSync(new URL('www/js/ui/views/matches.js', rootDir), 'utf8');
+  assert.equal(mtJs.includes("const firstRow = containerEl.querySelector('#matches-comp-list"), false);
+
+  const tvFocusCss = fs.readFileSync(new URL('www/css/tv-focus.css', rootDir), 'utf8');
+  assert.equal(tvFocusCss.includes('scroll-margin-top: 96px;'), true);
+  assert.equal(tvFocusCss.includes('data-focus-direct'), false);
+});
+
+test('Correção global de sobreposição de textos (v2.50.1): Centro de Jogo, 11 Inicial, marcadores, Canais, Início e Foco TV', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  // 1. T1: Barra de separadores do Centro de Jogo sem tabs-strip-equal rígido
+  const mdJs = fs.readFileSync(new URL('www/js/ui/views/match-detail.js', rootDir), 'utf8');
+  assert.equal(mdJs.includes('tabs-strip-equal'), false, 'Centro de Jogo não deve esmagar 5 separadores com tabs-strip-equal');
+  assert.equal(mdJs.includes('mc-tabs-strip'), true);
+
+  const compCss = fs.readFileSync(new URL('www/css/components.css', rootDir), 'utf8');
+  assert.equal(compCss.includes('.tabs-strip-equal'), false, 'Seletor órfão .tabs-strip-equal removido de components.css');
+  assert.equal(compCss.includes('max-width: 48%;'), true, '.row-value deve limitar largura e truncar');
+
+  // 2. T2: assignUniqueFormationPlaces impede empilhamento por "0", vazio ou duplicados
+  const messyStarters = [
+    { name: 'GR', position: 'G', formationPlace: '0' },
+    { name: 'D1', position: 'D', formationPlace: '2' },
+    { name: 'D2', position: 'D', formationPlace: '2' },
+    { name: 'M1', position: 'M', formationPlace: '' },
+    { name: 'F1', position: 'F', formationPlace: '99' }
+  ];
+  assignUniqueFormationPlaces(messyStarters);
+  const assigned = messyStarters.map((p) => p.formationPlace);
+  assert.equal(assigned[0], '1', 'Guarda-redes com formationPlace="0" deve receber lugar 1');
+  assert.equal(new Set(assigned).size, messyStarters.length, 'Todos os titulares devem receber lugares únicos');
+  assert.equal(assigned.every((v) => Number(v) >= 1 && Number(v) <= 11), true);
+
+  // 3. T4: computeSeparatedMarkerPositions separa marcadores sobrepostos mantendo limites [3, 97]
+  const sep = computeSeparatedMarkerPositions([45, 45, 46, 90, 90], 90, 5.5);
+  assert.equal(sep.length, 5);
+  assert.equal(sep[1] - sep[0] >= 5.49, true, 'Dois golos no mesmo minuto devem afastar-se horizontalmente');
+  assert.equal(sep[2] - sep[1] >= 5.49, true);
+  assert.equal(sep[4] - sep[3] >= 5.49, true, 'Dois eventos aos 90 min devem afastar-se sem sair de 97%');
+  assert.equal(sep.every((p) => p >= 3 && p <= 97), true);
+
+  // 4. T3 & T5: Forma Recente usa .mc-form-side + minmax(0, 1fr) e .mc-sub-tag trunca
+  const mdtJs = fs.readFileSync(new URL('www/js/ui/views/match-detail-tabs.js', rootDir), 'utf8');
+  assert.equal(mdtJs.includes('mc-form-row'), false);
+  assert.equal(mdtJs.includes('class="mc-form-side"'), true);
+
+  const mcCss = fs.readFileSync(new URL('www/css/match-center.css', rootDir), 'utf8');
+  assert.equal(mcCss.includes('grid-template-columns: repeat(2, minmax(0, 1fr));'), true);
+  assert.equal(mcCss.includes('max-width: 45%;'), true);
+
+  // 5. T6, T7, T8, T9, T10, T11, T12: Canais, Início, Foco TV, Barra TV, Jogos e XML
+  const chCss = fs.readFileSync(new URL('www/css/channels.css', rootDir), 'utf8');
+  assert.equal(chCss.includes('max-height: 156px;'), false, '.mch-stage-card não deve cortar conteúdo com max-height: 156px');
+  assert.equal(chCss.includes('padding-right: 48px;'), true);
+
+  const hmCss = fs.readFileSync(new URL('www/css/home.css', rootDir), 'utf8');
+  assert.equal(hmCss.includes('padding: 32px 12px 12px;'), true, '.a1-ch-card deve reservar topo para .a1-live-badge');
+  assert.equal(hmCss.includes('@media (max-height: 620px)'), true);
+
+  const scCss = fs.readFileSync(new URL('www/css/screens.css', rootDir), 'utf8');
+  assert.equal(scCss.includes('body.tv-layout .nav-tab:hover .nav-dot'), true);
+
+  const mtCss = fs.readFileSync(new URL('www/css/matches.css', rootDir), 'utf8');
+  assert.equal(mtCss.includes('minmax(76px, auto)'), true);
+
+  const exoXml = fs.readFileSync(new URL('scripts/native-templates/activity_exo_player.xml', rootDir), 'utf8');
+  assert.match(exoXml, /txt_exo_center_status[\s\S]{0,220}maxLines="1"/);
+  const sheetXml = fs.readFileSync(new URL('scripts/native-templates/item_sheet_row.xml', rootDir), 'utf8');
+  assert.match(sheetXml, /txt_sheet_badge[\s\S]{0,220}maxLines="1"/);
+});
+
+test('Alinhamento de documentação, comentários e arranque #0A0F18 (v2.50.2)', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  // 1. patch-android.js injeta Broadcast Nórdico #0A0F18 em styles.xml (zero #0A0A0B legado)
+  const patchSrc = fs.readFileSync(new URL('scripts/patch-android.js', rootDir), 'utf8');
+  assert.equal(patchSrc.includes('#0A0A0B'), false, 'patch-android.js não deve injetar #0A0A0B legado');
+  assert.equal(patchSrc.includes('<item name="android:windowBackground">#0A0F18</item>'), true);
+
+  // 2. ARCHITECTURE.md lista todas as 15 classes Java, utils.js, ota-config.js, OLED e teto <= 1.250 linhas
+  const arch = fs.readFileSync(new URL('ARCHITECTURE.md', rootDir), 'utf8');
+  for (const required of ['PlayerPipHelper.java', 'TvPreviewOverlay.java', 'utils.js', 'ota-config.js', 'OLED', '1.250']) {
+    assert.equal(arch.includes(required), true, `ARCHITECTURE.md deve documentar ${required}`);
+  }
+  assert.equal(arch.includes('< 1.000 linhas cada'), false);
+
+  // 3. README.md documenta OLED, Live Preview Media3 e zapping 0–9
+  const readme = fs.readFileSync(new URL('README.md', rootDir), 'utf8');
+  for (const required of ['OLED', 'Live Preview Media3', '0–9']) {
+    assert.equal(readme.includes(required), true, `README.md deve documentar ${required}`);
+  }
+
+  // 4. JSDocs alinhados com a implementação real
+  const themesJs = fs.readFileSync(new URL('www/js/core/themes.js', rootDir), 'utf8');
+  assert.equal(themesJs.includes('3 modos:'), false);
+  assert.equal(themesJs.includes('4 modos:'), true);
+
+  const vcJs = fs.readFileSync(new URL('www/js/ui/virtual-channels.js', rootDir), 'utf8');
+  assert.equal(vcJs.includes('76px por linha'), false);
+  assert.equal(vcJs.includes('86px por linha'), true);
+
+  const saJs = fs.readFileSync(new URL('www/js/providers/sports-artwork.js', rootDir), 'utf8');
+  assert.equal(saJs.includes('FOTOGRAFIAS REAIS DE ESTÁDIOS'), false);
+  assert.equal(saJs.includes('1 chamada mensal por liga (?dates=YYYYMM)'), false);
+
+  const hmJs = fs.readFileSync(new URL('www/js/ui/views/home.js', rootDir), 'utf8');
+  assert.equal(hmJs.includes('#04060A'), false);
+});
+
+test('Card Hero Mobile vertical estilo Netflix (v2.51.0): altura 56dvh, sombreado, 2 CTAs limpos e estrela no canto superior', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  const hmCss = fs.readFileSync(new URL('www/css/home.css', rootDir), 'utf8');
+  assert.equal(hmCss.includes('min-height: 440px;'), true, 'Card hero mobile deve ser mais comprido (>= 440px)');
+  assert.equal(hmCss.includes('height: 56dvh;'), true, 'Card hero mobile deve usar proporção vertical 56dvh');
+  assert.equal(hmCss.includes('0 22px 44px rgba(0, 0, 0, 0.54)'), true, 'Card hero mobile deve incluir sombreado exterior elevado');
+  assert.equal(hmCss.includes('body:not(.tv-layout) .a1-home-stage'), true, 'Fundo mobile deve incluir brilho ambiente atrás do card');
+  assert.equal(hmCss.includes('body:not(.tv-layout) .a1-hero-actions .btn-primary'), true);
+  assert.equal(hmCss.includes('@media (min-width: 768px) and (max-height: 620px)'), true, 'Margem negativa de ecrã baixo só deve aplicar a tablets >= 768px');
+
+  const hmJs = fs.readFileSync(new URL('www/js/ui/views/home.js', rootDir), 'utf8');
+  assert.equal(hmJs.includes('style="align-self:flex-start;"'), false, 'Hero fallback não deve forçar alinhamento inline à esquerda');
 });

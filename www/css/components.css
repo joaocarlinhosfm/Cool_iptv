@@ -1,4 +1,4 @@
-/* VORTA v2.33.0 · Sistema Unificado de Botões, Menus e Controlos de Seleção */
+/* VORTA · Sistema Unificado de Botões, Menus e Controlos de Seleção */
 
 /* ----------------------------------------------------------------------------
    1. OS 5 PRIMITIVOS DE BOTÃO (.btn-primary, .btn-secondary, .btn-ghost, .btn-danger, .icon-btn)
@@ -80,7 +80,7 @@
   border-color: var(--accent-hover);
 }
 
-/* CTA invertido de alto contraste para grelhas repetitivas (sem saturar de verde) */
+/* CTA invertido de alto contraste para grelhas repetitivas (sem saturar a cor de acento) */
 .btn-invert {
   background: var(--invert-bg);
   color: var(--invert-ink);
@@ -187,7 +187,7 @@
   flex: none;
 }
 
-/* Botões só de ícone (1:1 >= 44px mobile / 48px TV) */
+/* Botões só de ícone (1:1 >= 44px em mobile e Android TV) */
 .icon-btn {
   width: var(--tap);
   height: var(--tap);
@@ -328,13 +328,6 @@
 
 .tabs-strip::-webkit-scrollbar {
   display: none;
-}
-
-.tabs-strip-equal {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 8px;
 }
 
 .tab-item {
@@ -691,8 +684,20 @@
   background: var(--surface);
 }
 
+.row > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .row-value {
   margin-left: auto;
+  max-width: 48%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: var(--fs-small);
   font-weight: 400;
   color: var(--text-2);
@@ -703,6 +708,7 @@
   width: 18px;
   height: 18px;
   color: var(--text-2);
+  flex-shrink: 0;
 }
 
 .methods {

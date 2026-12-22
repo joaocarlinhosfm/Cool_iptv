@@ -1,5 +1,5 @@
 /**
- * Ponto de entrada VORTA (v2.33.0 — Sistema Minimalista Unificado)
+ * Ponto de entrada VORTA (Broadcast Nórdico — Mobile, Tablets e Android TV)
  * - Navegação unificada (#app-nav) com 5 separadores (Início · Jogos · Cinema · Canais · Perfil)
  * - Barra inferior no telemóvel (< 900px) e barra de topo na Android TV (>= 900px)
  */
@@ -548,82 +548,55 @@ async function bootstrap() {
   }
   focusManager.init();
   focusManager.syncTvInputGuard();
-  focusManager.registerHandler((event) => {
-    const k = event.key;
-    if (k === 'Escape' || k === 'Backspace' || k === 'GoBack' || k === 'BrowserBack') {
-      if (focusManager.endActiveInputEdit()) {
-        event.preventDefault();
-        return true;
-      }
-      if (closeMatchChannelModal(null)) {
-        event.preventDefault();
-        return true;
-      }
-      if (closeConfirmModal(false)) {
-        event.preventDefault();
-        return true;
-      }
-      if (viewController?.handleSportsWizardBack && viewController.handleSportsWizardBack()) {
-        event.preventDefault();
-        return true;
-      }
-      if (viewController?.closeProfileSubView && viewController.closeProfileSubView()) {
-        event.preventDefault();
-        return true;
-      }
-      if (currentView === 'profiles' && viewController?.closeModal && viewController.closeModal()) {
-        event.preventDefault();
-        return true;
-      }
-    }
-    return false;
-  });
+  const capApp = window.Capacitor?.Plugins?.App;
   appContext.player = new PlayerOverlay(appContext);
 
-  const capApp = window.Capacitor?.Plugins?.App;
-  if (capApp && typeof capApp.addListener === 'function') {
-    capApp.addListener('backButton', () => {
-      if (focusManager.endActiveInputEdit()) return;
-      if (closeConfirmModal(false)) return;
-      if (closeMatchChannelModal(null)) return;
-      if (glassHeader.classList.contains('search-expanded')) {
-        setMobileSearchOpen(false);
-        return;
-      }
-      if (sportsModal.close()) return;
-      if (viewController?.handleSportsWizardBack && viewController.handleSportsWizardBack()) return;
-      if (viewController?.isCinemaDetailOpen && viewController.isCinemaDetailOpen()) {
-        viewController.closeCinemaDetail();
-        return;
-      }
-      if (viewController?.isMatchDetailOpen && viewController.isMatchDetailOpen()) {
-        viewController.closeMatchDetail();
-        return;
-      }
-      if (viewController?.closeProfileSubView && viewController.closeProfileSubView()) return;
-      if (viewController?.closeModal && viewController.closeModal()) return;
-      if (appContext.player.handleBackAction()) return;
-      if (focusManager.exitFocusGroup({ restoreFocus: true })) return;
+  function handleGlobalBackAction({ fromNativeBack = false } = {}) {
+    if (focusManager.endActiveInputEdit()) return true;
+    if (closeConfirmModal(false)) return true;
+    if (closeMatchChannelModal(null)) return true;
+    if (glassHeader.classList.contains('search-expanded')) {
+      setMobileSearchOpen(false);
+      return true;
+    }
+    if (sportsModal.close()) return true;
+    if (viewController?.handleSportsWizardBack && viewController.handleSportsWizardBack()) return true;
+    if (viewController?.isCinemaDetailOpen && viewController.isCinemaDetailOpen()) {
+      viewController.closeCinemaDetail();
+      return true;
+    }
+    if (viewController?.isMatchDetailOpen && viewController.isMatchDetailOpen()) {
+      viewController.closeMatchDetail();
+      return true;
+    }
+    if (viewController?.closeProfileSubView && viewController.closeProfileSubView()) return true;
+    if (viewController?.closeModal && viewController.closeModal()) return true;
+    if (appContext.player?.handleBackAction()) return true;
+    if (focusManager.exitFocusGroup({ restoreFocus: true })) return true;
 
-      if (currentView === 'profiles') {
-        if (lastActiveProfile) {
-          appContext.openProfile(lastActiveProfile);
-        } else {
-          capApp.exitApp();
-        }
-        return;
+    if (currentView === 'profiles') {
+      if (lastActiveProfile) {
+        appContext.openProfile(lastActiveProfile);
+        return true;
       }
-
-      if (viewController?.isSidebarOpenMobile && viewController.isSidebarOpenMobile()) {
-        viewController.closeSidebar();
-        return;
+      if (fromNativeBack && capApp?.exitApp) {
+        capApp.exitApp();
+        return true;
       }
+      return false;
+    }
 
-      if (viewController?.getActiveTab && viewController.getActiveTab() !== 'home') {
-        viewController.selectTab('home');
-        return;
-      }
+    if (viewController?.isSidebarOpenMobile && viewController.isSidebarOpenMobile()) {
+      viewController.closeSidebar();
+      return true;
+    }
 
+    if (viewController?.getActiveTab && viewController.getActiveTab() !== 'home') {
+      viewController.selectTab('home');
+      return true;
+    }
+
+    if (fromNativeBack && capApp?.exitApp) {
       const now = Date.now();
       if (now - lastBackPressTs < 2000) {
         capApp.exitApp();
@@ -631,6 +604,26 @@ async function bootstrap() {
         lastBackPressTs = now;
         toast('Prime Voltar novamente para sair', 2000);
       }
+      return true;
+    }
+
+    return false;
+  }
+
+  focusManager.registerHandler((event) => {
+    const k = event.key;
+    if (k === 'Escape' || k === 'Backspace' || k === 'GoBack' || k === 'BrowserBack' || event.keyCode === 4) {
+      if (handleGlobalBackAction({ fromNativeBack: false })) {
+        event.preventDefault();
+        return true;
+      }
+    }
+    return false;
+  });
+
+  if (capApp && typeof capApp.addListener === 'function') {
+    capApp.addListener('backButton', () => {
+      handleGlobalBackAction({ fromNativeBack: true });
     });
   }
 

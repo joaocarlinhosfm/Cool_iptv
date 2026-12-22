@@ -1,7 +1,7 @@
 /**
  * Ponte do Leitor VORTA:
- * - No Android / Android TV lança o Media3 (ExoPlayer) + FFmpeg com OSD minimalista e EPG
- * - No browser usa o fallback HTML5 minimalista
+ * - No Android / Android TV lança o Media3 (ExoPlayer) + FFmpeg com OSD Broadcast Nórdico e EPG
+ * - No browser usa o fallback HTML5 integrado
  */
 
 import { PlayerManager } from '../player/player-manager.js';

@@ -1,7 +1,7 @@
 /**
- * Motor de Tema Unificado VORTA (v2.33.0 — Sistema Minimalista)
- * 3 modos: Automático (segue o Android; na Android TV assume Escuro), Claro e Escuro.
- * Sincroniza automaticamente as barras de sistema nativas do Android via NativePlayer.setSystemBarsTheme.
+ * Motor de Tema Unificado VORTA (Broadcast Nórdico)
+ * 4 modos: Automático (segue o Android; na Android TV assume Escuro), Claro, Escuro e OLED (#000000).
+ * Sincroniza barras de sistema nativas (setSystemBarsTheme), safe-areas híbridas e feedback háptico.
  */
 
 const THEME_STORAGE_KEY = 'vorta-theme';

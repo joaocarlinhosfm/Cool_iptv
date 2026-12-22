@@ -1,5 +1,5 @@
 /**
- * Orquestrador EPG XMLTV (v2.33.0) — Streaming via cache local no APK (anti-OOM), não-destrutivo e patchProfile atómico
+ * Orquestrador EPG XMLTV — Streaming via cache local no APK (anti-OOM), não-destrutivo e patchProfile atómico
  */
 
 import { httpDownloadToLocalUrl, httpGetText } from '../core/http.js';

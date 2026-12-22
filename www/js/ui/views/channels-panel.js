@@ -358,8 +358,8 @@ export function buildChannelListRowNode(ch, idx, { isFav, isPlaying, isSelected,
 
   row.innerHTML = `
     <button type="button" class="ch-row-main" data-ch-main="true" data-focusable="true">
+      <span class="ch-row-num">${idx + 1}</span>
       <span class="ch-logo-tile">
-        <span class="ch-row-num">${idx + 1}</span>
         ${
           safeLogo
             ? `<img decoding="async" src="${escapeHtml(safeLogo)}" alt="" loading="lazy" referrerpolicy="no-referrer"
@@ -641,7 +641,7 @@ export function createChannelsDpadHandler({
     const active = document.activeElement;
     const isTvLayout = typeof document !== 'undefined' && Boolean(document.body?.classList?.contains('tv-layout'));
 
-    if (active && active.classList.contains('menu-item') && event.key === 'ArrowRight') {
+    if (active && active.classList.contains('menu-item') && (event.key === 'ArrowRight' || event.keyCode === 22)) {
       if (currentChannels.length > 0) {
         event.preventDefault();
         vview.scrollToItemIndex(0, { focus: true });
@@ -687,7 +687,7 @@ export function createChannelsDpadHandler({
 
     clearLongPress();
 
-    if (event.key === 'ArrowRight') {
+    if (event.key === 'ArrowRight' || event.keyCode === 22) {
       if (!isFavFocus && !isTvLayout) {
         const favBtn = rowEl.querySelector('[data-fav-btn="true"]');
         if (favBtn && cols === 1) {
@@ -701,9 +701,13 @@ export function createChannelsDpadHandler({
         vview.scrollToItemIndex(idx + 1, { focus: true });
         return true;
       }
+      if (isTvLayout && cols === 1) {
+        event.preventDefault();
+        return true;
+      }
     }
 
-    if (event.key === 'ArrowLeft') {
+    if (event.key === 'ArrowLeft' || event.keyCode === 21) {
       if (isFavFocus) {
         const mainBtn = rowEl.querySelector('[data-ch-main="true"]');
         if (mainBtn) {
@@ -726,7 +730,7 @@ export function createChannelsDpadHandler({
       return true;
     }
 
-    if (event.key === 'ArrowDown') {
+    if (event.key === 'ArrowDown' || event.keyCode === 20) {
       const next = idx + cols;
       if (next < total) {
         event.preventDefault();
@@ -735,7 +739,7 @@ export function createChannelsDpadHandler({
       }
     }
 
-    if (event.key === 'ArrowUp') {
+    if (event.key === 'ArrowUp' || event.keyCode === 19) {
       const prev = idx - cols;
       if (prev >= 0) {
         event.preventDefault();

@@ -1,4 +1,4 @@
-/* VORTA v2.49.1 · Composição dos Ecrãs Minimalistas (Mobile + Android TV) */
+/* VORTA · Composição dos Ecrãs Broadcast Nórdico (Mobile, Tablets e Android TV) */
 
 .profile {
   display: flex;
@@ -92,7 +92,7 @@ body.in-profile-tab .main-content {
     padding: 0 !important;
   }
 
-  /* Barra superior moderna Android TV (54px, 10-Foot UI: pílulas + relógio + pesquisa) */
+  /* Barra superior moderna Android TV e Tablets (cápsula flutuante limpa sem linha divisória) */
   .nav {
     order: -1;
     position: sticky;
@@ -105,7 +105,7 @@ body.in-profile-tab .main-content {
     padding: 0 var(--pad-x);
     background: var(--bg);
     border-top: 0;
-    border-bottom: 1px solid var(--line);
+    border-bottom: 0;
   }
 
   .app-shell.is-home-hero .nav {
@@ -116,19 +116,23 @@ body.in-profile-tab .main-content {
     z-index: var(--z-nav);
     height: 76px;
     padding: 12px 32px;
-    background: linear-gradient(180deg, rgba(10, 15, 24, 0.78) 0%, rgba(10, 15, 24, 0.24) 68%, transparent 100%);
-    border-bottom-color: transparent;
-    transition: background-color var(--dur) var(--ease);
+    background: transparent;
+    border-bottom: 0;
+    pointer-events: none;
+  }
+
+  .app-shell.is-home-hero .nav .nav-brand,
+  .app-shell.is-home-hero .nav .nav-links,
+  .app-shell.is-home-hero .nav .nav-right {
+    pointer-events: auto;
   }
 
   .app-shell.is-home-hero .nav .nav-brand {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-  }
-
-  .app-shell.is-home-hero .nav:not(.is-scrolled) .nav-brand {
     color: #f2f5f9;
+    transition: opacity var(--dur) var(--ease);
   }
 
   .app-shell.is-home-hero .nav .nav-brand-emblem {
@@ -138,33 +142,43 @@ body.in-profile-tab .main-content {
     border-radius: 6px;
   }
 
-  .app-shell.is-home-hero .nav:not(.is-scrolled) .nav-links {
+  .app-shell.is-home-hero .nav .nav-links {
     padding: 4px;
     gap: 4px;
     border-radius: 999px;
-    background: rgba(14, 21, 34, 0.88);
+    background: rgba(14, 21, 34, 0.9);
     border: 1px solid rgba(255, 255, 255, 0.14);
-    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.42);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
   }
 
-  .app-shell.is-home-hero .nav:not(.is-scrolled) .nav-tab {
+  .app-shell.is-home-hero .nav .nav-tab {
     color: rgba(242, 245, 249, 0.78);
   }
 
-  .app-shell.is-home-hero .nav:not(.is-scrolled) .nav-tab[aria-current="page"] {
+  .app-shell.is-home-hero .nav .nav-tab[aria-current="page"] {
     background: rgba(110, 198, 240, 0.22);
     color: #f2f5f9;
   }
 
-  .app-shell.is-home-hero .nav:not(.is-scrolled) .nav-search-btn:not(.hidden) {
-    background: rgba(14, 21, 34, 0.86);
+  .app-shell.is-home-hero .nav .nav-search-btn:not(.hidden) {
+    background: rgba(14, 21, 34, 0.88);
     border-color: rgba(255, 255, 255, 0.18);
     color: #f2f5f9;
   }
 
+  .app-shell.is-home-hero .nav .nav-clock {
+    transition: opacity var(--dur) var(--ease);
+  }
+
   .app-shell.is-home-hero .nav.is-scrolled {
-    background: var(--bg);
-    border-bottom-color: var(--line);
+    background: transparent;
+    border-bottom: 0;
+  }
+
+  .app-shell.is-home-hero .nav.is-scrolled .nav-brand,
+  .app-shell.is-home-hero .nav.is-scrolled .nav-clock {
+    opacity: 0;
+    pointer-events: none;
   }
 
   .nav-brand {
@@ -222,9 +236,8 @@ body.in-profile-tab .main-content {
   body.tv-layout .nav {
     height: 76px;
     padding: 12px 32px;
-    background: linear-gradient(180deg, rgba(var(--bg-rgb), 0.96) 0%, rgba(var(--bg-rgb), 0.86) 100%);
-    border-bottom-color: transparent;
-    transition: background-color var(--dur) var(--ease);
+    background: transparent;
+    border-bottom: 0;
   }
 
   body.tv-layout .app-shell.is-home-hero .nav {
@@ -233,13 +246,14 @@ body.in-profile-tab .main-content {
     left: 0;
     right: 0;
     z-index: var(--z-nav);
-    background: linear-gradient(180deg, rgba(10, 15, 24, 0.78) 0%, rgba(10, 15, 24, 0.24) 68%, transparent 100%);
-    border-bottom-color: transparent;
+    background: transparent;
+    border-bottom: 0;
+    pointer-events: none;
   }
 
   body.tv-layout .app-shell.is-home-hero .nav.is-scrolled {
-    background: linear-gradient(180deg, rgba(var(--bg-rgb), 0.96) 0%, rgba(var(--bg-rgb), 0.9) 100%);
-    border-bottom-color: var(--line);
+    background: transparent;
+    border-bottom: 0;
   }
 
   body.tv-layout .nav-brand {
@@ -330,7 +344,8 @@ body.in-profile-tab .main-content {
   }
 
   body.tv-layout .nav-tab[aria-current="page"] .nav-dot,
-  body.tv-layout .nav-tab:focus .nav-dot {
+  body.tv-layout .nav-tab:focus .nav-dot,
+  body.tv-layout .nav-tab:hover .nav-dot {
     position: static;
     margin-left: 4px;
   }

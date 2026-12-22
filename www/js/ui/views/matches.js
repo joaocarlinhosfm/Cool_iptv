@@ -1,7 +1,7 @@
 import { PLAY_SVG, REFRESH_SVG, escapeHtml, sanitizeMediaUrl, teamInitials } from '../../core/utils.js';
 import { focusManager } from '../../core/focus.js';
 /**
- * Hub de Jogos & Seletor "O Meu Futebol" (VORTA v2.36.3 — Agrupado por Competição)
+ * Hub de Jogos & Seletor "O Meu Futebol" (VORTA — Agrupado por Competição)
  * - Jogos agrupados em cartões colapsáveis por competição dentro do seu dia (sem fragmentação)
  * - Linhas compactas (Equipa Casa + emblema | Placar/Minuto ou Hora/Canal | emblema + Equipa Fora)
  * - Tocar na linha abre o Centro de Jogo (estatísticas, atividade, onzes e botão Ver em direto)
@@ -243,8 +243,7 @@ function restoreMatchesFocus(containerEl, snap, flatMatches) {
   let target = null;
 
   if (snap.kind === 'mday') {
-    const firstRow = containerEl.querySelector('#matches-comp-list .match-row-main[data-focusable="true"]');
-    target = firstRow || containerEl.querySelector(`[data-mday="${CSS.escape(snap.val)}"]`);
+    target = containerEl.querySelector(`[data-mday="${CSS.escape(snap.val)}"]`);
   } else if (snap.kind === 'mfilter') {
     target = containerEl.querySelector(`[data-mfilter="${CSS.escape(snap.val)}"]`);
   } else if (snap.kind === 'action') {

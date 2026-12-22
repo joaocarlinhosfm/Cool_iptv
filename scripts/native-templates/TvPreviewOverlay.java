@@ -25,7 +25,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Mini-ExoPlayer nativo para Live Preview no menu de Canais Android TV (VORTA v2.44.0).
+ * Mini-ExoPlayer nativo para Live Preview no menu de Canais Android TV (VORTA).
  * - Alinha-se sobre as coordenadas CSS do retângulo #tv-preview-stage na MainActivity.
  * - Não captura foco D-Pad nem toques (focusable=false, clickable=false).
  * - Liberta imediatamente a ligação IPTV ao abrir ecrã inteiro, mudar de separador ou pausar a app.

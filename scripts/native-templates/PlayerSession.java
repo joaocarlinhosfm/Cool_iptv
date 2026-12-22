@@ -7,6 +7,7 @@ import android.content.res.Configuration;
 
 import org.json.JSONArray;
 
+/** Transferência thread-safe da sessão de reprodução, deteção de Android TV (isTvDevice) e registo de safe-insets. */
 public final class PlayerSession {
     public static final class Snapshot {
         public final JSONArray playlist;

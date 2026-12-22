@@ -1,12 +1,12 @@
 import { PLAY_SVG, SEARCH_SVG, STAR_OUTLINE_SVG, STAR_SVG } from '../../core/utils.js';
 /**
- * Workspace Unificado VORTA (Sistema Minimalista)
- * 5 separadores principais:
- *  - Início: Hero dinâmico + Continuar a Ver + Jogos Hoje + Favoritos + Categorias Rápidas
- *  - Jogos: Calendário oficial ESPN + Centro de Jogo + ligação rigorosa aos canais IPTV
+ * Workspace Unificado VORTA (Broadcast Nórdico)
+ * 5 separadores principais + Pesquisa Global:
+ *  - Início: Hero dinâmico (84vh TV/Tablet) + Jogos Hoje + Continuar a Ver + Favoritos + Faixas Curadas
+ *  - Jogos: Calendário oficial ESPN + Centro de Jogo (11 Inicial + Golos/Resumo) + ligação aos canais IPTV
  *  - Cinema: Catálogo TMDB + fontes Real-Debrid + retoma VOD
- *  - Canais: Menu lateral de categorias + lista virtualizada + EPG XMLTV + pesquisa rápida TV
- *  - Perfil: Conta, Tema (Automático/Claro/Escuro) e sub-ecrãs de definições
+ *  - Canais: Layout 1-mão mobile / 3 colunas Android TV com EPG Spotlight + Live Preview Media3
+ *  - Perfil: Conta, Tema (Automático/Claro/Escuro/OLED) e sub-ecrãs de definições
  */
 
 import {
@@ -31,7 +31,7 @@ import {
   getCachedEspnSchedule,
   getLastScheduleError
 } from '../../providers/sports-artwork.js';
-import { renderHomeView } from './home.js';
+import { renderHomeView, stopHomeAutoRotate } from './home.js';
 import {
   buildCategoriesSidebarHtml,
   buildChannelGridCardNode,
@@ -996,6 +996,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
     backdropEl.classList.toggle('hidden', !isChannels || sidebarCollapsed || window.innerWidth >= 860 || isTvLayout);
 
     homePanelEl.classList.toggle('hidden', tab !== 'home');
+    if (tab !== 'home') stopHomeAutoRotate(homePanelEl);
     matchesPanelEl.classList.toggle('hidden', tab !== 'games');
     cinemaPanelEl.classList.toggle('hidden', tab !== 'cinema');
     mobileHeroEl.classList.toggle('hidden', !(isChannels && !isTvLayout));
@@ -1055,15 +1056,13 @@ export async function renderWorkspaceView(container, profile, ctx) {
         focusManager.restoreTabFocus('profile', '#ws-profile-panel .row[data-focusable="true"], #ws-profile-panel [data-focusable="true"]');
       }
     } else {
-      ctx.setHeaderContext(
-        activeCategoryObj?.name || (activeCategoryKey === '__favs__' ? 'Favoritos' : activeCategoryKey === '__recent__' ? 'Recentes' : 'Canais')
-      );
+      const heading = activeCategoryObj?.name || (activeCategoryKey === '__favs__' ? 'Favoritos' : activeCategoryKey === '__recent__' ? 'Recentes' : 'Canais');
+      ctx.setHeaderContext(heading);
       await ensureChannelsTabInitialized();
       if (isTvLayout) {
-        const heading =
-          activeCategoryObj?.name || (activeCategoryKey === '__favs__' ? 'Favoritos' : activeCategoryKey === '__recent__' ? 'Recentes' : 'Canais');
         paintTvChannelHeader(heading, currentChannels.length);
         paintTvChannelDetail(focusedChannelForDetail || currentChannels[0] || null);
+        if (!destroyed && activeTab === 'channels') focusManager.restoreTabFocus('channels', '#ws-vview-viewport [data-ch-main="true"], #ws-cat-list .menu-item.active, #ws-cat-list .menu-item');
       } else {
         paintMobileChannelHero();
       }
@@ -1232,6 +1231,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
     cleanup: () => {
       destroyed = true;
       tvPreviewCtrl.stop();
+      stopHomeAutoRotate(homePanelEl);
       clearInterval(epgTickInterval);
       clearTimeout(mobileSearchTimer);
       unregisterFocus();

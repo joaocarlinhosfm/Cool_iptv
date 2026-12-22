@@ -1,5 +1,5 @@
 /**
- * Motor de Golos ao Vivo e Resumos Oficiais (VORTA v2.38.1 — Apenas Embeds Gratuitos)
+ * Motor de Golos ao Vivo e Resumos Oficiais (VORTA — Apenas Embeds Gratuitos)
  * Fontes gratuitas suportadas sem alojamento nem proxy de vídeo:
  *  1. Feeds RSS oficiais do YouTube (https://www.youtube.com/feeds/videos.xml?channel_id=...)
  *  2. ScoreBat Video API v3 (https://www.scorebat.com/video-api/v3/) — competições europeias e Top 5
@@ -20,7 +20,7 @@ const WINDOW_AFTER_MS = 48 * 3600 * 1000;
 
 /**
  * Canais oficiais detentores de direitos via YouTube RSS (custo zero, sem quota API).
- * Canais adicionais (ex.: VSports, Sport TV, DAZN Portugal, RTP) podem ser adicionados aqui com o respetivo channel_id.
+ * Inclui os detentores PT (VSports, Sport TV, DAZN Portugal, RTP) e ligas europeias; novos canais podem ser adicionados com o respetivo channel_id.
  */
 export const OFFICIAL_YT_CHANNELS = [
   // Portugal — detentores oficiais de direitos (golos rápidos e resumos)

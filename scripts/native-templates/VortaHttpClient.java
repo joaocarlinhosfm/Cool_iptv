@@ -27,7 +27,7 @@ import okhttp3.Response;
 import okhttp3.dnsoverhttps.DnsOverHttps;
 
 /**
- * Cliente HTTP nativo unificado da VORTA (v2.36.2) com:
+ * Cliente HTTP nativo unificado da VORTA com:
  * - Pool único partilhado (ROOT_CLIENT + ConnectionPool + Dispatcher) sem vazamento de threads ao trocar proxy
  * - DNS Cloudflare 1.1.1.1 (DoH) para IPTV/streams e SYSTEM_FIRST_DNS (DNS do sistema com fallback DoH) para APIs públicas
  * - Anti-DPI TCP/SNI apenas em streams/IPTV (Android 10+, desativado em APIs públicas HTTPS, OTA e sob Proxy)

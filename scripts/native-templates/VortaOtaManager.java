@@ -29,7 +29,7 @@ import okhttp3.Response;
 import okhttp3.ResponseBody;
 
 /**
- * Gestor de atualizações OTA (Over-the-Air) da VORTA (v2.30.0).
+ * Gestor de atualizações OTA (Over-the-Air) da VORTA.
  * - Allowlist de repositório GitHub + redirecionamentos oficiais de assets
  * - Verificação obrigatória SHA-256 antes de abrir o instalador FileProvider
  * - Fallback em cadeia de permissões de fontes desconhecidas para Android TV Boxes

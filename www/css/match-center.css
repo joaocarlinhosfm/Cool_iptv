@@ -710,19 +710,29 @@ font-size: 0.68rem;
   color: var(--text-2);
 }
 
+.mc-sub-tag {
+  max-width: 45%;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 1;
+  font-size: 0.74rem;
+}
+
 .mc-sub-tag.is-in {
-color: var(--accent-text);
+  color: var(--accent-text);
   font-weight: 800;
 }
 
 .mc-info-list {
-display: flex;
+  display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
 .mc-info-row {
-display: flex;
+  display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -732,30 +742,41 @@ display: flex;
 }
 
 .mc-info-lbl {
-color: var(--text-2);
+  color: var(--text-2);
+  flex-shrink: 0;
 }
 
 .mc-info-val {
-text-align: right;
+  min-width: 0;
+  text-align: right;
+  word-break: break-word;
   color: var(--text);
 }
 
 .mc-form-grid {
-display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 
 .mc-form-side {
-display: flex;
+  display: flex;
   flex-direction: column;
   gap: 8px;
+  min-width: 0;
   font-size: 0.82rem;
   font-weight: 700;
 }
 
+.mc-form-side > span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .mc-form-pills {
-display: flex;
+  display: flex;
+  flex-wrap: wrap;
   gap: 4px;
 }
 
@@ -801,13 +822,32 @@ display: flex;
 }
 
 .mc-h2h-date {
-color: var(--text-2);
+  color: var(--text-2);
   font-size: 0.75rem;
+  flex-shrink: 0;
+}
+
+.mc-h2h-teams {
+  min-width: 0;
+  text-align: right;
+  word-break: break-word;
 }
 
 .mc-h2h-teams strong {
-color: var(--accent-text);
+  color: var(--accent-text);
   margin: 0 4px;
+}
+
+@media (max-width: 420px) {
+  .mc-form-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (min-width: 640px) {
+  .mc-tabs-strip .tab-item {
+    flex: 1 0 auto;
+  }
 }
 
 @media (min-width: 720px) {

@@ -1,5 +1,5 @@
 /**
- * Web Worker EPG XMLTV (v2.33.0) — Scanner linear não-destrutivo com leitura streaming (xmlUrl) e fallback texto.
+ * Web Worker EPG XMLTV — Scanner linear não-destrutivo com leitura streaming (xmlUrl) e fallback texto.
  * - decodeXmlEntities descodifica &amp; por último (evita dupla descodificação)
  * - Remove programas antigos/expirados apenas após escrita bem-sucedida (> 0 programas)
  */
