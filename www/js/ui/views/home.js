@@ -97,17 +97,10 @@ export function isAdultText(raw) {
 
 const REGION_PREFIX_RX = /^(PT|POR|PORTUGAL|BR|BRA|BRASIL|BRAZIL|ES|ESP|SPAIN|UK|GB|US|USA|FR|FRA|DE|GER|IT|ITA|AR|TR|PL|NL|RO|GR|AL|RU)(?:\s*[:|\-\s]|$)/i;
 
+const REGION_ALIASES = { POR: 'PT', PORTUGAL: 'PT', BRA: 'BR', BRASIL: 'BR', BRAZIL: 'BR', ESP: 'ES', SPAIN: 'ES', GB: 'UK', USA: 'US', FRA: 'FR', GER: 'DE', ITA: 'IT' };
 function normalizeRegionCode(rawPrefix) {
   const p = String(rawPrefix || '').toUpperCase();
-  if (p === 'POR' || p === 'PORTUGAL') return 'PT';
-  if (p === 'BRA' || p === 'BRASIL' || p === 'BRAZIL') return 'BR';
-  if (p === 'ESP' || p === 'SPAIN') return 'ES';
-  if (p === 'GB') return 'UK';
-  if (p === 'USA') return 'US';
-  if (p === 'FRA') return 'FR';
-  if (p === 'GER') return 'DE';
-  if (p === 'ITA') return 'IT';
-  return p;
+  return REGION_ALIASES[p] || p;
 }
 
 function extractRegionPrefix(name) {
@@ -143,23 +136,8 @@ export function detectDominantRegion(categories = [], allChannels = []) {
 
   // Se o idioma do dispositivo estiver bem representado na lista, priorizá-lo em listas multi-país
   const navLang = typeof navigator !== 'undefined' ? String(navigator.language || '').toLowerCase() : '';
-  const langRegion = navLang.startsWith('pt-br')
-    ? 'BR'
-    : navLang.startsWith('pt')
-    ? 'PT'
-    : navLang.startsWith('es')
-    ? 'ES'
-    : navLang.startsWith('fr')
-    ? 'FR'
-    : navLang.startsWith('de')
-    ? 'DE'
-    : navLang.startsWith('it')
-    ? 'IT'
-    : navLang.startsWith('en-gb')
-    ? 'UK'
-    : navLang.startsWith('en')
-    ? 'US'
-    : '';
+  const langMap = [['pt-br', 'BR'], ['pt', 'PT'], ['es', 'ES'], ['fr', 'FR'], ['de', 'DE'], ['it', 'IT'], ['en-gb', 'UK'], ['en', 'US']];
+  const langRegion = (langMap.find(([p]) => navLang.startsWith(p)) || ['', ''])[1];
 
   let topCode = '';
   let topCount = 0;
@@ -225,13 +203,8 @@ function buildCuratedCategoryRails(categories, allChannels, maxRails = 4, perRai
     const ch = allChannels[i];
     if (!ch || !ch.categoryId || isAdultText(ch.name)) continue;
     let arr = channelsByCat.get(ch.categoryId);
-    if (!arr) {
-      arr = [];
-      channelsByCat.set(ch.categoryId, arr);
-    }
-    if (arr.length < perRailLimit) {
-      arr.push(ch);
-    }
+    if (!arr) { arr = []; channelsByCat.set(ch.categoryId, arr); }
+    if (arr.length < perRailLimit) arr.push(ch);
   }
 
   const candidates = [];
@@ -476,10 +449,15 @@ function applyAmbientMatchGlow(containerEl, matchObj) {
   else stageEl.style.removeProperty('--tv-ambient-glow');
 }
 
-function syncHeroActiveIndicators(containerEl, st, activeIdx) {
-  containerEl.querySelectorAll('[data-hero-slide]').forEach((slide) => {
-    slide.classList.toggle('is-active-slide', Number(slide.dataset.heroSlide) === activeIdx);
-  });
+function syncHeroActiveIndicators(containerEl, st, activeIdx, { force = false, activateSlide = true } = {}) {
+  if (activateSlide) {
+    containerEl.querySelectorAll('[data-hero-slide]').forEach((slide) => {
+      slide.classList.toggle('is-active-slide', Number(slide.dataset.heroSlide) === activeIdx);
+    });
+  }
+  if (!force && st.lastSyncedIdx === activeIdx) return;
+  st.lastSyncedIdx = activeIdx;
+
   const focusedHeroMatch = st.heroMatches?.[activeIdx] || null;
   applyAmbientMatchGlow(containerEl, focusedHeroMatch);
   const focusedHeroId = String(focusedHeroMatch?.id || '');
@@ -490,9 +468,7 @@ function syncHeroActiveIndicators(containerEl, st, activeIdx) {
   }
   const dotsWrap = containerEl.querySelector('#hero-carousel-dots');
   if (dotsWrap) {
-    dotsWrap.querySelectorAll('.hero-dot').forEach((d, idx) => {
-      d.classList.toggle('active', idx === activeIdx);
-    });
+    dotsWrap.querySelectorAll('.hero-dot').forEach((d, idx) => d.classList.toggle('active', idx === activeIdx));
   }
 }
 
@@ -500,9 +476,12 @@ function goToHeroSlide(containerEl, nextIdx, { transferFocus = false } = {}) {
   const st = homeStateMap.get(containerEl);
   if (!st || !st.heroMatches?.length) return;
   const total = st.heroMatches.length;
+  const prevIdx = st.activeHeroSlideIdx ?? 0;
   const targetIdx = ((nextIdx % total) + total) % total;
   const track = containerEl.querySelector('#hero-carousel-track');
   if (!track || !track.clientWidth) return;
+
+  if (typeof st.slideAnimCleanup === 'function') st.slideAnimCleanup();
 
   const activeEl = document.activeElement;
   let focusKind = '';
@@ -514,29 +493,84 @@ function goToHeroSlide(containerEl, nextIdx, { transferFocus = false } = {}) {
 
   st.activeHeroSlideIdx = targetIdx;
   syncHeroSlideFocusability(containerEl, targetIdx);
-  syncHeroActiveIndicators(containerEl, st, targetIdx);
 
   if (focusKind) {
     const nextBtn =
       track.querySelector(`[data-hero-${focusKind}="${targetIdx}"]`) ||
       track.querySelector(`[data-hero-watch="${targetIdx}"], [data-hero-detail="${targetIdx}"]`);
-    if (nextBtn && nextBtn.isConnected) {
-      nextBtn.focus({ preventScroll: true });
-    }
+    if (nextBtn && nextBtn.isConnected) nextBtn.focus({ preventScroll: true });
   }
 
-  const reduceMotion =
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  track.scrollTo({ left: targetIdx * track.clientWidth, behavior: reduceMotion ? 'auto' : 'smooth' });
+  const reduceMotion = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  st.isProgrammaticSlide = true;
+  track.scrollLeft = targetIdx * track.clientWidth;
+  requestAnimationFrame(() => { st.isProgrammaticSlide = false; });
+
+  if (reduceMotion || prevIdx === targetIdx) {
+    syncHeroActiveIndicators(containerEl, st, targetIdx, { force: true, activateSlide: true });
+    return;
+  }
+
+  syncHeroActiveIndicators(containerEl, st, targetIdx, { force: true, activateSlide: false });
+  const prevSlide = track.querySelector(`[data-hero-slide="${prevIdx}"]`);
+  const targetSlide = track.querySelector(`[data-hero-slide="${targetIdx}"]`);
+  if (!prevSlide || !targetSlide) {
+    syncHeroActiveIndicators(containerEl, st, targetIdx, { force: true, activateSlide: true });
+    return;
+  }
+
+  const dir = nextIdx > prevIdx ? 1 : -1;
+  const prevStartPct = (targetIdx - prevIdx) * 100;
+  const prevEndPct = (targetIdx - prevIdx - dir) * 100;
+
+  prevSlide.classList.add('is-sliding');
+  targetSlide.classList.add('is-sliding');
+  targetSlide.classList.remove('is-active-slide');
+  prevSlide.style.transition = 'none';
+  targetSlide.style.transition = 'none';
+  prevSlide.style.transform = `translate3d(${prevStartPct}%, 0, 0)`;
+  targetSlide.style.transform = `translate3d(${dir * 100}%, 0, 0)`;
+  prevSlide.style.opacity = '1';
+  targetSlide.style.opacity = '0.88';
+
+  let rafId = 0;
+  let staggerTimer = null;
+  let doneTimer = null;
+  const cleanup = () => {
+    if (rafId) cancelAnimationFrame(rafId);
+    clearTimeout(staggerTimer);
+    clearTimeout(doneTimer);
+    st.slideAnimCleanup = null;
+    prevSlide.classList.remove('is-sliding', 'is-active-slide');
+    targetSlide.classList.remove('is-sliding');
+    targetSlide.classList.add('is-active-slide');
+    prevSlide.style.transition = '';
+    targetSlide.style.transition = '';
+    prevSlide.style.transform = '';
+    targetSlide.style.transform = '';
+    prevSlide.style.opacity = '';
+    targetSlide.style.opacity = '';
+  };
+  st.slideAnimCleanup = cleanup;
+
+  rafId = requestAnimationFrame(() => {
+    rafId = 0;
+    const ease = '340ms cubic-bezier(0.22, 1, 0.36, 1)';
+    prevSlide.style.transition = `transform ${ease}, opacity 280ms ease-out`;
+    targetSlide.style.transition = `transform ${ease}, opacity 240ms ease-out`;
+    prevSlide.style.transform = `translate3d(${prevEndPct}%, 0, 0)`;
+    prevSlide.style.opacity = '0.55';
+    targetSlide.style.transform = 'translate3d(0, 0, 0)';
+    targetSlide.style.opacity = '1';
+    staggerTimer = setTimeout(() => targetSlide.classList.add('is-active-slide'), 110);
+    doneTimer = setTimeout(cleanup, 360);
+  });
 }
 
 export function stopHomeAutoRotate(containerEl) {
   const st = containerEl ? homeStateMap.get(containerEl) : null;
-  if (st?.autoRotateTimer) {
-    clearTimeout(st.autoRotateTimer);
-    st.autoRotateTimer = null;
-  }
+  if (st?.autoRotateTimer) { clearTimeout(st.autoRotateTimer); st.autoRotateTimer = null; }
+  st?.slideAnimCleanup?.();
 }
 
 function scheduleHomeAutoRotate(containerEl) {
@@ -1038,6 +1072,9 @@ export function renderHomeView(containerEl, {
     heroMatches,
     heroChannel,
     activeHeroSlideIdx: initialSlideIdx,
+    lastSyncedIdx: -1,
+    isProgrammaticSlide: false,
+    slideAnimCleanup: null,
     autoRotateTimer: null,
     railsByKey,
     categoryRails,
@@ -1048,26 +1085,22 @@ export function renderHomeView(containerEl, {
 
   const heroTrack = containerEl.querySelector('#hero-carousel-track');
   if (heroTrack) {
-    if (initialSlideIdx > 0 && heroTrack.clientWidth > 0) {
-      heroTrack.scrollLeft = initialSlideIdx * heroTrack.clientWidth;
-    }
+    if (initialSlideIdx > 0 && heroTrack.clientWidth > 0) heroTrack.scrollLeft = initialSlideIdx * heroTrack.clientWidth;
     let dotRaf = null;
-    const syncDots = () => {
+    const syncDots = (force = false) => {
       dotRaf = null;
+      if (stateObj.isProgrammaticSlide && !force) return;
       const w = heroTrack.clientWidth || 1;
       const activeIdx = Math.max(0, Math.min(heroMatches.length - 1, Math.round(heroTrack.scrollLeft / w)));
       stateObj.activeHeroSlideIdx = activeIdx;
       syncHeroSlideFocusability(containerEl, activeIdx);
-      syncHeroActiveIndicators(containerEl, stateObj, activeIdx);
+      syncHeroActiveIndicators(containerEl, stateObj, activeIdx, { force, activateSlide: true });
     };
-    heroTrack.addEventListener(
-      'scroll',
-      () => {
-        if (dotRaf === null) dotRaf = requestAnimationFrame(syncDots);
-      },
-      { passive: true }
-    );
-    syncDots();
+    heroTrack.addEventListener('pointerdown', () => stateObj.slideAnimCleanup?.(), { passive: true });
+    heroTrack.addEventListener('scroll', () => {
+      if (!stateObj.isProgrammaticSlide && dotRaf === null) dotRaf = requestAnimationFrame(() => syncDots(false));
+    }, { passive: true });
+    syncDots(true);
     scheduleHomeAutoRotate(containerEl);
   }
 

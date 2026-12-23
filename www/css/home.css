@@ -81,7 +81,26 @@ display: flex;
 display: none;
 }
 
-.fb-hero-slide { position: relative; flex: 0 0 100%; width: 100%; scroll-snap-align: start; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; contain: layout style paint; background: #0a0f18; color: #f2f5f9; }
+.fb-hero-slide {
+  position: relative;
+  flex: 0 0 100%;
+  width: 100%;
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: hidden;
+  contain: style;
+  backface-visibility: hidden;
+  transform: translateZ(0);
+  background: #0a0f18;
+  color: #f2f5f9;
+}
+
+.fb-hero-slide.is-sliding {
+  z-index: 3;
+  will-change: transform, opacity;
+}
 
 .fb-hero-backdrop {
 position: absolute;
@@ -152,9 +171,10 @@ width: 24px;
   height: 100%;
   object-fit: cover;
   object-position: center 42%;
-  filter: saturate(1.15) contrast(1.06);
+  backface-visibility: hidden;
+  transform: translateZ(0);
   pointer-events: none;
-  opacity: 0.42;
+  opacity: 0.48;
 }
 
 @keyframes vortaHeroKenBurns {
@@ -178,6 +198,7 @@ width: 24px;
 
 @media (prefers-reduced-motion: no-preference) {
   .fb-hero-slide.is-active-slide .fb-hero-stadium {
+    will-change: transform;
     animation: vortaHeroKenBurns 14s ease-out forwards;
   }
 
@@ -400,7 +421,6 @@ body:not(.tv-layout) .a1-hero-slide {
 body:not(.tv-layout) .fb-hero-stadium {
   opacity: 0.92;
   object-position: center 32%;
-  filter: saturate(1.12) contrast(1.06);
 }
 
 body:not(.tv-layout) .a1-hero-vignette {
@@ -765,7 +785,6 @@ body.tv-layout .fb-hero-stadium,
 body.tv-layout .tv-hero-stadium {
   opacity: 0.84;
   object-position: center 34%;
-  filter: saturate(1.1) contrast(1.06);
 }
 
 body.tv-layout .fb-hero-vignette,
@@ -1015,8 +1034,7 @@ body.tv-layout.tv-mode .a1-ch-card:hover .home-ch-epg {
   body:not(.tv-layout) .fb-hero-stadium {
     opacity: 0.84;
     object-position: center 34%;
-    filter: saturate(1.1) contrast(1.06);
-  }
+    }
 
   body:not(.tv-layout) .a1-hero-arena {
     top: 0;

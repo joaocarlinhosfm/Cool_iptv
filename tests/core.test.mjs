@@ -3125,3 +3125,18 @@ test('Hero full-bleed ampliado na aba Cinema (v2.56.0): proporção vertical 58d
   const cinJs = fs.readFileSync(new URL('www/js/ui/views/cinema.js', rootDir), 'utf8');
   assert.equal(cinJs.includes('data-img-fallback="cascade"'), true, 'Hero Cinema deve usar fallback em cascata backdrop -> poster');
 });
+
+test('Transição GPU FLIP fluida ao trocar de jogo no Hero (v2.56.1): translate3d compositado, is-sliding, cache lastSyncedIdx e zero filter contínuo', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  const hmJs = fs.readFileSync(new URL('www/js/ui/views/home.js', rootDir), 'utf8');
+  assert.equal(hmJs.includes("'is-sliding'"), true, 'home.js deve aplicar classe GPU .is-sliding na transição FLIP');
+  assert.equal(hmJs.includes('translate3d('), true, 'Transição entre jogos deve usar translate3d compositado na GPU');
+  assert.equal(hmJs.includes('st.lastSyncedIdx === activeIdx'), true, 'syncHeroActiveIndicators deve evitar recálculos redundantes');
+  assert.equal(hmJs.includes("behavior: 'smooth'"), false, 'Hero não deve depender de scrollTo smooth na thread principal');
+
+  const hmCss = fs.readFileSync(new URL('www/css/home.css', rootDir), 'utf8');
+  assert.equal(hmCss.includes('.fb-hero-slide.is-sliding'), true);
+  assert.equal(hmCss.includes('will-change: transform, opacity;'), true);
+  assert.equal(hmCss.includes('filter: saturate('), false, 'Imagem do estádio não deve re-rasterizar filter CSS a cada frame');
+});
