@@ -3351,3 +3351,27 @@ test('VORTA v3.0.0 Broadcast Glass & Fluid Motion: frosted glass, sliding pill, 
   const mdJs = fs.readFileSync(new URL('www/js/ui/views/match-detail.js', rootDir), 'utf8');
   assert.equal(mdJs.includes('animateSharedElementToOverlay('), true);
 });
+
+test('Hotfix v3.0.1: todos os símbolos de motion.js chamados em home.js, match-detail.js, cinema.js, cinema-detail.js, workspace.js e app.js têm import explícito válido', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  const expectedImports = [
+    ['www/js/app.js', './ui/motion.js', ['syncPillIndicator']],
+    ['www/js/ui/views/workspace.js', '../motion.js', ['bindHeroParallax', 'triggerSpringPop', 'triggerTabReveal']],
+    ['www/js/ui/views/home.js', '../motion.js', ['observeScrollReveals', 'triggerSpringPop']],
+    ['www/js/ui/views/match-detail.js', '../motion.js', ['animateSharedElementToOverlay']],
+    ['www/js/ui/views/cinema.js', '../motion.js', ['applyCinemaAmbientGlow', 'observeScrollReveals', 'triggerSpringPop']],
+    ['www/js/ui/views/cinema-detail.js', '../motion.js', ['animateSharedElementToOverlay', 'triggerSpringPop']]
+  ];
+
+  for (const [relPath, modPath, symbols] of expectedImports) {
+    const src = fs.readFileSync(new URL(relPath, rootDir), 'utf8');
+    const escapedMod = modPath.replace(/\./g, '\\.');
+    const importMatch = src.match(new RegExp(`import\\s*\\{([^}]+)\\}\\s*from\\s*['"]${escapedMod}['"]`));
+    assert.ok(importMatch, `Falta import de ${modPath} em ${relPath}`);
+    const importedNames = importMatch[1].split(',').map((s) => s.trim());
+    for (const sym of symbols) {
+      assert.equal(importedNames.includes(sym), true, `${relPath} deve importar ${sym} de ${modPath}`);
+    }
+  }
+});

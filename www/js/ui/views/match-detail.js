@@ -16,6 +16,7 @@ import {
   resolveSelectedMinute
 } from './match-detail-tabs.js';
 import { buildInfoTabHtml, buildLineupsTabHtml, buildVideosTabHtml } from './match-detail-pitch-videos.js';
+import { animateSharedElementToOverlay } from '../motion.js';
 
 function safeCssEscape(val) {
   return typeof CSS !== 'undefined' && typeof CSS.escape === 'function'

@@ -12,6 +12,7 @@ import { focusManager } from '../../core/focus.js';
 import { getEpgNowNext } from '../../providers/epg-importer.js';
 import { LEAGUE_CATALOG, formatCleanChannelDisplayName, formatMatchCountdown, groupMatchSourcesByChannel } from '../../providers/sports-matcher.js';
 import { getCachedStadiumPhoto } from '../../providers/sports-artwork.js';
+import { observeScrollReveals, triggerSpringPop } from '../motion.js';
 
 function cleanChannelLabel(rawName) {
   return String(rawName || '')

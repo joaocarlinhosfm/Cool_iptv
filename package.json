@@ -1,9 +1,9 @@
 {
   "name": "vorta-tv",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "private": true,
   "type": "module",
-  "description": "VORTA v3.0.0 - Broadcast Glass & Fluid Motion (Frosted Glass, Parallax, Shared-Element FLIP, Sliding Pill, Ambient Cinema Aura e Shimmer Skeletons)",
+  "description": "VORTA v3.0.1 - Hotfix imports motion.js em home.js (observeScrollReveals/triggerSpringPop) e match-detail.js (animateSharedElementToOverlay)",
   "scripts": {
     "test": "node --test tests/core.test.mjs",
     "android:prepare": "npx cap add android && npx cap sync android && node scripts/patch-android.js",
