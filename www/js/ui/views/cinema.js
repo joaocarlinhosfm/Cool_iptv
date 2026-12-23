@@ -1,6 +1,7 @@
 import { PLAY_SVG, SEARCH_SVG, clampPct, escapeHtml, sanitizeMediaUrl } from '../../core/utils.js';
 import { getCinemaStates, toggleCinemaWatchlist } from '../../core/db.js';
 import { CinemaEngine } from '../../providers/cinema-engine.js';
+import { applyCinemaAmbientGlow, observeScrollReveals, triggerSpringPop } from '../motion.js';
 
 const PLUS_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`;
 const CHECK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
@@ -99,6 +100,9 @@ export function createCinemaController(panelEl, { onOpenDetail, toast }) {
       d.classList.toggle('active', idx === safeIdx);
       d.setAttribute('aria-current', idx === safeIdx ? 'true' : 'false');
     });
+    const activeSlideEl = slides[safeIdx];
+    const openKey = activeSlideEl?.querySelector('[data-cin-open]')?.dataset?.cinOpen;
+    if (openKey) applyCinemaAmbientGlow(panelEl, findItemByKey(openKey));
   }
 
   function goToCinemaHeroSlide(nextIdx) {
@@ -292,7 +296,14 @@ export function createCinemaController(panelEl, { onOpenDetail, toast }) {
 
     let bodyContent = '';
     if (isLoading && (!catalog.rows || catalog.rows.length === 0)) {
-      bodyContent = `<div class="empty-state">A carregar catálogo de cinema e séries...</div>`;
+      const skelCards = Array.from({ length: 5 }, () => '<span class="cin-skel-poster vorta-shimmer"></span>').join('');
+      bodyContent = `
+        <div class="cin-skel-stack" aria-busy="true" aria-label="A carregar catálogo">
+          <div class="cin-skel-hero vorta-shimmer"></div>
+          <div class="cin-skel-rail"><span class="cin-skel-title vorta-shimmer"></span><div class="cin-skel-row">${skelCards}</div></div>
+          <div class="cin-skel-rail"><span class="cin-skel-title vorta-shimmer"></span><div class="cin-skel-row">${skelCards}</div></div>
+        </div>
+      `;
     } else if (trimmedQuery) {
       bodyContent = searchResults.length
         ? `
@@ -337,6 +348,7 @@ export function createCinemaController(panelEl, { onOpenDetail, toast }) {
     const bodySlot = panelEl.querySelector('#cin-body-slot');
     if (bodySlot) {
       bodySlot.innerHTML = bodyContent;
+      observeScrollReveals(panelEl, '.cin-rail');
     }
     restoreCinemaFocus(focusSnap);
   }
@@ -426,10 +438,12 @@ export function createCinemaController(panelEl, { onOpenDetail, toast }) {
     stopHeroAutoRotate();
     if (items.length === 0) {
       activeHeroIdx = 0;
+      applyCinemaAmbientGlow(panelEl, null);
       heroSlot.replaceChildren();
       return;
     }
     if (activeHeroIdx >= items.length) activeHeroIdx = 0;
+    applyCinemaAmbientGlow(panelEl, items[activeHeroIdx]);
 
     const showDots = items.length > 1 && !document.body.classList.contains('tv-layout');
     const dotsHtml = showDots
@@ -505,6 +519,7 @@ export function createCinemaController(panelEl, { onOpenDetail, toast }) {
 
     const wlBtn = event.target.closest('[data-cin-watchlist]');
     if (wlBtn && activeProfile) {
+      triggerSpringPop(wlBtn);
       const item = findItemByKey(wlBtn.dataset.cinWatchlist);
       const added = await toggleCinemaWatchlist(activeProfile.id, item);
       userStates = await getCinemaStates(activeProfile.id);
@@ -517,7 +532,8 @@ export function createCinemaController(panelEl, { onOpenDetail, toast }) {
     if (openBtn) {
       const item = findItemByKey(openBtn.dataset.cinOpen);
       const savedState = userStates.find((s) => s.type === item.type && String(s.tmdbId) === String(item.tmdbId)) || null;
-      onOpenDetail?.(item, savedState);
+      const sourceEl = openBtn.querySelector('.cin-poster-media') || openBtn;
+      onOpenDetail?.(item, savedState, sourceEl);
     }
   });
 

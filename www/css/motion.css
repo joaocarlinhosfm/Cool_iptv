@@ -1,0 +1,389 @@
+/* VORTA v3.0.0 · Broadcast Glass & Fluid Motion (escala 4-pt estrita, GPU compositado) */
+
+:root {
+  --ease-spring: cubic-bezier(0.32, 1.25, 0.52, 1);
+  --ease-cinematic: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ----------------------------------------------------------------------------
+   1. REAL FROSTED GLASS & SPECULAR HIGHLIGHTS (Dispositivos modernos)
+   ---------------------------------------------------------------------------- */
+.brand-lockup,
+.mobile-profile-btn,
+.mobile-shortcut-pill,
+.a1-hero-status-pill,
+.a1-hero-fav,
+.cin-rate-badge,
+.cin-type-badge,
+body:not(.tv-layout) .a1-hero-actions .btn-secondary,
+body:not(.tv-layout) .cin-hero-actions .btn-secondary,
+.toast {
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  backdrop-filter: blur(18px) saturate(165%);
+}
+
+.brand-lockup,
+.mobile-profile-btn {
+  background: rgba(14, 21, 34, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+.mobile-shortcut-bar {
+  position: relative;
+}
+
+.mobile-shortcut-pill {
+  position: relative;
+  z-index: 1;
+  background: rgba(14, 21, 34, 0.52);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.mobile-shortcut-bar.has-pill-indicator .mobile-shortcut-pill.active,
+.mobile-shortcut-bar.has-pill-indicator .mobile-shortcut-pill[aria-current="page"] {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: #ffffff;
+}
+
+.vorta-pill-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border-radius: 999px;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.42) 0%, rgba(var(--accent-rgb), 0.22) 100%);
+  border: 1px solid rgba(var(--accent-rgb), 0.72);
+  box-shadow: 0 6px 20px rgba(var(--accent-rgb), 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  backdrop-filter: blur(18px) saturate(180%);
+  will-change: transform, width;
+  transition:
+    transform 360ms var(--ease-spring),
+    width 300ms var(--ease-cinematic),
+    opacity 180ms var(--ease);
+}
+
+.app-shell.is-home-hero .nav .nav-links {
+  position: relative;
+  background: rgba(14, 21, 34, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  backdrop-filter: blur(22px) saturate(170%);
+}
+
+.nav-links .nav-tab {
+  position: relative;
+  z-index: 1;
+}
+
+.nav-links.has-pill-indicator .nav-tab[aria-current="page"] {
+  background: transparent;
+}
+
+.modal-scrim {
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.glass-modal {
+  background: rgba(17, 26, 40, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  backdrop-filter: blur(24px) saturate(160%);
+}
+
+.toast {
+  background: rgba(15, 23, 38, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+/* Tema Claro: Frosted Glass cristalino */
+:root[data-theme="light"] .brand-lockup,
+:root[data-theme="light"] .mobile-profile-btn,
+:root[data-theme="light"] body:not(.tv-layout) .app-shell:not(.is-home-hero) .mobile-shortcut-pill {
+  background: rgba(255, 255, 255, 0.72);
+  border-color: rgba(15, 23, 42, 0.12);
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+:root[data-theme="light"] body:not(.tv-layout) .app-shell:not(.is-home-hero) .vorta-pill-indicator {
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 6px 18px rgba(var(--accent-rgb), 0.34);
+}
+
+:root[data-theme="light"] body:not(.tv-layout) .app-shell:not(.is-home-hero) .mobile-shortcut-bar.has-pill-indicator .mobile-shortcut-pill.active {
+  color: var(--accent-ink);
+}
+
+:root[data-theme="light"] .glass-modal {
+  background: rgba(255, 255, 255, 0.9);
+  border-color: rgba(15, 23, 42, 0.1);
+  box-shadow: 0 24px 56px rgba(15, 23, 42, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+/* ----------------------------------------------------------------------------
+   2. ATMOSFERA AMBIENTE DINÂMICA & PROFUNDIDADE CINEMATOGRÁFICA
+   ---------------------------------------------------------------------------- */
+.cin-stage {
+  background: radial-gradient(
+    ellipse 120% 42% at 50% 8%,
+    var(--cin-ambient-glow, rgba(var(--accent-rgb), 0.2)) 0%,
+    transparent 68%
+  );
+  transition: background-color 400ms var(--ease);
+}
+
+.cin-hero-wrap {
+  background: transparent;
+}
+
+body:not(.tv-layout) .fb-hero-track {
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow:
+    0 24px 52px rgba(0, 0, 0, 0.56),
+    0 6px 18px rgba(0, 0, 0, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.cin-poster-media {
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  transition: transform 240ms var(--ease-spring), box-shadow 240ms var(--ease);
+}
+
+.cin-poster-card:active .cin-poster-media {
+  transform: scale(0.95);
+}
+
+@media (hover: hover) {
+  .cin-poster-card:hover .cin-poster-media {
+    transform: translateY(-4px) scale(1.02);
+    box-shadow: 0 18px 34px rgba(0, 0, 0, 0.48), 0 0 0 1px rgba(var(--accent-rgb), 0.45);
+  }
+}
+
+.a1-today-pill,
+.a1-ch-card {
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition: transform 200ms var(--ease-spring), border-color 200ms var(--ease), box-shadow 200ms var(--ease);
+}
+
+.a1-today-pill:active,
+.a1-ch-card:active {
+  transform: scale(0.96);
+}
+
+.a1-today-pill.is-live {
+  border-color: rgba(255, 90, 78, 0.48);
+  box-shadow: 0 8px 22px rgba(255, 90, 78, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.a1-hero-status-pill.is-live {
+  box-shadow: 0 6px 20px rgba(255, 90, 78, 0.42);
+}
+
+/* Reflexo especular suave nos CTAs principais do Hero */
+@keyframes vortaSheenSweep {
+  0%, 72% {
+    transform: translate3d(-140%, 0, 0) skewX(-22deg);
+    opacity: 0;
+  }
+  78% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translate3d(260%, 0, 0) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
+body:not(.tv-layout) .a1-hero-actions .btn-primary,
+body:not(.tv-layout) .cin-hero-actions .btn-primary {
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+body:not(.tv-layout) .a1-hero-actions .btn-primary::after,
+body:not(.tv-layout) .cin-hero-actions .btn-primary::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 44%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.65) 50%, transparent 100%);
+  animation: vortaSheenSweep 5.6s var(--ease-cinematic) infinite;
+}
+
+body:not(.tv-layout) .a1-hero-actions .btn-secondary,
+body:not(.tv-layout) .cin-hero-actions .btn-secondary {
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+/* ----------------------------------------------------------------------------
+   3. TRANSIÇÕES FLUIDAS (TABS, SHARED-ELEMENT FLIP, SCROLL-REVEAL & SPRING POP)
+   ---------------------------------------------------------------------------- */
+@keyframes vortaTabEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.vorta-tab-enter {
+  animation: vortaTabEnter 240ms var(--ease-cinematic) both;
+}
+
+@keyframes vortaOverlayMorphIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 20px, 0) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.vorta-overlay-morph-in {
+  animation: vortaOverlayMorphIn 280ms var(--ease-cinematic) both;
+}
+
+.vorta-flip-ghost {
+  position: fixed;
+  z-index: 999;
+  pointer-events: none;
+  transform-origin: top left;
+  border-radius: var(--r-md);
+  overflow: hidden;
+  background: var(--surface);
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.55);
+  will-change: transform, opacity;
+  transition: transform 320ms var(--ease-cinematic), opacity 280ms ease-out;
+}
+
+.vorta-flip-ghost img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.vorta-reveal-ready {
+  opacity: 0;
+  transform: translate3d(0, 14px, 0);
+  transition:
+    opacity 360ms var(--ease-cinematic) var(--reveal-delay, 0ms),
+    transform 420ms var(--ease-cinematic) var(--reveal-delay, 0ms);
+}
+
+.vorta-reveal-ready.vorta-reveal-in {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+@keyframes vortaSpringPop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.26); }
+  65% { transform: scale(0.92); }
+  85% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+
+.vorta-spring-pop {
+  animation: vortaSpringPop 380ms var(--ease-spring);
+}
+
+/* ----------------------------------------------------------------------------
+   4. SKELETONS ANIMADOS COM SHIMMER (CINEMA & SÉRIES)
+   ---------------------------------------------------------------------------- */
+@keyframes vortaShimmer {
+  0% { background-position: -220% 0; }
+  100% { background-position: 220% 0; }
+}
+
+.vorta-shimmer {
+  background: linear-gradient(
+    110deg,
+    var(--surface) 25%,
+    rgba(255, 255, 255, 0.08) 48%,
+    var(--surface) 72%
+  );
+  background-size: 220% 100%;
+  animation: vortaShimmer 1.45s linear infinite;
+}
+
+:root[data-theme="light"] .vorta-shimmer {
+  background: linear-gradient(
+    110deg,
+    var(--surface-2) 25%,
+    rgba(255, 255, 255, 0.85) 48%,
+    var(--surface-2) 72%
+  );
+  background-size: 220% 100%;
+}
+
+.cin-skel-stack {
+  display: grid;
+  gap: 24px;
+}
+
+.cin-skel-hero {
+  width: 100%;
+  height: 220px;
+  border-radius: var(--r-lg);
+}
+
+.cin-skel-rail {
+  display: grid;
+  gap: 12px;
+}
+
+.cin-skel-title {
+  width: 160px;
+  height: 18px;
+  border-radius: var(--r-sm);
+}
+
+.cin-skel-row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 136px;
+  gap: 12px;
+  overflow: hidden;
+}
+
+.cin-skel-poster {
+  width: 136px;
+  aspect-ratio: 2 / 3.1;
+  border-radius: var(--r-md);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vorta-pill-indicator,
+  .vorta-reveal-ready,
+  .vorta-flip-ghost {
+    transition: none;
+  }
+
+  body:not(.tv-layout) .a1-hero-actions .btn-primary::after,
+  body:not(.tv-layout) .cin-hero-actions .btn-primary::after,
+  .vorta-shimmer {
+    animation: none;
+  }
+}

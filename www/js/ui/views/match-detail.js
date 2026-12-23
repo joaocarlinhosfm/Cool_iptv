@@ -465,7 +465,7 @@ export function createMatchDetailController(hostEl, { onWatchMatch }) {
   }
 
   return {
-    async open(match) {
+    async open(match, sourceEl = null) {
       if (!match) return;
       openerEl = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
       openToken += 1;
@@ -483,6 +483,7 @@ export function createMatchDetailController(hostEl, { onWatchMatch }) {
       overlayEl.classList.remove('is-closing');
       overlayEl.classList.remove('hidden');
       overlayEl.scrollTop = 0;
+      animateSharedElementToOverlay(sourceEl, overlayEl);
 
       // Focar elemento inicial para D-Pad na Android TV
       const initialFocus =

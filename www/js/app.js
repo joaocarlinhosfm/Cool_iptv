@@ -12,6 +12,7 @@ import { applyNativeSafeInsets, applyTheme, getSavedThemeId, syncNativeSystemBar
 import { escapeHtml, sanitizeMediaUrl } from './core/utils.js';
 import { PlayerOverlay } from './ui/player-overlay.js';
 import { renderProfilesView } from './ui/views/profiles.js';
+import { syncPillIndicator } from './ui/motion.js';
 import { renderWorkspaceView } from './ui/views/workspace.js';
 import { createSportsPrefsModal } from './ui/views/matches.js';
 
@@ -385,6 +386,7 @@ const appContext = {
       if (isCurrent) b.setAttribute('aria-current', 'page');
       else b.removeAttribute('aria-current');
     });
+    requestAnimationFrame(() => syncPillIndicator(mobileShortcutBar, '.mobile-shortcut-pill.active'));
   },
 
   setActiveNavTab: (tab) => {
@@ -402,6 +404,10 @@ const appContext = {
     mobileShortcutBar?.classList.toggle('hidden', tab === 'profile');
     appNav.classList.remove('is-scrolled');
     glassHeader.classList.remove('is-scrolled');
+    requestAnimationFrame(() => {
+      syncPillIndicator(appNav.querySelector('.nav-links'), '.nav-tab.active');
+      syncPillIndicator(mobileShortcutBar, '.mobile-shortcut-pill.active');
+    });
   },
 
   setNavScrolled: (scrolled) => {
@@ -683,3 +689,8 @@ document.addEventListener(
 );
 
 document.addEventListener('DOMContentLoaded', bootstrap);
+
+window.addEventListener('resize', () => {
+  syncPillIndicator(mobileShortcutBar, '.mobile-shortcut-pill.active');
+  syncPillIndicator(appNav?.querySelector('.nav-links'), '.nav-tab.active');
+});

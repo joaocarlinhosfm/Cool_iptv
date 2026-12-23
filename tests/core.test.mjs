@@ -49,6 +49,7 @@ import {
 } from '../www/js/providers/match-videos.js';
 import { CinemaEngine, isImdbId, mapCinemetaDetails, mapCinemetaItem, normalizeAddonUrls, parseRdStream, resolveEffectiveTmdbToken } from '../www/js/providers/cinema-engine.js';
 import { resolveCinemaHeroItem, resolveCinemaHeroItems } from '../www/js/ui/views/cinema.js';
+import { pickCinemaAmbientGlow } from '../www/js/ui/motion.js';
 import {
   HORIZONTAL_RAIL_SELECTOR,
   computePivotScrollLeft,
@@ -3307,4 +3308,46 @@ test('Uniformidade micro-pill no Hero do Início e altura vertical ampliada no H
   assert.equal(cinCss.includes('min-height: 460px;'), true);
   assert.equal(cinCss.includes('height: 54dvh;'), true);
   assert.equal(cinCss.includes('max-height: 540px;'), true);
+});
+
+test('VORTA v3.0.0 Broadcast Glass & Fluid Motion: frosted glass, sliding pill, parallax, shared-element FLIP, ambient glow e shimmer skeletons', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  // 1. index.html carrega css/motion.css no topo da cascata visual
+  const html = fs.readFileSync(new URL('www/index.html', rootDir), 'utf8');
+  assert.equal(html.includes('href="css/motion.css"'), true);
+
+  // 2. motion.css implementa vidro fosco real, sliding indicator, shimmer, FLIP ghost, sheen e respeita reduced-motion
+  const motionCss = fs.readFileSync(new URL('www/css/motion.css', rootDir), 'utf8');
+  assert.equal(motionCss.includes('backdrop-filter: blur(18px) saturate(165%);'), true);
+  assert.equal(motionCss.includes('.vorta-pill-indicator'), true);
+  assert.equal(motionCss.includes('.vorta-flip-ghost'), true);
+  assert.equal(motionCss.includes('@keyframes vortaSheenSweep'), true);
+  assert.equal(motionCss.includes('@keyframes vortaShimmer'), true);
+  assert.equal(motionCss.includes('@keyframes vortaSpringPop'), true);
+  assert.equal(motionCss.includes('prefers-reduced-motion: reduce'), true);
+
+  // 3. pickCinemaAmbientGlow devolve rgba determinístico válido para cada título
+  const g1 = pickCinemaAmbientGlow({ tmdbId: 'tt15239678', title: 'Dune: Part Two' });
+  const g2 = pickCinemaAmbientGlow({ tmdbId: 'tt15239678', title: 'Dune: Part Two' });
+  assert.equal(g1, g2);
+  assert.match(g1, /^rgba\(\d+,\s*\d+,\s*\d+,\s*0\.\d+\)$/);
+
+  // 4. Integração em app.js, workspace.js, cinema.js, cinema-detail.js e match-detail.js
+  const appJs = fs.readFileSync(new URL('www/js/app.js', rootDir), 'utf8');
+  assert.equal(appJs.includes('syncPillIndicator('), true);
+
+  const wsJs = fs.readFileSync(new URL('www/js/ui/views/workspace.js', rootDir), 'utf8');
+  assert.equal(wsJs.includes('bindHeroParallax('), true);
+  assert.equal(wsJs.includes('triggerTabReveal('), true);
+
+  const cinJs = fs.readFileSync(new URL('www/js/ui/views/cinema.js', rootDir), 'utf8');
+  assert.equal(cinJs.includes('cin-skel-hero vorta-shimmer'), true);
+  assert.equal(cinJs.includes('applyCinemaAmbientGlow('), true);
+
+  const cdJs = fs.readFileSync(new URL('www/js/ui/views/cinema-detail.js', rootDir), 'utf8');
+  assert.equal(cdJs.includes('animateSharedElementToOverlay('), true);
+
+  const mdJs = fs.readFileSync(new URL('www/js/ui/views/match-detail.js', rootDir), 'utf8');
+  assert.equal(mdJs.includes('animateSharedElementToOverlay('), true);
 });

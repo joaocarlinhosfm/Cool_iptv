@@ -1112,6 +1112,7 @@ export function renderHomeView(containerEl, {
     scheduleHomeAutoRotate(containerEl);
   }
 
+  observeScrollReveals(containerEl, '.home-rail-section');
   restoreHomeFocus(containerEl, homeFocusSnap);
 
   if (!containerEl._vortaHomeDelegated) {
@@ -1157,7 +1158,7 @@ export function renderHomeView(containerEl, {
         const match = st.heroMatches?.[mIdx];
         if (!match) return;
         const ch = match.channelOptions?.[0]?.best || match.sources?.[0];
-        if (ch) st.callbacks.onToggleFavorite?.(ch);
+        triggerSpringPop(favBtn); if (ch) st.callbacks.onToggleFavorite?.(ch);
         return;
       }
 
@@ -1173,7 +1174,7 @@ export function renderHomeView(containerEl, {
       if (detailBtn) {
         const mIdx = Number(detailBtn.dataset.heroDetail);
         const match = st.heroMatches?.[mIdx];
-        if (match) st.callbacks.onOpenMatchDetail?.(match);
+        if (match) st.callbacks.onOpenMatchDetail?.(match, detailBtn.closest('.fb-hero-slide') || detailBtn);
         return;
       }
 
@@ -1192,7 +1193,7 @@ export function renderHomeView(containerEl, {
           if (isLive && m.sources?.length > 0) {
             st.callbacks.onWatchMatch?.(m);
           } else if (m.leagueSlug && !String(m.id).startsWith('custom:')) {
-            st.callbacks.onOpenMatchDetail?.(m);
+            st.callbacks.onOpenMatchDetail?.(m, todayBtn);
           } else {
             st.callbacks.onOpenTab?.('games');
           }

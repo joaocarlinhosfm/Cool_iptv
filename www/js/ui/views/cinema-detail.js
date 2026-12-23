@@ -1,6 +1,7 @@
 import { BACK_SVG, PLAY_SVG, escapeHtml, sanitizeMediaUrl } from '../../core/utils.js';
 import { getCinemaStates, saveCinemaProgress, toggleCinemaWatchlist } from '../../core/db.js';
 import { CinemaEngine } from '../../providers/cinema-engine.js';
+import { animateSharedElementToOverlay, triggerSpringPop } from '../motion.js';
 import { PlayerManager } from '../../player/player-manager.js';
 
 
@@ -447,6 +448,7 @@ export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChange
         const allStates = await getCinemaStates(activeProfile.id);
         savedState = allStates.find((s) => s.type === info.type && String(s.tmdbId) === String(info.tmdbId)) || null;
         patchWatchlistAndResume();
+        triggerSpringPop(overlayEl.querySelector('#cd-watchlist-btn'));
         onStatesChanged?.();
         toast?.(added ? 'Adicionado à Minha Lista' : 'Removido da Minha Lista');
       } else if (act === 'trailer' && details?.trailerUrl) {
@@ -490,7 +492,7 @@ export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChange
   });
 
   return {
-    async open(profile, item, existingState = null) {
+    async open(profile, item, existingState = null, sourceEl = null) {
       if (!profile || !item) return;
       openerEl = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
       openToken += 1;
@@ -516,6 +518,7 @@ export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChange
       overlayEl.classList.remove('hidden');
       overlayEl.scrollTop = 0;
       mountShell();
+      animateSharedElementToOverlay(sourceEl, overlayEl, { imgUrl: item.poster || item.backdrop || '' });
 
       (
         overlayEl.querySelector('[data-cd-action="play-best"]') ||

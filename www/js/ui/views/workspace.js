@@ -63,6 +63,7 @@ import { VirtualChannelView } from '../virtual-channels.js';
 import { focusManager } from '../../core/focus.js';
 import { logWarn } from '../../core/logger.js';
 import { getNativeWireGuardStatus } from '../../core/network.js';
+import { bindHeroParallax, triggerSpringPop, triggerTabReveal } from '../motion.js';
 
 const CLOCK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>`;
 const FILTER_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 5 21 5 14 13 14 19 10 21 10 13 3 5"/></svg>`;
@@ -182,7 +183,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
     toast: ctx.toast
   });
   const cinemaCtrl = createCinemaController(cinemaPanelEl, {
-    onOpenDetail: (item, savedState) => cinemaDetailCtrl.open(activeProfile, item, savedState),
+    onOpenDetail: (item, savedState, sourceEl) => cinemaDetailCtrl.open(activeProfile, item, savedState, sourceEl),
     toast: ctx.toast
   });
   const tvChHeaderEl = container.querySelector('#tv-ch-header');
@@ -225,6 +226,16 @@ export async function renderWorkspaceView(container, profile, ctx) {
   };
   bindHeroNavScroll(homePanelEl, 'home');
   bindHeroNavScroll(cinemaPanelEl, 'cinema');
+  const unbindHomeParallax = bindHeroParallax(homePanelEl, {
+    imgSelector: '.fb-hero-slide.is-active-slide .fb-hero-stadium',
+    contentSelector: '.fb-hero-slide.is-active-slide .a1-hero-inner',
+    maxShift: 44
+  });
+  const unbindCinemaParallax = bindHeroParallax(cinemaPanelEl, {
+    imgSelector: '.cin-hero.is-active-slide .cin-hero-bg img',
+    contentSelector: '.cin-hero.is-active-slide .cin-hero-content',
+    maxShift: 52
+  });
   bindHeroNavScroll(matchesPanelEl, 'games');
   bindHeroNavScroll(viewportEl, 'channels');
   bindHeroNavScroll(profilePanelEl, 'profile');
@@ -523,7 +534,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
       playingChannelId,
       onWatchChannel: (ch, list) => openChannelDirect(ch, list),
       onWatchMatch: (match) => openMatchWatch(match),
-      onOpenMatchDetail: (match) => matchDetailCtrl.open(match),
+      onOpenMatchDetail: (match, sourceEl) => matchDetailCtrl.open(match, sourceEl),
       onToggleFavorite: async (ch) => {
         if (!ch) return;
         const isFav = await toggleFavorite(activeProfile.id, ch);
@@ -565,7 +576,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
         paintMatchesView();
       },
       onWatchMatch: (match) => openMatchWatch(match),
-      onOpenMatchDetail: (match) => matchDetailCtrl.open(match),
+      onOpenMatchDetail: (match, sourceEl) => matchDetailCtrl.open(match, sourceEl),
       onOpenPrefs: openSportsPrefsModal,
       onRefreshGames: async () => {
         await recomputeMatches({ forceScoreboard: true });
@@ -749,8 +760,10 @@ export async function renderWorkspaceView(container, profile, ctx) {
     const channel = currentChannels[idx];
     if (!channel) return;
 
-    if (event.target.closest('[data-fav-btn="true"]')) {
+    const chFavBtn = event.target.closest('[data-fav-btn="true"]');
+    if (chFavBtn) {
       event.stopPropagation();
+      triggerSpringPop(chFavBtn);
       await toggleChannelFavorite(channel);
       return;
     }
@@ -1018,6 +1031,8 @@ export async function renderWorkspaceView(container, profile, ctx) {
     tvDetailEl.classList.toggle('hidden', !(isChannels && isTvLayout));
     searchPanelEl.classList.toggle('hidden', tab !== 'search');
     profilePanelEl.classList.toggle('hidden', tab !== 'profile');
+    const activePanelMap = { home: homePanelEl, games: matchesPanelEl, cinema: cinemaPanelEl, search: searchPanelEl, profile: profilePanelEl, channels: viewportEl };
+    triggerTabReveal(activePanelMap[tab]);
 
     if (tab === 'home') {
       ctx.setHeaderContext('');
@@ -1055,7 +1070,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
         epgMap,
         profile: activeProfile,
         onWatchChannel: (ch, list) => openChannelDirect(ch, list),
-        onOpenMatchDetail: (match) => matchDetailCtrl.open(match),
+        onOpenMatchDetail: (match, sourceEl) => matchDetailCtrl.open(match, sourceEl),
         onSearchCinema: async (q) => {
           await selectTab('cinema');
           cinemaCtrl.search(q);
@@ -1204,6 +1219,8 @@ export async function renderWorkspaceView(container, profile, ctx) {
       destroyed = true;
       tvPreviewCtrl.stop();
       stopHomeAutoRotate(homePanelEl);
+      unbindHomeParallax();
+      unbindCinemaParallax();
       clearInterval(epgTickInterval);
       clearTimeout(mobileSearchTimer);
       unregisterFocus();
