@@ -1,9 +1,9 @@
 {
   "name": "vorta-tv",
-  "version": "2.56.1",
+  "version": "2.57.0",
   "private": true,
   "type": "module",
-  "description": "VORTA - TV em Direto & Cinema (v2.56.1: Transição FLIP GPU 60-120fps ao trocar de jogo no Hero sem scroll jitter)",
+  "description": "VORTA - TV em Direto & Cinema (v2.57.0: Poster e Hero de Cinema mais compridos, remoção da barra de filtros duplicada e atalho Minha Lista no topo)",
   "scripts": {
     "test": "node --test tests/core.test.mjs",
     "android:prepare": "npx cap add android && npx cap sync android && node scripts/patch-android.js",

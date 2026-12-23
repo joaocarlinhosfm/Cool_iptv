@@ -1116,6 +1116,10 @@ export async function renderWorkspaceView(container, profile, ctx) {
         await selectTab('cinema');
         cinemaCtrl.setFilter('all');
         ctx.setActiveMobileShortcut?.('cinema');
+      } else if (key === 'watchlist') {
+        await selectTab('cinema');
+        cinemaCtrl.setFilter('watchlist');
+        ctx.setActiveMobileShortcut?.('watchlist');
       } else if (key === 'favorites') {
         await selectTab('channels');
         await openSpecialCategory('__favs__');

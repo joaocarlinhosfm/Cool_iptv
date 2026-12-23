@@ -107,13 +107,6 @@ export function createCinemaController(panelEl, { onOpenDetail, toast }) {
 
         <div class="cin-rails-body">
           <div class="cin-toolbar">
-            <div class="segmented" role="radiogroup" aria-label="Filtro de cinema">
-              <button type="button" class="segmented-btn active" role="radio" aria-checked="true" data-cin-filter="all" data-focusable="true">Destaque</button>
-              <button type="button" class="segmented-btn" role="radio" aria-checked="false" data-cin-filter="movie" data-focusable="true">Filmes</button>
-              <button type="button" class="segmented-btn" role="radio" aria-checked="false" data-cin-filter="series" data-focusable="true">Séries</button>
-              <button type="button" class="segmented-btn" role="radio" aria-checked="false" data-cin-filter="watchlist" data-focusable="true">Minha lista</button>
-            </div>
-
             <div class="field-box cin-search-box">
               ${SEARCH_SVG}
               <input id="cin-search-input" type="search" value="${escapeHtml(searchQuery)}" placeholder="Pesquisar filmes ou séries..." autocomplete="off" data-focusable="true" />
@@ -154,7 +147,6 @@ export function createCinemaController(panelEl, { onOpenDetail, toast }) {
     if (active.dataset.cinWatchlist) return { sel: `[data-cin-watchlist="${CSS.escape(active.dataset.cinWatchlist)}"]` };
     if (active.dataset.cinOpen && active.closest('#cin-hero-slot')) return { sel: `#cin-hero-slot [data-cin-open="${CSS.escape(active.dataset.cinOpen)}"]` };
     if (active.dataset.cinOpen) return { sel: `#cin-body-slot [data-cin-open="${CSS.escape(active.dataset.cinOpen)}"]` };
-    if (active.dataset.cinFilter) return { sel: `[data-cin-filter="${CSS.escape(active.dataset.cinFilter)}"]` };
     if (active.dataset.cinAction) return { sel: `[data-cin-action="${CSS.escape(active.dataset.cinAction)}"]` };
     return null;
   }
@@ -181,12 +173,6 @@ export function createCinemaController(panelEl, { onOpenDetail, toast }) {
     const trimmedQuery = searchQuery.trim();
 
     renderHeroSlot(trimmedQuery ? null : heroItem, watchlistSet);
-
-    panelEl.querySelectorAll('[data-cin-filter]').forEach((btn) => {
-      const isAct = btn.dataset.cinFilter === activeFilter && !trimmedQuery;
-      btn.classList.toggle('active', isAct);
-      btn.setAttribute('aria-checked', isAct ? 'true' : 'false');
-    });
 
     const inputEl = panelEl.querySelector('#cin-search-input');
     if (inputEl && document.activeElement !== inputEl && inputEl.value !== searchQuery) {
@@ -217,14 +203,19 @@ export function createCinemaController(panelEl, { onOpenDetail, toast }) {
         ? `<div class="cin-search-grid">${watchlistItems.map((it) => renderPosterCard(it)).join('')}</div>`
         : `<div class="empty-state">A tua lista está vazia. Adiciona filmes ou séries para os encontrares aqui.</div>`;
     } else {
+      const heroDedupKey = activeFilter === 'all' && heroItem ? `${heroItem.type}:${heroItem.tmdbId}` : '';
       const filteredRows = (catalog.rows || [])
-        .map((row) => ({
-          ...row,
-          items:
+        .map((row, rIdx) => {
+          const baseItems =
             activeFilter === 'all'
               ? row.items
-              : row.items.filter((it) => it.type === activeFilter)
-        }))
+              : row.items.filter((it) => it.type === activeFilter);
+          const dedupedItems =
+            rIdx === 0 && heroDedupKey
+              ? baseItems.filter((it) => `${it.type}:${it.tmdbId}` !== heroDedupKey)
+              : baseItems;
+          return { ...row, items: dedupedItems };
+        })
         .filter((r) => r.items.length > 0);
 
       bodyContent = `
@@ -287,32 +278,36 @@ export function createCinemaController(panelEl, { onOpenDetail, toast }) {
     const safeBackdropBg = sanitizeMediaUrl(heroItem.backdrop);
     const safePosterBg = sanitizeMediaUrl(heroItem.poster);
     const safeHeroBg = safeBackdropBg || safePosterBg;
+    const isPosterFallback = !safeBackdropBg && Boolean(safePosterBg);
     const heroFallbackAttrs =
       safeBackdropBg && safePosterBg && safeBackdropBg !== safePosterBg
         ? `data-img-fallback="cascade" data-fallback-src="${escapeHtml(safePosterBg)}"`
         : 'data-img-fallback="remove"';
     const heroKey = `${escapeHtml(heroItem.type)}:${escapeHtml(heroItem.tmdbId)}`;
+    const metaTags = [
+      heroItem.rating ? `★ ${escapeHtml(heroItem.rating)}` : '',
+      heroItem.year ? escapeHtml(heroItem.year) : '',
+      heroItem.type === 'series' ? 'Série' : 'Filme',
+      engine?.hasAddons?.() ? 'Real-Debrid' : ''
+    ].filter(Boolean);
     heroSlot.innerHTML = `
-      <header class="cin-hero">
+      <header class="cin-hero${isPosterFallback ? ' is-poster-art' : ''}">
         <div class="cin-hero-bg" aria-hidden="true">
           ${safeHeroBg ? `<img decoding="async" src="${escapeHtml(safeHeroBg)}" alt="" ${heroFallbackAttrs} />` : ''}
           <div class="cin-hero-vignette"></div>
         </div>
         <div class="cin-hero-content">
           <div class="cin-hero-meta">
-            <span class="meta-live">Real-Debrid</span>
-            ${heroItem.rating ? `<span>· ★ ${escapeHtml(heroItem.rating)}</span>` : ''}
-            ${heroItem.year ? `<span>· ${escapeHtml(heroItem.year)}</span>` : ''}
-            <span>· ${heroItem.type === 'series' ? 'Série' : 'Filme'}</span>
+            <span>${metaTags.join(' · ')}</span>
           </div>
           <h1 class="cin-hero-title">${escapeHtml(heroItem.title)}</h1>
           ${heroItem.overview ? `<p class="cin-hero-overview">${escapeHtml(heroItem.overview)}</p>` : ''}
           <div class="cin-hero-actions">
-            <button type="button" class="btn btn-primary btn-pill" data-cin-open="${heroKey}" data-focusable="true">
+            <button type="button" class="btn btn-primary btn-pill cin-hero-btn" data-cin-open="${heroKey}" data-focusable="true">
               ${PLAY_SVG}<span>Ver fontes</span>
             </button>
-            <button type="button" class="icon-btn is-over-media${inList ? ' is-saved' : ''}" aria-pressed="${inList ? 'true' : 'false'}" aria-label="${inList ? 'Remover da minha lista' : 'Adicionar à minha lista'}" title="${inList ? 'Na minha lista' : 'Minha lista'}" data-cin-watchlist="${heroKey}" data-focusable="true">
-              ${inList ? CHECK_SVG : PLUS_SVG}
+            <button type="button" class="btn btn-secondary btn-pill cin-hero-btn cin-hero-wl-btn${inList ? ' is-saved' : ''}" aria-pressed="${inList ? 'true' : 'false'}" aria-label="${inList ? 'Remover da minha lista' : 'Adicionar à minha lista'}" data-cin-watchlist="${heroKey}" data-focusable="true">
+              ${inList ? CHECK_SVG : PLUS_SVG}<span>${inList ? 'Na lista' : 'Minha lista'}</span>
             </button>
           </div>
         </div>
@@ -337,18 +332,6 @@ export function createCinemaController(panelEl, { onOpenDetail, toast }) {
   });
 
   panelEl.addEventListener('click', async (event) => {
-    const filterBtn = event.target.closest('[data-cin-filter]');
-    if (filterBtn) {
-      activeFilter = filterBtn.dataset.cinFilter;
-      if (searchQuery) {
-        clearTimeout(searchTimer);
-        searchQuery = '';
-        searchResults = [];
-      }
-      patchContent();
-      return;
-    }
-
     const wlBtn = event.target.closest('[data-cin-watchlist]');
     if (wlBtn && activeProfile) {
       const item = findItemByKey(wlBtn.dataset.cinWatchlist);

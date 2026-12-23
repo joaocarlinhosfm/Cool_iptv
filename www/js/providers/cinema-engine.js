@@ -325,7 +325,7 @@ export class CinemaEngine {
 
   async _getCinemetaHomeCatalog({ force = false } = {}) {
     if (!force) {
-      const cached = await readCache('home_cinemeta', HOME_TTL_MS);
+      const cached = await readCache('home_cinemeta_v2', HOME_TTL_MS);
       if (cached) return { configured: true, source: 'cinemeta', ...cached };
     }
 
@@ -365,17 +365,31 @@ export class CinemaEngine {
       throw new Error('Não foi possível carregar o catálogo Cinema.');
     }
 
+    const maxYear = new Date().getFullYear();
+    const isHeroReady = (it) => {
+      if (!it || (!it.backdrop && !it.poster)) return false;
+      const y = Number(it.year) || 0;
+      const hasRating = Number(it.rating) > 0;
+      if (y > maxYear && !hasRating) return false;
+      return hasRating || Boolean(it.overview);
+    };
+    const readyMovies = topMovies.filter(isHeroReady);
+    const readySeries = topSeries.filter(isHeroReady);
     const heroPool = [];
     for (let i = 0; i < 4; i++) {
-      if (topMovies[i]?.backdrop) heroPool.push(topMovies[i]);
-      if (topSeries[i]?.backdrop) heroPool.push(topSeries[i]);
+      if (readyMovies[i]) heroPool.push(readyMovies[i]);
+      if (readySeries[i]) heroPool.push(readySeries[i]);
+    }
+    if (heroPool.length === 0) {
+      if (topMovies[0]) heroPool.push(topMovies[0]);
+      if (topSeries[0]) heroPool.push(topSeries[0]);
     }
     const payload = {
       hero: heroPool.slice(0, 5),
       rows
     };
 
-    await writeCache('home_cinemeta', payload);
+    await writeCache('home_cinemeta_v2', payload);
     return { configured: true, source: 'cinemeta', ...payload };
   }
 

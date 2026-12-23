@@ -3116,8 +3116,8 @@ test('Hero full-bleed ampliado na aba Cinema (v2.56.0): proporção vertical 58d
   const rootDir = new URL('../', import.meta.url);
 
   const cinCss = fs.readFileSync(new URL('www/css/cinema.css', rootDir), 'utf8');
-  assert.equal(cinCss.includes('min-height: 460px;'), true, 'Hero mobile Cinema deve ser mais alto (>= 460px)');
-  assert.equal(cinCss.includes('height: 58dvh;'), true, 'Hero mobile Cinema deve ocupar 58dvh em full-bleed');
+  assert.equal(cinCss.includes('min-height: 520px;'), true, 'Hero mobile Cinema deve ser mais comprido (>= 520px)');
+  assert.equal(cinCss.includes('height: 64dvh;'), true, 'Hero mobile Cinema deve ocupar 64dvh em full-bleed');
   assert.equal(cinCss.includes('min-height: 74dvh;'), true, 'Hero tablet Cinema deve ocupar 74dvh em full-bleed');
   assert.equal(cinCss.includes('min-height: 80dvh;'), true, 'Hero TV/desktop Cinema deve ocupar 80dvh em full-bleed');
   assert.equal(cinCss.includes('var(--bg) 0%'), true, 'Vinheta inferior deve fundir-se suavemente em var(--bg)');
@@ -3139,4 +3139,19 @@ test('Transição GPU FLIP fluida ao trocar de jogo no Hero (v2.56.1): translate
   assert.equal(hmCss.includes('.fb-hero-slide.is-sliding'), true);
   assert.equal(hmCss.includes('will-change: transform, opacity;'), true);
   assert.equal(hmCss.includes('filter: saturate('), false, 'Imagem do estádio não deve re-rasterizar filter CSS a cada frame');
+});
+
+test('Cinema v2.57.0: poster mais comprido (2 / 3.25), Hero 64dvh, sem barra de filtros duplicada e atalho Minha Lista no topo', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  const html = fs.readFileSync(new URL('www/index.html', rootDir), 'utf8');
+  assert.equal(html.includes('data-mobile-shortcut="watchlist"'), true, 'Barra superior deve incluir atalho Minha Lista');
+
+  const cinJs = fs.readFileSync(new URL('www/js/ui/views/cinema.js', rootDir), 'utf8');
+  assert.equal(cinJs.includes('data-cin-filter'), false, 'Barra inferior segmentada duplicada deve ser removida de cinema.js');
+  assert.equal(cinJs.includes('heroDedupKey'), true, 'Item em destaque no Hero não deve duplicar no início da primeira fila');
+
+  const cinCss = fs.readFileSync(new URL('www/css/cinema.css', rootDir), 'utf8');
+  assert.equal(cinCss.includes('aspect-ratio: 2 / 3.25;'), true, 'Posters de Cinema devem ter proporção mais comprida (2 / 3.25)');
+  assert.equal(cinCss.includes('bottom: 8px;'), true, 'Badges dos posters devem ficar na base sem tapar rostos');
 });
