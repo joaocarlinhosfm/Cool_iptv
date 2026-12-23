@@ -4,7 +4,7 @@ import { CinemaEngine } from '../../providers/cinema-engine.js';
 import { PlayerManager } from '../../player/player-manager.js';
 
 
-export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChanged, toast }) {
+export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChanged, onOpenCinemaSettings, toast }) {
   const overlayEl = document.createElement('section');
   overlayEl.id = 'ws-cinema-detail';
   overlayEl.className = 'cinema-detail-overlay hidden';
@@ -95,7 +95,10 @@ export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChange
     if (!engine?.hasAddons()) {
       return `
         <div class="cin-empty-streams">
-          Nenhum addon Real-Debrid configurado. Adiciona o URL do teu addon (Torrentio, Comet ou AIOStreams) em <strong>Perfil</strong>.
+          <span>Catálogo pronto! Adiciona o URL do teu addon Stremio / Real-Debrid (Torrentio, Comet, MediaFusion ou AIOStreams) para reproduzir.</span>
+          <button type="button" class="btn btn-primary btn-compact" data-cd-action="open-addons" data-focusable="true">
+            Adicionar Addons
+          </button>
         </div>
       `;
     }
@@ -103,7 +106,7 @@ export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChange
       return `<div class="cin-empty-streams">A obter metadados IMDb...</div>`;
     }
     if (details && !details.imdbId) {
-      return `<div class="cin-empty-streams">Título sem ID IMDb na TMDB — sem fontes Real-Debrid disponíveis.</div>`;
+      return `<div class="cin-empty-streams">Título sem ID IMDb disponível — sem fontes Real-Debrid.</div>`;
     }
     if (isLoadingStreams) {
       return `
@@ -388,7 +391,7 @@ export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChange
             durationMs
           });
           const allStates = await getCinemaStates(activeProfile.id);
-          savedState = allStates.find((s) => s.type === info.type && s.tmdbId === info.tmdbId) || savedState;
+          savedState = allStates.find((s) => s.type === info.type && String(s.tmdbId) === String(info.tmdbId)) || savedState;
           onStatesChanged?.();
           if (!overlayEl.classList.contains('hidden')) patchWatchlistAndResume();
         }
@@ -401,7 +404,16 @@ export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChange
     if (actBtn) {
       const act = actBtn.dataset.cdAction;
       if (act === 'close') close();
-      else if (act === 'play-best') {
+      else if (act === 'open-addons') {
+        close();
+        onOpenCinemaSettings?.();
+      } else if (act === 'play-best') {
+        if (!engine?.hasAddons()) {
+          toast?.('Adiciona primeiro um addon Stremio / Real-Debrid.');
+          close();
+          onOpenCinemaSettings?.();
+          return;
+        }
         const list = getFilteredStreams();
         const best = list[0] || streams[0];
         if (best) launchStream(best, list.length ? list : streams);
@@ -410,7 +422,7 @@ export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChange
         const info = details || baseItem;
         const added = await toggleCinemaWatchlist(activeProfile.id, info);
         const allStates = await getCinemaStates(activeProfile.id);
-        savedState = allStates.find((s) => s.type === info.type && s.tmdbId === info.tmdbId) || null;
+        savedState = allStates.find((s) => s.type === info.type && String(s.tmdbId) === String(info.tmdbId)) || null;
         patchWatchlistAndResume();
         onStatesChanged?.();
         toast?.(added ? 'Adicionado à Minha Lista' : 'Removido da Minha Lista');

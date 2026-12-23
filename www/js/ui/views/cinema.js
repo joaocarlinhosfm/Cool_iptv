@@ -5,10 +5,10 @@ import { CinemaEngine } from '../../providers/cinema-engine.js';
 const PLUS_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`;
 const CHECK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
 
-export function createCinemaController(panelEl, { onOpenDetail, onOpenProfileSettings, toast }) {
+export function createCinemaController(panelEl, { onOpenDetail, toast }) {
   let activeProfile = null;
   let engine = null;
-  let catalog = { configured: false, hero: [], rows: [] };
+  let catalog = { configured: true, hero: [], rows: [] };
   let userStates = [];
   let activeFilter = 'all';
   let searchQuery = '';
@@ -18,7 +18,7 @@ export function createCinemaController(panelEl, { onOpenDetail, onOpenProfileSet
   let heroFocusTimer = null;
   let focusedHeroKey = '';
   let loadToken = 0;
-  let shellMode = ''; // '' | 'setup' | 'catalog'
+  let shellMode = '';
 
   function buildWatchlistSet() {
     const set = new Set();
@@ -171,25 +171,6 @@ export function createCinemaController(panelEl, { onOpenDetail, onOpenProfileSet
     if (!activeProfile) return;
     const focusSnap = captureCinemaFocus();
 
-    if (!engine?.hasTmdb()) {
-      if (shellMode !== 'setup') {
-        shellMode = 'setup';
-        panelEl.innerHTML = `
-          <div class="cin-setup-box">
-            <div class="cin-setup-card">
-              <span class="meta-line">Cinema e Séries · Real-Debrid</span>
-              <h2>Configura o teu Catálogo e Real-Debrid</h2>
-              <p class="muted-sm">Adiciona o teu <strong>TMDB Read Access Token</strong> (gratuito) e o URL do teu addon Stremio configurado com <strong>Real-Debrid</strong> (ex.: Torrentio, Comet ou AIOStreams) nas definições do Perfil.</p>
-              <button type="button" class="btn btn-primary" data-cin-action="setup" data-focusable="true">
-                Configurar
-              </button>
-            </div>
-          </div>
-        `;
-      }
-      return;
-    }
-
     mountCatalogShell();
 
     const watchlistSet = buildWatchlistSet();
@@ -261,8 +242,11 @@ export function createCinemaController(panelEl, { onOpenDetail, onOpenProfileSet
   }
 
   function findItemByKey(key) {
-    const [type, idStr] = String(key || '').split(':');
-    const tmdbId = Number(idStr);
+    const raw = String(key || '');
+    const sepIdx = raw.indexOf(':');
+    const type = sepIdx >= 0 ? raw.slice(0, sepIdx) : 'movie';
+    const idStr = sepIdx >= 0 ? raw.slice(sepIdx + 1) : '';
+    const parsedId = /^\d+$/.test(idStr) ? Number(idStr) : idStr;
     const allPools = [
       ...(catalog.hero || []),
       ...((catalog.rows || []).flatMap((r) => r.items)),
@@ -270,7 +254,7 @@ export function createCinemaController(panelEl, { onOpenDetail, onOpenProfileSet
       ...buildContinueItems(),
       ...buildWatchlistItems()
     ];
-    return allPools.find((i) => i.type === type && i.tmdbId === tmdbId) || { type, tmdbId, title: '' };
+    return allPools.find((i) => i.type === type && String(i.tmdbId) === idStr) || { type, tmdbId: parsedId, title: '' };
   }
 
   async function runSearch(q) {
@@ -347,12 +331,6 @@ export function createCinemaController(panelEl, { onOpenDetail, onOpenProfileSet
   });
 
   panelEl.addEventListener('click', async (event) => {
-    const setupBtn = event.target.closest('[data-cin-action="setup"]');
-    if (setupBtn) {
-      onOpenProfileSettings?.();
-      return;
-    }
-
     const filterBtn = event.target.closest('[data-cin-filter]');
     if (filterBtn) {
       activeFilter = filterBtn.dataset.cinFilter;
@@ -378,7 +356,7 @@ export function createCinemaController(panelEl, { onOpenDetail, onOpenProfileSet
     const openBtn = event.target.closest('[data-cin-open]');
     if (openBtn) {
       const item = findItemByKey(openBtn.dataset.cinOpen);
-      const savedState = userStates.find((s) => s.type === item.type && s.tmdbId === item.tmdbId) || null;
+      const savedState = userStates.find((s) => s.type === item.type && String(s.tmdbId) === String(item.tmdbId)) || null;
       onOpenDetail?.(item, savedState);
     }
   });
@@ -390,11 +368,6 @@ export function createCinemaController(panelEl, { onOpenDetail, onOpenProfileSet
       const token = ++loadToken;
 
       userStates = await getCinemaStates(profile.id);
-      if (!engine.hasTmdb()) {
-        patchContent();
-        return;
-      }
-
       isLoading = true;
       patchContent();
 
@@ -404,7 +377,7 @@ export function createCinemaController(panelEl, { onOpenDetail, onOpenProfileSet
         catalog = res;
       } catch (err) {
         if (token === loadToken) {
-          toast?.(`Erro TMDB: ${err.message || err}`);
+          toast?.(`Erro ao carregar catálogo: ${err.message || err}`);
         }
       } finally {
         if (token === loadToken) {

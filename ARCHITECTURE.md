@@ -1,4 +1,4 @@
-# VORTA — Arquitetura Técnica (`v2.53.0`)
+# VORTA — Arquitetura Técnica (`v2.54.1`)
 
 ## 1. Visão Geral das Camadas
 A aplicação é uma SPA Vanilla ES Modules executada dentro de uma WebView Capacitor 6, comunicando com um plugin nativo Android (`NativePlayerPlugin`) para reprodução Media3/FFmpeg, Live Preview Android TV, encriptação no `AndroidKeyStore`, atualizações OTA, feedback háptico e sincronização de barras/insets de sistema.
@@ -12,6 +12,7 @@ www/index.html + www/js/theme-init.js
         │     ├── http.js        (OkHttp DoH/Proxy nativo + download streaming p/ cache + fallback fetch)
         │     ├── themes.js      (Automático/Claro/Escuro/OLED Broadcast Nórdico + barras nativas, safe-areas e haptics)
         │     ├── network.js     (Ponte WireGuard .conf, Proxy SOCKS5/HTTP e teste de ligação)
+        │     ├── cinema-config.js (Token TMDB opcional injetado no CI/CD via secret VORTA_TMDB_TOKEN)
         │     ├── ota-config.js  (Metadados de repositório e versão injetados no CI/CD)
         │     ├── ota-updater.js (Verificação version.json + SHA-256 OTA)
         │     ├── utils.js       (APP_VERSION, escapeHtml, sanitizeMediaUrl/CssColor, concorrência e ícones SVG)
@@ -28,7 +29,7 @@ www/index.html + www/js/theme-init.js
         │     ├── match-videos.js                    (Golos ao vivo e resumos oficiais: 12 canais YouTube RSS + ScoreBat, embed lazy)
         │     ├── sports-catalog.js                  (Catálogo 21 competições, 41 clubes, prioridades e preferências)
         │     ├── sports-matcher.js                  (Motor de cruzamento ESPN <-> EPG XMLTV + direitos PT)
-        │     └── cinema-engine.js                   (TMDB + Real-Debrid + OpenSubtitles)
+        │     └── cinema-engine.js                   (Catálogo Híbrido TMDB + fallback Cinemeta + Addons Stremio/RD + OpenSubtitles)
         └── www/js/ui/
               ├── player-overlay.js + player/player-manager.js (Ponte nativa + Fallback Web)
               ├── virtual-channels.js                          (Lista/grelha virtualizada 60fps: Mobile, TV 3 colunas, Tablet/Desktop)

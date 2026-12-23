@@ -175,11 +175,14 @@ export async function renderWorkspaceView(container, profile, ctx) {
   const cinemaDetailCtrl = createCinemaDetailController(container, {
     onPlayVod: (payload) => ctx.player.openVod(payload),
     onStatesChanged: () => cinemaCtrl.refreshUserStates(),
+    onOpenCinemaSettings: async () => {
+      await selectTab('profile');
+      profileTabCtrl?.openSubView?.('cinema');
+    },
     toast: ctx.toast
   });
   const cinemaCtrl = createCinemaController(cinemaPanelEl, {
     onOpenDetail: (item, savedState) => cinemaDetailCtrl.open(activeProfile, item, savedState),
-    onOpenProfileSettings: () => selectTab('profile'),
     toast: ctx.toast
   });
   const tvChHeaderEl = container.querySelector('#tv-ch-header');
@@ -205,7 +208,13 @@ export async function renderWorkspaceView(container, profile, ctx) {
   const mobileCatSheetSearchEl = container.querySelector('#mcat-sheet-search');
   const mobileCatSheetListEl = container.querySelector('#mcat-sheet-list');
 
+  const viewportEl = container.querySelector('#ws-vview-viewport');
+  const tvDetailEl = container.querySelector('#tv-channel-detail');
+  const searchPanelEl = container.querySelector('#ws-search-panel');
+  const profilePanelEl = container.querySelector('#ws-profile-panel');
+
   const bindHeroNavScroll = (panelEl, tabKey) => {
+    if (!panelEl) return;
     panelEl.addEventListener(
       'scroll',
       () => {
@@ -214,15 +223,11 @@ export async function renderWorkspaceView(container, profile, ctx) {
       { passive: true }
     );
   };
-  const viewportEl = container.querySelector('#ws-vview-viewport');
   bindHeroNavScroll(homePanelEl, 'home');
   bindHeroNavScroll(cinemaPanelEl, 'cinema');
   bindHeroNavScroll(matchesPanelEl, 'games');
   bindHeroNavScroll(viewportEl, 'channels');
   bindHeroNavScroll(profilePanelEl, 'profile');
-  const tvDetailEl = container.querySelector('#tv-channel-detail');
-  const searchPanelEl = container.querySelector('#ws-search-panel');
-  const profilePanelEl = container.querySelector('#ws-profile-panel');
   let focusedChannelForDetail = null;
 
   function setSidebarCollapsed(collapsed) {

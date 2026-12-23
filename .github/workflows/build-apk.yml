@@ -70,10 +70,11 @@ jobs:
             exit 1
           fi
 
-      - name: Configurar metadados OTA (repositório e versão)
+      - name: Configurar metadados OTA e Cinema (repositório, versão e TMDB opcional)
         env:
           GITHUB_REPOSITORY: ${{ github.repository }}
           GITHUB_RUN_NUMBER: ${{ github.run_number }}
+          VORTA_TMDB_TOKEN: ${{ secrets.VORTA_TMDB_TOKEN }}
         run: |
           node -e '
             const fs = require("fs");
@@ -81,14 +82,20 @@ jobs:
             const versionCode = 100 + parseInt(process.env.GITHUB_RUN_NUMBER || "1", 10);
             const cfg = {
               repo: process.env.GITHUB_REPOSITORY || "",
-              versionName: pkg.version || "2.53.0",
+              versionName: pkg.version || "2.54.1",
               versionCode
             };
             fs.writeFileSync(
               "www/js/core/ota-config.js",
               "// Gerado automaticamente no build\nexport const OTA_CONFIG = " + JSON.stringify(cfg, null, 2) + ";\n"
             );
+            const tmdbToken = String(process.env.VORTA_TMDB_TOKEN || "").trim();
+            fs.writeFileSync(
+              "www/js/core/cinema-config.js",
+              "// Gerado automaticamente no build\nexport const CINEMA_CONFIG = " + JSON.stringify({ tmdbToken }, null, 2) + ";\n"
+            );
             console.log("OTA_CONFIG:", cfg);
+            console.log("CINEMA_CONFIG: tmdbToken configured =", Boolean(tmdbToken));
           '
 
       - name: Gerar e configurar projeto Android (VORTA + Media3 FFmpeg)
@@ -135,7 +142,7 @@ jobs:
             const repo = process.env.GITHUB_REPOSITORY;
             const meta = {
               versionCode,
-              versionName: pkg.version || "2.53.0",
+              versionName: pkg.version || "2.54.1",
               apkUrl: `https://github.com/${repo}/releases/download/latest/vorta-latest.apk`,
               sha256: process.argv[2],
               notes: process.argv[1] || "Nova versão disponível."

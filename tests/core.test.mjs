@@ -46,7 +46,7 @@ import {
   parseScoreBatResponse,
   parseYouTubeAtomFeed
 } from '../www/js/providers/match-videos.js';
-import { normalizeAddonUrls, parseRdStream } from '../www/js/providers/cinema-engine.js';
+import { CinemaEngine, isImdbId, mapCinemetaDetails, mapCinemetaItem, normalizeAddonUrls, parseRdStream, resolveEffectiveTmdbToken } from '../www/js/providers/cinema-engine.js';
 import {
   HORIZONTAL_RAIL_SELECTOR,
   computePivotScrollLeft,
@@ -2932,4 +2932,95 @@ test('Início Mobile v2.53.0: logo da liga só no Hero, pílulas glass de atalho
 
   const cinJs = fs.readFileSync(new URL('www/js/ui/views/cinema.js', rootDir), 'utf8');
   assert.equal(cinJs.includes("setFilter: (nextFilter = 'all')"), true);
+});
+
+test('Cinema Híbrido sem chave do utilizador (v2.54.0): resolução TMDB/Cinemeta, mapeamento Cinemeta, zero bloqueio de setup e botão direto de Addons', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  // 1. Resolução de token: override do utilizador > token integrado no build > fallback Cinemeta
+  assert.equal(resolveEffectiveTmdbToken('user-tok', 'app-tok'), 'user-tok');
+  assert.equal(resolveEffectiveTmdbToken('', 'app-tok'), 'app-tok');
+  assert.equal(resolveEffectiveTmdbToken('', ''), '');
+
+  const engCinemeta = new CinemaEngine({ tmdbToken: '', rdAddons: [] }, { builtInTmdbToken: '' });
+  assert.equal(engCinemeta.hasTmdb(), false);
+  assert.equal(engCinemeta.getCatalogSource(), 'cinemeta');
+
+  const engBuiltIn = new CinemaEngine({ tmdbToken: '', rdAddons: [] }, { builtInTmdbToken: 'built-in-tok' });
+  assert.equal(engBuiltIn.hasTmdb(), true);
+  assert.equal(engBuiltIn.getCatalogSource(), 'tmdb');
+
+  // 2. Validação de IMDb ID e mapeamento Cinemeta (catálogo + detalhes + temporadas/episódios)
+  assert.equal(isImdbId('tt1375666'), true);
+  assert.equal(isImdbId('27205'), false);
+
+  const item = mapCinemetaItem({
+    id: 'tt1375666',
+    type: 'movie',
+    name: 'Inception',
+    releaseInfo: '2010',
+    imdbRating: '8.8',
+    description: 'Dream heist.'
+  });
+  assert.equal(item.tmdbId, 'tt1375666');
+  assert.equal(item.imdbId, 'tt1375666');
+  assert.equal(item.year, '2010');
+  assert.equal(item.rating, '8.8');
+  assert.equal(item.poster.includes('tt1375666'), true);
+
+  const serDet = mapCinemetaDetails(
+    {
+      id: 'tt0903747',
+      type: 'series',
+      name: 'Breaking Bad',
+      runtime: '47 min',
+      genres: ['Crime', 'Drama'],
+      cast: ['Bryan Cranston', 'Aaron Paul'],
+      trailers: [{ source: 'HhesaQXLuRY' }],
+      videos: [
+        { season: 1, episode: 2, title: 'Cat in the Bag' },
+        { season: 1, episode: 1, title: 'Pilot' },
+        { season: 2, episode: 1, title: 'Seven Thirty-Seven' },
+        { season: 0, episode: 1, title: 'Special' }
+      ]
+    },
+    'series',
+    'tt0903747'
+  );
+  assert.equal(serDet.imdbId, 'tt0903747');
+  assert.equal(serDet.runtime, 47);
+  assert.equal(serDet.seasons.length, 2, 'Temporada 0 (especiais) deve ser filtrada');
+  assert.equal(serDet.episodesBySeason[1][0].number, 1, 'Episódios devem ficar ordenados por número');
+  assert.equal(serDet.cast[0].name, 'Bryan Cranston');
+  assert.equal(serDet.trailerUrl.includes('HhesaQXLuRY'), true);
+
+  // 3. UI Cinema sem ecrã de bloqueio + botão direto de Addons nos detalhes + CI/CD secret VORTA_TMDB_TOKEN
+  const cinJs = fs.readFileSync(new URL('www/js/ui/views/cinema.js', rootDir), 'utf8');
+  assert.equal(cinJs.includes('cin-setup-box'), false, 'Ecrã de bloqueio TMDB removido de cinema.js');
+
+  const cinCss = fs.readFileSync(new URL('www/css/cinema.css', rootDir), 'utf8');
+  assert.equal(cinCss.includes('.cin-setup-box'), false, 'CSS órfão .cin-setup-box removido');
+
+  const cdJs = fs.readFileSync(new URL('www/js/ui/views/cinema-detail.js', rootDir), 'utf8');
+  assert.equal(cdJs.includes('data-cd-action="open-addons"'), true, 'Detalhes devem oferecer atalho direto para Adicionar Addons');
+
+  const ptJs = fs.readFileSync(new URL('www/js/ui/views/profile-tab.js', rootDir), 'utf8');
+  assert.equal(ptJs.includes('openSubView:'), true, 'profile-tab.js deve suportar abrir sub-ecrã Cinema diretamente');
+  assert.equal(ptJs.indexOf('id="pt-rd-addons"') < ptJs.indexOf('id="pt-tmdb-token"'), true, 'Campo de Addons deve aparecer primeiro em Perfil -> Cinema');
+
+  const wf = fs.readFileSync(new URL('.github/workflows/build-apk.yml', rootDir), 'utf8');
+  assert.equal(wf.includes('VORTA_TMDB_TOKEN'), true, 'Workflow deve suportar injeção opcional de VORTA_TMDB_TOKEN');
+  assert.equal(wf.includes('www/js/core/cinema-config.js'), true);
+});
+
+test('Hotfix arranque Workspace (v2.54.1): profilePanelEl declarado antes de bindHeroNavScroll (sem TDZ)', () => {
+  const rootDir = new URL('../', import.meta.url);
+  const wsJs = fs.readFileSync(new URL('www/js/ui/views/workspace.js', rootDir), 'utf8');
+
+  const declIdx = wsJs.indexOf("const profilePanelEl = container.querySelector('#ws-profile-panel');");
+  const bindIdx = wsJs.indexOf("bindHeroNavScroll(profilePanelEl, 'profile');");
+  assert.equal(declIdx > 0, true, 'profilePanelEl deve ser declarado em workspace.js');
+  assert.equal(bindIdx > 0, true, 'bindHeroNavScroll(profilePanelEl) deve existir em workspace.js');
+  assert.equal(declIdx < bindIdx, true, 'profilePanelEl tem de ser declarado ANTES de bindHeroNavScroll para evitar ReferenceError TDZ');
+  assert.equal(wsJs.includes('if (!panelEl) return;'), true, 'bindHeroNavScroll deve ser seguro para elementos nulos');
 });

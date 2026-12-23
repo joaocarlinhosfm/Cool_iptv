@@ -6,6 +6,7 @@ import { APP_VERSION, escapeHtml } from '../../core/utils.js';
 import { getSportsPrefs } from '../../providers/sports-matcher.js';
 import { VORTA_THEMES, getSavedThemeId, normalizeThemeId } from '../../core/themes.js';
 import { extractWireGuardEndpoint, normalizeNetworkConfig } from '../../core/network.js';
+import { normalizeAddonUrls } from '../../providers/cinema-engine.js';
 
 function formatShiftLabel(val) {
   if (val === 0) return 'Automático (0h)';
@@ -45,7 +46,11 @@ export function renderProfileTab(containerEl, {
   const typeLabel = isXtream ? 'Xtream Codes' : profile?.type === 'm3u_url' ? 'Link M3U' : 'Ficheiro M3U';
   const accountInitial = (String(profile?.name || 'V').trim()[0] || 'V').toUpperCase();
   const sportsSummary = `${sports.leagues.length} liga${sports.leagues.length === 1 ? '' : 's'} · ${sports.teams.length} equipa${sports.teams.length === 1 ? '' : 's'}`;
-  const cinemaSummary = draftTmdbToken ? 'TMDB Ativo' : 'TMDB · Real-Debrid';
+  const addonCount = normalizeAddonUrls(profile?.rdAddons || []).length;
+  const cinemaSummary =
+    addonCount > 0
+      ? `${addonCount} addon${addonCount === 1 ? '' : 's'} ativo${addonCount === 1 ? '' : 's'}`
+      : 'Catálogo ativo · Sem addons';
   const epgSummary =
     epgCount > 0
       ? `${epgCount} canais ativos`
@@ -209,20 +214,20 @@ export function renderProfileTab(containerEl, {
               <svg class="icon" aria-hidden="true"><use href="#i-back"/></svg>Perfil
             </button>
             <h1 class="title">Cinema e Séries</h1>
-            <p class="lead">Chaves TMDB e addons Real-Debrid guardados com encriptação Android KeyStore.</p>
+            <p class="lead">O catálogo funciona automaticamente. Cola apenas os URLs dos teus addons Stremio / Real-Debrid (cifrados no Android KeyStore).</p>
             <p class="hint">OK para editar · Voltar para sair</p>
           </div>
           <form class="form split-main" id="pt-sub-cinema-form">
             <div class="field">
-              <label for="pt-tmdb-token">TMDB Read Access Token (Bearer)</label>
+              <label for="pt-rd-addons">URLs dos Addons Stremio / Real-Debrid (1 por linha)</label>
               <div class="field-box">
-                <input id="pt-tmdb-token" type="password" value="${escapeHtml(draftTmdbToken)}" placeholder="eyJhbGciOiJIUzI1NiJ9..." data-focusable="true" />
+                <textarea id="pt-rd-addons" rows="4" placeholder="https://torrentio.strem.fun/realdebrid=API_KEY/manifest.json" data-focusable="true">${escapeHtml(draftRdAddonsText)}</textarea>
               </div>
             </div>
             <div class="field">
-              <label for="pt-rd-addons">URLs dos Addons Real-Debrid (1 por linha)</label>
+              <label for="pt-tmdb-token">Token TMDB Pessoal (Opcional · sinopses em PT)</label>
               <div class="field-box">
-                <textarea id="pt-rd-addons" rows="3" placeholder="https://torrentio.strem.fun/realdebrid=API_KEY/manifest.json" data-focusable="true">${escapeHtml(draftRdAddonsText)}</textarea>
+                <input id="pt-tmdb-token" type="password" value="${escapeHtml(draftTmdbToken)}" placeholder="Opcional — deixa vazio para usar o catálogo integrado" data-focusable="true" />
               </div>
             </div>
             <button type="submit" class="btn btn-primary btn-block" data-focusable="true">Guardar</button>
@@ -237,7 +242,7 @@ export function renderProfileTab(containerEl, {
         draftRdAddonsText = containerEl.querySelector('#pt-rd-addons').value;
         onSaveSettings?.(buildSettingsPatch());
       });
-      containerEl.querySelector('#pt-tmdb-token')?.focus({ preventScroll: true });
+      containerEl.querySelector('#pt-rd-addons')?.focus({ preventScroll: true });
       return;
     }
 
@@ -653,6 +658,9 @@ export function renderProfileTab(containerEl, {
 
   return {
     isSubViewOpen: () => Boolean(activeSubView),
+    openSubView: (viewKey) => {
+      if (viewKey) paintSubView(viewKey);
+    },
     closeSubView: () => {
       if (!activeSubView) return false;
       paintMain();

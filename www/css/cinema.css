@@ -13,25 +13,6 @@
   max-height: 100dvh;
 }
 
-.cin-setup-box {
-  min-height: 68vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-}
-
-.cin-setup-card {
-  max-width: 480px;
-  padding: 24px;
-  display: grid;
-  gap: 12px;
-  justify-items: start;
-  background: var(--surface);
-  border: 0;
-  border-radius: var(--r-xl);
-}
-
 .cin-hero {
   position: relative;
   min-height: 360px;
