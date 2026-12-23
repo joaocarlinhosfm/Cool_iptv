@@ -477,24 +477,6 @@
   gap: var(--gap);
 }
 
-.field-row {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gap);
-}
-
-@media (min-width: 600px) {
-  .field-row {
-    flex-direction: row;
-    align-items: flex-end;
-  }
-
-  .field-port {
-    flex: 0 0 120px;
-    width: 120px;
-  }
-}
-
 .field {
   display: flex;
   flex-direction: column;
@@ -936,4 +918,37 @@
   font-weight: 500;
   color: var(--text-2);
   font-variant-numeric: tabular-nums;
+}
+
+.pt-net-status-wrap {
+  margin-top: 16px;
+}
+
+.wg-active-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+}
+
+.wg-active-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.wg-active-name {
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wg-active-sub {
+  font-size: var(--fs-small);
+  color: var(--text-2);
+  margin-bottom: 4px;
 }

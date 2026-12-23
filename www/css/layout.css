@@ -109,12 +109,9 @@ body:not(.tv-layout) .app-shell.is-home-hero .mobile-profile-btn {
   align-items: center;
   gap: 4px;
   width: 100%;
-  padding-right: 24px;
   overflow-x: auto;
   scrollbar-width: none;
   pointer-events: auto;
-  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 90%, transparent 100%);
-  mask-image: linear-gradient(to right, #000 0%, #000 90%, transparent 100%);
 }
 
 .mobile-shortcut-bar::-webkit-scrollbar {

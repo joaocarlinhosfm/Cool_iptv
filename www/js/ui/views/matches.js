@@ -457,7 +457,7 @@ export function renderMatchesSection(containerEl, {
       ? 'Sem jogos a decorrer neste momento'
       : `Sem jogos agendados para ${activeDayObj.label}`;
     const emptyDesc = fetchFailed
-      ? `Sem resposta da ESPN${fetchError ? ` (${fetchError})` : ''}. Verifica a ligação/proxy e toca em Tentar.`
+      ? `Sem resposta da ESPN${fetchError ? ` (${fetchError})` : ''}. Verifica a ligação e toca em Tentar.`
       : (matches || []).length > 0 && activeDayObj.key !== 'all'
       ? `Tens ${(matches || []).length} jogos agendados noutros dias. Toca em "Próximos dias" para ver o calendário completo.`
       : 'Não há jogos oficiais agendados para os filtros selecionados. Ativa as competições principais em "Gerir equipas" ou atualiza.';

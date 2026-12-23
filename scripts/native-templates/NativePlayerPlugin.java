@@ -47,7 +47,7 @@ import okhttp3.Request;
 import okhttp3.Response;
 import okhttp3.ResponseBody;
 
-/** Ponte Capacitor nativa VORTA: Media3, Live Preview TV, OkHttp DoH/Proxy, WireGuard, KeyStore AES-256-GCM, OTA, IME e haptics. */
+/** Ponte Capacitor nativa VORTA: Media3, Live Preview TV, OkHttp DoH, WireGuard, KeyStore AES-256-GCM, OTA, IME e haptics. */
 @CapacitorPlugin(name = "NativePlayer")
 public class NativePlayerPlugin extends Plugin {
 
@@ -656,30 +656,6 @@ public class NativePlayerPlugin extends Plugin {
     }
 
     @PluginMethod
-    public void setProxyConfig(PluginCall call) {
-        boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", false));
-        String type = call.getString("type", "socks5");
-        String host = call.getString("host", "");
-        int port = call.getInt("port", 1080);
-        String username = call.getString("username", "");
-        String password = call.getString("password", "");
-
-        if (enabled && (host == null || host.trim().isEmpty() || port < 1 || port > 65535)) {
-            call.reject("Indica um servidor e uma porta válidos (1–65535) para o proxy.");
-            return;
-        }
-
-        VortaHttpClient.configureProxy(enabled, type, host, port, username, password);
-        VortaHttpClient.ProxyConfig active = VortaHttpClient.getProxyConfig();
-        JSObject ret = new JSObject();
-        ret.put("enabled", active.isActive());
-        ret.put("type", active.type);
-        ret.put("host", active.host);
-        ret.put("port", active.port);
-        call.resolve(ret);
-    }
-
-    @PluginMethod
     public void testNetworkConnection(PluginCall call) {
         PUBLIC_API_EXECUTOR.execute(() -> {
             long t0 = System.currentTimeMillis();
@@ -706,7 +682,6 @@ public class NativePlayerPlugin extends Plugin {
                     ret.put("ip", ip);
                     ret.put("loc", loc);
                     ret.put("wireguard", getContext() != null && VortaWireGuardManager.isConnected(getContext()));
-                    ret.put("proxyActive", VortaHttpClient.getProxyConfig().isActive());
                     call.resolve(ret);
                 }
             } catch (Exception e) {

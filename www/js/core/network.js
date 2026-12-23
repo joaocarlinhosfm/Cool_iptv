@@ -1,7 +1,6 @@
 /**
- * Ponte de Rede Avançada VORTA
+ * Ponte de Rede VORTA
  * - Gestão de Túnel WireGuard (.conf da Proton VPN / VPS) com split-tunnel na VORTA
- * - Gestão de Proxy SOCKS5 / HTTP aplicado ao VortaHttpClient (Media3 + APIs + OTA)
  * - Teste de ligação integrado (IP de saída, país e latência)
  */
 
@@ -13,20 +12,10 @@ function getNativePlugin() {
 
 export function normalizeNetworkConfig(raw = null) {
   const src = raw && typeof raw === 'object' ? raw : {};
-  const modeRaw = String(src.proxyMode || (src.proxyEnabled ? src.proxyType || 'socks5' : 'off')).trim().toLowerCase();
-  const proxyMode = modeRaw === 'socks5' || modeRaw === 'http' ? modeRaw : 'off';
-  const parsedPort = Number.parseInt(String(src.proxyPort ?? ''), 10);
-  const proxyPort = Number.isFinite(parsedPort) && parsedPort >= 1 && parsedPort <= 65535 ? parsedPort : 1080;
-
   return {
     wgConfig: String(src.wgConfig || '').trim(),
     wgFileName: String(src.wgFileName || '').trim(),
-    wgAppOnly: src.wgAppOnly !== false,
-    proxyMode,
-    proxyHost: String(src.proxyHost || '').trim(),
-    proxyPort,
-    proxyUser: String(src.proxyUser || '').trim(),
-    proxyPass: String(src.proxyPass || '')
+    wgAppOnly: src.wgAppOnly !== false
   };
 }
 
@@ -42,29 +31,6 @@ export function extractWireGuardEndpoint(confText) {
     }
   }
   return '';
-}
-
-export async function applyNativeProxy(rawNetwork) {
-  const np = getNativePlugin();
-  if (!np || typeof np.setProxyConfig !== 'function') {
-    return { supported: false, enabled: false };
-  }
-  const cfg = normalizeNetworkConfig(rawNetwork);
-  const enabled = cfg.proxyMode !== 'off' && Boolean(cfg.proxyHost) && cfg.proxyPort >= 1 && cfg.proxyPort <= 65535;
-  try {
-    const res = await np.setProxyConfig({
-      enabled,
-      type: cfg.proxyMode === 'http' ? 'http' : 'socks5',
-      host: cfg.proxyHost,
-      port: cfg.proxyPort,
-      username: cfg.proxyUser,
-      password: cfg.proxyPass
-    });
-    return { supported: true, ...res };
-  } catch (err) {
-    logWarn('network.applyProxy', err);
-    throw err;
-  }
 }
 
 export async function getNativeWireGuardStatus() {

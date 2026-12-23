@@ -13,6 +13,7 @@ import {
 } from '../www/js/core/utils.js';
 import { DEFAULT_THEME_ID, VORTA_THEMES, normalizeThemeId, resolveEffectiveIsLight } from '../www/js/core/themes.js';
 import { hydrateProfileFromKeystore, isSensitiveUrl, sealProfileForStorage } from '../www/js/core/db.js';
+import { normalizeNetworkConfig } from '../www/js/core/network.js';
 import { isAdultText, detectDominantRegion, scoreCategoryForHome } from '../www/js/ui/views/home.js';
 import {
   buildMobileCategoryChipsHtml,
@@ -687,7 +688,7 @@ test('Anti-DPI TCP/SNI nativo (v2.26.0): ativo por defeito em VortaHttpClient ju
   assert.equal(/8\.8\.8\.8|data-dns|data-antidpi/i.test(profileTabSrc), false);
 });
 
-test('WireGuard + Proxy SOCKS5/HTTP nativos (v2.27.0): ponte Java, Gradle, encriptação KeyStore e UI no Perfil', () => {
+test('WireGuard nativo (v2.27.0 / limpo sem Proxy em v2.59.0): ponte Java, Gradle, encriptação KeyStore e UI VPN no Perfil', () => {
   const rootDir = new URL('../', import.meta.url);
 
   const wgSrc = fs.readFileSync(new URL('scripts/native-templates/VortaWireGuardManager.java', rootDir), 'utf8');
@@ -695,15 +696,9 @@ test('WireGuard + Proxy SOCKS5/HTTP nativos (v2.27.0): ponte Java, Gradle, encri
   assert.match(wgSrc, /IncludedApplications = /);
   assert.match(wgSrc, /Config\.parse\(/);
 
-  const clientSrc = fs.readFileSync(new URL('scripts/native-templates/VortaHttpClient.java', rootDir), 'utf8');
-  assert.match(clientSrc, /static synchronized void configureProxy\(/);
-  assert.equal(clientSrc.includes('Proxy.Type.SOCKS'), true);
-  assert.equal(clientSrc.includes('Proxy.Type.HTTP'), true);
-
   const nppSrc = fs.readFileSync(new URL('scripts/native-templates/NativePlayerPlugin.java', rootDir), 'utf8');
   assert.match(nppSrc, /public void connectWireGuard\(/);
   assert.match(nppSrc, /public void disconnectWireGuard\(/);
-  assert.match(nppSrc, /public void setProxyConfig\(/);
   assert.match(nppSrc, /public void testNetworkConnection\(/);
 
   const patchSrc = fs.readFileSync(new URL('scripts/patch-android.js', rootDir), 'utf8');
@@ -714,11 +709,9 @@ test('WireGuard + Proxy SOCKS5/HTTP nativos (v2.27.0): ponte Java, Gradle, encri
 
   const dbSrc = fs.readFileSync(new URL('www/js/core/db.js', rootDir), 'utf8');
   assert.equal(dbSrc.includes('wgConfig:'), true);
-  assert.equal(dbSrc.includes('proxyPass:'), true);
 
   const profileSrc = fs.readFileSync(new URL('www/js/ui/views/profile-tab.js', rootDir), 'utf8');
-  assert.equal(profileSrc.includes('VPN e Proxy'), true);
-  assert.equal(profileSrc.includes('SOCKS5'), true);
+  assert.equal(profileSrc.includes('<span>VPN</span>'), true);
   assert.equal(profileSrc.includes('Ligar WireGuard'), true);
 });
 
@@ -937,7 +930,7 @@ test('Auditoria Fases 1 e 2 (v2.30.0): estatísticas ESPN (A1), 8 ligas padrão 
 
   const clientSrc = fs.readFileSync(new URL('scripts/native-templates/VortaHttpClient.java', rootDir), 'utf8');
   assert.equal(clientSrc.includes('getRootClient()'), true);
-  assert.equal(clientSrc.includes('connectionPool().evictAll()'), true);
+  assert.equal(clientSrc.includes('ConnectionPool'), true);
 
   const exoSrc = fs.readFileSync(new URL('scripts/native-templates/ExoPlayerActivity.java', rootDir), 'utf8');
   assert.equal(exoSrc.includes('handler.removeCallbacksAndMessages(null)'), true);
@@ -991,8 +984,6 @@ test('UI Layout & Composition Fases 1 e 2 (v2.31.0): escala 4-pt, larguras, alvo
   assert.equal(comp.includes('max-width: 560px;'), true);
   assert.equal(comp.includes('.btn:has(> svg:first-child)'), true);
   assert.equal(comp.includes('padding: 0 24px 0 16px;'), true);
-  assert.equal(comp.includes('.field-row'), true);
-  assert.equal(comp.includes('flex: 0 0 120px;'), true);
 
   const sc = fs.readFileSync(new URL('www/css/screens.css', rootDir), 'utf8');
   assert.equal(sc.includes('max-width: 560px;'), true);
@@ -1011,9 +1002,6 @@ test('UI Layout & Composition Fases 1 e 2 (v2.31.0): escala 4-pt, larguras, alvo
   const html = fs.readFileSync(new URL('www/index.html', rootDir), 'utf8');
   assert.equal(html.includes('points="8.5 4.8 20.5 12 8.5 19.2"'), true);
 
-  const ptSrc = fs.readFileSync(new URL('www/js/ui/views/profile-tab.js', rootDir), 'utf8');
-  assert.equal(ptSrc.includes('class="field-row"'), true);
-  assert.equal(ptSrc.includes('class="field field-port"'), true);
 });
 
 test('UI Layout & Composition Fases 3 e 4 (v2.32.0): sem bordas redundantes, raios concêntricos, max 2 níveis, 1 CTA primário e escala 4-pt 100%', () => {
@@ -1044,9 +1032,9 @@ test('UI Layout & Composition Fases 3 e 4 (v2.32.0): sem bordas redundantes, rai
   const ccss = fs.readFileSync(new URL('www/css/cinema.css', rootDir), 'utf8');
   assert.match(ccss, /\.cin-streams-panel\s*\{[^}]*background:\s*transparent;\s*border:\s*0;/);
 
-  // 4. 1 único CTA primário por ecrã em VPN e Proxy e na grelha de Jogos
+  // 4. 1 único CTA primário por ecrã em VPN e na grelha de Jogos
   const ptSrc = fs.readFileSync(new URL('www/js/ui/views/profile-tab.js', rootDir), 'utf8');
-  assert.equal(ptSrc.includes('btn-invert btn-block" data-focusable="true">Guardar proxy'), true);
+  assert.equal(ptSrc.includes('id="pt-wg-toggle"'), true);
 
   const mtSrc = fs.readFileSync(new URL('www/js/ui/views/matches.js', rootDir), 'utf8');
   assert.equal(mtSrc.includes("isLiveNow ? 'btn-primary' : 'btn-invert'"), false);
@@ -1087,7 +1075,6 @@ test('Correções Jogos, Estatísticas, Rede ESPN e Tema Claro (v2.32.1): B1–B
   // B1 & B2: getPublicApiClient sem Anti-DPI + pool dedicado + ProxyConfig.sameAs
   const clientSrc = fs.readFileSync(new URL('scripts/native-templates/VortaHttpClient.java', rootDir), 'utf8');
   assert.match(clientSrc, /static OkHttpClient getPublicApiClient\(/);
-  assert.match(clientSrc, /boolean sameAs\(ProxyConfig other\)/);
 
   const nppSrc = fs.readFileSync(new URL('scripts/native-templates/NativePlayerPlugin.java', rootDir), 'utf8');
   assert.equal(nppSrc.includes('PUBLIC_API_EXECUTOR'), true);
@@ -1097,11 +1084,9 @@ test('Correções Jogos, Estatísticas, Rede ESPN e Tema Claro (v2.32.1): B1–B
   const httpSrc = fs.readFileSync(new URL('www/js/core/http.js', rootDir), 'utf8');
   assert.equal(httpSrc.includes('{ publicApi: true }'), true);
 
-  // B2: applyNativeProxy fora de selectTab('home') e no arranque antes de recomputeMatches()
+  // B2: arranque limpa sem proxy nativo (removido na v2.59.0)
   const wsSrc = fs.readFileSync(new URL('www/js/ui/views/workspace.js', rootDir), 'utf8');
-  const homeTabSlice = wsSrc.slice(wsSrc.indexOf("if (tab === 'home')"), wsSrc.indexOf("} else if (tab === 'games')"));
-  assert.equal(homeTabSlice.includes('applyNativeProxy'), false, 'applyNativeProxy não deve correr dentro de selectTab(home)');
-  assert.equal(wsSrc.includes('await applyNativeProxy(activeProfile.network)'), true);
+  assert.equal(wsSrc.includes('applyNativeProxy'), false);
 
   // B3 & B8: Promessas isoladas Base/Extra + mergeEventsById + TTL DB
   const saSrc = fs.readFileSync(new URL('www/js/providers/sports-artwork.js', rootDir), 'utf8');
@@ -2900,7 +2885,7 @@ test('Início Mobile v2.53.0: logo da liga só no Hero, pílulas glass de atalho
   const html = fs.readFileSync(new URL('www/index.html', rootDir), 'utf8');
   assert.equal(html.includes('id="mobile-shortcut-bar"'), true, 'Cabeçalho mobile deve conter fila de pílulas de atalho');
   assert.equal(html.includes('id="btn-mobile-home"'), true, 'Emblema VORTA deve ser botão de regresso ao Início');
-  for (const key of ['home', 'games', 'channels', 'cinema', 'series', 'favorites']) {
+  for (const key of ['home', 'games', 'channels', 'cinema', 'series']) {
     assert.equal(html.includes(`data-mobile-shortcut="${key}"`), true, `Falta pílula de atalho ${key}`);
   }
 
@@ -3144,9 +3129,6 @@ test('Transição GPU FLIP fluida ao trocar de jogo no Hero (v2.56.1): translate
 test('Cinema v2.57.0: poster mais comprido (2 / 3.25), Hero 64dvh, sem barra de filtros duplicada e atalho Minha Lista no topo', () => {
   const rootDir = new URL('../', import.meta.url);
 
-  const html = fs.readFileSync(new URL('www/index.html', rootDir), 'utf8');
-  assert.equal(html.includes('data-mobile-shortcut="watchlist"'), true, 'Barra superior deve incluir atalho Minha Lista');
-
   const cinJs = fs.readFileSync(new URL('www/js/ui/views/cinema.js', rootDir), 'utf8');
   assert.equal(cinJs.includes('data-cin-filter'), false, 'Barra inferior segmentada duplicada deve ser removida de cinema.js');
   assert.equal(cinJs.includes('heroDedupKey'), true, 'Item em destaque no Hero não deve duplicar no início da primeira fila');
@@ -3181,4 +3163,64 @@ test('Topo do card Hero mobile sem sobreposição (v2.58.1): pílula superior di
 
   const hmJs = fs.readFileSync(new URL('www/js/ui/views/home.js', rootDir), 'utf8');
   assert.equal(hmJs.includes('function formatHeroStatusLabel('), true, 'home.js deve formatar etiqueta compacta para a pílula superior direita');
+});
+
+test('Limpeza Proxy HTTP/SOCKS5 e UX VPN ativa após importação .conf (v2.59.0)', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  // 1. normalizeNetworkConfig apenas devolve campos WireGuard (sem proxy*)
+  const norm = normalizeNetworkConfig({
+    wgConfig: '[Interface]\nPrivateKey = abc',
+    wgFileName: 'proton-pt.conf',
+    wgAppOnly: false,
+    proxyMode: 'socks5',
+    proxyHost: '127.0.0.1',
+    proxyPort: 1080
+  });
+  assert.deepEqual(Object.keys(norm).sort(), ['wgAppOnly', 'wgConfig', 'wgFileName']);
+  assert.equal(norm.wgFileName, 'proton-pt.conf');
+  assert.equal(norm.wgAppOnly, false);
+
+  // 2. Zero referências a Proxy em network.js, VortaHttpClient.java, NativePlayerPlugin.java, db.js, workspace e profile-tab.js
+  const netSrc = fs.readFileSync(new URL('www/js/core/network.js', rootDir), 'utf8');
+  assert.equal(netSrc.includes('applyNativeProxy'), false);
+  assert.equal(netSrc.includes('proxyMode'), false);
+
+  const clientSrc = fs.readFileSync(new URL('scripts/native-templates/VortaHttpClient.java', rootDir), 'utf8');
+  assert.equal(clientSrc.includes('ProxyConfig'), false);
+  assert.equal(clientSrc.includes('configureProxy'), false);
+  assert.equal(clientSrc.includes('Proxy.Type'), false);
+
+  const nppSrc = fs.readFileSync(new URL('scripts/native-templates/NativePlayerPlugin.java', rootDir), 'utf8');
+  assert.equal(nppSrc.includes('setProxyConfig'), false);
+  assert.equal(nppSrc.includes('proxyActive'), false);
+
+  const dbSrc = fs.readFileSync(new URL('www/js/core/db.js', rootDir), 'utf8');
+  assert.equal(dbSrc.includes('proxyPass'), false);
+
+  // 3. Definições VPN sem opção Proxy + cartão ativo que esconde dropzone/conteúdo .conf e permite alterar ficheiro
+  const ptSrc = fs.readFileSync(new URL('www/js/ui/views/profile-tab.js', rootDir), 'utf8');
+  assert.equal(ptSrc.includes('VPN e Proxy'), false);
+  assert.equal(ptSrc.includes('pt-proxy-form'), false);
+  assert.equal(ptSrc.includes('SOCKS5'), false);
+  assert.equal(ptSrc.includes('pt-wg-active-card'), true, 'Quando .conf importado, deve renderizar cartão de estado ativo');
+  assert.equal(ptSrc.includes('Alterar ficheiro .conf'), true, 'Cartão ativo deve permitir alterar por outro ficheiro .conf');
+  assert.equal(ptSrc.includes('const wgConfigBlockHtml = hasWgConf'), true, 'Dropzone e conteúdo .conf devem desaparecer quando já existe ficheiro importado');
+});
+
+test('Barra superior de atalhos limpa sem Favoritos/Minha Lista e oculta no Perfil (v2.59.1)', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  const html = fs.readFileSync(new URL('www/index.html', rootDir), 'utf8');
+  assert.equal(html.includes('data-mobile-shortcut="favorites"'), false, 'Favoritos não deve aparecer na barra superior de pills');
+  assert.equal(html.includes('data-mobile-shortcut="watchlist"'), false, 'Minha Lista não deve aparecer na barra superior de pills');
+  for (const key of ['home', 'games', 'channels', 'cinema', 'series']) {
+    assert.equal(html.includes(`data-mobile-shortcut="${key}"`), true, `Pílula ${key} deve permanecer ativa`);
+  }
+
+  const appSrc = fs.readFileSync(new URL('www/js/app.js', rootDir), 'utf8');
+  assert.equal(appSrc.includes("mobileShortcutBar?.classList.toggle('hidden', tab === 'profile');"), true, 'Barra de pills deve ocultar ao abrir o Perfil');
+
+  const scCss = fs.readFileSync(new URL('www/css/screens.css', rootDir), 'utf8');
+  assert.equal(scCss.includes('body.in-profile-tab #mobile-shortcut-bar'), true, 'CSS deve garantir ocultação da barra de pills no Perfil');
 });

@@ -62,7 +62,7 @@ import { createCinemaDetailController } from './cinema-detail.js';
 import { VirtualChannelView } from '../virtual-channels.js';
 import { focusManager } from '../../core/focus.js';
 import { logWarn } from '../../core/logger.js';
-import { applyNativeProxy, getNativeWireGuardStatus } from '../../core/network.js';
+import { getNativeWireGuardStatus } from '../../core/network.js';
 
 const CLOCK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>`;
 const FILTER_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 5 21 5 14 13 14 19 10 21 10 13 3 5"/></svg>`;
@@ -1116,14 +1116,6 @@ export async function renderWorkspaceView(container, profile, ctx) {
         await selectTab('cinema');
         cinemaCtrl.setFilter('all');
         ctx.setActiveMobileShortcut?.('cinema');
-      } else if (key === 'watchlist') {
-        await selectTab('cinema');
-        cinemaCtrl.setFilter('watchlist');
-        ctx.setActiveMobileShortcut?.('watchlist');
-      } else if (key === 'favorites') {
-        await selectTab('channels');
-        await openSpecialCategory('__favs__');
-        ctx.setActiveMobileShortcut?.('favorites');
       } else if (['home', 'games', 'channels'].includes(key)) {
         await selectTab(key);
       }
@@ -1161,7 +1153,6 @@ export async function renderWorkspaceView(container, profile, ctx) {
   if (document.body.classList.contains('tv-layout')) {
     focusManager.restoreTabFocus('home', '#ws-home-panel [data-focusable="true"], #ws-home-panel [data-focus-group="true"]');
   }
-  await applyNativeProxy(activeProfile.network).catch((err) => logWarn('workspace.initProxy', err));
   getNativeWireGuardStatus()
     .then((st) => {
       wgStatus = st;

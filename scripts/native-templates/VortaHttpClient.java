@@ -5,11 +5,7 @@ import android.util.Log;
 
 import androidx.annotation.NonNull;
 
-import java.net.Authenticator;
 import java.net.InetAddress;
-import java.net.InetSocketAddress;
-import java.net.PasswordAuthentication;
-import java.net.Proxy;
 import java.net.UnknownHostException;
 import java.util.List;
 import java.util.Locale;
@@ -19,19 +15,16 @@ import java.util.concurrent.TimeUnit;
 import javax.net.SocketFactory;
 
 import okhttp3.ConnectionPool;
-import okhttp3.Credentials;
 import okhttp3.Dns;
 import okhttp3.HttpUrl;
 import okhttp3.OkHttpClient;
-import okhttp3.Response;
 import okhttp3.dnsoverhttps.DnsOverHttps;
 
 /**
  * Cliente HTTP nativo unificado da VORTA com:
- * - Pool único partilhado (ROOT_CLIENT + ConnectionPool + Dispatcher) sem vazamento de threads ao trocar proxy
+ * - Pool único partilhado (ROOT_CLIENT + ConnectionPool + Dispatcher)
  * - DNS Cloudflare 1.1.1.1 (DoH) para IPTV/streams e SYSTEM_FIRST_DNS (DNS do sistema com fallback DoH) para APIs públicas
- * - Anti-DPI TCP/SNI apenas em streams/IPTV (Android 10+, desativado em APIs públicas HTTPS, OTA e sob Proxy)
- * - Suporte opcional a Proxy SOCKS5 e HTTP (com autenticação isolada) sem evictAll redundante
+ * - Anti-DPI TCP/SNI apenas em streams/IPTV (Android 10+, desativado em APIs públicas HTTPS e OTA)
  */
 final class VortaHttpClient {
 
@@ -40,42 +33,6 @@ final class VortaHttpClient {
     private static final long DNS_CACHE_TTL_MS = 5L * 60L * 1000L;
     private static final int DNS_CACHE_MAX_ENTRIES = 256;
 
-    static final class ProxyConfig {
-        final boolean enabled;
-        final String type; // "socks5" | "http"
-        final String host;
-        final int port;
-        final String username;
-        final String password;
-
-        ProxyConfig(boolean enabled, String type, String host, int port, String username, String password) {
-            this.enabled = enabled;
-            this.type = "http".equalsIgnoreCase(type) ? "http" : "socks5";
-            this.host = host != null ? host.trim() : "";
-            this.port = port;
-            this.username = username != null ? username.trim() : "";
-            this.password = password != null ? password : "";
-        }
-
-        boolean isActive() {
-            return enabled && !host.isEmpty() && port >= 1 && port <= 65535;
-        }
-
-        boolean sameAs(ProxyConfig other) {
-            if (other == null) return false;
-            boolean thisOn = isActive();
-            boolean otherOn = other.isActive();
-            if (!thisOn && !otherOn) return true;
-            return thisOn == otherOn
-                && port == other.port
-                && type.equals(other.type)
-                && host.equalsIgnoreCase(other.host)
-                && username.equals(other.username)
-                && password.equals(other.password);
-        }
-    }
-
-    private static volatile ProxyConfig proxyConfig = new ProxyConfig(false, "socks5", "", 0, "", "");
     private static volatile OkHttpClient rootClient;
     private static volatile OkHttpClient baseClient;
     private static volatile OkHttpClient streamClient;
@@ -111,60 +68,6 @@ final class VortaHttpClient {
             }
             return rootClient;
         }
-    }
-
-    static synchronized void configureProxy(
-        boolean enabled,
-        String type,
-        String host,
-        int port,
-        String username,
-        String password
-    ) {
-        ProxyConfig next = new ProxyConfig(enabled, type, host, port, username, password);
-        if (next.sameAs(proxyConfig)) {
-            return;
-        }
-        proxyConfig = next;
-
-        if (next.isActive() && "socks5".equals(next.type) && !next.username.isEmpty()) {
-            final String expectedHost = next.host.toLowerCase(Locale.ROOT);
-            final int expectedPort = next.port;
-            final String user = next.username;
-            final char[] passChars = next.password.toCharArray();
-            Authenticator.setDefault(new Authenticator() {
-                @Override
-                protected PasswordAuthentication getPasswordAuthentication() {
-                    String reqHost = getRequestingHost() != null ? getRequestingHost().toLowerCase(Locale.ROOT) : "";
-                    String reqProto = getRequestingProtocol() != null ? getRequestingProtocol().toUpperCase(Locale.ROOT) : "";
-                    int reqPort = getRequestingPort();
-                    boolean isSocks = reqProto.startsWith("SOCKS") || getRequestorType() == RequestorType.PROXY;
-                    boolean hostOk = reqHost.isEmpty() || reqHost.equals(expectedHost);
-                    boolean portOk = reqPort <= 0 || reqPort == expectedPort;
-                    if (isSocks && hostOk && portOk) {
-                        return new PasswordAuthentication(user, passChars);
-                    }
-                    return null;
-                }
-            });
-        } else {
-            Authenticator.setDefault(null);
-        }
-
-        OkHttpClient root = rootClient;
-        if (root != null) {
-            root.connectionPool().evictAll();
-        }
-        baseClient = null;
-        streamClient = null;
-        otaClient = null;
-        Log.i(TAG, next.isActive()
-            ? ("Proxy " + next.type.toUpperCase(Locale.ROOT) + " ativado: " + next.host + ":" + next.port)
-            : "Proxy desativado (ligação direta 1.1.1.1 + Anti-DPI)");
-    }
-
-    static ProxyConfig getProxyConfig() {
-        return proxyConfig;
     }
 
     private static final class DnsCacheEntry {
@@ -248,44 +151,15 @@ final class VortaHttpClient {
         }
     }
 
-    private static int responseCount(Response response) {
-        int count = 1;
-        Response prior = response.priorResponse();
-        while (prior != null) {
-            count++;
-            prior = prior.priorResponse();
-        }
-        return count;
-    }
-
     private static OkHttpClient getBaseClient() {
         OkHttpClient local = baseClient;
         if (local != null) return local;
         synchronized (VortaHttpClient.class) {
             if (baseClient == null) {
                 OkHttpClient.Builder baseBuilder = getRootClient().newBuilder();
-
-                ProxyConfig cfg = proxyConfig;
-                if (cfg.isActive()) {
-                    Proxy.Type pType = "http".equals(cfg.type) ? Proxy.Type.HTTP : Proxy.Type.SOCKS;
-                    Proxy proxy = new Proxy(pType, new InetSocketAddress(cfg.host, cfg.port));
-                    baseBuilder.proxy(proxy);
-                    if ("http".equals(cfg.type) && !cfg.username.isEmpty()) {
-                        final String credential = Credentials.basic(cfg.username, cfg.password);
-                        baseBuilder.proxyAuthenticator((route, response) -> {
-                            if (responseCount(response) >= 3) return null;
-                            if (credential.equals(response.request().header("Proxy-Authorization"))) {
-                                return null;
-                            }
-                            return response.request().newBuilder()
-                                .header("Proxy-Authorization", credential)
-                                .build();
-                        });
-                    }
-                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     baseBuilder.socketFactory(ANTI_DPI_SOCKET_FACTORY);
                 }
-
                 baseClient = baseBuilder.build();
             }
             return baseClient;
@@ -321,7 +195,7 @@ final class VortaHttpClient {
 
     /**
      * Cliente dedicado para APIs públicas HTTPS (ESPN, TMDB, Wikipedia, TheSportsDB, version.json):
-     * usa SYSTEM_FIRST_DNS (DNS da rede com fallback DoH 1.1.1.1) + proxy (se ativo),
+     * usa SYSTEM_FIRST_DNS (DNS da rede com fallback DoH 1.1.1.1),
      * mas SEM fragmentação Anti-DPI que causa rejeição/timeout de handshake TLS em CDNs públicas.
      */
     private static final Dns SYSTEM_FIRST_DNS = hostname -> {

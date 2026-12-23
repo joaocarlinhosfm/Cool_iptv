@@ -145,8 +145,7 @@ export async function sealProfileForStorage(profile, { bridge = getNativeSecretB
   const hasTmdb = Boolean(cleanProfile.tmdbToken);
   const hasRdAddons = Array.isArray(cleanProfile.rdAddons) && cleanProfile.rdAddons.length > 0;
   const hasWgConf = Boolean(cleanProfile.network?.wgConfig);
-  const hasProxyPass = Boolean(cleanProfile.network?.proxyPass);
-  const hasAnySecret = hasPass || hasM3uUrl || hasSensitiveEpg || hasTmdb || hasRdAddons || hasWgConf || hasProxyPass;
+  const hasAnySecret = hasPass || hasM3uUrl || hasSensitiveEpg || hasTmdb || hasRdAddons || hasWgConf;
 
   const hydrationHadFailed = Boolean(profile._secretsLoadFailed || failedHydrationProfiles.has(cleanProfile.id));
 
@@ -175,8 +174,7 @@ export async function sealProfileForStorage(profile, { bridge = getNativeSecretB
       epgUrl: hasSensitiveEpg ? cleanProfile.epgUrl : '',
       tmdbToken: cleanProfile.tmdbToken || '',
       rdAddons: hasRdAddons ? cleanProfile.rdAddons : [],
-      wgConfig: hasWgConf ? cleanProfile.network.wgConfig : '',
-      proxyPass: hasProxyPass ? cleanProfile.network.proxyPass : ''
+      wgConfig: hasWgConf ? cleanProfile.network.wgConfig : ''
     });
     res = await bridge.setSecret({ key: secretKeyForProfile(cleanProfile.id), value: payload });
   } catch (err) {
@@ -196,11 +194,10 @@ export async function sealProfileForStorage(profile, { bridge = getNativeSecretB
   if (hasSensitiveEpg) sanitized.epgUrl = '';
   if (hasTmdb) sanitized.tmdbToken = '';
   if (hasRdAddons) sanitized.rdAddons = [];
-  if (hasWgConf || hasProxyPass) {
+  if (hasWgConf) {
     sanitized.network = {
       ...(cleanProfile.network || {}),
-      wgConfig: '',
-      proxyPass: ''
+      wgConfig: ''
     };
   }
   return sanitized;
@@ -217,8 +214,7 @@ export async function hydrateProfileFromKeystore(profile, { bridge = getNativeSe
     isSensitiveUrl(profile.epgUrl) ||
     Boolean(profile.tmdbToken) ||
     (Array.isArray(profile.rdAddons) && profile.rdAddons.length > 0) ||
-    Boolean(profile.network?.wgConfig) ||
-    Boolean(profile.network?.proxyPass);
+    Boolean(profile.network?.wgConfig);
   if (hasLegacyPlain) {
     try {
       const sealed = await sealProfileForStorage(profile, { bridge });
@@ -245,11 +241,10 @@ export async function hydrateProfileFromKeystore(profile, { bridge = getNativeSe
     const parsed = JSON.parse(res.value);
     failedHydrationProfiles.delete(profile.id);
     const hydratedNet =
-      profile.network || parsed.wgConfig || parsed.proxyPass
+      profile.network || parsed.wgConfig
         ? {
             ...(profile.network || {}),
-            wgConfig: parsed.wgConfig || profile.network?.wgConfig || '',
-            proxyPass: parsed.proxyPass || profile.network?.proxyPass || ''
+            wgConfig: parsed.wgConfig || profile.network?.wgConfig || ''
           }
         : profile.network;
     return {

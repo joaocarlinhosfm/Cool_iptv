@@ -1,12 +1,11 @@
 /**
- * Ações de Perfil, Rede (WireGuard / Proxy) e seleção de canal de jogo extraídas de workspace.js (VORTA)
+ * Ações de Perfil, VPN WireGuard e seleção de canal de jogo extraídas de workspace.js (VORTA)
  */
 
 import { patchProfile } from '../../core/db.js';
 import { focusManager } from '../../core/focus.js';
 import { VORTA_THEMES, applyTheme } from '../../core/themes.js';
 import {
-  applyNativeProxy,
   connectNativeWireGuard,
   disconnectNativeWireGuard,
   normalizeNetworkConfig,
@@ -69,23 +68,14 @@ export function createProfileTabOptions({
     },
     onSaveNetwork: async (nextNet, { silent = false } = {}) => {
       const cleanNet = normalizeNetworkConfig(nextNet);
-      if (cleanNet.proxyMode !== 'off' && !cleanNet.proxyHost) {
-        ctx.toast('Indica o servidor do proxy.');
-        return;
-      }
       try {
-        await applyNativeProxy(cleanNet);
         const cur = getProfile();
         setProfile(await patchProfile(cur.id, { network: cleanNet }, cur));
         if (!silent) {
-          ctx.toast(
-            cleanNet.proxyMode === 'off'
-              ? 'Proxy desativado'
-              : `Proxy ${cleanNet.proxyMode.toUpperCase()} guardado (${cleanNet.proxyHost}:${cleanNet.proxyPort})`
-          );
+          ctx.toast(cleanNet.wgConfig ? 'Configuração VPN guardada' : 'Configuração VPN removida');
         }
       } catch (err) {
-        ctx.toast(`Erro no proxy: ${err?.message || err}`);
+        ctx.toast(`Erro ao guardar VPN: ${err?.message || err}`);
       }
     },
     onToggleWireGuard: async ({ connect, network }) => {
@@ -123,14 +113,7 @@ export function createProfileTabOptions({
     onTestNetwork: async () => {
       try {
         const res = await testNativeNetwork();
-        const via =
-          res.wireguard && res.proxyActive
-            ? 'WireGuard + Proxy'
-            : res.wireguard
-            ? 'WireGuard'
-            : res.proxyActive
-            ? 'Proxy'
-            : 'Direto (1.1.1.1)';
+        const via = res.wireguard ? 'WireGuard' : 'Direto (1.1.1.1)';
         const ipPart = res.ip ? `${res.ip}${res.loc ? ` (${res.loc})` : ''}` : `HTTP ${res.status}`;
         ctx.toast(`${via} · ${ipPart} · ${res.latencyMs}ms`, 4500);
       } catch (err) {

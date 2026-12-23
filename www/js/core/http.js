@@ -1,7 +1,7 @@
 /**
  * Cliente HTTP unificado VORTA:
  * - No Android APK, as chamadas passam por NativePlayer.httpGet (OkHttp + Cloudflare 1.1.1.1 DoH):
- *   - APIs IPTV/Streams: com Anti-DPI (Android 10+) ou Proxy SOCKS5/HTTP opcional e fallback UA VLC -> Chrome.
+ *   - APIs IPTV/Streams: com Anti-DPI (Android 10+) e fallback UA VLC -> Chrome.
  *   - APIs públicas HTTPS (ESPN, TMDB, Wikipedia, OTA): via pool dedicado sem fragmentação Anti-DPI.
  *   - Listas grandes (M3U / EPG XMLTV): download streaming para cache local (downloadToCache).
  * - Em ambiente browser (ou fallback de emergência), usa fetch() nativo.
@@ -220,7 +220,7 @@ async function nativeDownloadToCacheDirect(nativeHttp, url, timeoutMs, userAgent
 
 /**
  * Descarrega ficheiros grandes (M3U / EPG XMLTV) diretamente para disco em streaming nativo
- * (OkHttp + 1.1.1.1 DoH + Proxy) sem materializar a string inteira na heap nem no bridge JSON.
+ * (OkHttp + 1.1.1.1 DoH) sem materializar a string inteira na heap nem no bridge JSON.
  * Devolve { url, sizeBytes, cleanup() } para consumo em streaming nos Web Workers, ou null fora do APK.
  */
 export async function httpDownloadToLocalUrl(url, { timeoutMs = 85000 } = {}) {

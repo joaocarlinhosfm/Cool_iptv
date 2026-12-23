@@ -1,4 +1,4 @@
-# VORTA — Arquitetura Técnica (`v2.58.1`)
+# VORTA — Arquitetura Técnica (`v2.59.1`)
 
 ## 1. Visão Geral das Camadas
 A aplicação é uma SPA Vanilla ES Modules executada dentro de uma WebView Capacitor 6, comunicando com um plugin nativo Android (`NativePlayerPlugin`) para reprodução Media3/FFmpeg, Live Preview Android TV, encriptação no `AndroidKeyStore`, atualizações OTA, feedback háptico e sincronização de barras/insets de sistema.
@@ -9,9 +9,9 @@ www/index.html + www/js/theme-init.js
         ├── www/js/core/
         │     ├── db.js          (IndexedDB vorta_db v3 + ponte KeyStore sem fallback plaintext)
         │     ├── focus.js       (Motor D-Pad 5-vias com normalização DPAD, confinamento horizontal, isolamento #app-nav, inert e guarda de teclado TV)
-        │     ├── http.js        (OkHttp DoH/Proxy nativo + download streaming p/ cache + fallback fetch)
+        │     ├── http.js        (OkHttp DoH nativo + download streaming p/ cache + fallback fetch)
         │     ├── themes.js      (Automático/Claro/Escuro/OLED Broadcast Nórdico + barras nativas, safe-areas e haptics)
-        │     ├── network.js     (Ponte WireGuard .conf, Proxy SOCKS5/HTTP e teste de ligação)
+        │     ├── network.js     (Ponte WireGuard .conf e teste de ligação)
         │     ├── cinema-config.js (Token TMDB opcional injetado no CI/CD via secret VORTA_TMDB_TOKEN)
         │     ├── ota-config.js  (Metadados de repositório e versão injetados no CI/CD)
         │     ├── ota-updater.js (Verificação version.json + SHA-256 OTA)
@@ -39,7 +39,7 @@ www/index.html + www/js/theme-init.js
 ```
 
 ## 2. Base de Dados Local (`vorta_db` v3)
-- `profiles`: Metadados de contas (`password`, `m3uUrl`, `epgUrl` com credenciais, `tmdbToken`, `rdAddons`, `network.wgConfig` e `network.proxyPass` cifrados no `AndroidKeyStore` sem fallback em texto simples; `allowBackup="false"` e `fullBackupContent="false"` protegem contra restauros sem chave).
+- `profiles`: Metadados de contas (`password`, `m3uUrl`, `epgUrl` com credenciais, `tmdbToken`, `rdAddons`, e `network.wgConfig` cifrados no `AndroidKeyStore` sem fallback em texto simples; `allowBackup="false"` e `fullBackupContent="false"` protegem contra restauros sem chave).
 - `categories` & `channels`: Índices `by_profile` e `by_profile_cat`.
 - `epg`: Programas XMLTV indexados por `by_profile_tvg`.
 - `user_state`: Favoritos e histórico de canais.

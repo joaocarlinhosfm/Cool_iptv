@@ -399,6 +399,7 @@ const appContext = {
     sidebarToggleBtn.classList.toggle('hidden', tab !== 'channels');
     appShell.classList.toggle('is-home-hero', tab === 'home' || tab === 'cinema');
     document.body.classList.toggle('in-profile-tab', tab === 'profile');
+    mobileShortcutBar?.classList.toggle('hidden', tab === 'profile');
     appNav.classList.remove('is-scrolled');
     glassHeader.classList.remove('is-scrolled');
   },
