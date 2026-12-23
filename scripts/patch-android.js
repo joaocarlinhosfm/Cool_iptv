@@ -1,4 +1,7 @@
-const fs = require('fs');
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 function assertPatched(condition, message) {
   if (!condition) {
     console.error('ERRO DE PATCH:', message);
@@ -6,12 +9,10 @@ function assertPatched(condition, message) {
   }
 }
 
-
-const path = require('path');
-
-const rootDir = path.join(__dirname, '..');
-const tplDir = path.join(__dirname, 'native-templates');
-const assetsDir = path.join(__dirname, 'native-assets');
+const scriptDir = path.dirname(fileURLToPath(import.meta.url));
+const rootDir = path.join(scriptDir, '..');
+const tplDir = path.join(scriptDir, 'native-templates');
+const assetsDir = path.join(scriptDir, 'native-assets');
 const androidRoot = path.join(rootDir, 'android');
 const androidAppRoot = path.join(androidRoot, 'app');
 const androidMainDir = path.join(androidAppRoot, 'src', 'main');
