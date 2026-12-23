@@ -48,6 +48,7 @@ import {
   parseYouTubeAtomFeed
 } from '../www/js/providers/match-videos.js';
 import { CinemaEngine, isImdbId, mapCinemetaDetails, mapCinemetaItem, normalizeAddonUrls, parseRdStream, resolveEffectiveTmdbToken } from '../www/js/providers/cinema-engine.js';
+import { resolveCinemaHeroItem } from '../www/js/ui/views/cinema.js';
 import {
   HORIZONTAL_RAIL_SELECTOR,
   computePivotScrollLeft,
@@ -3223,4 +3224,37 @@ test('Barra superior de atalhos limpa sem Favoritos/Minha Lista e oculta no Perf
 
   const scCss = fs.readFileSync(new URL('www/css/screens.css', rootDir), 'utf8');
   assert.equal(scCss.includes('body.in-profile-tab #mobile-shortcut-bar'), true, 'CSS deve garantir ocultação da barra de pills no Perfil');
+});
+
+test('Cinema & Séries v2.59.2: Hero distinto por tipo (filme vs série) e fundo visível com fallback no detalhe do título', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  // 1. resolveCinemaHeroItem escolhe sempre filme em Cinema/Filmes e série em Séries
+  const mockCatalog = {
+    hero: [
+      { type: 'movie', tmdbId: 'tt100', title: 'Filme A', backdrop: 'https://img/f1.jpg', poster: 'https://img/fp1.jpg' },
+      { type: 'series', tmdbId: 'tt200', title: 'Série B', backdrop: 'https://img/s1.jpg', poster: 'https://img/sp1.jpg' }
+    ],
+    rows: [
+      { id: 'm', title: 'Filmes', items: [{ type: 'movie', tmdbId: 'tt101', title: 'Filme C', poster: 'https://img/fp2.jpg' }] },
+      { id: 's', title: 'Séries', items: [{ type: 'series', tmdbId: 'tt201', title: 'Série D', poster: 'https://img/sp2.jpg' }] }
+    ]
+  };
+  assert.equal(resolveCinemaHeroItem(mockCatalog, 'all').type, 'movie');
+  assert.equal(resolveCinemaHeroItem(mockCatalog, 'movie').type, 'movie');
+  assert.equal(resolveCinemaHeroItem(mockCatalog, 'series').type, 'series');
+  assert.equal(resolveCinemaHeroItem(mockCatalog, 'series').tmdbId, 'tt200');
+  // Fallback para rows quando hero não contém séries
+  const movieOnlyHero = { ...mockCatalog, hero: [mockCatalog.hero[0]] };
+  assert.equal(resolveCinemaHeroItem(movieOnlyHero, 'series').tmdbId, 'tt201');
+
+  // 2. cinema-detail.js usa cascade backdrop -> poster e preserva artwork de baseItem
+  const cdJs = fs.readFileSync(new URL('www/js/ui/views/cinema-detail.js', rootDir), 'utf8');
+  assert.equal(cdJs.includes('details?.backdrop || baseItem?.backdrop'), true);
+  assert.equal(cdJs.includes('data-img-fallback="cascade"'), true);
+
+  // 3. cinema.css garante fundo do detalhe claramente visível (sem opacity: 0.14 nem vinheta 0.72)
+  const cinCss = fs.readFileSync(new URL('www/css/cinema.css', rootDir), 'utf8');
+  assert.equal(cinCss.includes('opacity: 0.14;'), false);
+  assert.equal(cinCss.includes('opacity: 0.56;'), true);
 });

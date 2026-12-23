@@ -1,9 +1,9 @@
 {
   "name": "vorta-tv",
-  "version": "2.59.1",
+  "version": "2.59.2",
   "private": true,
   "type": "module",
-  "description": "VORTA - TV em Direto & Cinema (v2.59.1: Remoção de Favoritos/Minha Lista da barra superior de atalhos e ocultação da barra ao abrir o Perfil)",
+  "description": "VORTA - TV em Direto & Cinema (v2.59.2: Hero dedicado para Filmes vs Séries e fundo visível com imagem do título no detalhe de Cinema)",
   "scripts": {
     "test": "node --test tests/core.test.mjs",
     "android:prepare": "npx cap add android && npx cap sync android && node scripts/patch-android.js",

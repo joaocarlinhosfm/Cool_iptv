@@ -293,13 +293,35 @@ export class CinemaEngine {
       .filter((i) => (i.media_type === 'movie' || i.media_type === 'tv') && !i.adult && i.poster_path)
       .map((i) => mapMediaItem(i));
 
+    const digitalList = (digitalMovies.results || []).filter((i) => i.poster_path).map((i) => mapMediaItem(i, 'movie'));
+    const onAirList = (onAirSeries.results || []).filter((i) => i.poster_path).map((i) => mapMediaItem(i, 'series'));
+    const movieHeroes = [
+      ...trendingItems.filter((i) => i.type === 'movie' && i.backdrop),
+      ...digitalList.filter((i) => i.backdrop)
+    ];
+    const seriesHeroes = [
+      ...trendingItems.filter((i) => i.type === 'series' && i.backdrop),
+      ...onAirList.filter((i) => i.backdrop)
+    ];
+    const heroSeen = new Set();
+    const heroPool = [];
+    for (let i = 0; i < 4; i++) {
+      for (const cand of [movieHeroes[i], seriesHeroes[i]]) {
+        if (!cand) continue;
+        const k = `${cand.type}:${cand.tmdbId}`;
+        if (heroSeen.has(k)) continue;
+        heroSeen.add(k);
+        heroPool.push(cand);
+      }
+    }
+
     const payload = {
-      hero: trendingItems.filter((i) => i.backdrop).slice(0, 5),
+      hero: (heroPool.length ? heroPool : trendingItems.filter((i) => i.backdrop)).slice(0, 6),
       rows: [
         {
           id: 'digital',
           title: 'Últimos Lançamentos Digitais',
-          items: (digitalMovies.results || []).filter((i) => i.poster_path).map((i) => mapMediaItem(i, 'movie'))
+          items: digitalList
         },
         {
           id: 'trending',
@@ -309,7 +331,7 @@ export class CinemaEngine {
         {
           id: 'series',
           title: 'Séries com Novos Episódios',
-          items: (onAirSeries.results || []).filter((i) => i.poster_path).map((i) => mapMediaItem(i, 'series'))
+          items: onAirList
         },
         {
           id: 'streaming_pt',

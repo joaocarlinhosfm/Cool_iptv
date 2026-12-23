@@ -1,4 +1,4 @@
-# VORTA — Arquitetura Técnica (`v2.59.1`)
+# VORTA — Arquitetura Técnica (`v2.59.2`)
 
 ## 1. Visão Geral das Camadas
 A aplicação é uma SPA Vanilla ES Modules executada dentro de uma WebView Capacitor 6, comunicando com um plugin nativo Android (`NativePlayerPlugin`) para reprodução Media3/FFmpeg, Live Preview Android TV, encriptação no `AndroidKeyStore`, atualizações OTA, feedback háptico e sincronização de barras/insets de sistema.

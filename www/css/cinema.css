@@ -456,6 +456,7 @@ body.tv-mode .cin-rail:nth-child(n + 2) {
   position: fixed;
   inset: 0;
   z-index: 0;
+  overflow: hidden;
   pointer-events: none;
 }
 
@@ -463,13 +464,29 @@ body.tv-mode .cin-rail:nth-child(n + 2) {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: 0.14;
+  object-position: center 20%;
+  opacity: 0.56;
 }
 
 .cin-detail-vignette {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(var(--bg-rgb), 0.72) 0%, var(--bg) 78%);
+  background: linear-gradient(
+    180deg,
+    rgba(var(--bg-rgb), 0.3) 0%,
+    rgba(var(--bg-rgb), 0.54) 36%,
+    rgba(var(--bg-rgb), 0.88) 72%,
+    var(--bg) 100%
+  );
+}
+
+:root[data-theme="light"] .cin-detail-vignette {
+  background: linear-gradient(
+    180deg,
+    rgba(var(--bg-rgb), 0.58) 0%,
+    rgba(var(--bg-rgb), 0.76) 40%,
+    var(--bg) 82%
+  );
 }
 
 .cin-detail-topbar {

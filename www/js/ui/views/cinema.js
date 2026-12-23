@@ -5,6 +5,22 @@ import { CinemaEngine } from '../../providers/cinema-engine.js';
 const PLUS_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`;
 const CHECK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
 
+export function resolveCinemaHeroItem(catalog, activeFilter = 'all', focusedItem = null) {
+  const wantType = activeFilter === 'series' ? 'series' : activeFilter === 'movie' || activeFilter === 'all' ? 'movie' : '';
+  if (focusedItem && focusedItem.title && (activeFilter === 'all' || !wantType || focusedItem.type === wantType)) {
+    return focusedItem;
+  }
+  const heroList = Array.isArray(catalog?.hero) ? catalog.hero : [];
+  const rowItems = Array.isArray(catalog?.rows) ? catalog.rows.flatMap((r) => r?.items || []) : [];
+  if (wantType) {
+    const fromHero = heroList.find((it) => it && it.type === wantType && (it.backdrop || it.poster));
+    if (fromHero) return fromHero;
+    const fromRows = rowItems.find((it) => it && it.type === wantType && (it.backdrop || it.poster));
+    if (fromRows) return fromRows;
+  }
+  return heroList[0] || rowItems[0] || null;
+}
+
 export function createCinemaController(panelEl, { onOpenDetail, toast }) {
   let activeProfile = null;
   let engine = null;
@@ -167,7 +183,7 @@ export function createCinemaController(panelEl, { onOpenDetail, toast }) {
 
     const watchlistSet = buildWatchlistSet();
     const focusedItem = focusedHeroKey ? findItemByKey(focusedHeroKey) : null;
-    const heroItem = (focusedItem && focusedItem.title ? focusedItem : null) || catalog.hero?.[0] || null;
+    const heroItem = resolveCinemaHeroItem(catalog, activeFilter, focusedItem);
     const continueItems = buildContinueItems();
     const watchlistItems = buildWatchlistItems();
     const trimmedQuery = searchQuery.trim();
@@ -203,19 +219,21 @@ export function createCinemaController(panelEl, { onOpenDetail, toast }) {
         ? `<div class="cin-search-grid">${watchlistItems.map((it) => renderPosterCard(it)).join('')}</div>`
         : `<div class="empty-state">A tua lista está vazia. Adiciona filmes ou séries para os encontrares aqui.</div>`;
     } else {
-      const heroDedupKey = activeFilter === 'all' && heroItem ? `${heroItem.type}:${heroItem.tmdbId}` : '';
+      const heroDedupKey = heroItem ? `${heroItem.type}:${heroItem.tmdbId}` : '';
       const filteredRows = (catalog.rows || [])
-        .map((row, rIdx) => {
-          const baseItems =
+        .map((row) => ({
+          ...row,
+          items:
             activeFilter === 'all'
               ? row.items
-              : row.items.filter((it) => it.type === activeFilter);
-          const dedupedItems =
-            rIdx === 0 && heroDedupKey
-              ? baseItems.filter((it) => `${it.type}:${it.tmdbId}` !== heroDedupKey)
-              : baseItems;
-          return { ...row, items: dedupedItems };
-        })
+              : row.items.filter((it) => it.type === activeFilter)
+        }))
+        .filter((r) => r.items.length > 0)
+        .map((row, visibleIdx) =>
+          visibleIdx === 0 && heroDedupKey
+            ? { ...row, items: row.items.filter((it) => `${it.type}:${it.tmdbId}` !== heroDedupKey) }
+            : row
+        )
         .filter((r) => r.items.length > 0);
 
       bodyContent = `
@@ -293,7 +311,7 @@ export function createCinemaController(panelEl, { onOpenDetail, toast }) {
     heroSlot.innerHTML = `
       <header class="cin-hero${isPosterFallback ? ' is-poster-art' : ''}">
         <div class="cin-hero-bg" aria-hidden="true">
-          ${safeHeroBg ? `<img decoding="async" src="${escapeHtml(safeHeroBg)}" alt="" ${heroFallbackAttrs} />` : ''}
+          ${safeHeroBg ? `<img decoding="async" src="${escapeHtml(safeHeroBg)}" alt="" referrerpolicy="no-referrer" ${heroFallbackAttrs} />` : ''}
           <div class="cin-hero-vignette"></div>
         </div>
         <div class="cin-hero-content">
@@ -382,6 +400,7 @@ export function createCinemaController(panelEl, { onOpenDetail, toast }) {
     },
     setFilter: (nextFilter = 'all') => {
       activeFilter = ['all', 'movie', 'series', 'watchlist'].includes(nextFilter) ? nextFilter : 'all';
+      focusedHeroKey = '';
       if (searchQuery) {
         clearTimeout(searchTimer);
         searchQuery = '';

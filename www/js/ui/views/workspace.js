@@ -1109,12 +1109,12 @@ export async function renderWorkspaceView(container, profile, ctx) {
     onSelectTab: (tab) => selectTab(tab),
     onMobileShortcut: async (key) => {
       if (key === 'series') {
-        await selectTab('cinema');
         cinemaCtrl.setFilter('series');
+        await selectTab('cinema');
         ctx.setActiveMobileShortcut?.('series');
       } else if (key === 'cinema') {
-        await selectTab('cinema');
         cinemaCtrl.setFilter('all');
+        await selectTab('cinema');
         ctx.setActiveMobileShortcut?.('cinema');
       } else if (['home', 'games', 'channels'].includes(key)) {
         await selectTab(key);

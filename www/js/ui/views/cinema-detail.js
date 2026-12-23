@@ -208,14 +208,20 @@ export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChange
         `
         : '';
 
-    const safeBg = sanitizeMediaUrl(info.backdrop || info.poster);
+    const safeBackdropBg = sanitizeMediaUrl(details?.backdrop || baseItem?.backdrop);
+    const safePosterBg = sanitizeMediaUrl(details?.poster || baseItem?.poster);
+    const safeBg = safeBackdropBg || safePosterBg;
+    const bgFallbackAttrs =
+      safeBackdropBg && safePosterBg && safeBackdropBg !== safePosterBg
+        ? `data-img-fallback="cascade" data-fallback-src="${escapeHtml(safePosterBg)}"`
+        : 'data-img-fallback="remove"';
 
     overlayEl.innerHTML = `
       <div class="cin-detail-shell">
         <div class="cin-detail-bg" aria-hidden="true">
           ${
             safeBg
-              ? `<img decoding="async" src="${escapeHtml(safeBg)}" alt="" data-img-fallback="remove" />`
+              ? `<img decoding="async" src="${escapeHtml(safeBg)}" alt="" referrerpolicy="no-referrer" ${bgFallbackAttrs} />`
               : ''
           }
           <div class="cin-detail-vignette"></div>
