@@ -882,3 +882,25 @@ body.in-profile-tab .main-content {
     padding: 16px;
   }
 }
+
+@keyframes vortaPanelIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .home-panel:not(.hidden),
+  .matches-panel:not(.hidden),
+  .cinema-panel:not(.hidden),
+  .profile-tab-panel:not(.hidden),
+  .tv-search-panel:not(.hidden),
+  .vview-viewport:not(.hidden) {
+    animation: vortaPanelIn 180ms var(--ease);
+  }
+}

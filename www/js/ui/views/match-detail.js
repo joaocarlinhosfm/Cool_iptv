@@ -39,6 +39,7 @@ export function createMatchDetailController(hostEl, { onWatchMatch }) {
   let isLoadingSummary = false;
   let summaryLoadFailed = false;
   let livePollTimer = null;
+  let closeAnimTimer = null;
   let openToken = 0;
   let openerEl = null;
   let selectedActivityMinute = null;
@@ -50,10 +51,10 @@ export function createMatchDetailController(hostEl, { onWatchMatch }) {
     }
   }
 
-  function close() {
-    if (overlayEl.classList.contains('hidden')) return false;
-    openToken += 1;
-    stopPolling();
+  function finishClose() {
+    clearTimeout(closeAnimTimer);
+    closeAnimTimer = null;
+    overlayEl.classList.remove('is-closing');
     overlayEl.classList.add('hidden');
     overlayEl.replaceChildren();
     activeMatch = null;
@@ -64,6 +65,22 @@ export function createMatchDetailController(hostEl, { onWatchMatch }) {
     if (toFocus && toFocus.isConnected && !toFocus.closest('.hidden')) {
       toFocus.focus({ preventScroll: true });
     }
+  }
+
+  function close() {
+    if (overlayEl.classList.contains('hidden') || overlayEl.classList.contains('is-closing')) return false;
+    openToken += 1;
+    stopPolling();
+    const reduceMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduceMotion) {
+      finishClose();
+      return true;
+    }
+    overlayEl.classList.add('is-closing');
+    closeAnimTimer = setTimeout(finishClose, 150);
     return true;
   }
 
@@ -461,6 +478,9 @@ export function createMatchDetailController(hostEl, { onWatchMatch }) {
       selectedActivityMinute = null;
       activeTab = 'summary';
       mountShell();
+      clearTimeout(closeAnimTimer);
+      closeAnimTimer = null;
+      overlayEl.classList.remove('is-closing');
       overlayEl.classList.remove('hidden');
       overlayEl.scrollTop = 0;
 
@@ -494,6 +514,7 @@ export function createMatchDetailController(hostEl, { onWatchMatch }) {
     isOpen: () => !overlayEl.classList.contains('hidden'),
     destroy: () => {
       openToken += 1;
+      clearTimeout(closeAnimTimer);
       stopPolling();
       overlayEl.remove();
     }

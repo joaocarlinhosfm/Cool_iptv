@@ -162,7 +162,6 @@ export function buildMobileChannelHeroHtml({ target, epg, isFav, starSvg, starOu
     <div class="mch-stage-card">
 
       <div class="mch-stage-top">
-        <span class="meta-live"><span class="live-dot"></span>Em direto</span>
         <button type="button" class="icon-btn${isFav ? ' is-active' : ''}" data-mch-fav="true" aria-label="Favorito">
           ${isFav ? starSvg : starOutlineSvg}
         </button>
@@ -237,10 +236,11 @@ export function buildTvChannelDetailHtml({ channel, epg, isFav, previewEnabled =
              <span class="tv-preview-initials" style="display:none">${escapeHtml(initials)}</span>`
           : `<span class="tv-preview-initials">${escapeHtml(initials)}</span>`
       }
-      <div class="tv-preview-badges">
-        <span class="tv-epg-live-pill"><span class="live-dot"></span>EM DIRETO</span>
-        ${quality ? `<span class="ch-quality-badge">${escapeHtml(quality)}</span>` : ''}
-      </div>
+      ${
+        quality
+          ? `<div class="tv-preview-badges"><span class="ch-quality-badge">${escapeHtml(quality)}</span></div>`
+          : ''
+      }
       <span class="tv-preview-status">${previewEnabled ? 'A carregar preview ao vivo...' : 'Preview desativado'}</span>
     </div>
 

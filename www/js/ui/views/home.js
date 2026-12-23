@@ -6,7 +6,7 @@ import { focusManager } from '../../core/focus.js';
  *   com estádio fundido em var(--bg), emblemas, placar/hora, ações diretas e rotação automática a cada 8 s
  * - Faixa "Jogos Hoje" em pílulas compactas (seleção no hero + abertura direta)
  * - Faixa "Continuar a Ver" (quando existe histórico) ou "Canais em Destaque" + "Favoritos"
- * - Faixas horizontais curadas por categoria com até 12 canais, badge AO VIVO, EPG atual e barra de progresso
+ * - Faixas horizontais curadas por categoria com até 12 canais, EPG atual e barra de progresso
  */
 
 import { getEpgNowNext } from '../../providers/epg-importer.js';
@@ -338,12 +338,10 @@ function buildA1ChannelCardHtml(ch, idx, railKey, epg, isPlaying) {
   const cleanName = cleanChannelLabel(ch.name) || ch.name;
   const epgTitle = epg?.current?.title || epg?.next?.title || cleanName;
   const progressPct = epg?.current ? clampPct(epg.current.progressPct) : 0;
-  const showLiveBadge = Boolean(isPlaying || epg?.current);
   const safeLogo = sanitizeMediaUrl(ch.logo);
 
   return `
     <button type="button" class="home-ch-card a1-ch-card${isPlaying ? ' is-playing' : ''}" data-home-rail="${escapeHtml(railKey)}" data-home-idx="${idx}" data-focusable="true">
-      ${showLiveBadge ? '<span class="a1-live-badge">AO VIVO</span>' : ''}
       <span class="a1-ch-visual">
         ${
           safeLogo
@@ -479,6 +477,9 @@ function applyAmbientMatchGlow(containerEl, matchObj) {
 }
 
 function syncHeroActiveIndicators(containerEl, st, activeIdx) {
+  containerEl.querySelectorAll('[data-hero-slide]').forEach((slide) => {
+    slide.classList.toggle('is-active-slide', Number(slide.dataset.heroSlide) === activeIdx);
+  });
   const focusedHeroMatch = st.heroMatches?.[activeIdx] || null;
   applyAmbientMatchGlow(containerEl, focusedHeroMatch);
   const focusedHeroId = String(focusedHeroMatch?.id || '');
@@ -650,8 +651,15 @@ export function renderHomeView(containerEl, {
       const a1ScoreEl = slide.querySelector(`[data-a1-hero-score="${idx}"]`);
       if (a1ScoreEl) {
         if (a1TitleEl) a1TitleEl.textContent = `${art.homeName} vs ${art.awayName}`;
-        a1ScoreEl.textContent = score ? `${score.home} - ${score.away}` : '';
+        const nextScoreTxt = score ? `${score.home} - ${score.away}` : '';
+        const prevScoreTxt = a1ScoreEl.textContent;
+        a1ScoreEl.textContent = nextScoreTxt;
         a1ScoreEl.classList.toggle('hidden', !score);
+        if (nextScoreTxt && prevScoreTxt && prevScoreTxt !== nextScoreTxt) {
+          a1ScoreEl.classList.remove('is-score-updated');
+          void a1ScoreEl.offsetWidth;
+          a1ScoreEl.classList.add('is-score-updated');
+        }
       } else if (a1TitleEl) {
         a1TitleEl.textContent = score
           ? `${art.homeName} ${score.home} - ${score.away} ${art.awayName}`
@@ -928,12 +936,11 @@ export function renderHomeView(containerEl, {
     const epg = getEpgNowNext(epgMap, heroChannel.tvgKey, shiftHours, nowTs);
     heroSectionHtml = `
       <section class="fb-hero-carousel-wrap">
-        <article class="fb-hero-slide a1-hero-slide fb-hero-fallback">
+        <article class="fb-hero-slide a1-hero-slide fb-hero-fallback is-active-slide">
           <div class="fb-hero-backdrop" aria-hidden="true">
             <div class="fb-hero-vignette a1-hero-vignette"></div>
           </div>
           <div class="fb-hero-inner a1-hero-inner">
-            <span class="meta-live"><span class="live-dot"></span>Em direto</span>
             <h2 class="a1-hero-title">${escapeHtml(cleanChannelLabel(heroChannel.name) || heroChannel.name)}</h2>
             <p class="a1-hero-sub">${escapeHtml(
               epg?.current ? `${epg.current.timeRange} · ${epg.current.title}` : 'Emissão em direto'
@@ -950,7 +957,7 @@ export function renderHomeView(containerEl, {
   } else {
     heroSectionHtml = `
       <section class="fb-hero-carousel-wrap">
-        <article class="fb-hero-slide a1-hero-slide fb-hero-fallback">
+        <article class="fb-hero-slide a1-hero-slide fb-hero-fallback is-active-slide">
           <div class="fb-hero-backdrop" aria-hidden="true">
             <div class="fb-hero-vignette a1-hero-vignette"></div>
           </div>

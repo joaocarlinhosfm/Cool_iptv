@@ -337,17 +337,25 @@ export async function renderWorkspaceView(container, profile, ctx) {
     });
   }
 
+  let catSheetCloseTimer = null;
   function openMobileCatSheet() {
     if (!mobileCatSheetEl) return;
+    clearTimeout(catSheetCloseTimer);
+    catSheetCloseTimer = null;
     triggerHapticTap();
     if (mobileCatSheetSearchEl) mobileCatSheetSearchEl.value = '';
     paintMobileCatSheetList('');
-    mobileCatSheetEl.classList.remove('hidden');
+    mobileCatSheetEl.classList.remove('is-closing', 'hidden');
   }
 
   function closeMobileCatSheet() {
-    if (!mobileCatSheetEl || mobileCatSheetEl.classList.contains('hidden')) return false;
-    mobileCatSheetEl.classList.add('hidden');
+    if (!mobileCatSheetEl || mobileCatSheetEl.classList.contains('hidden') || mobileCatSheetEl.classList.contains('is-closing')) return false;
+    mobileCatSheetEl.classList.add('is-closing');
+    catSheetCloseTimer = setTimeout(() => {
+      catSheetCloseTimer = null;
+      mobileCatSheetEl.classList.remove('is-closing');
+      mobileCatSheetEl.classList.add('hidden');
+    }, 150);
     return true;
   }
 

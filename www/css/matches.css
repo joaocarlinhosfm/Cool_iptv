@@ -442,6 +442,23 @@ body.tv-mode .match-comp-card:nth-child(n + 3) {
   flex-direction: column;
 }
 
+@keyframes vortaCompRowsIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .match-comp-rows:not(.hidden) {
+    animation: vortaCompRowsIn 170ms var(--ease);
+  }
+}
+
 .match-comp-row {
   display: flex;
   align-items: center;

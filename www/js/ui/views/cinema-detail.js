@@ -24,12 +24,14 @@ export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChange
   let streamFilter = 'all';
   let isLoadingDetails = false;
   let isLoadingStreams = false;
+  let closeAnimTimer = null;
   let openToken = 0;
   let openerEl = null;
 
-  function close() {
-    if (overlayEl.classList.contains('hidden')) return false;
-    openToken += 1;
+  function finishClose() {
+    clearTimeout(closeAnimTimer);
+    closeAnimTimer = null;
+    overlayEl.classList.remove('is-closing');
     overlayEl.classList.add('hidden');
     overlayEl.replaceChildren();
     details = null;
@@ -40,6 +42,21 @@ export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChange
     if (toFocus && toFocus.isConnected && !toFocus.closest('.hidden')) {
       toFocus.focus({ preventScroll: true });
     }
+  }
+
+  function close() {
+    if (overlayEl.classList.contains('hidden') || overlayEl.classList.contains('is-closing')) return false;
+    openToken += 1;
+    const reduceMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduceMotion) {
+      finishClose();
+      return true;
+    }
+    overlayEl.classList.add('is-closing');
+    closeAnimTimer = setTimeout(finishClose, 150);
     return true;
   }
 
@@ -487,7 +504,9 @@ export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChange
       isLoadingDetails = true;
       isLoadingStreams = false;
 
-      overlayEl.classList.remove('hidden');
+      clearTimeout(closeAnimTimer);
+      closeAnimTimer = null;
+      overlayEl.classList.remove('is-closing', 'hidden');
       overlayEl.scrollTop = 0;
       mountShell();
 
@@ -525,6 +544,7 @@ export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChange
     isOpen: () => !overlayEl.classList.contains('hidden'),
     destroy: () => {
       openToken += 1;
+      clearTimeout(closeAnimTimer);
       overlayEl.remove();
     }
   };

@@ -305,10 +305,15 @@
   font-weight: 600;
   color: var(--text-2);
   white-space: nowrap;
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease), transform 140ms var(--ease);
 }
 
 .segmented-btn:hover {
   color: var(--text);
+}
+
+.segmented-btn:active {
+  transform: scale(0.96);
 }
 
 .segmented-btn[aria-checked="true"], .segmented-btn.active {
@@ -344,10 +349,15 @@
   color: var(--text-2);
   white-space: nowrap;
   flex-shrink: 0;
+  transition: color var(--dur) var(--ease), border-color var(--dur) var(--ease), transform 140ms var(--ease);
 }
 
 .tab-item:hover {
   color: var(--text);
+}
+
+.tab-item:active {
+  transform: scale(0.96);
 }
 
 .tab-item[aria-selected="true"], .tab-item.active {

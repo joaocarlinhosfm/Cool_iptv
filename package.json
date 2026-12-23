@@ -1,8 +1,9 @@
 {
   "name": "vorta-tv",
-  "version": "2.54.1",
+  "version": "2.55.1",
+  "type": "module",
   "private": true,
-  "description": "VORTA - TV em Direto & Cinema (v2.54.1: Hotfix de arranque — correção da ordem de inicialização de profilePanelEl em workspace.js)",
+  "description": "VORTA - TV em Direto & Cinema (v2.55.1: Remoção dos badges 'Em direto'/'AO VIVO' e da animação pulsante dentro dos cards de canais)",
   "scripts": {
     "test": "node --test tests/core.test.mjs",
     "android:prepare": "npx cap add android && npx cap sync android && node scripts/patch-android.js",

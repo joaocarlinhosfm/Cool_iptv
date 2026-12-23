@@ -2799,7 +2799,7 @@ test('Correção global de sobreposição de textos (v2.50.1): Centro de Jogo, 1
   assert.equal(chCss.includes('padding-right: 48px;'), true);
 
   const hmCss = fs.readFileSync(new URL('www/css/home.css', rootDir), 'utf8');
-  assert.equal(hmCss.includes('padding: 32px 12px 12px;'), true, '.a1-ch-card deve reservar topo para .a1-live-badge');
+  assert.equal(hmCss.includes('a1-live-badge'), false, '.a1-live-badge removido de home.css');
   assert.equal(hmCss.includes('@media (max-height: 620px)'), true);
 
   const scCss = fs.readFileSync(new URL('www/css/screens.css', rootDir), 'utf8');
@@ -2809,7 +2809,7 @@ test('Correção global de sobreposição de textos (v2.50.1): Centro de Jogo, 1
   assert.equal(mtCss.includes('minmax(76px, auto)'), true);
 
   const exoXml = fs.readFileSync(new URL('scripts/native-templates/activity_exo_player.xml', rootDir), 'utf8');
-  assert.match(exoXml, /txt_exo_center_status[\s\S]{0,400}maxLines="1"/);
+  assert.match(exoXml, /txt_exo_center_status[\s\S]{0,220}maxLines="1"/);
   const sheetXml = fs.readFileSync(new URL('scripts/native-templates/item_sheet_row.xml', rootDir), 'utf8');
   assert.match(sheetXml, /txt_sheet_badge[\s\S]{0,220}maxLines="1"/);
 });
@@ -3023,4 +3023,69 @@ test('Hotfix arranque Workspace (v2.54.1): profilePanelEl declarado antes de bin
   assert.equal(bindIdx > 0, true, 'bindHeroNavScroll(profilePanelEl) deve existir em workspace.js');
   assert.equal(declIdx < bindIdx, true, 'profilePanelEl tem de ser declarado ANTES de bindHeroNavScroll para evitar ReferenceError TDZ');
   assert.equal(wsJs.includes('if (!panelEl) return;'), true, 'bindHeroNavScroll deve ser seguro para elementos nulos');
+});
+
+test('Animações Premium GPU 60fps (v2.55.0): pulso ao vivo, Ken Burns + stagger Hero, transição de painéis, cascata 11 Inicial e fecho animado', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  // 1. Pulso orgânico Em Direto + fecho animado de sheets
+  const themeCss = fs.readFileSync(new URL('www/css/theme.css', rootDir), 'utf8');
+  assert.equal(themeCss.includes('@keyframes vortaLivePulse'), false);
+  assert.equal(themeCss.includes('@keyframes vortaSheetDown'), true);
+  assert.equal(themeCss.includes('.modal-scrim.is-closing'), true);
+
+  // 2. Hero Ken Burns + Stagger + Live Score Flash
+  const hmCss = fs.readFileSync(new URL('www/css/home.css', rootDir), 'utf8');
+  assert.equal(hmCss.includes('@keyframes vortaHeroKenBurns'), true);
+  assert.equal(hmCss.includes('@keyframes vortaHeroStagger'), true);
+  assert.equal(hmCss.includes('@keyframes vortaScoreFlash'), true);
+
+  const hmJs = fs.readFileSync(new URL('www/js/ui/views/home.js', rootDir), 'utf8');
+  assert.equal(hmJs.includes("'is-active-slide'"), true);
+  assert.equal(hmJs.includes("'is-score-updated'"), true);
+
+  // 3. Transição fluida entre painéis + feedback táctil
+  const scCss = fs.readFileSync(new URL('www/css/screens.css', rootDir), 'utf8');
+  assert.equal(scCss.includes('@keyframes vortaPanelIn'), true);
+
+  // 4. Cascata 11 Inicial + barras de estatísticas + acordeão competições
+  const mpvCss = fs.readFileSync(new URL('www/css/match-pitch-videos.css', rootDir), 'utf8');
+  assert.equal(mpvCss.includes('@keyframes vortaPitchPop'), true);
+
+  const mcCss = fs.readFileSync(new URL('www/css/match-center.css', rootDir), 'utf8');
+  assert.equal(mcCss.includes('@keyframes vortaStatGrow'), true);
+  assert.equal(mcCss.includes('@keyframes mcOverlayOut'), true);
+
+  const mtCss = fs.readFileSync(new URL('www/css/matches.css', rootDir), 'utf8');
+  assert.equal(mtCss.includes('@keyframes vortaCompRowsIn'), true);
+
+  // 5. Cinema Ken Burns, hover poster e fecho animado nos overlays
+  const cinCss = fs.readFileSync(new URL('www/css/cinema.css', rootDir), 'utf8');
+  assert.equal(cinCss.includes('@keyframes cinHeroKenBurns'), true);
+  assert.equal(cinCss.includes('@keyframes cinOverlayOut'), true);
+
+  const mdJs = fs.readFileSync(new URL('www/js/ui/views/match-detail.js', rootDir), 'utf8');
+  assert.equal(mdJs.includes('function finishClose()'), true);
+  const cdJs = fs.readFileSync(new URL('www/js/ui/views/cinema-detail.js', rootDir), 'utf8');
+  assert.equal(cdJs.includes('function finishClose()'), true);
+});
+
+test('Cards de canais limpos sem badge Em direto nem animação pulsante (v2.55.1)', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  const hmJs = fs.readFileSync(new URL('www/js/ui/views/home.js', rootDir), 'utf8');
+  assert.equal(hmJs.includes('a1-live-badge'), false, 'home.js não deve renderizar badge AO VIVO nos cards de canais');
+
+  const hmCss = fs.readFileSync(new URL('www/css/home.css', rootDir), 'utf8');
+  assert.equal(hmCss.includes('.a1-live-badge'), false, 'home.css não deve manter regra órfã .a1-live-badge');
+
+  const cpJs = fs.readFileSync(new URL('www/js/ui/views/channels-panel.js', rootDir), 'utf8');
+  assert.equal(cpJs.includes('tv-epg-live-pill'), false, 'channels-panel.js não deve renderizar pílula EM DIRETO no preview de canal');
+  assert.equal(cpJs.includes('<span class="meta-live"><span class="live-dot"></span>Em direto</span>'), false, 'channels-panel.js não deve renderizar Em direto no card móvel');
+
+  const chCss = fs.readFileSync(new URL('www/css/channels.css', rootDir), 'utf8');
+  assert.equal(chCss.includes('.tv-epg-live-pill'), false, 'channels.css não deve manter regra órfã .tv-epg-live-pill');
+
+  const themeCss = fs.readFileSync(new URL('www/css/theme.css', rootDir), 'utf8');
+  assert.equal(themeCss.includes('vortaLivePulse'), false, 'Animação pulsante do indicador ao vivo removida de theme.css');
 });

@@ -497,21 +497,6 @@ display: flex;
   flex-shrink: 0;
 }
 
-.tv-epg-live-pill {
-display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 8px;
-  border-radius: 999px;
-  font-size: 0.68rem;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  flex-shrink: 0;
-  background: rgba(var(--accent-rgb), 0.14);
-  border: 1px solid rgba(var(--accent-rgb), 0.34);
-  color: var(--accent-text);
-}
-
 .tv-epg-ch-name {
 font-size: 0.9rem;
   font-weight: 700;
@@ -706,7 +691,7 @@ background: var(--surface);
     z-index: 2;
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-end;
   }
 
   .mch-stage-center {
@@ -1044,11 +1029,10 @@ body.tv-layout .tv-preview-initials {
 body.tv-layout .tv-preview-badges {
   position: absolute;
   top: 8px;
-  left: 8px;
   right: 8px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 8px;
   pointer-events: none;
 }
@@ -1152,10 +1136,6 @@ body.tv-layout .tv-spot-foot {
   gap: 8px;
   font-size: 0.76rem;
   color: var(--text-2);
-}
-
-body.tv-layout .tv-epg-live-pill {
-  font-size: 0.74rem;
 }
 
 body.tv-layout .tv-epg-next-label {
