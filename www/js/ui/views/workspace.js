@@ -1113,7 +1113,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
         await selectTab('cinema');
         ctx.setActiveMobileShortcut?.('series');
       } else if (key === 'cinema') {
-        cinemaCtrl.setFilter('all');
+        cinemaCtrl.setFilter('movie');
         await selectTab('cinema');
         ctx.setActiveMobileShortcut?.('cinema');
       } else if (['home', 'games', 'channels'].includes(key)) {

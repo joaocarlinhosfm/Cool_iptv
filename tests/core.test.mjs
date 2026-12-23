@@ -48,7 +48,7 @@ import {
   parseYouTubeAtomFeed
 } from '../www/js/providers/match-videos.js';
 import { CinemaEngine, isImdbId, mapCinemetaDetails, mapCinemetaItem, normalizeAddonUrls, parseRdStream, resolveEffectiveTmdbToken } from '../www/js/providers/cinema-engine.js';
-import { resolveCinemaHeroItem } from '../www/js/ui/views/cinema.js';
+import { resolveCinemaHeroItem, resolveCinemaHeroItems } from '../www/js/ui/views/cinema.js';
 import {
   HORIZONTAL_RAIL_SELECTOR,
   computePivotScrollLeft,
@@ -3102,8 +3102,8 @@ test('Hero full-bleed ampliado na aba Cinema (v2.56.0): proporção vertical 58d
   const rootDir = new URL('../', import.meta.url);
 
   const cinCss = fs.readFileSync(new URL('www/css/cinema.css', rootDir), 'utf8');
-  assert.equal(cinCss.includes('min-height: 520px;'), true, 'Hero mobile Cinema deve ser mais comprido (>= 520px)');
-  assert.equal(cinCss.includes('height: 64dvh;'), true, 'Hero mobile Cinema deve ocupar 64dvh em full-bleed');
+  assert.equal(cinCss.includes('min-height: 360px;'), true, 'Hero mobile Cinema deve ter altura equilibrada (>= 360px)');
+  assert.equal(cinCss.includes('height: 43dvh;'), true, 'Hero mobile Cinema deve ocupar 43dvh abaixo das pills');
   assert.equal(cinCss.includes('min-height: 74dvh;'), true, 'Hero tablet Cinema deve ocupar 74dvh em full-bleed');
   assert.equal(cinCss.includes('min-height: 80dvh;'), true, 'Hero TV/desktop Cinema deve ocupar 80dvh em full-bleed');
   assert.equal(cinCss.includes('var(--bg) 0%'), true, 'Vinheta inferior deve fundir-se suavemente em var(--bg)');
@@ -3135,7 +3135,7 @@ test('Cinema v2.57.0: poster mais comprido (2 / 3.25), Hero 64dvh, sem barra de 
   assert.equal(cinJs.includes('heroDedupKey'), true, 'Item em destaque no Hero não deve duplicar no início da primeira fila');
 
   const cinCss = fs.readFileSync(new URL('www/css/cinema.css', rootDir), 'utf8');
-  assert.equal(cinCss.includes('aspect-ratio: 2 / 3.25;'), true, 'Posters de Cinema devem ter proporção mais comprida (2 / 3.25)');
+  assert.equal(cinCss.includes('aspect-ratio: 2 / 3.1;'), true, 'Posters de Cinema devem manter proporção vertical elegante (2 / 3.1)');
   assert.equal(cinCss.includes('bottom: 8px;'), true, 'Badges dos posters devem ficar na base sem tapar rostos');
 });
 
@@ -3257,4 +3257,38 @@ test('Cinema & Séries v2.59.2: Hero distinto por tipo (filme vs série) e fundo
   const cinCss = fs.readFileSync(new URL('www/css/cinema.css', rootDir), 'utf8');
   assert.equal(cinCss.includes('opacity: 0.14;'), false);
   assert.equal(cinCss.includes('opacity: 0.56;'), true);
+});
+
+test('Cinema & Séries v2.60.0: Hero abaixo das pills superiores, carrossel com indicador micro-pill compacto e separação Cinema (Filmes) vs Séries', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  // 1. CSS desloca o Hero abaixo das pills superiores em mobile e usa indicador micro-pill compacto (4px altura)
+  const cinCss = fs.readFileSync(new URL('www/css/cinema.css', rootDir), 'utf8');
+  assert.equal(cinCss.includes('padding-top: calc(96px + var(--safe-top));'), true, 'Hero mobile deve começar abaixo das pills de categorias');
+  assert.equal(cinCss.includes('.cin-hero-dots'), true, 'Carrossel do Hero Cinema deve ter contentor de indicadores');
+  assert.match(cinCss, /\.cin-hero-dot\s*\{[^}]*width:\s*6px;\s*height:\s*4px;/);
+  assert.match(cinCss, /\.cin-hero-dot\.active\s*\{[^}]*width:\s*18px;/);
+
+  // 2. resolveCinemaHeroItems devolve múltiplos slides dedicados ao tipo ativo
+  const sampleCatalog = {
+    hero: [
+      { type: 'movie', tmdbId: 'tt1', title: 'Filme 1', backdrop: 'https://img/m1.jpg', rating: '8.2' },
+      { type: 'series', tmdbId: 'tt2', title: 'Série 1', backdrop: 'https://img/s1.jpg', rating: '8.6' },
+      { type: 'movie', tmdbId: 'tt3', title: 'Filme 2', backdrop: 'https://img/m2.jpg', rating: '7.9' },
+      { type: 'series', tmdbId: 'tt4', title: 'Série 2', backdrop: 'https://img/s2.jpg', rating: '8.4' }
+    ],
+    rows: []
+  };
+  const movieSlides = resolveCinemaHeroItems(sampleCatalog, 'movie', null, 5);
+  assert.equal(movieSlides.length, 2);
+  assert.equal(movieSlides.every((s) => s.type === 'movie'), true);
+
+  const seriesSlides = resolveCinemaHeroItems(sampleCatalog, 'series', null, 5);
+  assert.equal(seriesSlides.length, 2);
+  assert.equal(seriesSlides.every((s) => s.type === 'series'), true);
+
+  // 3. Pílula mobile Cinema filtra por 'movie' e Séries filtra por 'series'
+  const wsSrc = fs.readFileSync(new URL('www/js/ui/views/workspace.js', rootDir), 'utf8');
+  assert.equal(wsSrc.includes("cinemaCtrl.setFilter('movie');"), true);
+  assert.equal(wsSrc.includes("cinemaCtrl.setFilter('series');"), true);
 });

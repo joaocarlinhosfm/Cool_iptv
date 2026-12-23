@@ -13,15 +13,40 @@
   max-height: 100dvh;
 }
 
+.cin-hero-wrap {
+  position: relative;
+  width: 100%;
+  background: var(--bg);
+}
+
+body:not(.tv-layout) .cin-hero-wrap {
+  padding-top: calc(96px + var(--safe-top));
+}
+
+.cin-hero-track {
+  display: flex;
+  width: 100%;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.cin-hero-track::-webkit-scrollbar {
+  display: none;
+}
+
 .cin-hero {
   position: relative;
-  min-height: 520px;
-  height: 64vh;
-  height: 64dvh;
-  max-height: 640px;
+  flex: 0 0 100%;
+  width: 100%;
+  min-height: 360px;
+  height: 43vh;
+  height: 43dvh;
+  max-height: 410px;
+  scroll-snap-align: start;
   display: flex;
   align-items: flex-end;
-  padding: calc(128px + var(--safe-top)) 16px 24px;
+  padding: 24px 16px 16px;
   overflow: hidden;
   background: var(--bg);
   color: #f2f5f9;
@@ -37,7 +62,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center 18%;
+  object-position: center 20%;
 }
 
 .cin-hero.is-poster-art .cin-hero-bg img {
@@ -48,14 +73,37 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(
-    to top,
-    var(--bg) 0%,
-    rgba(var(--bg-rgb), 0.94) 24%,
-    rgba(var(--bg-rgb), 0.44) 52%,
-    rgba(var(--bg-rgb), 0.08) 76%,
-    rgba(var(--bg-rgb), 0.48) 100%
-  );
+  background:
+    linear-gradient(to bottom, var(--bg) 0%, rgba(var(--bg-rgb), 0.42) 10%, transparent 24%),
+    linear-gradient(
+      to top,
+      var(--bg) 0%,
+      rgba(var(--bg-rgb), 0.94) 24%,
+      rgba(var(--bg-rgb), 0.42) 52%,
+      rgba(var(--bg-rgb), 0.06) 80%
+    );
+}
+
+.cin-hero-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 16px 0;
+}
+
+.cin-hero-dot {
+  width: 6px;
+  height: 4px;
+  padding: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.26);
+  transition: width 220ms var(--ease), background-color 220ms var(--ease);
+}
+
+.cin-hero-dot.active {
+  width: 18px;
+  background: var(--accent);
 }
 
 .cin-hero-content {
@@ -153,8 +201,8 @@ body:not(.tv-layout) .cin-hero-actions .btn-primary {
 }
 
 body:not(.tv-layout) .cin-hero-actions .btn-secondary {
-  background: rgba(255, 255, 255, 0.14);
-  border-color: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.32);
   color: #f2f5f9;
 }
 
@@ -238,7 +286,7 @@ body.tv-mode .cin-rail:nth-child(n + 2) {
 .cin-rail-track {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: 142px;
+  grid-auto-columns: 136px;
   gap: 12px;
   overflow-x: auto;
   padding: 4px 4px 8px;
@@ -247,7 +295,7 @@ body.tv-mode .cin-rail:nth-child(n + 2) {
 
 .cin-search-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
   gap: 12px;
 }
 
@@ -263,7 +311,7 @@ body.tv-mode .cin-rail:nth-child(n + 2) {
 .cin-poster-media {
   position: relative;
   width: 100%;
-  aspect-ratio: 2 / 3.25;
+  aspect-ratio: 2 / 3.1;
   overflow: hidden;
   background: var(--surface);
   border: 0;
@@ -865,6 +913,14 @@ body.tv-layout .cin-search-grid {
 }
 
 @media (min-width: 768px) {
+  body:not(.tv-layout) .cin-hero-wrap {
+    padding-top: 0;
+  }
+
+  body:not(.tv-layout) .cin-hero-dots {
+    display: none;
+  }
+
   body:not(.tv-layout) .cin-hero {
     height: auto;
     min-height: 74vh;

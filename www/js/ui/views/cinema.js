@@ -4,21 +4,41 @@ import { CinemaEngine } from '../../providers/cinema-engine.js';
 
 const PLUS_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`;
 const CHECK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+const CIN_HERO_AUTO_MS = 7500;
 
-export function resolveCinemaHeroItem(catalog, activeFilter = 'all', focusedItem = null) {
+export function resolveCinemaHeroItems(catalog, activeFilter = 'all', focusedItem = null, maxItems = 5) {
   const wantType = activeFilter === 'series' ? 'series' : activeFilter === 'movie' || activeFilter === 'all' ? 'movie' : '';
   if (focusedItem && focusedItem.title && (activeFilter === 'all' || !wantType || focusedItem.type === wantType)) {
-    return focusedItem;
+    return [focusedItem];
   }
   const heroList = Array.isArray(catalog?.hero) ? catalog.hero : [];
   const rowItems = Array.isArray(catalog?.rows) ? catalog.rows.flatMap((r) => r?.items || []) : [];
-  if (wantType) {
-    const fromHero = heroList.find((it) => it && it.type === wantType && (it.backdrop || it.poster));
-    if (fromHero) return fromHero;
-    const fromRows = rowItems.find((it) => it && it.type === wantType && (it.backdrop || it.poster));
-    if (fromRows) return fromRows;
+  const seen = new Set();
+  const picked = [];
+
+  const pushPool = (list) => {
+    for (let i = 0; i < list.length && picked.length < maxItems; i++) {
+      const it = list[i];
+      if (!it || (!it.backdrop && !it.poster)) continue;
+      if (wantType && it.type !== wantType) continue;
+      const k = `${it.type}:${it.tmdbId}`;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      picked.push(it);
+    }
+  };
+
+  pushPool(heroList);
+  if (picked.length < maxItems) pushPool(rowItems);
+  if (picked.length === 0) {
+    const fallback = heroList[0] || rowItems[0];
+    if (fallback) picked.push(fallback);
   }
-  return heroList[0] || rowItems[0] || null;
+  return picked;
+}
+
+export function resolveCinemaHeroItem(catalog, activeFilter = 'all', focusedItem = null) {
+  return resolveCinemaHeroItems(catalog, activeFilter, focusedItem, 1)[0] || null;
 }
 
 export function createCinemaController(panelEl, { onOpenDetail, toast }) {
@@ -32,9 +52,68 @@ export function createCinemaController(panelEl, { onOpenDetail, toast }) {
   let isLoading = false;
   let searchTimer = null;
   let heroFocusTimer = null;
+  let heroAutoTimer = null;
+  let activeHeroIdx = 0;
   let focusedHeroKey = '';
   let loadToken = 0;
   let shellMode = '';
+
+  function stopHeroAutoRotate() {
+    if (heroAutoTimer) {
+      clearTimeout(heroAutoTimer);
+      heroAutoTimer = null;
+    }
+  }
+
+  function scheduleHeroAutoRotate(slideCount) {
+    stopHeroAutoRotate();
+    if (slideCount <= 1 || document.body.classList.contains('tv-layout')) return;
+    const reduceMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduceMotion) return;
+
+    heroAutoTimer = setTimeout(() => {
+      heroAutoTimer = null;
+      if (!panelEl.isConnected || panelEl.classList.contains('hidden')) return;
+      const hasOverlay = Boolean(
+        document.querySelector('#player-overlay:not(.hidden), #ws-cinema-detail:not(.hidden), .modal-scrim:not(.hidden)')
+      );
+      if (!document.hidden && !hasOverlay && !searchQuery.trim() && panelEl.scrollTop < 120) {
+        goToCinemaHeroSlide(activeHeroIdx + 1);
+      }
+      scheduleHeroAutoRotate(slideCount);
+    }, CIN_HERO_AUTO_MS);
+  }
+
+  function syncCinemaHeroSlide(nextIdx) {
+    const track = panelEl.querySelector('#cin-hero-track');
+    if (!track) return;
+    const slides = track.querySelectorAll('[data-cin-hero-slide]');
+    if (!slides.length) return;
+    const safeIdx = ((nextIdx % slides.length) + slides.length) % slides.length;
+    activeHeroIdx = safeIdx;
+    slides.forEach((s, idx) => s.classList.toggle('is-active-slide', idx === safeIdx));
+    panelEl.querySelectorAll('[data-cin-hero-dot]').forEach((d, idx) => {
+      d.classList.toggle('active', idx === safeIdx);
+      d.setAttribute('aria-current', idx === safeIdx ? 'true' : 'false');
+    });
+  }
+
+  function goToCinemaHeroSlide(nextIdx) {
+    const track = panelEl.querySelector('#cin-hero-track');
+    if (!track || !track.clientWidth) return;
+    const slides = track.querySelectorAll('[data-cin-hero-slide]');
+    if (!slides.length) return;
+    const targetIdx = ((nextIdx % slides.length) + slides.length) % slides.length;
+    syncCinemaHeroSlide(targetIdx);
+    const reduceMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    track.scrollTo({ left: targetIdx * track.clientWidth, behavior: reduceMotion ? 'auto' : 'smooth' });
+  }
 
   function buildWatchlistSet() {
     const set = new Set();
@@ -47,6 +126,7 @@ export function createCinemaController(panelEl, { onOpenDetail, toast }) {
   function buildContinueItems() {
     return userStates
       .filter((st) => !st.completed && st.positionMs > 15000 && st.snapshot)
+      .filter((st) => activeFilter === 'all' || activeFilter === 'watchlist' || st.type === activeFilter)
       .sort((a, b) => (b.lastWatchedTs || 0) - (a.lastWatchedTs || 0))
       .slice(0, 15)
       .map((st) => ({
@@ -60,6 +140,7 @@ export function createCinemaController(panelEl, { onOpenDetail, toast }) {
   function buildWatchlistItems() {
     return userStates
       .filter((st) => st.inWatchlist && st.snapshot)
+      .filter((st) => activeFilter === 'all' || activeFilter === 'watchlist' || st.type === activeFilter)
       .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
       .map((st) => st.snapshot);
   }
@@ -113,6 +194,12 @@ export function createCinemaController(panelEl, { onOpenDetail, toast }) {
     `;
   }
 
+  function getSearchPlaceholder() {
+    if (activeFilter === 'movie') return 'Pesquisar filmes...';
+    if (activeFilter === 'series') return 'Pesquisar séries...';
+    return 'Pesquisar filmes ou séries...';
+  }
+
   function mountCatalogShell() {
     if (shellMode === 'catalog' && panelEl.querySelector('#cin-search-input')) return;
     shellMode = 'catalog';
@@ -125,7 +212,7 @@ export function createCinemaController(panelEl, { onOpenDetail, toast }) {
           <div class="cin-toolbar">
             <div class="field-box cin-search-box">
               ${SEARCH_SVG}
-              <input id="cin-search-input" type="search" value="${escapeHtml(searchQuery)}" placeholder="Pesquisar filmes ou séries..." autocomplete="off" data-focusable="true" />
+              <input id="cin-search-input" type="search" value="${escapeHtml(searchQuery)}" placeholder="${getSearchPlaceholder()}" autocomplete="off" data-focusable="true" />
               <button id="cin-search-clear" type="button" class="icon-btn ${searchQuery ? '' : 'hidden'}" data-tv-skip="true" aria-label="Limpar">
                 <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
               </button>
@@ -183,16 +270,20 @@ export function createCinemaController(panelEl, { onOpenDetail, toast }) {
 
     const watchlistSet = buildWatchlistSet();
     const focusedItem = focusedHeroKey ? findItemByKey(focusedHeroKey) : null;
-    const heroItem = resolveCinemaHeroItem(catalog, activeFilter, focusedItem);
+    const maxHeroSlides = document.body.classList.contains('tv-layout') ? 1 : 5;
+    const heroItems = resolveCinemaHeroItems(catalog, activeFilter, focusedItem, maxHeroSlides);
     const continueItems = buildContinueItems();
     const watchlistItems = buildWatchlistItems();
     const trimmedQuery = searchQuery.trim();
 
-    renderHeroSlot(trimmedQuery ? null : heroItem, watchlistSet);
+    renderHeroSlot(trimmedQuery ? [] : heroItems, watchlistSet);
 
     const inputEl = panelEl.querySelector('#cin-search-input');
-    if (inputEl && document.activeElement !== inputEl && inputEl.value !== searchQuery) {
-      inputEl.value = searchQuery;
+    if (inputEl) {
+      inputEl.placeholder = getSearchPlaceholder();
+      if (document.activeElement !== inputEl && inputEl.value !== searchQuery) {
+        inputEl.value = searchQuery;
+      }
     }
     const clearBtn = panelEl.querySelector('#cin-search-clear');
     if (clearBtn) {
@@ -205,7 +296,7 @@ export function createCinemaController(panelEl, { onOpenDetail, toast }) {
     } else if (trimmedQuery) {
       bodyContent = searchResults.length
         ? `
-          <div class="cin-rail-head" style="padding:0 4px 12px;">
+          <div class="cin-rail-head">
             <h3 class="home-rail-title">Resultados para "${escapeHtml(trimmedQuery)}"</h3>
             <span class="section-count">${searchResults.length}</span>
           </div>
@@ -219,7 +310,7 @@ export function createCinemaController(panelEl, { onOpenDetail, toast }) {
         ? `<div class="cin-search-grid">${watchlistItems.map((it) => renderPosterCard(it)).join('')}</div>`
         : `<div class="empty-state">A tua lista está vazia. Adiciona filmes ou séries para os encontrares aqui.</div>`;
     } else {
-      const heroDedupKey = heroItem ? `${heroItem.type}:${heroItem.tmdbId}` : '';
+      const heroDedupKeys = new Set(heroItems.map((it) => `${it.type}:${it.tmdbId}`));
       const filteredRows = (catalog.rows || [])
         .map((row) => ({
           ...row,
@@ -230,16 +321,16 @@ export function createCinemaController(panelEl, { onOpenDetail, toast }) {
         }))
         .filter((r) => r.items.length > 0)
         .map((row, visibleIdx) =>
-          visibleIdx === 0 && heroDedupKey
-            ? { ...row, items: row.items.filter((it) => `${it.type}:${it.tmdbId}` !== heroDedupKey) }
+          visibleIdx === 0 && heroDedupKeys.size > 0
+            ? { ...row, items: row.items.filter((it) => !heroDedupKeys.has(`${it.type}:${it.tmdbId}`)) }
             : row
         )
         .filter((r) => r.items.length > 0);
 
       bodyContent = `
-        ${activeFilter === 'all' ? renderRail('Continuar a Ver', continueItems, { showProgress: true }) : ''}
+        ${renderRail('Continuar a Ver', continueItems, { showProgress: true })}
         ${filteredRows.map((r) => renderRail(r.title, r.items)).join('')}
-        ${activeFilter === 'all' ? renderRail('A Minha Lista', watchlistItems) : ''}
+        ${renderRail('A Minha Lista', watchlistItems)}
       `;
     }
 
@@ -285,13 +376,7 @@ export function createCinemaController(panelEl, { onOpenDetail, toast }) {
     }
   }
 
-  function renderHeroSlot(heroItem, watchlistSet = buildWatchlistSet()) {
-    const heroSlot = panelEl.querySelector('#cin-hero-slot');
-    if (!heroSlot) return;
-    if (!heroItem) {
-      heroSlot.replaceChildren();
-      return;
-    }
+  function buildHeroSlideHtml(heroItem, idx, watchlistSet, isActive) {
     const inList = watchlistSet.has(`${heroItem.type}:${heroItem.tmdbId}`);
     const safeBackdropBg = sanitizeMediaUrl(heroItem.backdrop);
     const safePosterBg = sanitizeMediaUrl(heroItem.poster);
@@ -308,8 +393,9 @@ export function createCinemaController(panelEl, { onOpenDetail, toast }) {
       heroItem.type === 'series' ? 'Série' : 'Filme',
       engine?.hasAddons?.() ? 'Real-Debrid' : ''
     ].filter(Boolean);
-    heroSlot.innerHTML = `
-      <header class="cin-hero${isPosterFallback ? ' is-poster-art' : ''}">
+
+    return `
+      <header class="cin-hero${isPosterFallback ? ' is-poster-art' : ''}${isActive ? ' is-active-slide' : ''}" data-cin-hero-slide="${idx}">
         <div class="cin-hero-bg" aria-hidden="true">
           ${safeHeroBg ? `<img decoding="async" src="${escapeHtml(safeHeroBg)}" alt="" referrerpolicy="no-referrer" ${heroFallbackAttrs} />` : ''}
           <div class="cin-hero-vignette"></div>
@@ -333,6 +419,63 @@ export function createCinemaController(panelEl, { onOpenDetail, toast }) {
     `;
   }
 
+  function renderHeroSlot(heroItemsInput, watchlistSet = buildWatchlistSet()) {
+    const heroSlot = panelEl.querySelector('#cin-hero-slot');
+    if (!heroSlot) return;
+    const items = Array.isArray(heroItemsInput) ? heroItemsInput.filter(Boolean) : heroItemsInput ? [heroItemsInput] : [];
+    stopHeroAutoRotate();
+    if (items.length === 0) {
+      activeHeroIdx = 0;
+      heroSlot.replaceChildren();
+      return;
+    }
+    if (activeHeroIdx >= items.length) activeHeroIdx = 0;
+
+    const showDots = items.length > 1 && !document.body.classList.contains('tv-layout');
+    const dotsHtml = showDots
+      ? `<div class="cin-hero-dots" id="cin-hero-dots" data-tv-skip="true">
+           ${items
+             .map(
+               (_it, idx) =>
+                 `<button type="button" class="cin-hero-dot${idx === activeHeroIdx ? ' active' : ''}" data-cin-hero-dot="${idx}" data-tv-skip="true" aria-label="Destaque ${idx + 1}"></button>`
+             )
+             .join('')}
+         </div>`
+      : '';
+
+    heroSlot.innerHTML = `
+      <div class="cin-hero-wrap">
+        <div id="cin-hero-track" class="cin-hero-track" data-scroll-id="cin-hero">
+          ${items.map((it, idx) => buildHeroSlideHtml(it, idx, watchlistSet, idx === activeHeroIdx)).join('')}
+        </div>
+        ${dotsHtml}
+      </div>
+    `;
+
+    const track = heroSlot.querySelector('#cin-hero-track');
+    if (track && items.length > 1) {
+      if (activeHeroIdx > 0 && track.clientWidth > 0) {
+        track.scrollLeft = activeHeroIdx * track.clientWidth;
+      }
+      let rafId = null;
+      track.addEventListener(
+        'scroll',
+        () => {
+          if (rafId !== null) return;
+          rafId = requestAnimationFrame(() => {
+            rafId = null;
+            const w = track.clientWidth || 1;
+            const idx = Math.max(0, Math.min(items.length - 1, Math.round(track.scrollLeft / w)));
+            if (idx !== activeHeroIdx) syncCinemaHeroSlide(idx);
+          });
+        },
+        { passive: true }
+      );
+      track.addEventListener('pointerdown', () => scheduleHeroAutoRotate(items.length), { passive: true });
+      scheduleHeroAutoRotate(items.length);
+    }
+  }
+
   panelEl.addEventListener('focusin', (event) => {
     if (!document.body.classList.contains('tv-layout') || searchQuery.trim()) return;
     const card = event.target?.closest?.('.cin-poster-card[data-cin-open]');
@@ -345,11 +488,21 @@ export function createCinemaController(panelEl, { onOpenDetail, toast }) {
       const item = findItemByKey(key);
       if (!item || !item.title) return;
       focusedHeroKey = key;
-      renderHeroSlot(item);
+      activeHeroIdx = 0;
+      renderHeroSlot([item]);
     }, 120);
   });
 
   panelEl.addEventListener('click', async (event) => {
+    const dotBtn = event.target.closest('[data-cin-hero-dot]');
+    if (dotBtn) {
+      const idx = Number(dotBtn.dataset.cinHeroDot);
+      goToCinemaHeroSlide(idx);
+      const slideCount = panelEl.querySelectorAll('[data-cin-hero-slide]').length;
+      scheduleHeroAutoRotate(slideCount);
+      return;
+    }
+
     const wlBtn = event.target.closest('[data-cin-watchlist]');
     if (wlBtn && activeProfile) {
       const item = findItemByKey(wlBtn.dataset.cinWatchlist);
@@ -401,6 +554,7 @@ export function createCinemaController(panelEl, { onOpenDetail, toast }) {
     setFilter: (nextFilter = 'all') => {
       activeFilter = ['all', 'movie', 'series', 'watchlist'].includes(nextFilter) ? nextFilter : 'all';
       focusedHeroKey = '';
+      activeHeroIdx = 0;
       if (searchQuery) {
         clearTimeout(searchTimer);
         searchQuery = '';
@@ -413,6 +567,7 @@ export function createCinemaController(panelEl, { onOpenDetail, toast }) {
       loadToken += 1;
       clearTimeout(searchTimer);
       clearTimeout(heroFocusTimer);
+      stopHeroAutoRotate();
     }
   };
 }
