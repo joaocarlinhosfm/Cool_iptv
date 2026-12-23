@@ -1,9 +1,9 @@
 {
   "name": "vorta-tv",
-  "version": "2.57.0",
+  "version": "2.58.1",
   "private": true,
   "type": "module",
-  "description": "VORTA - TV em Direto & Cinema (v2.57.0: Poster e Hero de Cinema mais compridos, remoção da barra de filtros duplicada e atalho Minha Lista no topo)",
+  "description": "VORTA - TV em Direto & Cinema (v2.58.1: Proteção de largura no topo do card Hero para a pílula superior direita nunca tapar ou comprimir o logotipo da liga)",
   "scripts": {
     "test": "node --test tests/core.test.mjs",
     "android:prepare": "npx cap add android && npx cap sync android && node scripts/patch-android.js",

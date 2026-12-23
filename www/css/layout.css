@@ -107,14 +107,14 @@ body:not(.tv-layout) .app-shell.is-home-hero .mobile-profile-btn {
 .mobile-shortcut-bar {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   width: 100%;
   padding-right: 24px;
   overflow-x: auto;
   scrollbar-width: none;
   pointer-events: auto;
-  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 88%, transparent 100%);
-  mask-image: linear-gradient(to right, #000 0%, #000 88%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 90%, transparent 100%);
+  mask-image: linear-gradient(to right, #000 0%, #000 90%, transparent 100%);
 }
 
 .mobile-shortcut-bar::-webkit-scrollbar {
@@ -124,7 +124,7 @@ body:not(.tv-layout) .app-shell.is-home-hero .mobile-profile-btn {
 .mobile-shortcut-pill {
   flex: 0 0 auto;
   min-height: 44px;
-  padding: 0 16px;
+  padding: 0 12px;
   border-radius: 999px;
   background: rgba(20, 29, 44, 0.68);
   border: 1px solid rgba(255, 255, 255, 0.2);

@@ -2856,8 +2856,8 @@ test('Card Hero Mobile vertical estilo Netflix (v2.51.0): altura 56dvh, sombread
   const rootDir = new URL('../', import.meta.url);
 
   const hmCss = fs.readFileSync(new URL('www/css/home.css', rootDir), 'utf8');
-  assert.equal(hmCss.includes('min-height: 440px;'), true, 'Card hero mobile deve ser mais comprido (>= 440px)');
-  assert.equal(hmCss.includes('height: 56dvh;'), true, 'Card hero mobile deve usar proporção vertical 56dvh');
+  assert.equal(hmCss.includes('min-height: 392px;'), true, 'Card hero mobile deve ter altura equilibrada (>= 392px)');
+  assert.equal(hmCss.includes('height: 49dvh;'), true, 'Card hero mobile deve usar proporção vertical 49dvh para revelar cards inferiores');
   assert.equal(hmCss.includes('0 22px 44px rgba(0, 0, 0, 0.54)'), true, 'Card hero mobile deve incluir sombreado exterior elevado');
   assert.equal(hmCss.includes('body:not(.tv-layout) .a1-home-stage'), true, 'Fundo mobile deve incluir brilho ambiente atrás do card');
   assert.equal(hmCss.includes('body:not(.tv-layout) .a1-hero-actions .btn-primary'), true);
@@ -3154,4 +3154,31 @@ test('Cinema v2.57.0: poster mais comprido (2 / 3.25), Hero 64dvh, sem barra de 
   const cinCss = fs.readFileSync(new URL('www/css/cinema.css', rootDir), 'utf8');
   assert.equal(cinCss.includes('aspect-ratio: 2 / 3.25;'), true, 'Posters de Cinema devem ter proporção mais comprida (2 / 3.25)');
   assert.equal(cinCss.includes('bottom: 8px;'), true, 'Badges dos posters devem ficar na base sem tapar rostos');
+});
+
+test('Início Mobile v2.58.0: sem hora/liga duplicada no Hero, título dinâmico Jogos Hoje / Próximos Jogos, ícone info e cards visíveis acima da dobra', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  const hmJs = fs.readFileSync(new URL('www/js/ui/views/home.js', rootDir), 'utf8');
+  assert.equal(hmJs.includes('`${tInfo.label} · ${kickoffTime}`'), false, 'Hero não deve duplicar a hora já incluída em tInfo.label');
+  assert.equal(hmJs.includes('Próximos Jogos'), true, 'Faixa inferior deve alternar para Próximos Jogos quando não há jogos hoje');
+  assert.equal(hmJs.includes('formatShortMatchDay('), true, 'Cards de jogos futuros devem mostrar o dia abreviado');
+  assert.equal(hmJs.includes('${INFO_SVG}<span>Centro de jogo</span>'), true, 'Botão Centro de jogo deve usar ícone de informação em vez de +');
+
+  const hmCss = fs.readFileSync(new URL('www/css/home.css', rootDir), 'utf8');
+  assert.equal(hmCss.includes('height: 49dvh;'), true);
+
+  const lyCss = fs.readFileSync(new URL('www/css/layout.css', rootDir), 'utf8');
+  assert.equal(lyCss.includes('padding: 0 12px;'), true, 'Pílulas superiores devem usar padding 12px na escala 4-pt');
+});
+
+test('Topo do card Hero mobile sem sobreposição (v2.58.1): pílula superior direita limitada a 62% e etiqueta compacta preserva logotipo e nome da liga', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  const hmCss = fs.readFileSync(new URL('www/css/home.css', rootDir), 'utf8');
+  assert.equal(hmCss.includes('max-width: 62%;'), true, '.a1-hero-top-right deve limitar largura máxima em mobile para não invadir o logotipo da liga');
+  assert.equal(hmCss.includes('padding: 0 8px;'), true, '.a1-hero-status-pill deve usar padding compacto 8px');
+
+  const hmJs = fs.readFileSync(new URL('www/js/ui/views/home.js', rootDir), 'utf8');
+  assert.equal(hmJs.includes('function formatHeroStatusLabel('), true, 'home.js deve formatar etiqueta compacta para a pílula superior direita');
 });

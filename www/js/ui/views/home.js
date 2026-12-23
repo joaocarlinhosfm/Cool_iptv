@@ -38,7 +38,7 @@ function buildMiniCrestHtml(badgeUrl, teamName, cls = 'a1-mini-crest') {
 }
 
 const STAR_FILLED_SVG = `<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2.8 14.9 8.7 21.4 9.6 16.7 14.2 17.8 20.6 12 17.5 6.2 20.6 7.3 14.2 2.6 9.6 9.1 8.7 12 2.8"/></svg>`;
-const PLUS_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`;
+const INFO_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16"/><circle cx="12" cy="8" r="0.9" fill="currentColor" stroke="none"/></svg>`;
 
 const LEAGUE_LOGO_BY_ID = new Map(
   (LEAGUE_CATALOG || []).filter((l) => l?.id && l?.logoUrl).map((l) => [l.id, l.logoUrl])
@@ -334,7 +334,24 @@ function buildA1ChannelCardHtml(ch, idx, railKey, epg, isPlaying) {
   `;
 }
 
-function buildTodayMatchPillHtml(m, idx, isHeroFocus = false) {
+function formatShortMatchDay(startTs, nowTs) {
+  const dStart = new Date(startTs);
+  const dNow = new Date(nowTs);
+  if (dStart.toDateString() === dNow.toDateString()) return '';
+  const tomorrow = new Date(dNow);
+  tomorrow.setDate(dNow.getDate() + 1);
+  if (dStart.toDateString() === tomorrow.toDateString()) return 'Amanhã';
+  const raw = dStart.toLocaleDateString('pt-PT', { weekday: 'short', day: '2-digit' }).replace('.', '');
+  return raw ? raw[0].toUpperCase() + raw.slice(1) : '';
+}
+
+function formatHeroStatusLabel(startTs, isLiveNow, scoreClock, kickoffTime, nowTs) {
+  if (isLiveNow) return `AO VIVO${scoreClock ? ` · ${scoreClock}` : ''}`;
+  const dayLbl = formatShortMatchDay(startTs, nowTs) || 'Hoje';
+  return `${dayLbl} · ${kickoffTime}`;
+}
+
+function buildTodayMatchPillHtml(m, idx, isHeroFocus = false, nowTs = Date.now()) {
   const art = m.artwork || {};
   const score = art.liveScore;
   const isLive = Boolean(m.isNow || score?.state === 'in');
@@ -343,7 +360,7 @@ function buildTodayMatchPillHtml(m, idx, isHeroFocus = false) {
   const centerStr = score ? `${score.home} - ${score.away}` : timeStr;
   const homeLabel = art.homeName || m.homeTeam || 'Casa';
   const awayLabel = art.awayName || m.awayTeam || 'Fora';
-  const metaLabel = isLive ? (score?.clock || 'AO VIVO') : '';
+  const metaLabel = isLive ? (score?.clock || 'AO VIVO') : formatShortMatchDay(m.startTs, nowTs);
 
   return `
     <button type="button" class="a1-today-pill${isLive ? ' is-live' : ''}${isHeroFocus ? ' is-focus' : ''}" data-today-idx="${idx}" data-today-match-id="${escapeHtml(String(m.id || ''))}" data-focusable="true">
@@ -706,13 +723,7 @@ export function renderHomeView(containerEl, {
             ? `${score.clock}${cleanChName ? ` · ${cleanChName}` : ''}`
             : `${kickoffTime}${cleanChName ? ` · ${cleanChName}` : ''}`;
         } else {
-          const mobParts = [
-            m.leagueName || 'Futebol',
-            cleanChName,
-            isLiveNow && score?.clock ? score.clock : kickoffTime,
-            m.venueName || ''
-          ].filter(Boolean);
-          a1SubEl.textContent = mobParts.join(' · ');
+          a1SubEl.textContent = [cleanChName, m.venueName].filter(Boolean).join(' · ') || m.leagueName || 'Futebol';
         }
       }
       const a1PillEl = slide.querySelector(`[data-a1-hero-status="${idx}"]`);
@@ -720,9 +731,7 @@ export function renderHomeView(containerEl, {
         a1PillEl.classList.toggle('is-live', isLiveNow);
         const stLbl = a1PillEl.querySelector('[data-a1-hero-status-lbl]');
         if (stLbl) {
-          stLbl.textContent = isLiveNow
-            ? `AO VIVO${score?.clock ? ` · ${score.clock}` : ''}`
-            : `${tInfo.label} · ${kickoffTime}`;
+          stLbl.textContent = formatHeroStatusLabel(m.startTs, isLiveNow, score?.clock, kickoffTime, nowTs);
         }
       }
     }
@@ -744,7 +753,7 @@ export function renderHomeView(containerEl, {
       }
       const metaEl = pill.querySelector('.a1-pill-meta');
       if (metaEl) {
-        const metaTxt = isLive ? (score?.clock || 'AO VIVO') : '';
+        const metaTxt = isLive ? (score?.clock || 'AO VIVO') : formatShortMatchDay(m.startTs, nowTs);
         metaEl.textContent = metaTxt;
         metaEl.classList.toggle('is-live', isLive);
         metaEl.classList.toggle('hidden', !metaTxt);
@@ -863,17 +872,8 @@ export function renderHomeView(containerEl, {
         }
 
         const leagueLogoUrl = resolveMatchLeagueLogo(m);
-        const mobStatusLabel = isLiveNow
-          ? `AO VIVO${score?.clock ? ` · ${score.clock}` : ''}`
-          : `${tInfo.label} · ${kickoffTime}`;
-        const mobMetaLine = [
-          m.leagueName || 'Futebol',
-          cleanChName,
-          isLiveNow && score?.clock ? score.clock : kickoffTime,
-          m.venueName || ''
-        ]
-          .filter(Boolean)
-          .join(' · ');
+        const mobStatusLabel = formatHeroStatusLabel(m.startTs, isLiveNow, score?.clock, kickoffTime, nowTs);
+        const mobMetaLine = [cleanChName, m.venueName].filter(Boolean).join(' · ') || m.leagueName || 'Futebol';
 
         return `
           <article class="fb-hero-slide a1-hero-slide${isLiveNow ? ' is-live' : ''}" data-hero-slide="${idx}">
@@ -932,10 +932,10 @@ export function renderHomeView(containerEl, {
                          ${PLAY_SVG}<span>${isLiveNow ? 'Ver agora' : 'Abrir canal'}</span>
                        </button>
                        <button type="button" class="btn btn-secondary btn-pill a1-hero-btn" data-hero-detail="${idx}" data-focusable="true">
-                         ${PLUS_SVG}<span>Centro de jogo</span>
+                         ${INFO_SVG}<span>Centro de jogo</span>
                        </button>`
                     : `<button type="button" class="btn btn-primary btn-pill a1-hero-btn" data-hero-detail="${idx}" data-focusable="true">
-                         ${PLUS_SVG}<span>Centro de jogo</span>
+                         ${INFO_SVG}<span>Centro de jogo</span>
                        </button>`
                 }
               </div>
@@ -1012,19 +1012,23 @@ export function renderHomeView(containerEl, {
     `;
   }
 
-  // 2. Faixa Jogos Hoje (pílulas compactas imediatamente abaixo do Hero, estilo Netflix)
+  // 2. Faixa Jogos Hoje / Próximos Jogos imediatamente abaixo do Hero
+  const hasAnyTodayGame = todayMatches.some(
+    (m) => m.isNow || m.artwork?.liveScore?.state === 'in' || formatShortMatchDay(m.startTs, nowTs) === ''
+  );
+  const todayRailHeading = hasAnyTodayGame ? 'Jogos Hoje' : 'Próximos Jogos';
   const todayMatchesHtml =
     todayMatches.length > 0
       ? `
         <section class="home-rail-section">
           <div class="home-rail-head">
-            <h3 class="home-rail-title">Jogos Hoje<span class="tv-rail-count"> · ${todayMatches.length}</span></h3>
+            <h3 class="home-rail-title">${todayRailHeading}<span class="tv-rail-count"> · ${todayMatches.length}</span></h3>
             <button type="button" class="btn-link a1-rail-more" data-tv-skip="true" data-home-action="open-games" data-focusable="true">
               Ver todos
             </button>
           </div>
           <div class="home-rail-track a1-today-track a1-edge-fade" data-scroll-id="today-matches">
-            ${todayMatches.map((m, idx) => buildTodayMatchPillHtml(m, idx, Boolean(heroMatches[0] && m.id === heroMatches[0].id))).join('')}
+            ${todayMatches.map((m, idx) => buildTodayMatchPillHtml(m, idx, Boolean(heroMatches[0] && m.id === heroMatches[0].id), nowTs)).join('')}
           </div>
         </section>
       `

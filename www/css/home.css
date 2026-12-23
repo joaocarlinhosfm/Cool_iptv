@@ -329,7 +329,8 @@ justify-content: center;
 .a1-ch-program { display: block; font-size: 0.86rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; color: var(--text); }
 
 .a1-today-track {
-gap: 8px;
+  gap: 8px;
+  padding-right: 16px;
 }
 
 .a1-today-pill { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 8px; transition: transform 0.14s ease, background-color 0.14s ease; background: var(--surface); border: 1px solid transparent; border-radius: var(--r-md); }
@@ -384,8 +385,9 @@ color: rgba(241, 245, 249, 0.84);
 }
 
 body:not(.tv-layout) .a1-rails-body {
+  padding-top: 12px;
   padding-bottom: calc(32px + var(--safe-bottom));
-  gap: 24px;
+  gap: 16px;
 }
 
 body:not(.tv-layout) .a1-ch-visual {
@@ -409,11 +411,11 @@ body:not(.tv-layout) .fb-hero-track {
 }
 
 body:not(.tv-layout) .a1-hero-slide {
-  min-height: 440px;
-  height: 56vh;
-  height: 56dvh;
-  max-height: 520px;
-  padding: 16px 16px 24px;
+  min-height: 392px;
+  height: 49vh;
+  height: 49dvh;
+  max-height: 460px;
+  padding: 16px;
   border-radius: 20px;
   background: #0a0f18;
 }
@@ -438,10 +440,12 @@ body:not(.tv-layout) .a1-hero-vignette {
 }
 
 .a1-hero-league {
+  flex: 1 1 auto;
   display: inline-flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
+  padding-right: 4px;
 }
 
 .a1-hero-league-logo {
@@ -453,7 +457,7 @@ body:not(.tv-layout) .a1-hero-vignette {
 }
 
 .a1-hero-league-name {
-  font-size: 0.76rem;
+  font-size: 0.74rem;
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -464,27 +468,40 @@ body:not(.tv-layout) .a1-hero-vignette {
 }
 
 .a1-hero-top-right {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 62%;
   display: inline-flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 8px;
-  flex-shrink: 0;
 }
 
 .a1-hero-status-pill {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  min-width: 0;
+  max-width: 100%;
   min-height: 28px;
-  padding: 0 12px;
+  padding: 0 8px;
   border-radius: 999px;
   background: rgba(14, 21, 34, 0.76);
   border: 1px solid rgba(255, 255, 255, 0.2);
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 800;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
   font-variant-numeric: tabular-nums;
   color: #f2f5f9;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.a1-hero-status-pill [data-a1-hero-status-lbl] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .a1-hero-status-pill.is-live {
@@ -589,8 +606,8 @@ body:not(.tv-layout) .a1-hero-actions .btn-secondary {
 }
 
 .a1-hero-fav {
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   border-radius: 999px;
   background: rgba(10, 15, 24, 0.72);
   border: 1px solid rgba(255, 255, 255, 0.22);
@@ -614,7 +631,7 @@ body:not(.tv-layout) .a1-hero-actions .btn-secondary {
 }
 
 body:not(.tv-layout) .a1-hero-dots {
-  margin-top: 8px;
+  margin-top: 4px;
   margin-bottom: 0;
   padding: 0;
 }
@@ -1079,6 +1096,10 @@ body.tv-layout.tv-mode .a1-ch-card:hover .home-ch-epg {
     left: 32px;
     right: 32px;
     width: auto;
+  }
+
+  body:not(.tv-layout) .a1-hero-top-right {
+    max-width: none;
   }
 
   body:not(.tv-layout) .a1-hero-top-meta {
