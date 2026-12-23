@@ -891,6 +891,16 @@
   background: var(--live);
 }
 
+@media (max-width: 899px) {
+  body:not(.tv-layout) #app-nav {
+    display: none;
+  }
+
+  body:not(.tv-layout) #app-nav .nav-tab[data-nav-tab="profile"] {
+    display: none;
+  }
+}
+
 /* Metadados tipográficos diretos (substituem badges/etiquetas decorativas) */
 .meta-line {
   display: inline-flex;

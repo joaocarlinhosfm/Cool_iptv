@@ -4,7 +4,8 @@
   display: flex;
   flex-direction: column;
   gap: 24px;
-  padding-bottom: calc(96px + var(--safe-bottom));
+  padding-top: calc(128px + var(--safe-top));
+  padding-bottom: calc(32px + var(--safe-bottom));
 }
 
 .profile-side {
@@ -60,8 +61,7 @@
   display: none;
 }
 
-body.in-profiles-view .glass-header,
-body.in-profile-tab .glass-header {
+body.in-profiles-view .glass-header {
   display: none !important;
 }
 
@@ -411,6 +411,7 @@ body.in-profile-tab .main-content {
     grid-template-columns: 268px 1fr;
     column-gap: 32px;
     align-items: start;
+    padding-top: 24px;
     padding-bottom: 32px;
   }
 

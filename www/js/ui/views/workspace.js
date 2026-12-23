@@ -18,7 +18,6 @@ import {
   getRecentChannels,
   loadProfileEpgMap,
   patchProfile,
-  searchChannels,
   toggleFavorite
 } from '../../core/db.js';
 import { loadXtreamLiveChannels, syncAllXtreamLiveChannels } from '../../providers/xtream-adapter.js';
@@ -73,8 +72,6 @@ export async function renderWorkspaceView(container, profile, ctx) {
   let activeTab = 'home';
   let profileTabCtrl = null;
   let wgStatus = { connected: false, endpoint: '' };
-  let tabBeforeSearch = 'home';
-  let isSearching = false;
 
   let allCategories = [];
   let activeCategoryKey = null;
@@ -217,9 +214,12 @@ export async function renderWorkspaceView(container, profile, ctx) {
       { passive: true }
     );
   };
+  const viewportEl = container.querySelector('#ws-vview-viewport');
   bindHeroNavScroll(homePanelEl, 'home');
   bindHeroNavScroll(cinemaPanelEl, 'cinema');
-  const viewportEl = container.querySelector('#ws-vview-viewport');
+  bindHeroNavScroll(matchesPanelEl, 'games');
+  bindHeroNavScroll(viewportEl, 'channels');
+  bindHeroNavScroll(profilePanelEl, 'profile');
   const tvDetailEl = container.querySelector('#tv-channel-detail');
   const searchPanelEl = container.querySelector('#ws-search-panel');
   const profilePanelEl = container.querySelector('#ws-profile-panel');
@@ -981,7 +981,6 @@ export async function renderWorkspaceView(container, profile, ctx) {
       focusManager.saveTabFocus(activeTab, document.activeElement);
     }
 
-    isSearching = false;
     activeTab = tab;
     ctx.setActiveNavTab(tab);
 
@@ -1017,6 +1016,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
       }
     } else if (tab === 'games') {
       ctx.setHeaderContext('');
+      ctx.setNavScrolled?.(matchesPanelEl.scrollTop > 16);
       if (matchedGames.length === 0) isLoadingGames = true;
       paintMatchesView();
       await recomputeMatches();
@@ -1051,6 +1051,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
       setTimeout(() => searchCtrl.focusInput({ isMobile: !isTvLayout }), 40);
     } else if (tab === 'profile') {
       ctx.setHeaderContext('');
+      ctx.setNavScrolled?.(profilePanelEl.scrollTop > 16);
       paintProfileTab();
       if (isTvLayout && !destroyed && activeTab === 'profile') {
         focusManager.restoreTabFocus('profile', '#ws-profile-panel .row[data-focusable="true"], #ws-profile-panel [data-focusable="true"]');
@@ -1059,6 +1060,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
       const heading = activeCategoryObj?.name || (activeCategoryKey === '__favs__' ? 'Favoritos' : activeCategoryKey === '__recent__' ? 'Recentes' : 'Canais');
       ctx.setHeaderContext(heading);
       await ensureChannelsTabInitialized();
+      ctx.setNavScrolled?.(viewportEl.scrollTop > 16);
       if (isTvLayout) {
         paintTvChannelHeader(heading, currentChannels.length);
         paintTvChannelDetail(focusedChannelForDetail || currentChannels[0] || null);
@@ -1092,13 +1094,21 @@ export async function renderWorkspaceView(container, profile, ctx) {
   ctx.bindWorkspaceHeader({
     initialTab: 'home',
     onSelectTab: (tab) => selectTab(tab),
-    onOpenGlobalSearch: () => {
-      if (activeTab === 'search') {
-        const backTab = tabBeforeSearch && tabBeforeSearch !== 'search' ? tabBeforeSearch : 'home';
-        selectTab(backTab);
-      } else {
-        tabBeforeSearch = activeTab;
-        selectTab('search');
+    onMobileShortcut: async (key) => {
+      if (key === 'series') {
+        await selectTab('cinema');
+        cinemaCtrl.setFilter('series');
+        ctx.setActiveMobileShortcut?.('series');
+      } else if (key === 'cinema') {
+        await selectTab('cinema');
+        cinemaCtrl.setFilter('all');
+        ctx.setActiveMobileShortcut?.('cinema');
+      } else if (key === 'favorites') {
+        await selectTab('channels');
+        await openSpecialCategory('__favs__');
+        ctx.setActiveMobileShortcut?.('favorites');
+      } else if (['home', 'games', 'channels'].includes(key)) {
+        await selectTab(key);
       }
     },
     onToggleSidebar: () => {
@@ -1107,52 +1117,6 @@ export async function renderWorkspaceView(container, profile, ctx) {
         const activeBtn = catListEl.querySelector('.menu-item.active') || catListEl.querySelector('.menu-item');
         if (activeBtn) activeBtn.focus();
       }
-    },
-    onSearch: async (query) => {
-      const q = query.trim();
-      if (activeTab === 'cinema') {
-        cinemaCtrl.search(q);
-        return;
-      }
-      if (!q) {
-        if (isSearching) {
-          isSearching = false;
-          if (tabBeforeSearch !== 'channels') {
-            await selectTab(tabBeforeSearch);
-          } else if (activeCategoryKey === '__favs__') {
-            await openSpecialCategory('__favs__');
-          } else if (activeCategoryKey === '__recent__') {
-            await openSpecialCategory('__recent__');
-          } else if (activeCategoryObj) {
-            await openCategory(activeCategoryObj);
-          }
-        }
-        return;
-      }
-
-      if (!isSearching) {
-        tabBeforeSearch = activeTab;
-        isSearching = true;
-      }
-
-      if (activeTab !== 'channels') {
-        activeTab = 'channels';
-        ctx.setActiveNavTab('channels');
-        workspaceEl.classList.remove('workspace-full-width');
-        sidebarEl.classList.remove('hidden');
-        homePanelEl.classList.add('hidden');
-        matchesPanelEl.classList.add('hidden');
-        profilePanelEl.classList.add('hidden');
-        searchPanelEl.classList.add('hidden');
-        viewportEl.classList.remove('hidden');
-      }
-
-      await ensureAllChannelsLoaded();
-      const found =
-        allProfileChannels.length > 0
-          ? filterChannelsByQuery(allProfileChannels, q, null, 300)
-          : await searchChannels(activeProfile.id, q, 300);
-      setChannels(found, `"${q}"`);
     }
   });
 

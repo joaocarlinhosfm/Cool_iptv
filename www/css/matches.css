@@ -690,3 +690,11 @@ body.tv-layout.tv-mode .match-comp-row:focus-within .mr-channel-chip {
 body.tv-layout .match-row-main {
   min-height: 54px;
 }
+
+@media (max-width: 899px) {
+  body:not(.tv-layout) .matches-panel {
+    max-height: 100vh;
+    max-height: 100dvh;
+    padding: calc(128px + var(--safe-top)) 12px calc(24px + var(--safe-bottom));
+  }
+}

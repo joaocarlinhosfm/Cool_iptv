@@ -437,34 +437,6 @@ export async function getChannelsByCategory(profileId, categoryId, limit = 10000
   return all || [];
 }
 
-export async function searchChannels(profileId, queryText, limit = 300) {
-  const needle = String(queryText || '').trim().toLowerCase();
-  if (!needle) return [];
-
-  const db = await openDatabase();
-  const tx = db.transaction('channels', 'readonly');
-  const index = tx.objectStore('channels').index('by_profile');
-  const results = [];
-
-  await new Promise((resolve, reject) => {
-    const req = index.openCursor(IDBKeyRange.only(profileId));
-    req.onsuccess = (event) => {
-      const cursor = event.target.result;
-      if (cursor && results.length < limit) {
-        const val = cursor.value;
-        if (val.nameLower && val.nameLower.includes(needle)) {
-          results.push(val);
-        }
-        cursor.continue();
-      } else {
-        resolve();
-      }
-    };
-    req.onerror = () => reject(req.error);
-  });
-
-  return results;
-}
 
 export async function countProfileStats(profileId) {
   const db = await openDatabase();

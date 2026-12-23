@@ -418,6 +418,15 @@ export function createCinemaController(panelEl, { onOpenDetail, onOpenProfileSet
       userStates = await getCinemaStates(activeProfile.id);
       patchContent();
     },
+    setFilter: (nextFilter = 'all') => {
+      activeFilter = ['all', 'movie', 'series', 'watchlist'].includes(nextFilter) ? nextFilter : 'all';
+      if (searchQuery) {
+        clearTimeout(searchTimer);
+        searchQuery = '';
+        searchResults = [];
+      }
+      if (activeProfile) patchContent();
+    },
     search: (q) => runSearch(q),
     destroy: () => {
       loadToken += 1;

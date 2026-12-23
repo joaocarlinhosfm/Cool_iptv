@@ -61,33 +61,32 @@
 
   <div id="app-shell" class="app-shell">
     <header class="glass-header">
-      <div class="header-left">
-        <button id="btn-sidebar-toggle" class="icon-btn is-surface hidden" type="button" data-focusable="true" aria-label="Categorias" title="Categorias">
-          <svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg>
-        </button>
+      <div class="header-top-row">
+        <div class="header-left">
+          <button id="btn-sidebar-toggle" class="icon-btn is-surface hidden" type="button" data-focusable="true" aria-label="Categorias" title="Categorias">
+            <svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg>
+          </button>
 
-        <div class="brand-lockup">
-          <img decoding="async" src="assets/vorta-logo.webp" alt="VORTA" width="26" height="26" class="brand-emblem" />
-          <span class="brand-wordmark">VORTA</span>
+          <button id="btn-mobile-home" class="brand-lockup" type="button" aria-label="Início" title="Início">
+            <img decoding="async" src="assets/vorta-logo.webp" alt="VORTA" width="32" height="32" class="brand-emblem" />
+          </button>
         </div>
 
-        <span id="header-divider" class="header-divider hidden" aria-hidden="true"></span>
-        <span id="header-context" class="header-context hidden"></span>
-      </div>
-
-      <div class="header-right">
-        <button id="btn-search-toggle" class="icon-btn is-surface mobile-search-trigger hidden" type="button" data-focusable="true" aria-label="Pesquisar" title="Pesquisar">
-          <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
-        </button>
-
-        <div id="header-search-wrap" class="field-box glass-search hidden">
-          <svg class="icon search-icon" aria-hidden="true"><use href="#i-search"/></svg>
-          <input id="ws-search" type="search" placeholder="Pesquisar canais..." autocomplete="off" />
-          <button id="btn-search-close" class="icon-btn" type="button" aria-label="Fechar pesquisa">
-            <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+        <div class="header-right">
+          <button id="btn-mobile-profile" class="icon-btn mobile-profile-btn hidden" type="button" data-focusable="true" aria-label="Perfil" title="Perfil">
+            <svg class="icon" aria-hidden="true"><use href="#i-perfil"/></svg>
           </button>
         </div>
       </div>
+
+      <nav id="mobile-shortcut-bar" class="mobile-shortcut-bar hidden" aria-label="Atalhos">
+        <button type="button" class="mobile-shortcut-pill active" data-mobile-shortcut="home" aria-current="page">Início</button>
+        <button type="button" class="mobile-shortcut-pill" data-mobile-shortcut="games">Jogos</button>
+        <button type="button" class="mobile-shortcut-pill" data-mobile-shortcut="channels">Canais</button>
+        <button type="button" class="mobile-shortcut-pill" data-mobile-shortcut="cinema">Cinema</button>
+        <button type="button" class="mobile-shortcut-pill" data-mobile-shortcut="series">Séries</button>
+        <button type="button" class="mobile-shortcut-pill" data-mobile-shortcut="favorites">Favoritos</button>
+      </nav>
     </header>
 
     <main id="app-view" class="main-content"></main>

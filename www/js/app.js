@@ -21,16 +21,13 @@ const appShell = document.getElementById('app-shell');
 const viewEl = document.getElementById('app-view');
 const glassHeader = document.querySelector('.glass-header');
 const sidebarToggleBtn = document.getElementById('btn-sidebar-toggle');
-const headerDivider = document.getElementById('header-divider');
-const headerContext = document.getElementById('header-context');
+const btnMobileHome = document.getElementById('btn-mobile-home');
+const btnMobileProfile = document.getElementById('btn-mobile-profile');
+const mobileShortcutBar = document.getElementById('mobile-shortcut-bar');
 const appNav = document.getElementById('app-nav');
 const navGamesDot = document.getElementById('nav-games-dot');
 const tvClockEl = document.getElementById('tv-clock');
 const btnTvSearch = document.getElementById('btn-tv-search');
-const btnSearchToggle = document.getElementById('btn-search-toggle');
-const btnSearchClose = document.getElementById('btn-search-close');
-const searchWrap = document.getElementById('header-search-wrap');
-const searchInput = document.getElementById('ws-search');
 
 const overlayEl = document.getElementById('loading-overlay');
 const loadingTitleEl = document.getElementById('loading-title');
@@ -56,7 +53,6 @@ let currentView = 'profiles';
 let lastActiveProfile = null;
 let viewController = null;
 let workspaceHandlers = null;
-let searchDebounce = null;
 let toastTimer = null;
 let lastBackPressTs = 0;
 let confirmResolver = null;
@@ -225,25 +221,20 @@ function pickMatchChannel({ title = 'Escolher Canal', subtitle = 'Este jogo dá 
   });
 }
 
-function setMobileSearchOpen(open) {
-  glassHeader.classList.toggle('search-expanded', open);
-  if (open) {
-    setTimeout(() => searchInput.focus(), 40);
-  } else if (searchInput.value) {
-    searchInput.value = '';
-    workspaceHandlers?.onSearch?.('');
-  }
-}
-
-btnSearchToggle.addEventListener('click', () => {
-  if (!document.body.classList.contains('tv-layout') && window.innerWidth < 860 && workspaceHandlers?.onOpenGlobalSearch) {
-    triggerHapticTap();
-    workspaceHandlers.onOpenGlobalSearch();
-    return;
-  }
-  setMobileSearchOpen(true);
+btnMobileHome?.addEventListener('click', () => {
+  triggerHapticTap();
+  workspaceHandlers?.onSelectTab?.('home');
 });
-btnSearchClose.addEventListener('click', () => setMobileSearchOpen(false));
+btnMobileProfile?.addEventListener('click', () => {
+  triggerHapticTap();
+  workspaceHandlers?.onSelectTab?.('profile');
+});
+mobileShortcutBar?.addEventListener('click', (event) => {
+  const pill = event.target.closest('[data-mobile-shortcut]');
+  if (!pill) return;
+  triggerHapticTap();
+  workspaceHandlers?.onMobileShortcut?.(pill.dataset.mobileShortcut);
+});
 sidebarToggleBtn.addEventListener('click', () => workspaceHandlers?.onToggleSidebar?.());
 
 // Gesto nativo mobile: arrastar Bottom Sheet para baixo para fechar
@@ -326,18 +317,9 @@ function handleNavClick(event) {
   if (!btn) return;
   const tab = btn.dataset.navTab;
   triggerHapticTap();
-  if (searchInput.value) searchInput.value = '';
-  glassHeader.classList.remove('search-expanded');
   workspaceHandlers?.onSelectTab?.(tab);
 }
 appNav.addEventListener('click', handleNavClick);
-
-searchInput.addEventListener('input', () => {
-  clearTimeout(searchDebounce);
-  searchDebounce = setTimeout(() => {
-    workspaceHandlers?.onSearch?.(searchInput.value);
-  }, 180);
-});
 
 
 
@@ -394,11 +376,15 @@ const appContext = {
     Boolean(document.querySelector('#ws-match-detail:not(.hidden)')) ||
     Boolean(document.querySelector('#ws-cinema-detail:not(.hidden)')),
 
-  setHeaderContext: (label) => {
-    const hasLabel = Boolean(label);
-    headerDivider.classList.toggle('hidden', !hasLabel);
-    headerContext.classList.toggle('hidden', !hasLabel);
-    headerContext.textContent = label || '';
+  setHeaderContext: () => {},
+
+  setActiveMobileShortcut: (key) => {
+    mobileShortcutBar?.querySelectorAll('[data-mobile-shortcut]').forEach((b) => {
+      const isCurrent = b.dataset.mobileShortcut === key;
+      b.classList.toggle('active', isCurrent);
+      if (isCurrent) b.setAttribute('aria-current', 'page');
+      else b.removeAttribute('aria-current');
+    });
   },
 
   setActiveNavTab: (tab) => {
@@ -408,6 +394,8 @@ const appContext = {
       if (isCurrent) b.setAttribute('aria-current', 'page');
       else b.removeAttribute('aria-current');
     });
+    appContext.setActiveMobileShortcut(tab);
+    btnMobileProfile?.classList.toggle('is-active-tab', tab === 'profile');
     sidebarToggleBtn.classList.toggle('hidden', tab !== 'channels');
     appShell.classList.toggle('is-home-hero', tab === 'home' || tab === 'cinema');
     document.body.classList.toggle('in-profile-tab', tab === 'profile');
@@ -436,14 +424,13 @@ const appContext = {
 
   bindWorkspaceHeader: (handlers) => {
     workspaceHandlers = handlers;
-    searchInput.value = '';
     appNav.classList.remove('hidden');
     tvClockEl.classList.remove('hidden');
     btnTvSearch?.classList.remove('hidden');
     document.body.classList.remove('in-profiles-view');
     document.body.classList.add('has-bottom-dock');
-    btnSearchToggle.classList.remove('hidden');
-    searchWrap.classList.remove('hidden');
+    btnMobileProfile?.classList.remove('hidden');
+    mobileShortcutBar?.classList.remove('hidden');
     appContext.setActiveNavTab(handlers.initialTab || 'home');
   },
 
@@ -451,7 +438,7 @@ const appContext = {
     workspaceHandlers = null;
     appShell.classList.remove('is-home-hero');
     document.body.classList.remove('in-profile-tab');
-    glassHeader.classList.remove('search-expanded');
+    glassHeader.classList.remove('is-scrolled');
     appNav.classList.add('hidden');
     tvClockEl.classList.add('hidden');
     btnTvSearch?.classList.add('hidden');
@@ -459,8 +446,8 @@ const appContext = {
     sidebarToggleBtn.classList.add('hidden');
     document.body.classList.remove('has-bottom-dock');
     navGamesDot.classList.add('hidden');
-    btnSearchToggle.classList.add('hidden');
-    searchWrap.classList.add('hidden');
+    btnMobileProfile?.classList.add('hidden');
+    mobileShortcutBar?.classList.add('hidden');
   },
 
   onProfileDeleted: (deletedId) => {
@@ -555,10 +542,6 @@ async function bootstrap() {
     if (focusManager.endActiveInputEdit()) return true;
     if (closeConfirmModal(false)) return true;
     if (closeMatchChannelModal(null)) return true;
-    if (glassHeader.classList.contains('search-expanded')) {
-      setMobileSearchOpen(false);
-      return true;
-    }
     if (sportsModal.close()) return true;
     if (viewController?.handleSportsWizardBack && viewController.handleSportsWizardBack()) return true;
     if (viewController?.isCinemaDetailOpen && viewController.isCinemaDetailOpen()) {

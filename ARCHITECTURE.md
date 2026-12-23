@@ -1,4 +1,4 @@
-# VORTA — Arquitetura Técnica (`v2.51.0`)
+# VORTA — Arquitetura Técnica (`v2.53.0`)
 
 ## 1. Visão Geral das Camadas
 A aplicação é uma SPA Vanilla ES Modules executada dentro de uma WebView Capacitor 6, comunicando com um plugin nativo Android (`NativePlayerPlugin`) para reprodução Media3/FFmpeg, Live Preview Android TV, encriptação no `AndroidKeyStore`, atualizações OTA, feedback háptico e sincronização de barras/insets de sistema.
@@ -63,5 +63,5 @@ Injetada automaticamente no projeto Capacitor por `scripts/patch-android.js`:
 
 ## 4. Sistema de Design CSS (`www/css/` — 14 folhas)
 - `tokens.css`: Identidade **Broadcast Nórdico** (Escuro Noturno `#0A0F18`/`#111A28` + `#6EC6F0`, OLED `#000000`, Claro `#EEF2F6`/`#FFFFFF` + `#0369A1`, Automático), fonte `Inter` offline (`.woff2`), escala tipográfica de 3 degraus, safe-areas híbridas e escala semântica `--z-*`.
-- `base.css`, `components.css`, `screens.css`: Reset, 5 primitivos de botão, controlos `.segmented`, `.tabs-strip`, `.menu-list`, assistente guiado `.ob-*`, navegação M3 mobile e cápsula flutuante limpa sem linha divisória na Android TV/Tablets.
+- `base.css`, `components.css`, `screens.css`: Reset, 5 primitivos de botão, controlos `.segmented`, `.tabs-strip`, `.menu-list`, assistente guiado `.ob-*`, navegação mobile limpa sem barra inferior (cabeçalho transparente flutuante com emblema + perfil + pílulas glass de atalho que desaparece ao scroll) e cápsula flutuante limpa sem linha divisória na Android TV/Tablets.
 - `theme.css`, `layout.css`, `channels.css`, `player.css`, `home.css`, `matches.css`, `match-center.css`, `match-pitch-videos.css`, `cinema.css`, `tv-focus.css`: Folhas de estilo modulares por domínio (`<= 1.250` linhas cada), fonte única por seletor, tokens canónicos, escala 4-pt a 100%, HTML5 válido dentro de `<button>`, card hero vertical 56dvh com sombreado estilo Netflix em Mobile, hero full-bleed 84vh com barra flutuante na Android TV e Tablets (`>= 768px`) e anel de foco 10-Foot UI (zero `backdrop-filter`, zero `transition: all`).

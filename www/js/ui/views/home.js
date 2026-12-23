@@ -10,7 +10,7 @@ import { focusManager } from '../../core/focus.js';
  */
 
 import { getEpgNowNext } from '../../providers/epg-importer.js';
-import { formatCleanChannelDisplayName, formatMatchCountdown, groupMatchSourcesByChannel } from '../../providers/sports-matcher.js';
+import { LEAGUE_CATALOG, formatCleanChannelDisplayName, formatMatchCountdown, groupMatchSourcesByChannel } from '../../providers/sports-matcher.js';
 import { getCachedStadiumPhoto } from '../../providers/sports-artwork.js';
 
 function cleanChannelLabel(rawName) {
@@ -38,6 +38,32 @@ function buildMiniCrestHtml(badgeUrl, teamName, cls = 'a1-mini-crest') {
 }
 
 const STAR_FILLED_SVG = `<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2.8 14.9 8.7 21.4 9.6 16.7 14.2 17.8 20.6 12 17.5 6.2 20.6 7.3 14.2 2.6 9.6 9.1 8.7 12 2.8"/></svg>`;
+const PLUS_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`;
+
+const LEAGUE_LOGO_BY_ID = new Map(
+  (LEAGUE_CATALOG || []).filter((l) => l?.id && l?.logoUrl).map((l) => [l.id, l.logoUrl])
+);
+
+function formatHeroChannelSummary(m) {
+  const chOpts =
+    Array.isArray(m.channelOptions) && m.channelOptions.length > 0
+      ? m.channelOptions
+      : groupMatchSourcesByChannel(m.sources || []);
+  const primaryCh = chOpts[0]?.best || m.sources?.[0] || null;
+  const cleanChName =
+    chOpts.length > 2
+      ? `${chOpts[0].label} +${chOpts.length - 1} canais`
+      : chOpts.length === 2
+      ? `${chOpts[0].label} · ${chOpts[1].label}`
+      : primaryCh
+      ? formatCleanChannelDisplayName(primaryCh)
+      : '';
+  return { chOpts, primaryCh, cleanChName };
+}
+
+function resolveMatchLeagueLogo(match) {
+  return sanitizeMediaUrl(match?.leagueLogo || LEAGUE_LOGO_BY_ID.get(match?.leagueId) || '');
+}
 
 export const HERO_AUTO_ADVANCE_MS = 8000;
 
@@ -299,30 +325,13 @@ function pickFeaturedChannels(allChannels, dominantRegion = '') {
   return picked;
 }
 
-function pickHeroMatches(matches, nowTs) {
+function pickNearMatches(matches, nowTs, nearHours) {
   if (!matches || matches.length === 0) return [];
-  const horizon48h = nowTs + 48 * 3600 * 1000;
-  const nearPool = matches.filter(
-    (m) => !m.isFinished && (m.isNow || m.artwork?.liveScore?.state === 'in' || m.startTs <= horizon48h)
-  );
+  const nearLimit = nowTs + nearHours * 3600 * 1000;
+  const nearPool = matches.filter((m) => !m.isFinished && (m.isNow || m.artwork?.liveScore?.state === 'in' || m.startTs <= nearLimit));
   if (nearPool.length > 0) return nearPool.slice(0, 12);
   const horizon10d = nowTs + 10 * 24 * 3600 * 1000;
-  return matches
-    .filter((m) => !m.isFinished && m.startTs >= nowTs - 3 * 3600 * 1000 && m.startTs <= horizon10d)
-    .slice(0, 12);
-}
-
-function pickTodayMatches(matches, nowTs) {
-  if (!matches || matches.length === 0) return [];
-  const horizon36h = nowTs + 36 * 3600 * 1000;
-  const nearPool = matches.filter(
-    (m) => !m.isFinished && (m.isNow || m.artwork?.liveScore?.state === 'in' || m.startTs <= horizon36h)
-  );
-  if (nearPool.length > 0) return nearPool.slice(0, 12);
-  const horizon10d = nowTs + 10 * 24 * 3600 * 1000;
-  return matches
-    .filter((m) => !m.isFinished && m.startTs >= nowTs - 3 * 3600 * 1000 && m.startTs <= horizon10d)
-    .slice(0, 12);
+  return matches.filter((m) => !m.isFinished && m.startTs >= nowTs - 3 * 3600 * 1000 && m.startTs <= horizon10d).slice(0, 12);
 }
 
 function buildA1ChannelCardHtml(ch, idx, railKey, epg, isPlaying) {
@@ -361,12 +370,24 @@ function buildTodayMatchPillHtml(m, idx, isHeroFocus = false) {
   const dStart = new Date(m.startTs);
   const timeStr = `${String(dStart.getHours()).padStart(2, '0')}:${String(dStart.getMinutes()).padStart(2, '0')}`;
   const centerStr = score ? `${score.home} - ${score.away}` : timeStr;
+  const homeLabel = art.homeName || m.homeTeam || 'Casa';
+  const awayLabel = art.awayName || m.awayTeam || 'Fora';
+  const metaLabel = isLive ? (score?.clock || 'AO VIVO') : '';
 
   return `
     <button type="button" class="a1-today-pill${isLive ? ' is-live' : ''}${isHeroFocus ? ' is-focus' : ''}" data-today-idx="${idx}" data-today-match-id="${escapeHtml(String(m.id || ''))}" data-focusable="true">
-      ${buildMiniCrestHtml(art.homeBadge, art.homeName, 'a1-pill-crest')}
-      <span class="a1-pill-time${isLive ? ' is-live' : ''}">${escapeHtml(centerStr)}</span>
-      ${buildMiniCrestHtml(art.awayBadge, art.awayName, 'a1-pill-crest')}
+      <span class="a1-today-side">
+        ${buildMiniCrestHtml(art.homeBadge, homeLabel, 'a1-pill-crest')}
+        <span class="a1-pill-team">${escapeHtml(homeLabel)}</span>
+      </span>
+      <span class="a1-pill-center">
+        <span class="a1-pill-time${isLive ? ' is-live' : ''}">${escapeHtml(centerStr)}</span>
+        <span class="a1-pill-meta${isLive ? ' is-live' : ''}${metaLabel ? '' : ' hidden'}">${escapeHtml(metaLabel)}</span>
+      </span>
+      <span class="a1-today-side">
+        ${buildMiniCrestHtml(art.awayBadge, awayLabel, 'a1-pill-crest')}
+        <span class="a1-pill-team">${escapeHtml(awayLabel)}</span>
+      </span>
     </button>
   `;
 }
@@ -384,7 +405,7 @@ function computeHomeSignature({
   favSig
 }) {
   const hmKey = heroMatches
-    .map((m) => `${m.id}:${m.sources?.[0]?.id || ''}:${m.isNow ? 1 : 0}:${m.isFinished ? 1 : 0}:${m.artwork?.liveScore ? 1 : 0}:${getCachedStadiumPhoto(m.artwork?.homeName || m.homeTeam, m.venueName) ? 1 : 0}`)
+    .map((m) => `${m.id}:${m.sources?.[0]?.id || ''}:${m.isNow ? 1 : 0}:${m.isFinished ? 1 : 0}:${m.artwork?.liveScore ? 1 : 0}:${getCachedStadiumPhoto(m.artwork?.homeName || m.homeTeam, m.venueName) ? 1 : 0}:${resolveMatchLeagueLogo(m) ? 1 : 0}`)
     .join(',');
   const prKey = primaryRail.map((c) => c.id).join(',');
   const tmKey = todayMatches.map((m) => `${m.id}:${m.isNow ? 1 : 0}`).join(',');
@@ -571,8 +592,8 @@ export function renderHomeView(containerEl, {
   const dominantRegion = detectDominantRegion(categories, allChannels);
   const featured = pickFeaturedChannels(allChannels, dominantRegion);
   const favorites = (favoriteChannels || []).slice(0, 12);
-  const heroMatches = pickHeroMatches(matches, nowTs);
-  const todayMatches = pickTodayMatches(matches, nowTs);
+  const heroMatches = pickNearMatches(matches, nowTs, 48);
+  const todayMatches = pickNearMatches(matches, nowTs, 36);
   const heroChannel = heroMatches.length === 0 && (recents[0] || featured[0]) ? (recents[0] || featured[0]) : null;
 
   const hasRecents = recents.length > 0;
@@ -623,31 +644,44 @@ export function renderHomeView(containerEl, {
       const isLiveNow = Boolean(m.isNow || score?.state === 'in');
       const dStart = new Date(m.startTs);
       const kickoffTime = `${String(dStart.getHours()).padStart(2, '0')}:${String(dStart.getMinutes()).padStart(2, '0')}`;
-      const chOpts =
-        Array.isArray(m.channelOptions) && m.channelOptions.length > 0
-          ? m.channelOptions
-          : groupMatchSourcesByChannel(m.sources || []);
-      const primaryCh = chOpts[0]?.best || m.sources?.[0] || null;
-      const cleanChName =
-        chOpts.length > 2
-          ? `${chOpts[0].label} +${chOpts.length - 1} canais`
-          : chOpts.length === 2
-          ? `${chOpts[0].label} · ${chOpts[1].label}`
-          : primaryCh
-          ? formatCleanChannelDisplayName(primaryCh)
-          : '';
+      const { cleanChName } = formatHeroChannelSummary(m);
 
       const a1TitleEl = slide.querySelector(`[data-a1-hero-title="${idx}"]`);
-      if (a1TitleEl) {
+      const a1ScoreEl = slide.querySelector(`[data-a1-hero-score="${idx}"]`);
+      if (a1ScoreEl) {
+        if (a1TitleEl) a1TitleEl.textContent = `${art.homeName} vs ${art.awayName}`;
+        a1ScoreEl.textContent = score ? `${score.home} - ${score.away}` : '';
+        a1ScoreEl.classList.toggle('hidden', !score);
+      } else if (a1TitleEl) {
         a1TitleEl.textContent = score
           ? `${art.homeName} ${score.home} - ${score.away} ${art.awayName}`
           : `${art.homeName} vs ${art.awayName}`;
       }
       const a1SubEl = slide.querySelector(`[data-a1-hero-sub="${idx}"]`);
       if (a1SubEl) {
-        a1SubEl.textContent = isLiveNow && score?.clock
-          ? `${score.clock}${cleanChName ? ` · ${cleanChName}` : ''}`
-          : `${kickoffTime}${cleanChName ? ` · ${cleanChName}` : ''}`;
+        if (isTvLayout) {
+          a1SubEl.textContent = isLiveNow && score?.clock
+            ? `${score.clock}${cleanChName ? ` · ${cleanChName}` : ''}`
+            : `${kickoffTime}${cleanChName ? ` · ${cleanChName}` : ''}`;
+        } else {
+          const mobParts = [
+            m.leagueName || 'Futebol',
+            cleanChName,
+            isLiveNow && score?.clock ? score.clock : kickoffTime,
+            m.venueName || ''
+          ].filter(Boolean);
+          a1SubEl.textContent = mobParts.join(' · ');
+        }
+      }
+      const a1PillEl = slide.querySelector(`[data-a1-hero-status="${idx}"]`);
+      if (a1PillEl) {
+        a1PillEl.classList.toggle('is-live', isLiveNow);
+        const stLbl = a1PillEl.querySelector('[data-a1-hero-status-lbl]');
+        if (stLbl) {
+          stLbl.textContent = isLiveNow
+            ? `AO VIVO${score?.clock ? ` · ${score.clock}` : ''}`
+            : `${tInfo.label} · ${kickoffTime}`;
+        }
       }
     }
 
@@ -665,6 +699,13 @@ export function renderHomeView(containerEl, {
       if (timeEl) {
         timeEl.textContent = score ? `${score.home} - ${score.away}` : timeStr;
         timeEl.classList.toggle('is-live', isLive);
+      }
+      const metaEl = pill.querySelector('.a1-pill-meta');
+      if (metaEl) {
+        const metaTxt = isLive ? (score?.clock || 'AO VIVO') : '';
+        metaEl.textContent = metaTxt;
+        metaEl.classList.toggle('is-live', isLive);
+        metaEl.classList.toggle('hidden', !metaTxt);
       }
     }
 
@@ -714,22 +755,9 @@ export function renderHomeView(containerEl, {
         const isLiveNow = Boolean(m.isNow || score?.state === 'in');
         const dStart = new Date(m.startTs);
         const kickoffTime = `${String(dStart.getHours()).padStart(2, '0')}:${String(dStart.getMinutes()).padStart(2, '0')}`;
-        const chOpts =
-          Array.isArray(m.channelOptions) && m.channelOptions.length > 0
-            ? m.channelOptions
-            : groupMatchSourcesByChannel(m.sources || []);
-        const primaryCh = chOpts[0]?.best || m.sources?.[0] || null;
+        const { primaryCh, cleanChName } = formatHeroChannelSummary(m);
         const isPrimaryFav = primaryCh && favoritesSet ? favoritesSet.has(primaryCh.id) : false;
-
         const stadiumUrl = sanitizeMediaUrl(getCachedStadiumPhoto(art.homeName || m.homeTeam, m.venueName)) || 'assets/tv-stadium-bg.webp';
-        const cleanChName =
-          chOpts.length > 2
-            ? `${chOpts[0].label} +${chOpts.length - 1} canais`
-            : chOpts.length === 2
-            ? `${chOpts[0].label} · ${chOpts[1].label}`
-            : primaryCh
-            ? formatCleanChannelDisplayName(primaryCh)
-            : '';
 
         const statusText = isLiveNow
           ? `Em direto · ${m.leagueName || 'Futebol'}`
@@ -792,6 +820,19 @@ export function renderHomeView(containerEl, {
           `;
         }
 
+        const leagueLogoUrl = resolveMatchLeagueLogo(m);
+        const mobStatusLabel = isLiveNow
+          ? `AO VIVO${score?.clock ? ` · ${score.clock}` : ''}`
+          : `${tInfo.label} · ${kickoffTime}`;
+        const mobMetaLine = [
+          m.leagueName || 'Futebol',
+          cleanChName,
+          isLiveNow && score?.clock ? score.clock : kickoffTime,
+          m.venueName || ''
+        ]
+          .filter(Boolean)
+          .join(' · ');
+
         return `
           <article class="fb-hero-slide a1-hero-slide${isLiveNow ? ' is-live' : ''}" data-hero-slide="${idx}">
             <div class="fb-hero-backdrop" aria-hidden="true">
@@ -804,19 +845,43 @@ export function renderHomeView(containerEl, {
               <div class="fb-hero-vignette a1-hero-vignette"></div>
             </div>
 
+            <div class="a1-hero-card-top">
+              <div class="a1-hero-league">
+                ${
+                  leagueLogoUrl
+                    ? `<img decoding="async" class="a1-hero-league-logo" src="${escapeHtml(leagueLogoUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-img-fallback="remove" />`
+                    : ''
+                }
+                <span class="a1-hero-league-name">${escapeHtml(m.leagueName || 'Futebol')}</span>
+              </div>
+              <div class="a1-hero-top-right">
+                <span class="a1-hero-status-pill${isLiveNow ? ' is-live' : ''}" data-a1-hero-status="${idx}">
+                  ${isLiveNow ? '<span class="live-dot"></span>' : ''}<span data-a1-hero-status-lbl>${escapeHtml(mobStatusLabel)}</span>
+                </span>
+                ${
+                  primaryCh
+                    ? `<button type="button" class="icon-btn a1-hero-fav${isPrimaryFav ? ' is-active' : ''}" aria-pressed="${isPrimaryFav ? 'true' : 'false'}" data-hero-fav="${idx}" data-focusable="true" aria-label="Favorito">
+                         ${isPrimaryFav ? STAR_FILLED_SVG : STAR_OUTLINE_SVG}
+                       </button>`
+                    : ''
+                }
+              </div>
+            </div>
+
             <div class="fb-hero-inner a1-hero-inner">
               <div class="a1-hero-top-meta">
                 <div class="a1-crests-pair">
                   ${buildMiniCrestHtml(art.homeBadge, art.homeName, 'a1-mini-crest')}
                   ${buildMiniCrestHtml(art.awayBadge, art.awayName, 'a1-mini-crest')}
                 </div>
-                <span class="${isLiveNow ? 'meta-live' : 'tv-hero-meta-text'}">
+                <span class="a1-hero-tablet-meta ${isLiveNow ? 'meta-live' : 'tv-hero-meta-text'}">
                   ${isLiveNow ? '<span class="live-dot"></span>' : ''}${escapeHtml(statusText)}
                 </span>
               </div>
 
-              <h2 class="a1-hero-title" data-a1-hero-title="${idx}">${escapeHtml(matchHeadline)}</h2>
-              <p class="a1-hero-sub" data-a1-hero-sub="${idx}">${escapeHtml(subLine)}</p>
+              <h2 class="a1-hero-title" data-a1-hero-title="${idx}">${escapeHtml(`${art.homeName} vs ${art.awayName}`)}</h2>
+              <div class="a1-hero-score${score ? '' : ' hidden'}" data-a1-hero-score="${idx}">${score ? escapeHtml(`${score.home} - ${score.away}`) : ''}</div>
+              <p class="a1-hero-sub" data-a1-hero-sub="${idx}">${escapeHtml(mobMetaLine)}</p>
 
               <div class="a1-hero-actions">
                 ${
@@ -825,13 +890,10 @@ export function renderHomeView(containerEl, {
                          ${PLAY_SVG}<span>${isLiveNow ? 'Ver agora' : 'Abrir canal'}</span>
                        </button>
                        <button type="button" class="btn btn-secondary btn-pill a1-hero-btn" data-hero-detail="${idx}" data-focusable="true">
-                         Centro de jogo
-                       </button>
-                       <button type="button" class="icon-btn a1-hero-fav${isPrimaryFav ? ' is-active' : ''}" aria-pressed="${isPrimaryFav ? 'true' : 'false'}" data-hero-fav="${idx}" data-focusable="true" aria-label="Favorito">
-                         ${isPrimaryFav ? STAR_FILLED_SVG : STAR_OUTLINE_SVG}
+                         ${PLUS_SVG}<span>Centro de jogo</span>
                        </button>`
                     : `<button type="button" class="btn btn-primary btn-pill a1-hero-btn" data-hero-detail="${idx}" data-focusable="true">
-                         Centro de jogo
+                         ${PLUS_SVG}<span>Centro de jogo</span>
                        </button>`
                 }
               </div>
@@ -927,90 +989,22 @@ export function renderHomeView(containerEl, {
       `
       : '';
 
-  // 3. Faixa Continuar a Ver (quando há histórico) ou Canais em Destaque
-  const primaryRailHtml =
-    primaryRail.length > 0
-      ? `
-        <section class="home-rail-section">
-          <div class="home-rail-head">
-            <h3 class="home-rail-title">${escapeHtml(primaryRailTitle)}</h3>
-            <button type="button" class="btn-link a1-rail-more" data-tv-skip="true" data-home-action="${hasRecents ? 'open-recents' : 'open-channels'}" data-focusable="true">
-              Ver todos
-            </button>
-          </div>
-          <div class="home-rail-track a1-edge-fade" data-scroll-id="primary-rail">
-            ${primaryRail
-              .map((ch, idx) =>
-                buildA1ChannelCardHtml(
-                  ch,
-                  idx,
-                  primaryRailKey,
-                  getEpgNowNext(epgMap, ch.tvgKey, shiftHours, nowTs),
-                  ch.id === playingChannelId
-                )
-              )
-              .join('')}
-          </div>
-        </section>
-      `
+  const buildChannelRailHtml = (title, channels, railKey, scrollId, moreAttr) =>
+    channels.length > 0
+      ? `<section class="home-rail-section">
+           <div class="home-rail-head">
+             <h3 class="home-rail-title">${escapeHtml(title)}</h3>
+             <button type="button" class="btn-link a1-rail-more" data-tv-skip="true" ${moreAttr} data-focusable="true">Ver todos</button>
+           </div>
+           <div class="home-rail-track a1-edge-fade" data-scroll-id="${escapeHtml(scrollId)}">
+             ${channels.map((ch, idx) => buildA1ChannelCardHtml(ch, idx, railKey, getEpgNowNext(epgMap, ch.tvgKey, shiftHours, nowTs), ch.id === playingChannelId)).join('')}
+           </div>
+         </section>`
       : '';
 
-  // 4. Favoritos (se existirem)
-  const favoritesHtml =
-    favorites.length > 0
-      ? `
-        <section class="home-rail-section">
-          <div class="home-rail-head">
-            <h3 class="home-rail-title">Favoritos</h3>
-            <button type="button" class="btn-link a1-rail-more" data-tv-skip="true" data-home-action="open-favs" data-focusable="true">
-              Ver todos
-            </button>
-          </div>
-          <div class="home-rail-track a1-edge-fade" data-scroll-id="favorites">
-            ${favorites
-              .map((ch, idx) =>
-                buildA1ChannelCardHtml(
-                  ch,
-                  idx,
-                  'favorites',
-                  getEpgNowNext(epgMap, ch.tvgKey, shiftHours, nowTs),
-                  ch.id === playingChannelId
-                )
-              )
-              .join('')}
-          </div>
-        </section>
-      `
-      : '';
-
-  // 5. Faixas Horizontais Curadas por Categoria (Estilo Netflix: Desporto, Generalistas, Cinema, Notícias...)
-  const categoryRailsHtml = categoryRails
-    .map(
-      (rail, rIdx) => `
-        <section class="home-rail-section">
-          <div class="home-rail-head">
-            <h3 class="home-rail-title">${escapeHtml(rail.title)}</h3>
-            <button type="button" class="btn-link a1-rail-more" data-tv-skip="true" data-open-cat-idx="${rIdx}" data-focusable="true">
-              Ver todos
-            </button>
-          </div>
-          <div class="home-rail-track a1-edge-fade" data-scroll-id="${escapeHtml(rail.key)}">
-            ${rail.channels
-              .map((ch, idx) =>
-                buildA1ChannelCardHtml(
-                  ch,
-                  idx,
-                  rail.key,
-                  getEpgNowNext(epgMap, ch.tvgKey, shiftHours, nowTs),
-                  ch.id === playingChannelId
-                )
-              )
-              .join('')}
-          </div>
-        </section>
-      `
-    )
-    .join('');
+  const primaryRailHtml = buildChannelRailHtml(primaryRailTitle, primaryRail, primaryRailKey, 'primary-rail', `data-home-action="${hasRecents ? 'open-recents' : 'open-channels'}"`);
+  const favoritesHtml = buildChannelRailHtml('Favoritos', favorites, 'favorites', 'favorites', 'data-home-action="open-favs"');
+  const categoryRailsHtml = categoryRails.map((rail, rIdx) => buildChannelRailHtml(rail.title, rail.channels, rail.key, rail.key, `data-open-cat-idx="${rIdx}"`)).join('');
 
   containerEl.innerHTML = `
     <div class="home-stage home-stage-fullbleed a1-home-stage">

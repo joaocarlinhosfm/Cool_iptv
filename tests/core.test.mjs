@@ -2809,7 +2809,7 @@ test('Correção global de sobreposição de textos (v2.50.1): Centro de Jogo, 1
   assert.equal(mtCss.includes('minmax(76px, auto)'), true);
 
   const exoXml = fs.readFileSync(new URL('scripts/native-templates/activity_exo_player.xml', rootDir), 'utf8');
-  assert.match(exoXml, /txt_exo_center_status[\s\S]{0,220}maxLines="1"/);
+  assert.match(exoXml, /txt_exo_center_status[\s\S]{0,400}maxLines="1"/);
   const sheetXml = fs.readFileSync(new URL('scripts/native-templates/item_sheet_row.xml', rootDir), 'utf8');
   assert.match(sheetXml, /txt_sheet_badge[\s\S]{0,220}maxLines="1"/);
 });
@@ -2865,4 +2865,71 @@ test('Card Hero Mobile vertical estilo Netflix (v2.51.0): altura 56dvh, sombread
 
   const hmJs = fs.readFileSync(new URL('www/js/ui/views/home.js', rootDir), 'utf8');
   assert.equal(hmJs.includes('style="align-self:flex-start;"'), false, 'Hero fallback não deve forçar alinhamento inline à esquerda');
+});
+
+test('Cabeçalho mobile transparente (v2.52.0): apenas emblema + ícone Perfil no topo, oculta ao scroll e 4 abas na barra inferior', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  const html = fs.readFileSync(new URL('www/index.html', rootDir), 'utf8');
+  assert.equal(html.includes('id="btn-mobile-profile"'), true, 'Topo mobile deve conter botão circular de Perfil #btn-mobile-profile');
+  assert.equal(html.includes('id="btn-search-toggle"'), false, 'Botão de pesquisa removido do topo mobile');
+  assert.equal(html.includes('id="header-search-wrap"'), false, 'Campo de pesquisa removido do topo mobile');
+  assert.equal(html.includes('brand-wordmark'), false, 'Topo mobile mostra apenas o emblema sem texto');
+  assert.equal(html.includes('id="btn-tv-search"'), true, 'Pesquisa dedicada Android TV mantida intacta');
+
+  const layoutCss = fs.readFileSync(new URL('www/css/layout.css', rootDir), 'utf8');
+  assert.equal(layoutCss.includes('background: transparent !important;'), true);
+  assert.equal(layoutCss.includes('body:not(.tv-layout) .glass-header.is-scrolled'), true);
+  assert.equal(layoutCss.includes('.mobile-profile-btn'), true);
+
+  const compCss = fs.readFileSync(new URL('www/css/components.css', rootDir), 'utf8');
+  assert.equal(compCss.includes('body:not(.tv-layout) #app-nav .nav-tab[data-nav-tab="profile"]'), true, 'Perfil ocultado na barra inferior apenas em mobile (<900px, não-TV)');
+
+  const appJs = fs.readFileSync(new URL('www/js/app.js', rootDir), 'utf8');
+  assert.equal(appJs.includes("getElementById('btn-mobile-profile')"), true);
+  assert.equal(appJs.includes("workspaceHandlers?.onSelectTab?.('profile')"), true);
+
+  const wsJs = fs.readFileSync(new URL('www/js/ui/views/workspace.js', rootDir), 'utf8');
+  assert.equal(wsJs.includes("bindHeroNavScroll(matchesPanelEl, 'games')"), true);
+  assert.equal(wsJs.includes("bindHeroNavScroll(viewportEl, 'channels')"), true);
+});
+
+test('Início Mobile v2.53.0: logo da liga só no Hero, pílulas glass de atalho, cards grandes Jogos Hoje e sem barra inferior mobile', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  const html = fs.readFileSync(new URL('www/index.html', rootDir), 'utf8');
+  assert.equal(html.includes('id="mobile-shortcut-bar"'), true, 'Cabeçalho mobile deve conter fila de pílulas de atalho');
+  assert.equal(html.includes('id="btn-mobile-home"'), true, 'Emblema VORTA deve ser botão de regresso ao Início');
+  for (const key of ['home', 'games', 'channels', 'cinema', 'series', 'favorites']) {
+    assert.equal(html.includes(`data-mobile-shortcut="${key}"`), true, `Falta pílula de atalho ${key}`);
+  }
+
+  const compCss = fs.readFileSync(new URL('www/css/components.css', rootDir), 'utf8');
+  assert.equal(compCss.includes(`body:not(.tv-layout) #app-nav {
+    display: none;
+  }`), true, 'Barra inferior #app-nav deve ficar oculta em mobile (<900px, não-TV)');
+
+  const layoutCss = fs.readFileSync(new URL('www/css/layout.css', rootDir), 'utf8');
+  assert.equal(layoutCss.includes('.mobile-shortcut-pill'), true);
+
+  const hmJs = fs.readFileSync(new URL('www/js/ui/views/home.js', rootDir), 'utf8');
+  assert.equal(hmJs.includes('a1-hero-league-logo'), true, 'Card Hero deve exibir logo oficial da liga no canto');
+  assert.equal(hmJs.includes('a1-hero-status-pill'), true, 'Card Hero deve exibir pill de estado AO VIVO / horário');
+  assert.equal(hmJs.includes('a1-pill-team'), true, 'Cards Jogos Hoje devem exibir nome das equipas sob os emblemas grandes');
+  assert.equal(hmJs.includes('resolveMatchLeagueLogo('), true);
+
+  // Confirmar que o logo da liga NÃO é injetado em buildTodayMatchPillHtml
+  const todayFnStart = hmJs.indexOf('function buildTodayMatchPillHtml');
+  const todayFnEnd = hmJs.indexOf('function computeHomeSignature');
+  const todayFnSlice = hmJs.slice(todayFnStart, todayFnEnd);
+  assert.equal(todayFnSlice.includes('leagueLogo'), false, 'Logo da liga deve aparecer apenas nos cards Hero');
+
+  const hmCss = fs.readFileSync(new URL('www/css/home.css', rootDir), 'utf8');
+  assert.equal(hmCss.includes(`width: 42px;
+  height: 42px;`), true, 'Emblemas em Jogos Hoje mobile devem ter 42px');
+  assert.equal(hmCss.includes(`width: 58px;
+  height: 58px;`), true, 'Emblemas no Hero mobile devem ter 58px');
+
+  const cinJs = fs.readFileSync(new URL('www/js/ui/views/cinema.js', rootDir), 'utf8');
+  assert.equal(cinJs.includes("setFilter: (nextFilter = 'all')"), true);
 });

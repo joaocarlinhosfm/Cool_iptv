@@ -1,8 +1,8 @@
 {
   "name": "vorta-tv",
-  "version": "2.51.0",
+  "version": "2.53.0",
   "private": true,
-  "description": "VORTA - TV em Direto & Cinema (v2.51.0: Card hero mobile vertical estilo Netflix com sombreado atmosférico e CTAs diretos)",
+  "description": "VORTA - TV em Direto & Cinema (v2.53.0: Logo da liga nos cards Hero, pílulas glass de atalho, cards grandes Jogos Hoje e remoção da barra inferior mobile)",
   "scripts": {
     "test": "node --test tests/core.test.mjs",
     "android:prepare": "npx cap add android && npx cap sync android && node scripts/patch-android.js",
