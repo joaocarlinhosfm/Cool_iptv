@@ -1,9 +1,9 @@
 {
   "name": "vorta-tv",
-  "version": "2.60.0",
+  "version": "2.60.1",
   "private": true,
   "type": "module",
-  "description": "VORTA - TV em Direto & Cinema (v2.60.0: Hero Cinema deslocado abaixo das categorias com carrossel e indicador micro-pill + filtros dedicados Cinema/Séries)",
+  "description": "VORTA - TV em Direto & Cinema (v2.60.1: Indicador micro-pill uniforme no Hero do Início e aumento vertical da imagem do Hero em Cinema e Séries)",
   "scripts": {
     "test": "node --test tests/core.test.mjs",
     "android:prepare": "npx cap add android && npx cap sync android && node scripts/patch-android.js",

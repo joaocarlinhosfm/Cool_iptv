@@ -122,44 +122,32 @@ position: relative;
 }
 
 .hero-dots {
-display: flex;
+  display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: center;
+  gap: 4px;
   max-width: 1280px;
   width: 100%;
   margin: 0 auto;
   position: relative;
   z-index: 3;
-  justify-content: center;
-  margin-top: -48px;
-  margin-bottom: 12px;
-  padding: 0 16px;
+  padding: 8px 16px 0;
 }
 
 .hero-dot {
-min-width: 44px;
-  min-height: 44px;
+  width: 6px;
+  height: 4px;
   pointer-events: auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  display: inline-block;
   border-radius: 999px;
-  background: transparent;
+  background: rgba(255, 255, 255, 0.26);
   padding: 0;
+  transition: width 220ms var(--ease), background-color 220ms var(--ease);
 }
 
-.hero-dot::before {
-content: "";
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.32);
-  transition: transform 200ms var(--ease), background-color 200ms var(--ease);
-}
-
-.hero-dot.active::before {
-width: 24px;
-  background: var(--accent-text);
+.hero-dot.active {
+  width: 18px;
+  background: var(--accent);
 }
 
 .home-rails-body { max-width: 1280px; width: 100%; margin: 0 auto; display: flex; flex-direction: column; position: relative; z-index: 2; padding: 16px 16px 32px; gap: 24px; background: var(--bg); }
@@ -633,15 +621,17 @@ body:not(.tv-layout) .a1-hero-actions .btn-secondary {
 body:not(.tv-layout) .a1-hero-dots {
   margin-top: 4px;
   margin-bottom: 0;
-  padding: 0;
+  padding: 8px 16px 0;
+  gap: 4px;
 }
 
-body:not(.tv-layout) .a1-hero-dots .hero-dot::before {
+body:not(.tv-layout) .a1-hero-dots .hero-dot {
   background: var(--line-strong);
 }
 
-body:not(.tv-layout) .a1-hero-dots .hero-dot.active::before {
-  background: var(--accent-text);
+body:not(.tv-layout) .a1-hero-dots .hero-dot.active {
+  width: 18px;
+  background: var(--accent);
 }
 
 .a1-rail-more {

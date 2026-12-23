@@ -485,7 +485,11 @@ function syncHeroActiveIndicators(containerEl, st, activeIdx, { force = false, a
   }
   const dotsWrap = containerEl.querySelector('#hero-carousel-dots');
   if (dotsWrap) {
-    dotsWrap.querySelectorAll('.hero-dot').forEach((d, idx) => d.classList.toggle('active', idx === activeIdx));
+    dotsWrap.querySelectorAll('.hero-dot').forEach((d, idx) => {
+      const on = idx === activeIdx;
+      d.classList.toggle('active', on);
+      d.setAttribute('aria-current', on ? 'true' : 'false');
+    });
   }
 }
 
@@ -952,7 +956,7 @@ export function renderHomeView(containerEl, {
              ${heroMatches
                .map(
                  (_m, idx) =>
-                   `<button type="button" class="hero-dot${idx === 0 ? ' active' : ''}" data-hero-dot="${idx}" data-tv-skip="true" aria-label="Jogo ${idx + 1}"></button>`
+                   `<button type="button" class="hero-dot${idx === 0 ? ' active' : ''}" data-hero-dot="${idx}" data-tv-skip="true" aria-current="${idx === 0 ? 'true' : 'false'}" aria-label="Jogo ${idx + 1}"></button>`
                )
                .join('')}
            </div>`

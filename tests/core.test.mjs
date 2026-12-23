@@ -995,7 +995,7 @@ test('UI Layout & Composition Fases 1 e 2 (v2.31.0): escala 4-pt, larguras, alvo
   assert.equal(lcss.includes('grid-template-columns: 240px minmax(0, 1fr);'), true);
   assert.equal(lcss.includes('grid-template-columns: 186px'), false);
   assert.match(lcss, /\.ch-fav-btn\s*\{\s*width:\s*44px;\s*height:\s*44px;/);
-  assert.match(lcss, /\.hero-dot\s*\{\s*min-width:\s*44px;\s*min-height:\s*44px;/);
+  assert.match(lcss, /\.hero-dot\s*\{[^}]*width:\s*6px;\s*height:\s*4px;/);
   assert.equal(lcss.includes('.custom-term-row input'), false);
 
   const playXml = fs.readFileSync(new URL('scripts/native-templates/ic_vorta_play.xml', rootDir), 'utf8');
@@ -3102,8 +3102,8 @@ test('Hero full-bleed ampliado na aba Cinema (v2.56.0): proporção vertical 58d
   const rootDir = new URL('../', import.meta.url);
 
   const cinCss = fs.readFileSync(new URL('www/css/cinema.css', rootDir), 'utf8');
-  assert.equal(cinCss.includes('min-height: 360px;'), true, 'Hero mobile Cinema deve ter altura equilibrada (>= 360px)');
-  assert.equal(cinCss.includes('height: 43dvh;'), true, 'Hero mobile Cinema deve ocupar 43dvh abaixo das pills');
+  assert.equal(cinCss.includes('min-height: 460px;'), true, 'Hero mobile Cinema deve ter altura vertical ampliada (>= 460px)');
+  assert.equal(cinCss.includes('height: 54dvh;'), true, 'Hero mobile Cinema deve ocupar 54dvh abaixo das pills');
   assert.equal(cinCss.includes('min-height: 74dvh;'), true, 'Hero tablet Cinema deve ocupar 74dvh em full-bleed');
   assert.equal(cinCss.includes('min-height: 80dvh;'), true, 'Hero TV/desktop Cinema deve ocupar 80dvh em full-bleed');
   assert.equal(cinCss.includes('var(--bg) 0%'), true, 'Vinheta inferior deve fundir-se suavemente em var(--bg)');
@@ -3291,4 +3291,20 @@ test('Cinema & Séries v2.60.0: Hero abaixo das pills superiores, carrossel com 
   const wsSrc = fs.readFileSync(new URL('www/js/ui/views/workspace.js', rootDir), 'utf8');
   assert.equal(wsSrc.includes("cinemaCtrl.setFilter('movie');"), true);
   assert.equal(wsSrc.includes("cinemaCtrl.setFilter('series');"), true);
+});
+
+test('Uniformidade micro-pill no Hero do Início e altura vertical ampliada no Hero Cinema/Séries (v2.60.1)', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  // 1. Hero do Início usa a mesma micro-pill do Cinema (6px -> 18px ativa, altura 4px, gap 4px)
+  const hmCss = fs.readFileSync(new URL('www/css/home.css', rootDir), 'utf8');
+  assert.match(hmCss, /\.hero-dot\s*\{[^}]*width:\s*6px;\s*height:\s*4px;/);
+  assert.match(hmCss, /\.hero-dot\.active\s*\{[^}]*width:\s*18px;/);
+  assert.equal(hmCss.includes('min-width: 44px;'), false, 'Pontos grandes de 44px substituídos pela micro-pill');
+
+  // 2. Hero de Cinema e Séries tem altura vertical ampliada (460px / 54dvh / 540px)
+  const cinCss = fs.readFileSync(new URL('www/css/cinema.css', rootDir), 'utf8');
+  assert.equal(cinCss.includes('min-height: 460px;'), true);
+  assert.equal(cinCss.includes('height: 54dvh;'), true);
+  assert.equal(cinCss.includes('max-height: 540px;'), true);
 });
