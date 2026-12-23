@@ -506,7 +506,8 @@ export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChange
 
       clearTimeout(closeAnimTimer);
       closeAnimTimer = null;
-      overlayEl.classList.remove('is-closing', 'hidden');
+      overlayEl.classList.remove('is-closing');
+      overlayEl.classList.remove('hidden');
       overlayEl.scrollTop = 0;
       mountShell();
 

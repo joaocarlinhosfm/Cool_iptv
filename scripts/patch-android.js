@@ -2,6 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
 function assertPatched(condition, message) {
   if (!condition) {
     console.error('ERRO DE PATCH:', message);
@@ -9,10 +12,9 @@ function assertPatched(condition, message) {
   }
 }
 
-const scriptDir = path.dirname(fileURLToPath(import.meta.url));
-const rootDir = path.join(scriptDir, '..');
-const tplDir = path.join(scriptDir, 'native-templates');
-const assetsDir = path.join(scriptDir, 'native-assets');
+const rootDir = path.join(__dirname, '..');
+const tplDir = path.join(__dirname, 'native-templates');
+const assetsDir = path.join(__dirname, 'native-assets');
 const androidRoot = path.join(rootDir, 'android');
 const androidAppRoot = path.join(androidRoot, 'app');
 const androidMainDir = path.join(androidAppRoot, 'src', 'main');
@@ -153,7 +155,7 @@ let gradle = fs.readFileSync(appGradlePath, 'utf8');
 
 // 3a. Atualizar versionCode (automático por build) e versionName (de package.json)
 const pkgJson = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
-const appVersionName = pkgJson.version || '2.55.1';
+const appVersionName = pkgJson.version || '2.56.0';
 const runNum = parseInt(process.env.GITHUB_RUN_NUMBER || '1', 10);
 const appVersionCode = 100 + (Number.isFinite(runNum) && runNum > 0 ? runNum : 1);
 

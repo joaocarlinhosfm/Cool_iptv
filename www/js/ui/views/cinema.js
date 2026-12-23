@@ -284,12 +284,18 @@ export function createCinemaController(panelEl, { onOpenDetail, toast }) {
       return;
     }
     const inList = watchlistSet.has(`${heroItem.type}:${heroItem.tmdbId}`);
-    const safeHeroBg = sanitizeMediaUrl(heroItem.backdrop || heroItem.poster);
+    const safeBackdropBg = sanitizeMediaUrl(heroItem.backdrop);
+    const safePosterBg = sanitizeMediaUrl(heroItem.poster);
+    const safeHeroBg = safeBackdropBg || safePosterBg;
+    const heroFallbackAttrs =
+      safeBackdropBg && safePosterBg && safeBackdropBg !== safePosterBg
+        ? `data-img-fallback="cascade" data-fallback-src="${escapeHtml(safePosterBg)}"`
+        : 'data-img-fallback="remove"';
     const heroKey = `${escapeHtml(heroItem.type)}:${escapeHtml(heroItem.tmdbId)}`;
     heroSlot.innerHTML = `
       <header class="cin-hero">
         <div class="cin-hero-bg" aria-hidden="true">
-          ${safeHeroBg ? `<img decoding="async" src="${escapeHtml(safeHeroBg)}" alt="" data-img-fallback="remove" />` : ''}
+          ${safeHeroBg ? `<img decoding="async" src="${escapeHtml(safeHeroBg)}" alt="" ${heroFallbackAttrs} />` : ''}
           <div class="cin-hero-vignette"></div>
         </div>
         <div class="cin-hero-content">

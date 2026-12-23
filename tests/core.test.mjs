@@ -3089,3 +3089,39 @@ test('Cards de canais limpos sem badge Em direto nem animação pulsante (v2.55.
   const themeCss = fs.readFileSync(new URL('www/css/theme.css', rootDir), 'utf8');
   assert.equal(themeCss.includes('vortaLivePulse'), false, 'Animação pulsante do indicador ao vivo removida de theme.css');
 });
+
+test('Integridade ESM e regressão npm test (v2.55.2): export de topo em sports-artwork.js e separação de remove(hidden)', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  const saJs = fs.readFileSync(new URL('www/js/providers/sports-artwork.js', rootDir), 'utf8');
+  const assignPos = saJs.indexOf('export function assignUniqueFormationPlaces(');
+  const normPos = saJs.indexOf('export function normalizeMatchSummary(');
+  assert.equal(assignPos > 0 && normPos > assignPos, true, 'assignUniqueFormationPlaces deve estar declarado no escopo de topo antes de normalizeMatchSummary');
+
+  const mdJs = fs.readFileSync(new URL('www/js/ui/views/match-detail.js', rootDir), 'utf8');
+  assert.equal(mdJs.includes("overlayEl.classList.remove('hidden');"), true);
+});
+
+test('Script nativo patch-android.js em formato ES Module nativo (v2.55.3)', () => {
+  const rootDir = new URL('../', import.meta.url);
+  const pkg = JSON.parse(fs.readFileSync(new URL('package.json', rootDir), 'utf8'));
+  assert.equal(pkg.type, 'module', 'package.json deve declarar explicitamente "type": "module"');
+
+  const patchSrc = fs.readFileSync(new URL('scripts/patch-android.js', rootDir), 'utf8');
+  assert.equal(patchSrc.includes('require('), false, 'scripts/patch-android.js não deve usar CommonJS require()');
+  assert.equal(patchSrc.includes('fileURLToPath(import.meta.url)'), true, 'scripts/patch-android.js deve resolver __dirname via import.meta.url');
+});
+
+test('Hero full-bleed ampliado na aba Cinema (v2.56.0): proporção vertical 58dvh mobile, 74dvh tablet, 80dvh TV/desktop e fallback backdrop -> poster', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  const cinCss = fs.readFileSync(new URL('www/css/cinema.css', rootDir), 'utf8');
+  assert.equal(cinCss.includes('min-height: 460px;'), true, 'Hero mobile Cinema deve ser mais alto (>= 460px)');
+  assert.equal(cinCss.includes('height: 58dvh;'), true, 'Hero mobile Cinema deve ocupar 58dvh em full-bleed');
+  assert.equal(cinCss.includes('min-height: 74dvh;'), true, 'Hero tablet Cinema deve ocupar 74dvh em full-bleed');
+  assert.equal(cinCss.includes('min-height: 80dvh;'), true, 'Hero TV/desktop Cinema deve ocupar 80dvh em full-bleed');
+  assert.equal(cinCss.includes('var(--bg) 0%'), true, 'Vinheta inferior deve fundir-se suavemente em var(--bg)');
+
+  const cinJs = fs.readFileSync(new URL('www/js/ui/views/cinema.js', rootDir), 'utf8');
+  assert.equal(cinJs.includes('data-img-fallback="cascade"'), true, 'Hero Cinema deve usar fallback em cascata backdrop -> poster');
+});
