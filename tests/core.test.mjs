@@ -3582,3 +3582,26 @@ test('Fase 4 Redesign Visual (v3.5.0): Player Nativo & Web em vidro fosco carvã
   assert.equal(poJs.includes('webAudioDelayMs'), true);
   assert.equal(poJs.includes('osd-scrub-preview'), true);
 });
+
+test('Hotfix tela preta v3.5.1: PlayerOverlay nunca acede a this.els antes de o inicializar, bootstrap() protege arranque e exo_sheet_list usa wrap_content', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  // 1. Construtor de PlayerOverlay não referencia this.els antes de "this.els = {"
+  const poJs = fs.readFileSync(new URL('www/js/ui/player-overlay.js', rootDir), 'utf8');
+  const ctorStart = poJs.indexOf('constructor(ctx)');
+  const elsAssign = poJs.indexOf('this.els = {', ctorStart);
+  assert.equal(ctorStart >= 0 && elsAssign > ctorStart, true);
+  assert.equal(poJs.slice(ctorStart, elsAssign).includes('this.els'), false, 'PlayerOverlay não deve aceder a this.els antes da sua inicialização');
+
+  // 2. playIndex() limpa is-vod, timeRem e scrubPreview ao voltar para canal em direto
+  const playIdxStart = poJs.indexOf('playIndex(index)');
+  assert.equal(poJs.slice(playIdxStart, playIdxStart + 500).includes("this.els.overlay.classList.remove('is-vod')"), true);
+
+  // 3. bootstrap() em app.js tem proteção fatal contra erros síncronos no arranque
+  const appJs = fs.readFileSync(new URL('www/js/app.js', rootDir), 'utf8');
+  assert.equal(appJs.includes('Erro ao iniciar VORTA:'), true);
+
+  // 4. exo_sheet_list usa wrap_content dentro de exo_sheet_card (nunca 0dp + weight=1 em wrap_content)
+  const exoXml = fs.readFileSync(new URL('scripts/native-templates/activity_exo_player.xml', rootDir), 'utf8');
+  assert.match(exoXml, /exo_sheet_list[\s\S]{0,140}android:layout_height="wrap_content"/);
+});

@@ -594,6 +594,7 @@ async function detectTvEnvironment() {
 }
 
 async function bootstrap() {
+  try {
   applyTheme(getSavedThemeId(), { persist: false });
   await detectTvEnvironment();
   syncNativeSystemBars();
@@ -694,6 +695,11 @@ async function bootstrap() {
     setTimeout(() => runOtaCheck({ silent: true }), 3500);
   } catch (err) {
     viewEl.innerHTML = `<div class="empty-state">Erro ao iniciar base de dados: ${escapeHtml(err?.message || String(err))}</div>`;
+  }
+  } catch (fatalErr) {
+    if (viewEl) {
+      viewEl.innerHTML = `<div class="empty-state">Erro ao iniciar VORTA: ${escapeHtml(fatalErr?.message || String(fatalErr))}</div>`;
+    }
   }
 }
 

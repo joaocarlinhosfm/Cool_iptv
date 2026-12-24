@@ -1,9 +1,9 @@
 {
   "name": "vorta-tv",
-  "version": "3.5.0",
+  "version": "3.5.1",
   "private": true,
   "type": "module",
-  "description": "VORTA v3.5.0 - Fase 4 Redesign Visual: Player Nativo & Web em vidro fosco, barra branca 6dp, pré-visualização no scrubbing e atraso de áudio real (VortaAudioDelayProcessor)",
+  "description": "VORTA v3.5.1 - Hotfix arranque tela preta (this.els no construtor de PlayerOverlay), proteção global em bootstrap() e altura da lista no sheet nativo",
   "scripts": {
     "test": "node --test tests/core.test.mjs",
     "android:prepare": "npx cap add android && npx cap sync android && node scripts/patch-android.js",

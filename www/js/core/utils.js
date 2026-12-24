@@ -1,8 +1,8 @@
 /**
- * Utilitários e ícones partilhados VORTA (v3.5.0)
+ * Utilitários e ícones partilhados VORTA (v3.5.1)
  */
 
-export const APP_VERSION = '3.5.0';
+export const APP_VERSION = '3.5.1';
 export const MATCH_OBS_TTL_MS = 7 * 24 * 3600 * 1000;
 
 export function renderIcon(symbolId, cls = 'icon') {

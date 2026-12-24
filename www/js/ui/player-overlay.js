@@ -32,9 +32,6 @@ export class PlayerOverlay {
     this.unlockTimer = null;
     this.vodTickTimer = null;
     this.isVodMode = false;
-    this.els.overlay.classList.remove('is-vod');
-    this.els.timeRem?.classList.add('hidden');
-    this.els.scrubPreview?.classList.add('hidden');
     this.isLocked = false;
     this.isBuffering = false;
     this.bufferingText = '';
@@ -661,6 +658,9 @@ export class PlayerOverlay {
     this.currentUrl = resolveChannelUrl(this.profile, this.currentChannel);
 
     this.isVodMode = false;
+    this.els.overlay.classList.remove('is-vod');
+    this.els.timeRem?.classList.add('hidden');
+    this.els.scrubPreview?.classList.add('hidden');
     clearInterval(this.vodTickTimer);
     this.els.liveDot.classList.remove('hidden');
     this.els.btnFav.classList.remove('hidden');
