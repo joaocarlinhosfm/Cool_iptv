@@ -80,7 +80,11 @@ final class PlayerOverlayController {
     final View lockOverlay;
     final Button btnUnlock;
     final LinearLayout epgBox;
+    final View scrubPreview;
+    final TextView txtScrubTime;
+    final TextView txtScrubRem;
     final TextView txtEpgNow;
+    final TextView txtTimeRem;
     final TextView txtEpgNext;
     final SeekBar epgProgress;
     final LinearLayout drawer;
@@ -88,7 +92,12 @@ final class PlayerOverlayController {
     final View sheetScrim;
     final View sheetCard;
     final TextView txtSheetTitle;
+    final TextView txtSheetSection;
     final ListView sheetList;
+    final View audioDelayBox;
+    final Button btnAudioDelayMinus;
+    final TextView txtAudioDelayVal;
+    final Button btnAudioDelayPlus;
     final TextView toastPill;
 
     private static final long ZAPPING_BANNER_HIDE_MS = 3500L;
@@ -146,7 +155,11 @@ final class PlayerOverlayController {
         this.lockOverlay = activity.findViewById(R.id.exo_lock_overlay);
         this.btnUnlock = activity.findViewById(R.id.btn_exo_unlock);
         this.epgBox = activity.findViewById(R.id.exo_epg_box);
+        this.scrubPreview = activity.findViewById(R.id.exo_scrub_preview);
+        this.txtScrubTime = activity.findViewById(R.id.txt_exo_scrub_time);
+        this.txtScrubRem = activity.findViewById(R.id.txt_exo_scrub_rem);
         this.txtEpgNow = activity.findViewById(R.id.txt_exo_epg_now);
+        this.txtTimeRem = activity.findViewById(R.id.txt_exo_time_rem);
         this.txtEpgNext = activity.findViewById(R.id.txt_exo_epg_next);
         this.epgProgress = activity.findViewById(R.id.exo_epg_progress);
         this.drawer = activity.findViewById(R.id.exo_drawer);
@@ -154,7 +167,12 @@ final class PlayerOverlayController {
         this.sheetScrim = activity.findViewById(R.id.exo_sheet_scrim);
         this.sheetCard = activity.findViewById(R.id.exo_sheet_card);
         this.txtSheetTitle = activity.findViewById(R.id.txt_exo_sheet_title);
+        this.txtSheetSection = activity.findViewById(R.id.txt_exo_sheet_section);
         this.sheetList = activity.findViewById(R.id.exo_sheet_list);
+        this.audioDelayBox = activity.findViewById(R.id.exo_audio_delay_box);
+        this.btnAudioDelayMinus = activity.findViewById(R.id.btn_audio_delay_minus);
+        this.txtAudioDelayVal = activity.findViewById(R.id.txt_audio_delay_val);
+        this.btnAudioDelayPlus = activity.findViewById(R.id.btn_audio_delay_plus);
         this.toastPill = activity.findViewById(R.id.exo_toast_pill);
 
         this.osdHideRunnable = () -> {
@@ -362,6 +380,8 @@ final class PlayerOverlayController {
 
     void updateEpgUi(@Nullable JSONObject item) {
         epgBox.setVisibility(View.VISIBLE);
+        if (txtTimeRem != null) txtTimeRem.setVisibility(View.GONE);
+        hideScrubPreview();
         epgProgress.setEnabled(false);
         if (epgProgress.getThumb() != null) {
             epgProgress.getThumb().mutate().setAlpha(0);
@@ -398,7 +418,16 @@ final class PlayerOverlayController {
     void updateVodProgressUi(long pos, long dur, @Nullable JSONObject item) {
         String subLine = item != null ? item.optString("vodMeta", "") : "";
         epgBox.setVisibility(View.VISIBLE);
-        txtEpgNow.setText(PlayerTrackDiagnostics.formatDurationMs(pos) + (dur > 0L ? (" / " + PlayerTrackDiagnostics.formatDurationMs(dur)) : ""));
+        txtEpgNow.setText(PlayerTrackDiagnostics.formatDurationMs(pos));
+        if (txtTimeRem != null) {
+            if (dur > 0L) {
+                long rem = Math.max(0L, dur - pos);
+                txtTimeRem.setText("-" + PlayerTrackDiagnostics.formatDurationMs(rem));
+                txtTimeRem.setVisibility(View.VISIBLE);
+            } else {
+                txtTimeRem.setVisibility(View.GONE);
+            }
+        }
         if (subLine.isEmpty()) {
             txtEpgNext.setVisibility(View.GONE);
         } else {
@@ -415,6 +444,53 @@ final class PlayerOverlayController {
         }
     }
 
+    void showScrubPreview(long targetMs, long durMs, int progress, int max) {
+        if (scrubPreview == null) return;
+        String elapsed = PlayerTrackDiagnostics.formatDurationMs(targetMs);
+        String rem = "-" + PlayerTrackDiagnostics.formatDurationMs(Math.max(0L, durMs - targetMs));
+        if (txtScrubTime != null) txtScrubTime.setText(elapsed);
+        if (txtScrubRem != null) txtScrubRem.setText(rem);
+        txtEpgNow.setText(elapsed);
+        if (txtTimeRem != null) {
+            txtTimeRem.setText(rem);
+            txtTimeRem.setVisibility(View.VISIBLE);
+        }
+        scrubPreview.setVisibility(View.VISIBLE);
+        int barW = epgProgress != null ? epgProgress.getWidth() : 0;
+        int cardW = scrubPreview.getWidth();
+        if (barW > 0) {
+            float frac = Math.max(0f, Math.min(1f, progress / (float) Math.max(1, max)));
+            int effCardW = cardW > 0 ? cardW : Math.round(120f * activity.getResources().getDisplayMetrics().density);
+            float tx = Math.max(0f, Math.min(barW - effCardW, (barW * frac) - (effCardW / 2f)));
+            scrubPreview.setTranslationX(tx);
+        }
+    }
+
+    void hideScrubPreview() {
+        if (scrubPreview != null) {
+            scrubPreview.setVisibility(View.GONE);
+        }
+    }
+
+    void bindAudioDelayControls(Runnable onMinus, Runnable onPlus) {
+        if (btnAudioDelayMinus != null) {
+            btnAudioDelayMinus.setOnClickListener(v -> {
+                if (onMinus != null) onMinus.run();
+            });
+        }
+        if (btnAudioDelayPlus != null) {
+            btnAudioDelayPlus.setOnClickListener(v -> {
+                if (onPlus != null) onPlus.run();
+            });
+        }
+    }
+
+    void updateAudioDelayLabel(int delayMs) {
+        if (txtAudioDelayVal != null) {
+            txtAudioDelayVal.setText(VortaAudioDelayProcessor.formatDelayLabel(delayMs));
+        }
+    }
+
     void showGlassToast(String msg) {
         if (toastPill == null || host.isInPipMode()) return;
         handler.removeCallbacks(toastHideRunnable);
@@ -427,9 +503,24 @@ final class PlayerOverlayController {
     }
 
     void showGlassSheet(String title, final List<PlayerAdapters.SheetItem> items) {
+        showGlassSheet(title, items, null, false);
+    }
+
+    void showGlassSheet(String title, final List<PlayerAdapters.SheetItem> items, @Nullable String sectionLabel, boolean showAudioDelay) {
         if (sheetScrim == null || host.isInPipMode()) return;
         handler.removeCallbacks(osdHideRunnable);
         txtSheetTitle.setText(title);
+        if (txtSheetSection != null) {
+            if (sectionLabel != null && !sectionLabel.isEmpty()) {
+                txtSheetSection.setText(sectionLabel);
+                txtSheetSection.setVisibility(View.VISIBLE);
+            } else {
+                txtSheetSection.setVisibility(View.GONE);
+            }
+        }
+        if (audioDelayBox != null) {
+            audioDelayBox.setVisibility(showAudioDelay ? View.VISIBLE : View.GONE);
+        }
 
         sheetList.setAdapter(new PlayerAdapters.SheetAdapter(activity, items));
         sheetList.setOnItemClickListener((parent, view, position, id) -> {
@@ -443,7 +534,7 @@ final class PlayerOverlayController {
         sheetScrim.setAlpha(0f);
         sheetScrim.setVisibility(View.VISIBLE);
         sheetScrim.animate().alpha(1f).setDuration(180L).start();
-        sheetCard.setTranslationY(60f);
+        sheetCard.setTranslationY(44f);
         sheetCard.animate().translationY(0f).setDuration(200L).start();
         sheetList.requestFocus();
     }
@@ -718,6 +809,7 @@ final class PlayerOverlayController {
         if (vodTickCallback != null) handler.removeCallbacks(vodTickCallback);
         isZappingBannerMode = false;
         if (!isOsdVisible()) return;
+        hideScrubPreview();
         osd.animate().cancel();
         if (osdCenterControls != null) {
             osdCenterControls.animate().cancel();

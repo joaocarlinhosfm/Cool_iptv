@@ -155,7 +155,7 @@ let gradle = fs.readFileSync(appGradlePath, 'utf8');
 
 // 3a. Atualizar versionCode (automático por build) e versionName (de package.json)
 const pkgJson = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
-const appVersionName = pkgJson.version || '3.0.1';
+const appVersionName = pkgJson.version || '3.5.0';
 const runNum = parseInt(process.env.GITHUB_RUN_NUMBER || '1', 10);
 const appVersionCode = 100 + (Number.isFinite(runNum) && runNum > 0 ? runNum : 1);
 
@@ -283,7 +283,9 @@ for (const drawableXml of [
   'ic_vorta_star.xml',
   'ic_vorta_star_filled.xml',
   'ic_vorta_swap.xml',
-  'vorta_sheet_row_bg.xml'
+  'vorta_sheet_row_bg.xml',
+  'vorta_sheet_row_active_bg.xml',
+  'vorta_scrub_card_bg.xml'
 ]) {
   fs.copyFileSync(path.join(tplDir, drawableXml), path.join(resDrawableDir, drawableXml));
 }
@@ -296,17 +298,17 @@ for (const layoutXml of [
   fs.copyFileSync(path.join(tplDir, layoutXml), path.join(resLayoutDir, layoutXml));
 }
 
-// 4b. Patch styles.xml para fundo Broadcast Nórdico #0A0F18 no arranque (sem flash branco)
+// 4b. Patch styles.xml para fundo Broadcast Nórdico #0E0E10 no arranque (sem flash branco)
 const stylesPath = path.join(resValuesDir, 'styles.xml');
 if (fs.existsSync(stylesPath)) {
   let stylesXml = fs.readFileSync(stylesPath, 'utf8');
-  if (!stylesXml.includes('#0A0F18')) {
+  if (!stylesXml.includes('#0E0E10')) {
     stylesXml = stylesXml.replace(
       /<style name="AppTheme\.NoActionBar"[^>]*>/,
       `$&
-        <item name="android:windowBackground">#0A0F18</item>
-        <item name="android:statusBarColor">#0A0F18</item>
-        <item name="android:navigationBarColor">#0A0F18</item>`
+        <item name="android:windowBackground">#0E0E10</item>
+        <item name="android:statusBarColor">#0E0E10</item>
+        <item name="android:navigationBarColor">#0E0E10</item>`
     );
     fs.writeFileSync(stylesPath, stylesXml, 'utf8');
   }
@@ -351,6 +353,7 @@ for (const javaFile of [
   'VortaWireGuardManager.java',
   'VortaKeyStore.java',
   'VortaOtaManager.java',
+  'VortaAudioDelayProcessor.java',
   'PlayerSession.java',
   'PlayerAdapters.java',
   'PlayerGestureController.java',

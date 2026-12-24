@@ -1,10 +1,8 @@
-import { PLAY_SVG, SEARCH_SVG, clampPct, escapeHtml, sanitizeMediaUrl } from '../../core/utils.js';
+import { CHECK_SVG, PLAY_SVG, PLUS_SVG, SEARCH_SVG, clampPct, escapeHtml, sanitizeMediaUrl } from '../../core/utils.js';
 import { getCinemaStates, toggleCinemaWatchlist } from '../../core/db.js';
 import { CinemaEngine } from '../../providers/cinema-engine.js';
 import { applyCinemaAmbientGlow, observeScrollReveals, triggerSpringPop } from '../motion.js';
 
-const PLUS_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`;
-const CHECK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
 const CIN_HERO_AUTO_MS = 7500;
 
 export function resolveCinemaHeroItems(catalog, activeFilter = 'all', focusedItem = null, maxItems = 5) {
@@ -149,12 +147,45 @@ export function createCinemaController(panelEl, { onOpenDetail, toast }) {
       .map((st) => st.snapshot);
   }
 
-  function renderPosterCard(item, { showProgress = false } = {}) {
-    const badgeType = item.type === 'series' ? 'SÉRIE' : 'FILME';
+  function renderContinueCard(item) {
     const epTag =
-      showProgress && item.resumeSeason && item.resumeEpisode
+      item.resumeSeason && item.resumeEpisode
         ? `T${item.resumeSeason}:E${item.resumeEpisode}`
         : item.year;
+    const safeBackdrop = sanitizeMediaUrl(item.backdrop);
+    const safePoster = sanitizeMediaUrl(item.poster);
+    const safeArt = safeBackdrop || safePoster;
+    const fallbackAttrs =
+      safeBackdrop && safePoster && safeBackdrop !== safePoster
+        ? `data-img-fallback="cascade" data-fallback-src="${escapeHtml(safePoster)}"`
+        : 'data-img-fallback="next"';
+    const openKey = `${escapeHtml(item.type)}:${escapeHtml(item.tmdbId)}`;
+
+    return `
+      <button type="button" class="cin-poster-card cin-continue-card" data-cin-open="${openKey}" data-focusable="true">
+        <span class="cin-poster-media cin-continue-media">
+          ${
+            safeArt
+              ? `<img decoding="async" src="${escapeHtml(safeArt)}" alt="${escapeHtml(item.title)}" loading="lazy" referrerpolicy="no-referrer" ${fallbackAttrs} />
+                 <span class="cin-poster-fallback" style="display:none">${escapeHtml(item.title)}</span>`
+              : `<span class="cin-poster-fallback">${escapeHtml(item.title)}</span>`
+          }
+          ${
+            item.progressPct > 0
+              ? `<span class="cin-card-progress"><span class="cin-card-progress-fill" style="width:${clampPct(item.progressPct)}%"></span></span>`
+              : ''
+          }
+        </span>
+        <span class="cin-poster-title">${escapeHtml(item.title)}</span>
+        ${epTag ? `<span class="cin-poster-sub">${escapeHtml(epTag)}</span>` : ''}
+      </button>
+    `;
+  }
+
+  function renderPosterCard(item, { showProgress = false } = {}) {
+    if (showProgress) return renderContinueCard(item);
+    const badgeType = item.type === 'series' ? 'SÉRIE' : 'FILME';
+    const epTag = item.year;
 
     const safePoster = sanitizeMediaUrl(item.poster);
     const openKey = `${escapeHtml(item.type)}:${escapeHtml(item.tmdbId)}`;
@@ -171,11 +202,6 @@ export function createCinemaController(panelEl, { onOpenDetail, toast }) {
             ${item.rating ? `<span class="cin-rate-badge">★ ${escapeHtml(item.rating)}</span>` : ''}
             <span class="cin-type-badge">${badgeType}</span>
           </span>
-          ${
-            showProgress && item.progressPct > 0
-              ? `<span class="cin-card-progress"><span class="cin-card-progress-fill" style="width:${clampPct(item.progressPct)}%"></span></span>`
-              : ''
-          }
         </span>
         <span class="cin-poster-title">${escapeHtml(item.title)}</span>
         ${epTag ? `<span class="cin-poster-sub">${escapeHtml(epTag)}</span>` : ''}
@@ -185,13 +211,14 @@ export function createCinemaController(panelEl, { onOpenDetail, toast }) {
 
   function renderRail(title, items, opts = {}) {
     if (!items || items.length === 0) return '';
+    const trackCls = opts.showProgress ? 'cin-rail-track cin-continue-track' : 'cin-rail-track';
     return `
       <section class="cin-rail">
         <div class="cin-rail-head">
           <h3 class="home-rail-title">${escapeHtml(title)}</h3>
           <span class="section-count">${items.length}</span>
         </div>
-        <div class="cin-rail-track">
+        <div class="${trackCls}">
           ${items.map((it) => renderPosterCard(it, opts)).join('')}
         </div>
       </section>
@@ -400,10 +427,9 @@ export function createCinemaController(panelEl, { onOpenDetail, toast }) {
         : 'data-img-fallback="remove"';
     const heroKey = `${escapeHtml(heroItem.type)}:${escapeHtml(heroItem.tmdbId)}`;
     const metaTags = [
-      heroItem.rating ? `★ ${escapeHtml(heroItem.rating)}` : '',
-      heroItem.year ? escapeHtml(heroItem.year) : '',
       heroItem.type === 'series' ? 'Série' : 'Filme',
-      engine?.hasAddons?.() ? 'Real-Debrid' : ''
+      heroItem.year ? escapeHtml(heroItem.year) : '',
+      heroItem.rating ? `<span class="cin-hero-star">★ ${escapeHtml(heroItem.rating)}</span>` : ''
     ].filter(Boolean);
 
     return `
@@ -413,17 +439,17 @@ export function createCinemaController(panelEl, { onOpenDetail, toast }) {
           <div class="cin-hero-vignette"></div>
         </div>
         <div class="cin-hero-content">
+          <h1 class="cin-hero-title">${escapeHtml(heroItem.title)}</h1>
           <div class="cin-hero-meta">
             <span>${metaTags.join(' · ')}</span>
           </div>
-          <h1 class="cin-hero-title">${escapeHtml(heroItem.title)}</h1>
           ${heroItem.overview ? `<p class="cin-hero-overview">${escapeHtml(heroItem.overview)}</p>` : ''}
           <div class="cin-hero-actions">
-            <button type="button" class="btn btn-primary btn-pill cin-hero-btn" data-cin-open="${heroKey}" data-focusable="true">
-              ${PLAY_SVG}<span>Ver fontes</span>
+            <button type="button" class="btn btn-primary btn-pill cin-hero-btn cin-hero-play-btn" data-cin-open="${heroKey}" data-focusable="true">
+              ${PLAY_SVG}<span>Ver</span>
             </button>
-            <button type="button" class="btn btn-secondary btn-pill cin-hero-btn cin-hero-wl-btn${inList ? ' is-saved' : ''}" aria-pressed="${inList ? 'true' : 'false'}" aria-label="${inList ? 'Remover da minha lista' : 'Adicionar à minha lista'}" data-cin-watchlist="${heroKey}" data-focusable="true">
-              ${inList ? CHECK_SVG : PLUS_SVG}<span>${inList ? 'Na lista' : 'Minha lista'}</span>
+            <button type="button" class="icon-btn cin-hero-wl-btn${inList ? ' is-saved' : ''}" aria-pressed="${inList ? 'true' : 'false'}" aria-label="${inList ? 'Remover da minha lista' : 'Adicionar à minha lista'}" title="${inList ? 'Na lista' : 'Minha lista'}" data-cin-watchlist="${heroKey}" data-focusable="true">
+              ${inList ? CHECK_SVG : PLUS_SVG}
             </button>
           </div>
         </div>

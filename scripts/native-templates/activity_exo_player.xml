@@ -36,7 +36,7 @@
             android:fontFamily="monospace"
             android:lineSpacingExtra="2dp"
             android:text="A recolher telemetria..."
-            android:textColor="#FFF2F5F9"
+            android:textColor="#FFF5F5F7"
             android:textSize="11sp" />
     </LinearLayout>
 
@@ -60,7 +60,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Brilho  75%"
-            android:textColor="#FFF2F5F9"
+            android:textColor="#FFF5F5F7"
             android:textSize="13sp"
             android:textStyle="bold" />
 
@@ -72,8 +72,8 @@
             android:layout_marginTop="10dp"
             android:max="100"
             android:progress="50"
-            android:progressBackgroundTint="#FF2B3A52"
-            android:progressTint="#FF6EC6F0" />
+            android:progressBackgroundTint="#FF36363D"
+            android:progressTint="#FFF59E0B" />
     </LinearLayout>
 
     <!-- Indicador de carregamento discreto quando o OSD está fechado -->
@@ -90,7 +90,7 @@
             android:layout_height="28dp"
             android:layout_gravity="center"
             android:indeterminate="true"
-            android:indeterminateTint="#FF6EC6F0" />
+            android:indeterminateTint="#FFF59E0B" />
     </FrameLayout>
 
     <!-- OSD VORTA Minimal (4 zonas limpas, sem caixa no rodapé) -->
@@ -98,7 +98,7 @@
         android:id="@+id/exo_osd"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="#780A0F18"
+        android:background="#700E0E10"
         android:orientation="vertical">
 
         <!-- ZONA 1: Topo limpo (Voltar + Título | Jogos · Favorito · PiP · Cadeado · Definições) -->
@@ -148,7 +148,7 @@
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:text="Canal"
-                    android:textColor="#FFF2F5F9"
+                    android:textColor="#FFF5F5F7"
                     android:textSize="17sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -166,7 +166,7 @@
                 android:paddingRight="14dp"
                 android:text="● Jogos"
                 android:textAllCaps="false"
-                android:textColor="#FF6EC6F0"
+                android:textColor="#FFF59E0B"
                 android:textSize="12.5sp"
                 android:textStyle="bold"
                 android:visibility="gone" />
@@ -325,7 +325,7 @@
                                 android:layout_height="30dp"
                                 android:layout_gravity="center"
                                 android:indeterminate="true"
-                                android:indeterminateTint="#FF6EC6F0" />
+                                android:indeterminateTint="#FFF59E0B" />
                         </FrameLayout>
                     </FrameLayout>
 
@@ -352,7 +352,7 @@
                     android:layout_marginTop="12dp"
                     android:gravity="center"
                     android:text="A carregar buffer..."
-                    android:textColor="#FFF2F5F9"
+                    android:textColor="#FFF5F5F7"
                     android:textSize="12.5sp"
                     android:textStyle="bold"
                     android:visibility="gone" />
@@ -416,21 +416,74 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
 
-                <TextView
-                    android:id="@+id/txt_exo_epg_now"
+                <LinearLayout
+                    android:id="@+id/exo_scrub_preview"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="8dp"
+                    android:background="@drawable/vorta_scrub_card_bg"
+                    android:gravity="center"
+                    android:minWidth="112dp"
+                    android:orientation="vertical"
+                    android:paddingLeft="16dp"
+                    android:paddingTop="8dp"
+                    android:paddingRight="16dp"
+                    android:paddingBottom="8dp"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:id="@+id/txt_exo_scrub_time"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="00:00"
+                        android:textColor="#FFFFFFFF"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/txt_exo_scrub_rem"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="-00:00"
+                        android:textColor="#FFA8A8B3"
+                        android:textSize="11.5sp" />
+                </LinearLayout>
+
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:text="Agora: Emissão em direto"
-                    android:textColor="#FFF2F5F9"
-                    android:textSize="13.5sp"
-                    android:textStyle="bold" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/txt_exo_epg_now"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="Agora: Emissão em direto"
+                        android:textColor="#FFF5F5F7"
+                        android:textSize="13.5sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/txt_exo_time_rem"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="12dp"
+                        android:text=""
+                        android:textColor="#FFA8A8B3"
+                        android:textSize="12.5sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
+                </LinearLayout>
 
                 <SeekBar
                     android:id="@+id/exo_epg_progress"
                     android:layout_width="match_parent"
-                    android:layout_height="20dp"
+                    android:layout_height="24dp"
                     android:layout_marginTop="4dp"
                     android:layout_marginBottom="4dp"
                     android:focusable="false"
@@ -450,7 +503,7 @@
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:text=""
-                    android:textColor="#FFB6C2D1"
+                    android:textColor="#FFA8A8B3"
                     android:textSize="12.5sp"
                     android:visibility="gone" />
             </LinearLayout>
@@ -477,7 +530,7 @@
                     android:paddingRight="16dp"
                     android:text="Lista de canais"
                     android:textAllCaps="false"
-                    android:textColor="#FFF2F5F9"
+                    android:textColor="#FFF5F5F7"
                     android:textSize="13.5sp"
                     android:textStyle="bold" />
 
@@ -496,7 +549,7 @@
                     android:paddingRight="16dp"
                     android:text="Proporção · Original"
                     android:textAllCaps="false"
-                    android:textColor="#FFF2F5F9"
+                    android:textColor="#FFF5F5F7"
                     android:textSize="13.5sp"
                     android:textStyle="bold" />
 
@@ -515,7 +568,7 @@
                     android:paddingRight="16dp"
                     android:text="Último canal"
                     android:textAllCaps="false"
-                    android:textColor="#FFF2F5F9"
+                    android:textColor="#FFF5F5F7"
                     android:textSize="13.5sp"
                     android:textStyle="bold"
                     android:visibility="gone" />
@@ -544,7 +597,7 @@
             android:layout_height="wrap_content"
             android:gravity="center"
             android:text="Sem sinal."
-            android:textColor="#FFF2F5F9"
+            android:textColor="#FFF5F5F7"
             android:textSize="13.5sp"
             android:textStyle="bold" />
 
@@ -568,7 +621,7 @@
                 android:paddingRight="20dp"
                 android:text="Tentar"
                 android:textAllCaps="false"
-                android:textColor="#FF06121C"
+                android:textColor="#FF140E04"
                 android:textSize="13sp"
                 android:textStyle="bold" />
 
@@ -627,7 +680,7 @@
             android:paddingRight="16dp"
             android:text="Desbloquear"
             android:textAllCaps="false"
-            android:textColor="#FFF2F5F9"
+            android:textColor="#FFF5F5F7"
             android:textSize="13sp"
             android:textStyle="bold" />
     </FrameLayout>
@@ -638,7 +691,7 @@
         android:layout_width="320dp"
         android:layout_height="match_parent"
         android:layout_gravity="start"
-        android:background="#F50A0F18"
+        android:background="#F50E0E10"
         android:orientation="vertical"
         android:visibility="gone">
 
@@ -657,7 +710,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="Canais em Direto"
-                android:textColor="#FFF2F5F9"
+                android:textColor="#FFF5F5F7"
                 android:textSize="15sp"
                 android:textStyle="bold" />
 
@@ -677,7 +730,7 @@
             android:layout_height="0dp"
             android:layout_weight="1"
             android:choiceMode="singleChoice"
-            android:divider="#FF0E1726"
+            android:divider="#FF222226"
             android:dividerHeight="1dp"
             android:paddingLeft="8dp"
             android:paddingRight="8dp" />
@@ -688,7 +741,7 @@
         android:id="@+id/exo_sheet_scrim"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="#B80A0F18"
+        android:background="#A80E0E10"
         android:clickable="true"
         android:focusable="true"
         android:padding="20dp"
@@ -698,11 +751,11 @@
             android:id="@+id/exo_sheet_card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_gravity="bottom|center_horizontal"
+            android:layout_gravity="center"
             android:background="@drawable/vorta_glass_dock"
             android:clickable="true"
             android:orientation="vertical"
-            android:padding="16dp">
+            android:padding="20dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -717,8 +770,8 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="Definições"
-                    android:textColor="#FFF2F5F9"
-                    android:textSize="16sp"
+                    android:textColor="#FFF5F5F7"
+                    android:textSize="17sp"
                     android:textStyle="bold" />
 
                 <ImageButton
@@ -731,13 +784,111 @@
                     android:src="@drawable/ic_vorta_close" />
             </LinearLayout>
 
+            <TextView
+                android:id="@+id/txt_exo_sheet_section"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:letterSpacing="0.08"
+                android:paddingBottom="8dp"
+                android:text="FAIXA"
+                android:textAllCaps="true"
+                android:textColor="#FFA8A8B3"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
             <ListView
                 android:id="@+id/exo_sheet_list"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
+                android:layout_height="0dp"
+                android:layout_weight="1"
                 android:divider="#00000000"
-                android:dividerHeight="8dp"
+                android:dividerHeight="4dp"
                 android:listSelector="@android:color/transparent" />
+
+            <LinearLayout
+                android:id="@+id/exo_audio_delay_box"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginBottom="12dp"
+                    android:background="#26FFFFFF" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:letterSpacing="0.08"
+                    android:paddingBottom="8dp"
+                    android:text="ATRASO"
+                    android:textAllCaps="true"
+                    android:textColor="#FFA8A8B3"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Atraso de Áudio"
+                        android:textColor="#FFF5F5F7"
+                        android:textSize="14.5sp"
+                        android:textStyle="bold" />
+
+                    <Button
+                        android:id="@+id/btn_audio_delay_minus"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:background="@drawable/vorta_btn_bg"
+                        android:minWidth="0dp"
+                        android:minHeight="0dp"
+                        android:text="−"
+                        android:textColor="#FFF5F5F7"
+                        android:textSize="18sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/txt_audio_delay_val"
+                        android:layout_width="76dp"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:text="0 ms"
+                        android:textColor="#FFF5F5F7"
+                        android:textSize="13.5sp"
+                        android:textStyle="bold" />
+
+                    <Button
+                        android:id="@+id/btn_audio_delay_plus"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:background="@drawable/vorta_btn_bg"
+                        android:minWidth="0dp"
+                        android:minHeight="0dp"
+                        android:text="+"
+                        android:textColor="#FFF5F5F7"
+                        android:textSize="18sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="Os lábios mexem-se antes do som? Usa −."
+                    android:textColor="#FFA8A8B3"
+                    android:textSize="12sp" />
+            </LinearLayout>
         </LinearLayout>
     </FrameLayout>
 
@@ -754,7 +905,7 @@
         android:paddingRight="18dp"
         android:paddingBottom="9dp"
         android:text=""
-        android:textColor="#FFF2F5F9"
+        android:textColor="#FFF5F5F7"
         android:textSize="12.5sp"
         android:textStyle="bold"
         android:visibility="gone" />

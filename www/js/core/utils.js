@@ -1,16 +1,38 @@
 /**
- * Utilitários e ícones partilhados VORTA (v3.0.1)
+ * Utilitários e ícones partilhados VORTA (v3.5.0)
  */
 
-export const APP_VERSION = '3.0.1';
+export const APP_VERSION = '3.5.0';
 export const MATCH_OBS_TTL_MS = 7 * 24 * 3600 * 1000;
 
-export const PLAY_SVG = `<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="8 4.8 20 12 8 19.2 8 4.8"/></svg>`;
-export const BACK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>`;
-export const REFRESH_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>`;
-export const SEARCH_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><line x1="16" y1="16" x2="20.5" y2="20.5"/></svg>`;
-export const STAR_SVG = `<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><polygon points="12 2.8 14.9 8.7 21.4 9.6 16.7 14.2 17.8 20.6 12 17.5 6.2 20.6 7.3 14.2 2.6 9.6 9.1 8.7 12 2.8"/></svg>`;
-export const STAR_OUTLINE_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><polygon points="12 2.8 14.9 8.7 21.4 9.6 16.7 14.2 17.8 20.6 12 17.5 6.2 20.6 7.3 14.2 2.6 9.6 9.1 8.7 12 2.8"/></svg>`;
+export function renderIcon(symbolId, cls = 'icon') {
+  const safeId = String(symbolId || '').replace(/[^a-zA-Z0-9_-]/g, '');
+  const safeCls = String(cls || 'icon').replace(/[^a-zA-Z0-9_\-\s]/g, '');
+  return `<svg class="${safeCls}" aria-hidden="true"><use href="#${safeId}"/></svg>`;
+}
+
+export const PLAY_SVG = renderIcon('i-play');
+export const BACK_SVG = renderIcon('i-back');
+export const REFRESH_SVG = renderIcon('i-sync');
+export const SEARCH_SVG = renderIcon('i-search');
+export const STAR_SVG = renderIcon('i-star-filled');
+export const STAR_OUTLINE_SVG = renderIcon('i-star');
+export const INFO_SVG = renderIcon('i-info');
+export const PLUS_SVG = renderIcon('i-plus');
+export const CHECK_SVG = renderIcon('i-check');
+export const CLOCK_SVG = renderIcon('i-clock');
+export const FILTER_SVG = renderIcon('i-filter');
+export const TUNE_SVG = renderIcon('i-tune');
+export const CHEV_UP_SVG = renderIcon('i-chev-up');
+export const TROPHY_SVG = renderIcon('i-trophy');
+export const ARROW_RIGHT_SVG = renderIcon('i-arrow-right');
+export const MORE_SVG = renderIcon('i-more');
+export const CLOSE_SVG = renderIcon('i-close');
+export const CALENDAR_SVG = renderIcon('i-calendar');
+export const HEART_SVG = renderIcon('i-heart');
+export const HEART_FILLED_SVG = renderIcon('i-heart-filled');
+export const CHECK_CIRCLE_SVG = renderIcon('i-check-circle');
+export const CHECK_CIRCLE_FILLED_SVG = renderIcon('i-check-circle-filled');
 
 export function escapeHtml(str) {
   return String(str ?? '')

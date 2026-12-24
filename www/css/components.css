@@ -870,7 +870,7 @@
 }
 
 .nav-tab[aria-current="page"] .icon {
-  stroke-width: 2.2;
+  stroke-width: 1.5;
 }
 
 .nav-dot {

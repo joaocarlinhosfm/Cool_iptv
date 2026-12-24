@@ -22,9 +22,33 @@ const appShell = document.getElementById('app-shell');
 const viewEl = document.getElementById('app-view');
 const glassHeader = document.querySelector('.glass-header');
 const sidebarToggleBtn = document.getElementById('btn-sidebar-toggle');
-const btnMobileHome = document.getElementById('btn-mobile-home');
+const btnSectionSwitcher = document.getElementById('btn-section-switcher');
+const sectionSwitcherLabel = document.getElementById('section-switcher-label');
+const btnMobileSearch = document.getElementById('btn-mobile-search');
 const btnMobileProfile = document.getElementById('btn-mobile-profile');
-const mobileShortcutBar = document.getElementById('mobile-shortcut-bar');
+const mobileSectionMenu = document.getElementById('mobile-section-menu');
+const SECTION_LABELS = {
+  home: 'Início',
+  games: 'Jogos',
+  channels: 'Canais',
+  cinema: 'Cinema',
+  series: 'Séries',
+  search: 'Pesquisa',
+  profile: 'Perfil'
+};
+let lastNonProfileTab = 'home';
+
+function isSectionMenuOpen() {
+  return Boolean(mobileSectionMenu && !mobileSectionMenu.classList.contains('hidden'));
+}
+
+function setSectionMenuOpen(open) {
+  if (!mobileSectionMenu || !btnSectionSwitcher) return;
+  const next = Boolean(open);
+  mobileSectionMenu.classList.toggle('hidden', !next);
+  btnSectionSwitcher.classList.toggle('is-open', next);
+  btnSectionSwitcher.setAttribute('aria-expanded', next ? 'true' : 'false');
+}
 const appNav = document.getElementById('app-nav');
 const navGamesDot = document.getElementById('nav-games-dot');
 const tvClockEl = document.getElementById('tv-clock');
@@ -222,19 +246,36 @@ function pickMatchChannel({ title = 'Escolher Canal', subtitle = 'Este jogo dá 
   });
 }
 
-btnMobileHome?.addEventListener('click', () => {
+btnSectionSwitcher?.addEventListener('click', (event) => {
+  event.stopPropagation();
   triggerHapticTap();
-  workspaceHandlers?.onSelectTab?.('home');
+  setSectionMenuOpen(!isSectionMenuOpen());
+});
+btnMobileSearch?.addEventListener('click', () => {
+  triggerHapticTap();
+  setSectionMenuOpen(false);
+  workspaceHandlers?.onSelectTab?.('search');
 });
 btnMobileProfile?.addEventListener('click', () => {
   triggerHapticTap();
-  workspaceHandlers?.onSelectTab?.('profile');
+  setSectionMenuOpen(false);
+  if (document.body.classList.contains('in-profile-tab')) {
+    workspaceHandlers?.onSelectTab?.(lastNonProfileTab || 'home');
+  } else {
+    workspaceHandlers?.onSelectTab?.('profile');
+  }
 });
-mobileShortcutBar?.addEventListener('click', (event) => {
-  const pill = event.target.closest('[data-mobile-shortcut]');
-  if (!pill) return;
+mobileSectionMenu?.addEventListener('click', (event) => {
+  const item = event.target.closest('[data-mobile-shortcut]');
+  if (!item) return;
   triggerHapticTap();
-  workspaceHandlers?.onMobileShortcut?.(pill.dataset.mobileShortcut);
+  setSectionMenuOpen(false);
+  workspaceHandlers?.onMobileShortcut?.(item.dataset.mobileShortcut);
+});
+document.addEventListener('click', (event) => {
+  if (!isSectionMenuOpen()) return;
+  if (event.target.closest('#mobile-section-menu, #btn-section-switcher')) return;
+  setSectionMenuOpen(false);
 });
 sidebarToggleBtn.addEventListener('click', () => workspaceHandlers?.onToggleSidebar?.());
 
@@ -380,33 +421,50 @@ const appContext = {
   setHeaderContext: () => {},
 
   setActiveMobileShortcut: (key) => {
-    mobileShortcutBar?.querySelectorAll('[data-mobile-shortcut]').forEach((b) => {
+    if (sectionSwitcherLabel && SECTION_LABELS[key]) {
+      sectionSwitcherLabel.textContent = SECTION_LABELS[key];
+    }
+    mobileSectionMenu?.querySelectorAll('[data-mobile-shortcut]').forEach((b) => {
       const isCurrent = b.dataset.mobileShortcut === key;
       b.classList.toggle('active', isCurrent);
-      if (isCurrent) b.setAttribute('aria-current', 'page');
-      else b.removeAttribute('aria-current');
+      b.setAttribute('aria-checked', isCurrent ? 'true' : 'false');
+      const useEl = b.querySelector('use');
+      const base = b.dataset.iconBase;
+      if (useEl && base) useEl.setAttribute('href', `#${isCurrent ? `${base}-filled` : base}`);
     });
-    requestAnimationFrame(() => syncPillIndicator(mobileShortcutBar, '.mobile-shortcut-pill.active'));
   },
 
   setActiveNavTab: (tab) => {
+    const syncIconWeight = (rootEl, filled) => {
+      const useEl = rootEl?.querySelector?.('use');
+      const host = rootEl?.dataset?.iconBase ? rootEl : rootEl?.querySelector?.('[data-icon-base]');
+      const base = host?.dataset?.iconBase;
+      if (useEl && base) useEl.setAttribute('href', `#${filled ? `${base}-filled` : base}`);
+    };
     appNav.querySelectorAll('[data-nav-tab]').forEach((b) => {
       const isCurrent = b.dataset.navTab === tab || (tab === 'search' && b.dataset.navTab === 'channels');
       b.classList.toggle('active', isCurrent);
       if (isCurrent) b.setAttribute('aria-current', 'page');
       else b.removeAttribute('aria-current');
+      syncIconWeight(b, isCurrent);
     });
+    if (tab !== 'profile' && tab !== 'search') {
+      lastNonProfileTab = tab;
+    }
+    setSectionMenuOpen(false);
     appContext.setActiveMobileShortcut(tab);
     btnMobileProfile?.classList.toggle('is-active-tab', tab === 'profile');
+    syncIconWeight(btnMobileProfile, tab === 'profile');
+    btnMobileSearch?.classList.toggle('is-active-tab', tab === 'search');
+    btnMobileSearch?.classList.toggle('hidden', tab === 'profile');
+    btnSectionSwitcher?.classList.toggle('hidden', tab === 'profile');
     sidebarToggleBtn.classList.toggle('hidden', tab !== 'channels');
     appShell.classList.toggle('is-home-hero', tab === 'home' || tab === 'cinema');
     document.body.classList.toggle('in-profile-tab', tab === 'profile');
-    mobileShortcutBar?.classList.toggle('hidden', tab === 'profile');
     appNav.classList.remove('is-scrolled');
     glassHeader.classList.remove('is-scrolled');
     requestAnimationFrame(() => {
       syncPillIndicator(appNav.querySelector('.nav-links'), '.nav-tab.active');
-      syncPillIndicator(mobileShortcutBar, '.mobile-shortcut-pill.active');
     });
   },
 
@@ -436,8 +494,10 @@ const appContext = {
     btnTvSearch?.classList.remove('hidden');
     document.body.classList.remove('in-profiles-view');
     document.body.classList.add('has-bottom-dock');
+    btnSectionSwitcher?.classList.remove('hidden');
+    btnMobileSearch?.classList.remove('hidden');
     btnMobileProfile?.classList.remove('hidden');
-    mobileShortcutBar?.classList.remove('hidden');
+    setSectionMenuOpen(false);
     appContext.setActiveNavTab(handlers.initialTab || 'home');
   },
 
@@ -453,8 +513,10 @@ const appContext = {
     sidebarToggleBtn.classList.add('hidden');
     document.body.classList.remove('has-bottom-dock');
     navGamesDot.classList.add('hidden');
+    btnSectionSwitcher?.classList.add('hidden');
+    btnMobileSearch?.classList.add('hidden');
     btnMobileProfile?.classList.add('hidden');
-    mobileShortcutBar?.classList.add('hidden');
+    setSectionMenuOpen(false);
   },
 
   onProfileDeleted: (deletedId) => {
@@ -546,6 +608,7 @@ async function bootstrap() {
   appContext.player = new PlayerOverlay(appContext);
 
   function handleGlobalBackAction({ fromNativeBack = false } = {}) {
+    if (isSectionMenuOpen()) { setSectionMenuOpen(false); return true; }
     if (focusManager.endActiveInputEdit()) return true;
     if (closeConfirmModal(false)) return true;
     if (closeMatchChannelModal(null)) return true;
@@ -691,6 +754,5 @@ document.addEventListener(
 document.addEventListener('DOMContentLoaded', bootstrap);
 
 window.addEventListener('resize', () => {
-  syncPillIndicator(mobileShortcutBar, '.mobile-shortcut-pill.active');
   syncPillIndicator(appNav?.querySelector('.nav-links'), '.nav-tab.active');
 });

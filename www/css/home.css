@@ -107,7 +107,7 @@ position: absolute;
   inset: 0;
   z-index: 0;
   overflow: hidden;
-  background: linear-gradient(155deg, #16233a 0%, var(--bg) 100%);
+  background: linear-gradient(155deg, #1c1c20 0%, var(--bg) 100%);
 }
 
 .fb-hero-inner {
@@ -223,7 +223,7 @@ position: relative;
 position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(90deg, rgba(10, 15, 24, 0.90) 0%, rgba(10, 15, 24, 0.56) 44%, rgba(10, 15, 24, 0.22) 100%), linear-gradient(to top, rgba(10, 15, 24, 0.94) 0%, rgba(10, 15, 24, 0.36) 44%, rgba(10, 15, 24, 0.45) 100%);
+  background: linear-gradient(90deg, rgba(14, 14, 16, 0.90) 0%, rgba(14, 14, 16, 0.56) 44%, rgba(14, 14, 16, 0.22) 100%), linear-gradient(to top, rgba(14, 14, 16, 0.94) 0%, rgba(14, 14, 16, 0.36) 44%, rgba(14, 14, 16, 0.45) 100%);
 }
 
 .home-stage-fullbleed {
@@ -359,7 +359,7 @@ font-size: 0.86rem;
 }
 
 .a1-hero-vignette {
-background: linear-gradient(90deg, rgba(10, 15, 24, 0.90) 0%, rgba(10, 15, 24, 0.56) 44%, rgba(10, 15, 24, 0.22) 100%), linear-gradient(to top, rgba(10, 15, 24, 0.94) 0%, rgba(10, 15, 24, 0.36) 44%, rgba(10, 15, 24, 0.45) 100%);
+background: linear-gradient(90deg, rgba(14, 14, 16, 0.90) 0%, rgba(14, 14, 16, 0.56) 44%, rgba(14, 14, 16, 0.22) 100%), linear-gradient(to top, rgba(14, 14, 16, 0.94) 0%, rgba(14, 14, 16, 0.36) 44%, rgba(14, 14, 16, 0.45) 100%);
 }
 
 .a1-pill-time.is-live {
@@ -388,33 +388,35 @@ body:not(.tv-layout) .a1-home-stage {
 }
 
 body:not(.tv-layout) .fb-hero-carousel-wrap {
-  padding: calc(128px + var(--safe-top)) 16px 0;
+  padding: 0;
 }
 
 body:not(.tv-layout) .fb-hero-track {
-  border-radius: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: 0 22px 44px rgba(0, 0, 0, 0.54), 0 6px 16px rgba(0, 0, 0, 0.3);
+  border-radius: 0;
+  border: 0;
+  box-shadow: none;
   overflow-x: auto;
 }
 
 body:not(.tv-layout) .a1-hero-slide {
-  min-height: 392px;
-  height: 49vh;
-  height: 49dvh;
-  max-height: 460px;
-  padding: 16px;
-  border-radius: 20px;
-  background: #0a0f18;
+  min-height: 440px;
+  height: 55vh;
+  height: 55dvh;
+  max-height: 520px;
+  padding: calc(64px + var(--safe-top)) 16px 24px;
+  border-radius: 0;
+  background: var(--bg);
 }
 
 body:not(.tv-layout) .fb-hero-stadium {
-  opacity: 0.92;
-  object-position: center 32%;
+  opacity: 0.9;
+  object-position: center 28%;
 }
 
 body:not(.tv-layout) .a1-hero-vignette {
-  background: linear-gradient(to top, rgba(10, 15, 24, 0.98) 0%, rgba(10, 15, 24, 0.88) 28%, rgba(10, 15, 24, 0.42) 54%, rgba(10, 15, 24, 0.08) 78%, rgba(10, 15, 24, 0.54) 100%);
+  background:
+    linear-gradient(to bottom, rgba(var(--bg-rgb), 0.58) 0%, rgba(var(--bg-rgb), 0.14) 20%, transparent 36%),
+    linear-gradient(to top, var(--bg) 0%, rgba(var(--bg-rgb), 0.94) 24%, rgba(var(--bg-rgb), 0.44) 52%, rgba(var(--bg-rgb), 0.06) 78%);
 }
 
 .a1-hero-card-top {
@@ -474,7 +476,7 @@ body:not(.tv-layout) .a1-hero-vignette {
   min-height: 28px;
   padding: 0 8px;
   border-radius: 999px;
-  background: rgba(14, 21, 34, 0.76);
+  background: rgba(24, 24, 28, 0.76);
   border: 1px solid rgba(255, 255, 255, 0.2);
   font-size: 0.7rem;
   font-weight: 800;
@@ -564,40 +566,49 @@ body:not(.tv-layout) .a1-hero-sub {
 }
 
 body:not(.tv-layout) .a1-hero-actions {
-  width: 100%;
+  width: auto;
   justify-content: center;
   margin-top: 8px;
   gap: 12px;
 }
 
 .a1-hero-btn {
-  flex: 1;
-  min-width: 0;
+  min-width: 176px;
 }
 
 body:not(.tv-layout) .a1-hero-actions .a1-hero-btn {
-  border-radius: var(--r-md);
+  border-radius: 999px;
   min-height: 48px;
-  padding: 0 12px;
+  padding: 0 24px;
 }
 
 body:not(.tv-layout) .a1-hero-actions .btn-primary {
-  background: #f2f5f9;
-  border-color: #f2f5f9;
-  color: #0a0f18;
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #0e0e10;
 }
 
 body:not(.tv-layout) .a1-hero-actions .btn-secondary {
-  background: rgba(255, 255, 255, 0.14);
-  border-color: rgba(255, 255, 255, 0.22);
-  color: #f2f5f9;
+  background: rgba(28, 28, 32, 0.72);
+  border-color: rgba(255, 255, 255, 0.24);
+  color: #f5f5f7;
+}
+
+.a1-hero-circle-btn {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: rgba(28, 28, 32, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+  flex-shrink: 0;
 }
 
 .a1-hero-fav {
   width: 32px;
   height: 32px;
   border-radius: 999px;
-  background: rgba(10, 15, 24, 0.72);
+  background: rgba(14, 14, 16, 0.72);
   border: 1px solid rgba(255, 255, 255, 0.22);
   color: #f2f5f9;
   flex-shrink: 0;
@@ -829,7 +840,7 @@ body.tv-layout .tv-hero-slide .a1-mini-crest {
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: rgba(14, 21, 34, 0.86);
+  background: rgba(24, 24, 28, 0.86);
   border: 2px solid rgba(255, 255, 255, 0.16);
   overflow: hidden;
 }
@@ -877,7 +888,7 @@ body.tv-layout .tv-hero-circle-btn {
   width: 48px;
   height: 48px;
   border-radius: 50%;
-  background: rgba(14, 21, 34, 0.78);
+  background: rgba(24, 24, 28, 0.78);
   border: 1px solid rgba(255, 255, 255, 0.22);
   color: #f2f5f9;
 }
@@ -1057,17 +1068,17 @@ body.tv-layout.tv-mode .a1-ch-card:hover .home-ch-epg {
     background:
       linear-gradient(
         90deg,
-        rgba(10, 15, 24, 0.92) 0%,
-        rgba(10, 15, 24, 0.66) 36%,
-        rgba(10, 15, 24, 0.18) 68%,
-        rgba(10, 15, 24, 0.08) 100%
+        rgba(14, 14, 16, 0.92) 0%,
+        rgba(14, 14, 16, 0.66) 36%,
+        rgba(14, 14, 16, 0.18) 68%,
+        rgba(14, 14, 16, 0.08) 100%
       ),
       linear-gradient(
         to top,
         var(--bg) 0%,
         rgba(var(--bg-rgb), 0.86) 14%,
-        rgba(10, 15, 24, 0.28) 42%,
-        rgba(10, 15, 24, 0.44) 100%
+        rgba(14, 14, 16, 0.28) 42%,
+        rgba(14, 14, 16, 0.44) 100%
       );
   }
 
@@ -1104,7 +1115,7 @@ body.tv-layout.tv-mode .a1-ch-card:hover .home-ch-epg {
     width: 36px;
     height: 36px;
     border-radius: 50%;
-    background: rgba(14, 21, 34, 0.86);
+    background: rgba(24, 24, 28, 0.86);
     border: 2px solid rgba(255, 255, 255, 0.18);
     overflow: hidden;
   }
@@ -1164,7 +1175,7 @@ body.tv-layout.tv-mode .a1-ch-card:hover .home-ch-epg {
   }
 
   body:not(.tv-layout) .a1-hero-actions .btn-secondary {
-    background: rgba(14, 21, 34, 0.78);
+    background: rgba(24, 24, 28, 0.78);
     border-color: rgba(255, 255, 255, 0.22);
     color: #f2f5f9;
   }
@@ -1173,7 +1184,7 @@ body.tv-layout.tv-mode .a1-ch-card:hover .home-ch-epg {
     position: static;
     width: 48px;
     height: 48px;
-    background: rgba(14, 21, 34, 0.78);
+    background: rgba(24, 24, 28, 0.78);
     border-color: rgba(255, 255, 255, 0.22);
     color: #f2f5f9;
   }

@@ -24,7 +24,8 @@ export function createProfileTabOptions({
   recomputeMatches,
   repaintProfile,
   runEpgSync,
-  openSportsPrefsModal
+  openSportsPrefsModal,
+  onCloseProfile
 }) {
   const activeProfile = getProfile();
   return {
@@ -32,6 +33,7 @@ export function createProfileTabOptions({
     epgCount: getEpgCount(),
     isSyncingEpg: getIsSyncingEpg(),
     wgStatus: getWgStatus(),
+    onCloseProfile,
     onManageLists: () => ctx.openProfiles(),
     onOpenSportsPrefs: openSportsPrefsModal,
     onChangeTheme: async (themeId) => {

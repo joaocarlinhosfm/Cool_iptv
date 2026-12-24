@@ -8,45 +8,49 @@
 /* ----------------------------------------------------------------------------
    1. REAL FROSTED GLASS & SPECULAR HIGHLIGHTS (Dispositivos modernos)
    ---------------------------------------------------------------------------- */
-.brand-lockup,
+.section-switcher-pill,
+.mobile-search-btn,
 .mobile-profile-btn,
-.mobile-shortcut-pill,
+.mobile-section-menu,
 .a1-hero-status-pill,
 .a1-hero-fav,
+.a1-hero-circle-btn,
+.cin-hero-wl-btn,
+.cin-detail-close-btn,
+.cin-detail-circle-btn,
+.cin-meta-pill,
+.osd-scrub-preview,
+.osd-top .icon-btn,
+.osd-transport-btn,
 .cin-rate-badge,
 .cin-type-badge,
 body:not(.tv-layout) .a1-hero-actions .btn-secondary,
-body:not(.tv-layout) .cin-hero-actions .btn-secondary,
 .toast {
   -webkit-backdrop-filter: blur(18px) saturate(165%);
   backdrop-filter: blur(18px) saturate(165%);
 }
 
-.brand-lockup,
+.section-switcher-pill,
+.mobile-search-btn,
 .mobile-profile-btn {
-  background: rgba(14, 21, 34, 0.56);
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  background: rgba(24, 24, 28, 0.52);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
-.mobile-shortcut-bar {
-  position: relative;
+@keyframes vortaMenuPop {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -8px, 0) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
 }
 
-.mobile-shortcut-pill {
-  position: relative;
-  z-index: 1;
-  background: rgba(14, 21, 34, 0.52);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.16);
-}
-
-.mobile-shortcut-bar.has-pill-indicator .mobile-shortcut-pill.active,
-.mobile-shortcut-bar.has-pill-indicator .mobile-shortcut-pill[aria-current="page"] {
-  background: transparent;
-  border-color: transparent;
-  box-shadow: none;
-  color: #ffffff;
+.mobile-section-menu:not(.hidden) {
+  animation: vortaMenuPop 220ms var(--ease-spring) both;
 }
 
 .vorta-pill-indicator {
@@ -71,7 +75,7 @@ body:not(.tv-layout) .cin-hero-actions .btn-secondary,
 
 .app-shell.is-home-hero .nav .nav-links {
   position: relative;
-  background: rgba(14, 21, 34, 0.62);
+  background: rgba(22, 22, 26, 0.62);
   border: 1px solid rgba(255, 255, 255, 0.18);
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.18);
   -webkit-backdrop-filter: blur(22px) saturate(170%);
@@ -93,7 +97,7 @@ body:not(.tv-layout) .cin-hero-actions .btn-secondary,
 }
 
 .glass-modal {
-  background: rgba(17, 26, 40, 0.86);
+  background: rgba(23, 23, 26, 0.86);
   border: 1px solid rgba(255, 255, 255, 0.14);
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.16);
   -webkit-backdrop-filter: blur(24px) saturate(160%);
@@ -101,28 +105,18 @@ body:not(.tv-layout) .cin-hero-actions .btn-secondary,
 }
 
 .toast {
-  background: rgba(15, 23, 38, 0.84);
+  background: rgba(23, 23, 26, 0.84);
   border: 1px solid rgba(255, 255, 255, 0.18);
   box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
 
 /* Tema Claro: Frosted Glass cristalino */
-:root[data-theme="light"] .brand-lockup,
-:root[data-theme="light"] .mobile-profile-btn,
-:root[data-theme="light"] body:not(.tv-layout) .app-shell:not(.is-home-hero) .mobile-shortcut-pill {
-  background: rgba(255, 255, 255, 0.72);
-  border-color: rgba(15, 23, 42, 0.12);
-  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.9);
-}
-
-:root[data-theme="light"] body:not(.tv-layout) .app-shell:not(.is-home-hero) .vorta-pill-indicator {
-  background: var(--accent);
-  border-color: var(--accent);
-  box-shadow: 0 6px 18px rgba(var(--accent-rgb), 0.34);
-}
-
-:root[data-theme="light"] body:not(.tv-layout) .app-shell:not(.is-home-hero) .mobile-shortcut-bar.has-pill-indicator .mobile-shortcut-pill.active {
-  color: var(--accent-ink);
+:root[data-theme="light"] body:not(.tv-layout) .app-shell:not(.is-home-hero) .section-switcher-pill,
+:root[data-theme="light"] body:not(.tv-layout) .app-shell:not(.is-home-hero) .mobile-search-btn,
+:root[data-theme="light"] .mobile-profile-btn {
+  background: rgba(255, 255, 255, 0.76);
+  border-color: rgba(17, 17, 20, 0.12);
+  box-shadow: 0 6px 20px rgba(17, 17, 20, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.92);
 }
 
 :root[data-theme="light"] .glass-modal {
@@ -148,11 +142,8 @@ body:not(.tv-layout) .cin-hero-actions .btn-secondary,
 }
 
 body:not(.tv-layout) .fb-hero-track {
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  box-shadow:
-    0 24px 52px rgba(0, 0, 0, 0.56),
-    0 6px 18px rgba(0, 0, 0, 0.32),
-    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  border: 0;
+  box-shadow: none;
 }
 
 .cin-poster-media {

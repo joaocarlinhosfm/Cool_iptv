@@ -468,7 +468,7 @@ public class NativePlayerPlugin extends Plugin {
         activity.runOnUiThread(() -> {
             Window window = activity.getWindow();
             if (window != null) {
-                String bgHex = isLight ? "#EEF2F6" : (isOled ? "#000000" : "#0A0F18");
+                String bgHex = isLight ? "#EEF2F6" : (isOled ? "#000000" : "#0E0E10");
                 int bgColor = Color.parseColor(bgHex);
                 window.getDecorView().setBackgroundColor(bgColor);
                 if (Build.VERSION.SDK_INT < 35) {

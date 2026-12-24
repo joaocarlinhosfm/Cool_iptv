@@ -126,6 +126,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
     private int playToken = 0;
     private int reconnectAttempt = 0;
 
+    private final VortaAudioDelayProcessor audioDelayProcessor = new VortaAudioDelayProcessor();
     private final Map<String, Boolean> toggledFavorites = new HashMap<>();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Runnable pendingZapRunnable = null;
@@ -320,9 +321,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
         defaultMediaSourceFactory = new DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory);
         hlsMediaSourceFactory = new HlsMediaSource.Factory(dataSourceFactory).setAllowChunklessPreparation(true);
 
-        DefaultRenderersFactory renderersFactory = new DefaultRenderersFactory(this)
-            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
-            .setEnableDecoderFallback(true);
+        DefaultRenderersFactory renderersFactory = VortaAudioDelayProcessor.createRenderersFactory(this, audioDelayProcessor);
 
         DisplayMetrics dm = getResources().getDisplayMetrics();
         int maxW = Math.max(dm.widthPixels, dm.heightPixels);
@@ -519,8 +518,7 @@ public class ExoPlayerActivity extends AppCompatActivity {
                 if (!fromUser || !isVodMode || player == null) return;
                 long rawDur = player.getDuration();
                 if (rawDur > 0L && rawDur != C.TIME_UNSET) {
-                    long targetMs = (rawDur * progress) / 1000L;
-                    ui.txtEpgNow.setText(PlayerTrackDiagnostics.formatDurationMs(targetMs) + " / " + PlayerTrackDiagnostics.formatDurationMs(rawDur));
+                    ui.showScrubPreview((rawDur * progress) / 1000L, rawDur, progress, seekBar.getMax());
                 }
             }
 
@@ -542,12 +540,17 @@ public class ExoPlayerActivity extends AppCompatActivity {
                     long targetMs = (rawDur * seekBar.getProgress()) / 1000L;
                     player.seekTo(targetMs);
                 }
+                ui.hideScrubPreview();
                 ui.setUserSeeking(false);
                 ui.bumpOsdHide();
             }
         });
 
         btnClose.setOnClickListener(v -> finishWithResult());
+        ui.bindAudioDelayControls(
+            () -> ui.updateAudioDelayLabel(audioDelayProcessor.stepDelayMs(-VortaAudioDelayProcessor.STEP_MS)),
+            () -> ui.updateAudioDelayLabel(audioDelayProcessor.stepDelayMs(VortaAudioDelayProcessor.STEP_MS))
+        );
         btnAspect.setOnClickListener(v -> cycleAspectRatio());
         btnPrev.setOnClickListener(v -> {
             if (isVodMode) {
@@ -727,10 +730,11 @@ public class ExoPlayerActivity extends AppCompatActivity {
     private void openOptionsSheet() {
         final List<PlayerAdapters.SheetItem> rows = new ArrayList<>();
 
+        int curDelay = audioDelayProcessor.getDelayMs();
         rows.add(new PlayerAdapters.SheetItem(
             "Áudio, Legendas e Qualidade",
-            "Selecionar faixas disponíveis no stream",
-            "",
+            "Faixas disponíveis e atraso de áudio",
+            curDelay != 0 ? VortaAudioDelayProcessor.formatDelayLabel(curDelay) : "",
             false,
             this::openTrackSelectorDialog
         ));
@@ -983,12 +987,8 @@ public class ExoPlayerActivity extends AppCompatActivity {
 
     private void openTrackSelectorDialog() {
         List<PlayerAdapters.SheetItem> rows = PlayerTrackDiagnostics.buildTrackSelectorItems(player);
-        if (rows.isEmpty()) {
-            ui.showGlassToast("Sem faixas alternativas neste canal.");
-            ui.bumpOsdHide();
-            return;
-        }
-        ui.showGlassSheet("Áudio, Legendas e Qualidade", rows);
+        ui.updateAudioDelayLabel(audioDelayProcessor.getDelayMs());
+        ui.showGlassSheet("Áudio e Legendas", rows, rows.isEmpty() ? null : "FAIXA", true);
     }
 
     private void openInExternalPlayer() {

@@ -1,4 +1,4 @@
-import { PLAY_SVG, REFRESH_SVG, escapeHtml, sanitizeMediaUrl, teamInitials } from '../../core/utils.js';
+import { ARROW_RIGHT_SVG, CHEV_UP_SVG, PLAY_SVG, REFRESH_SVG, TUNE_SVG, escapeHtml, sanitizeMediaUrl, teamInitials } from '../../core/utils.js';
 import { focusManager } from '../../core/focus.js';
 /**
  * Hub de Jogos & Seletor "O Meu Futebol" (VORTA — Agrupado por Competição)
@@ -20,8 +20,6 @@ import {
   normalizeText
 } from '../../providers/sports-matcher.js';
 
-const TUNE_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2" fill="currentColor"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2" fill="currentColor"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="11" cy="18" r="2" fill="currentColor"/></svg>`;
-const CHEV_UP_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>`;
 
 const MONTHS_PT = [
   'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
@@ -29,6 +27,7 @@ const MONTHS_PT = [
 ];
 const MONTHS_SHORT_PT = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 const WEEKDAYS_PT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+const WEEKDAYS_FULL_PT = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 
 function buildCrestHtml(badgeUrl, teamName) {
   const initials = escapeHtml(teamInitials(teamName));
@@ -105,11 +104,34 @@ function buildDayTabs(nowTs) {
   ];
 }
 
+function formatHeroWeekdayTitle(activeDayObj, filter, nowTs) {
+  if (filter === 'live') return 'Ao vivo';
+  if (activeDayObj.offset === null) return 'Próximos dias';
+  const target = new Date(nowTs + activeDayObj.offset * 24 * 3600 * 1000);
+  return WEEKDAYS_FULL_PT[target.getDay()] || activeDayObj.label;
+}
+
 function formatHeroDateSubtitle(activeDayObj, filter, nowTs) {
   if (filter === 'live') return 'Jogos a decorrer agora';
-  if (activeDayObj.offset === null) return 'Calendário dos próximos dias';
+  if (activeDayObj.offset === null) return 'Calendário completo';
   const target = new Date(nowTs + activeDayObj.offset * 24 * 3600 * 1000);
   return `${MONTHS_PT[target.getMonth()]} ${target.getDate()}`;
+}
+
+function getHeroCalendarDayNum(activeDayObj, nowTs) {
+  const offset = activeDayObj?.offset ?? 0;
+  const target = new Date(nowTs + offset * 24 * 3600 * 1000);
+  return String(target.getDate());
+}
+
+export function getScoreOutcomeClasses(score) {
+  if (!score) return { home: '', away: '' };
+  const h = Number(score.home);
+  const a = Number(score.away);
+  if (!Number.isFinite(h) || !Number.isFinite(a)) return { home: '', away: '' };
+  if (h > a) return { home: ' is-winner', away: ' is-muted' };
+  if (a > h) return { home: ' is-muted', away: ' is-winner' };
+  return { home: ' is-muted', away: ' is-muted' };
 }
 
 function computeMatchStructureSig(list, extraKey = '') {
@@ -347,6 +369,17 @@ export function renderMatchesSection(containerEl, {
       if (sbHome && sbAway && score) {
         sbHome.textContent = score.home;
         sbAway.textContent = score.away;
+        const out = getScoreOutcomeClasses(score);
+        const hTeam = row.querySelector('.mr-team.is-home');
+        const aTeam = row.querySelector('.mr-team.is-away');
+        sbHome.classList.toggle('is-winner', out.home === ' is-winner');
+        sbHome.classList.toggle('is-muted', out.home === ' is-muted');
+        sbAway.classList.toggle('is-winner', out.away === ' is-winner');
+        sbAway.classList.toggle('is-muted', out.away === ' is-muted');
+        hTeam?.classList.toggle('is-winner', out.home === ' is-winner');
+        hTeam?.classList.toggle('is-muted', out.home === ' is-muted');
+        aTeam?.classList.toggle('is-winner', out.away === ' is-winner');
+        aTeam?.classList.toggle('is-muted', out.away === ' is-muted');
       }
 
       const clockEl = row.querySelector('[data-mr-clock]');
@@ -361,10 +394,14 @@ export function renderMatchesSection(containerEl, {
   const savedScrollTop = containerEl.scrollTop;
   const focusSnap = captureMatchesFocus(containerEl, prevState);
 
-  const heroTitle = filter === 'live' ? 'Ao vivo' : activeDayObj.label;
+  const heroTitle = formatHeroWeekdayTitle(activeDayObj, filter, nowTs);
   const heroSubtitle = formatHeroDateSubtitle(activeDayObj, filter, nowTs);
+  const calDayNum = getHeroCalendarDayNum(activeDayObj, nowTs);
   const liveActive = filter === 'live';
   const teamsActive = filter === 'teams';
+  const subbarOpen = Boolean(prevState?.subbarOpen);
+  const curDayIdx = Math.max(0, dayTabs.findIndex((d) => d.key === activeDayObj.key));
+  const nextDayKey = dayTabs[(curDayIdx + 1) % dayTabs.length]?.key || 'tomorrow';
 
   const dayPillsHtml = dayTabs
     .map((d) => {
@@ -386,8 +423,25 @@ export function renderMatchesSection(containerEl, {
         </div>
 
         <div class="matches-hero-actions">
+          <button type="button" class="icon-btn matches-circle-btn" data-mday="${escapeHtml(nextDayKey)}" data-focusable="true" aria-label="Dia seguinte" title="Dia seguinte">
+            ${ARROW_RIGHT_SVG}
+          </button>
           <button type="button" class="matches-live-pill${liveActive ? ' active' : ''}" aria-pressed="${liveActive ? 'true' : 'false'}" data-mfilter="${liveActive ? 'all' : 'live'}" data-focusable="true">
             <span class="live-dot"></span><span>Ao vivo${liveCount > 0 ? ` (${liveCount})` : ''}</span>
+          </button>
+          <button type="button" class="icon-btn matches-cal-btn${subbarOpen ? ' is-open' : ''}" data-matches-action="toggle-cal" aria-expanded="${subbarOpen ? 'true' : 'false'}" data-focusable="true" aria-label="Calendário e filtros" title="Calendário e filtros">
+            <span class="matches-cal-badge">${escapeHtml(calDayNum)}</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="matches-subbar${subbarOpen ? ' is-open' : ''}" id="matches-subbar">
+        <div class="tabs-strip" role="tablist" aria-label="Dias">
+          ${dayPillsHtml}
+        </div>
+        <div class="matches-subbar-tools">
+          <button type="button" class="choice-item matches-teams-chip${teamsActive ? ' active' : ''}" aria-pressed="${teamsActive ? 'true' : 'false'}" data-mfilter="${teamsActive ? 'all' : 'teams'}" data-focusable="true">
+            As minhas equipas
           </button>
           <button type="button" class="icon-btn is-surface ${isLoadingGames ? 'is-syncing' : ''}" data-matches-action="refresh" data-focusable="true" aria-label="Atualizar jogos" title="Atualizar jogos e resultados">
             ${REFRESH_SVG}
@@ -396,15 +450,6 @@ export function renderMatchesSection(containerEl, {
             ${TUNE_SVG}
           </button>
         </div>
-      </div>
-
-      <div class="matches-subbar">
-        <div class="tabs-strip" role="tablist" aria-label="Dias">
-          ${dayPillsHtml}
-        </div>
-        <button type="button" class="choice-item matches-teams-chip${teamsActive ? ' active' : ''}" aria-pressed="${teamsActive ? 'true' : 'false'}" data-mfilter="${teamsActive ? 'all' : 'teams'}" data-focusable="true">
-          As minhas equipas
-        </button>
       </div>
 
       <div id="matches-comp-list" class="matches-list"></div>
@@ -519,22 +564,23 @@ export function renderMatchesSection(containerEl, {
             const homeRedHtml = m.homeRedCards > 0 ? '<span class="mr-red-dot" title="Cartão vermelho"></span>' : '';
             const awayRedHtml = m.awayRedCards > 0 ? '<span class="mr-red-dot" title="Cartão vermelho"></span>' : '';
 
+            const outcome = getScoreOutcomeClasses(score);
             let centerTopHtml = '';
             let centerSubHtml = '';
             if (score) {
-              centerTopHtml = `${homeRedHtml}<span data-score-home>${escapeHtml(score.home)}</span><span class="mr-colon">:</span><span data-score-away>${escapeHtml(score.away)}</span>${awayRedHtml}`;
-              const subText = score.clock || (isFinished ? 'Final' : timeInfo.label);
-              centerSubHtml = `<span class="mr-sub${isLiveNow ? ' is-live' : ''}" data-mr-clock>${escapeHtml(subText)}</span>`;
+              centerTopHtml = `${homeRedHtml}<span class="mr-digit${outcome.home}" data-score-home>${escapeHtml(score.home)}</span><span class="mr-colon">:</span><span class="mr-digit${outcome.away}" data-score-away>${escapeHtml(score.away)}</span>${awayRedHtml}`;
+              const subText = isLiveNow ? (score.clock || 'Ao vivo') : (isFinished ? '' : timeInfo.label);
+              centerSubHtml = subText ? `<span class="mr-sub${isLiveNow ? ' is-live' : ''}" data-mr-clock>${escapeHtml(subText)}</span>` : '';
             } else {
               centerTopHtml = `<span>${escapeHtml(kickoffTime)}</span>`;
               const subText = channelShort || timeInfo.sub;
-              centerSubHtml = `<span class="mr-sub">${escapeHtml(subText)}</span>`;
+              centerSubHtml = subText ? `<span class="mr-sub">${escapeHtml(subText)}</span>` : '';
             }
 
             const mainInnerHtml = hasMatchup
               ? `
                 <span class="match-row-grid">
-                  <span class="mr-team is-home">
+                  <span class="mr-team is-home${outcome.home}">
                     <span class="mr-name">${escapeHtml(art.homeName)}</span>
                     ${buildCrestHtml(art.homeBadge, art.homeName)}
                   </span>
@@ -542,7 +588,7 @@ export function renderMatchesSection(containerEl, {
                     <span class="mr-score-line${isLiveNow ? ' is-live' : ''}">${centerTopHtml}</span>
                     ${centerSubHtml}
                   </span>
-                  <span class="mr-team is-away">
+                  <span class="mr-team is-away${outcome.away}">
                     ${buildCrestHtml(art.awayBadge, art.awayName)}
                     <span class="mr-name">${escapeHtml(art.awayName)}</span>
                   </span>
@@ -598,6 +644,7 @@ export function renderMatchesSection(containerEl, {
     sig,
     flatMatches,
     collapsedSet,
+    subbarOpen,
     callbacks: { onFilterChange, onDayFilterChange, onWatchMatch, onOpenMatchDetail, onOpenPrefs, onRefreshGames }
   });
 
@@ -624,6 +671,12 @@ export function renderMatchesSection(containerEl, {
         const act = actionBtn.dataset.matchesAction;
         if (act === 'prefs') st.callbacks.onOpenPrefs?.();
         else if (act === 'refresh') st.callbacks.onRefreshGames?.();
+        else if (act === 'toggle-cal') {
+          st.subbarOpen = !st.subbarOpen;
+          actionBtn.classList.toggle('is-open', st.subbarOpen);
+          actionBtn.setAttribute('aria-expanded', st.subbarOpen ? 'true' : 'false');
+          containerEl.querySelector('#matches-subbar')?.classList.toggle('is-open', st.subbarOpen);
+        }
         return;
       }
 

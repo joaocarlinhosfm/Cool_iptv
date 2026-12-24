@@ -21,9 +21,9 @@ import java.util.List;
  */
 final class PlayerAdapters {
 
-    private static final int COLOR_ACTIVE = Color.parseColor("#6EC6F0");
-    private static final int COLOR_NORMAL = Color.parseColor("#F2F5F9");
-    private static final int BG_ACTIVE_ROW = Color.parseColor("#FF1B2840");
+    private static final int COLOR_ACTIVE = Color.parseColor("#F59E0B");
+    private static final int COLOR_NORMAL = Color.parseColor("#F5F5F7");
+    private static final int BG_ACTIVE_ROW = Color.parseColor("#FF222226");
 
     private PlayerAdapters() {}
 
@@ -57,12 +57,14 @@ final class PlayerAdapters {
             final TextView title;
             final TextView sub;
             final TextView badge;
+            final TextView check;
 
             Holder(View row) {
                 this.dot = row.findViewById(R.id.view_sheet_dot);
                 this.title = row.findViewById(R.id.txt_sheet_title);
                 this.sub = row.findViewById(R.id.txt_sheet_sub);
                 this.badge = row.findViewById(R.id.txt_sheet_badge);
+                this.check = row.findViewById(R.id.txt_sheet_check);
             }
         }
 
@@ -94,9 +96,10 @@ final class PlayerAdapters {
             }
 
             SheetItem it = items.get(position);
-            h.dot.setVisibility(it.active ? View.VISIBLE : View.GONE);
+            row.setBackgroundResource(it.active ? R.drawable.vorta_sheet_row_active_bg : R.drawable.vorta_sheet_row_bg);
+            h.dot.setVisibility(View.GONE);
             h.title.setText(it.title);
-            h.title.setTextColor(it.active ? COLOR_ACTIVE : COLOR_NORMAL);
+            h.title.setTextColor(COLOR_NORMAL);
 
             if (it.subtitle != null && !it.subtitle.isEmpty()) {
                 h.sub.setText(it.subtitle);
@@ -110,6 +113,10 @@ final class PlayerAdapters {
                 h.badge.setVisibility(View.VISIBLE);
             } else {
                 h.badge.setVisibility(View.GONE);
+            }
+
+            if (h.check != null) {
+                h.check.setVisibility(it.active ? View.VISIBLE : View.GONE);
             }
 
             return row;

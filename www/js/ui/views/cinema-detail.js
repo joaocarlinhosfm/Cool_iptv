@@ -1,9 +1,42 @@
-import { BACK_SVG, PLAY_SVG, escapeHtml, sanitizeMediaUrl } from '../../core/utils.js';
-import { getCinemaStates, saveCinemaProgress, toggleCinemaWatchlist } from '../../core/db.js';
+import {
+  CALENDAR_SVG,
+  CHECK_CIRCLE_FILLED_SVG,
+  CHECK_CIRCLE_SVG,
+  CHECK_SVG,
+  CLOCK_SVG,
+  CLOSE_SVG,
+  HEART_FILLED_SVG,
+  HEART_SVG,
+  PLAY_SVG,
+  PLUS_SVG,
+  STAR_SVG,
+  clampPct,
+  escapeHtml,
+  sanitizeMediaUrl
+} from '../../core/utils.js';
+import {
+  getCinemaStates,
+  saveCinemaProgress,
+  toggleCinemaFavorite,
+  toggleCinemaWatchlist,
+  toggleCinemaWatched
+} from '../../core/db.js';
 import { CinemaEngine } from '../../providers/cinema-engine.js';
 import { animateSharedElementToOverlay, triggerSpringPop } from '../motion.js';
 import { PlayerManager } from '../../player/player-manager.js';
 
+export function formatCinemaRemainingText(state) {
+  if (!state) return '';
+  const dur = Number(state.durationMs) || 0;
+  const pos = Number(state.positionMs) || 0;
+  if (dur > 0 && pos > 15000 && dur > pos) {
+    const mins = Math.max(1, Math.round((dur - pos) / 60000));
+    return `Faltam ${mins} min`;
+  }
+  const pct = clampPct(state.progressPct);
+  if (pct > 0 && pct < 100) return `${pct}% visto`;
+  return '';
+}
 
 export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChanged, onOpenCinemaSettings, toast }) {
   const overlayEl = document.createElement('section');
@@ -61,14 +94,42 @@ export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChange
     return true;
   }
 
-  function getResumeLabel(info) {
-    if (!info || !savedState || !(savedState.positionMs > 15000)) return '';
-    const isSeries = info.type === 'series';
-    if (isSeries && (savedState.season !== selectedSeason || savedState.episode !== selectedEpisode)) {
-      return '';
+  function hasMatchingResume(info) {
+    if (!info || !savedState || !(savedState.positionMs > 15000) || savedState.completed) return false;
+    if (info.type === 'series' && (savedState.season !== selectedSeason || savedState.episode !== selectedEpisode)) {
+      return false;
     }
-    const mins = Math.max(1, Math.floor(savedState.positionMs / 60000));
-    return `Retomar (${mins}m)`;
+    return true;
+  }
+
+  function getResumeLabel(info) {
+    if (!info) return 'Reproduzir';
+    if (hasMatchingResume(info)) {
+      if (info.type === 'series') return `Retomar T${selectedSeason}:E${selectedEpisode}`;
+      const mins = Math.max(1, Math.floor(savedState.positionMs / 60000));
+      return `Retomar (${mins}m)`;
+    }
+    if (info.type === 'series') return `Reproduzir T${selectedSeason}:E${selectedEpisode}`;
+    return 'Reproduzir';
+  }
+
+  function buildProgressMeta(info) {
+    if (!hasMatchingResume(info)) return { visible: false, title: '', remaining: '', pct: 0 };
+    const pct =
+      savedState.durationMs > 0
+        ? clampPct(Math.round((savedState.positionMs * 100) / savedState.durationMs))
+        : clampPct(savedState.progressPct || 12);
+    const activeEp = info.type === 'series' ? episodes.find((e) => e.number === selectedEpisode) : null;
+    const title =
+      info.type === 'series'
+        ? `T${selectedSeason}:E${selectedEpisode}${activeEp?.name ? ` ${activeEp.name}` : ''}`
+        : info.title || 'Em curso';
+    return {
+      visible: true,
+      title,
+      remaining: formatCinemaRemainingText(savedState),
+      pct
+    };
   }
 
   function captureFocusSelector() {
@@ -97,12 +158,32 @@ export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChange
   }
 
   function renderEpisodesRowHtml() {
+    const fallbackArt = sanitizeMediaUrl(details?.backdrop || baseItem?.backdrop || details?.poster || baseItem?.poster);
     return episodes
       .map((ep) => {
         const epNum = Number(ep.number) || 0;
+        const sel = ep.number === selectedEpisode;
+        const safeStill = sanitizeMediaUrl(ep.still);
+        const thumbUrl = safeStill || fallbackArt;
+        const thumbFallbackAttrs =
+          safeStill && fallbackArt && safeStill !== fallbackArt
+            ? `data-img-fallback="cascade" data-fallback-src="${escapeHtml(fallbackArt)}"`
+            : 'data-img-fallback="remove"';
         return `
-        <button type="button" class="choice-item is-subtle cin-ep-item ${ep.number === selectedEpisode ? 'active' : ''}" aria-pressed="${ep.number === selectedEpisode ? 'true' : 'false'}" data-cd-ep="${epNum}" data-focusable="true">
-          <strong>E${epNum}</strong> · ${escapeHtml(ep.name)}
+        <button type="button" class="cin-ep-card${sel ? ' active' : ''}" aria-pressed="${sel ? 'true' : 'false'}" data-cd-ep="${epNum}" data-focusable="true">
+          <span class="cin-ep-thumb">
+            ${
+              thumbUrl
+                ? `<img decoding="async" src="${escapeHtml(thumbUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" ${thumbFallbackAttrs} />`
+                : ''
+            }
+            <span class="cin-ep-play-dot" aria-hidden="true">${PLAY_SVG}</span>
+          </span>
+          <span class="cin-ep-body">
+            <span class="cin-ep-title">E${epNum}: ${escapeHtml(ep.name || `Episódio ${epNum}`)}</span>
+            ${ep.overview ? `<span class="cin-ep-desc">${escapeHtml(ep.overview)}</span>` : ''}
+            ${ep.runtime ? `<span class="cin-ep-meta">${escapeHtml(ep.runtime)} min</span>` : ''}
+          </span>
         </button>
       `;
       })
@@ -162,26 +243,58 @@ export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChange
 
     const focusSel = preserveFocus ? captureFocusSelector() : '';
     const inWatchlist = Boolean(savedState?.inWatchlist);
-    const resumeLabel = getResumeLabel(info);
+    const isFav = Boolean(savedState?.isFavorite);
+    const isWatched = Boolean(savedState?.completed);
+    const ctaLabel = getResumeLabel(info);
+    const prog = buildProgressMeta(info);
+
+    const seasonsCount = details?.seasons?.length || 0;
+    const durationPillText =
+      info.type === 'series'
+        ? seasonsCount > 0
+          ? `${seasonsCount} temporada${seasonsCount === 1 ? '' : 's'}`
+          : 'Série'
+        : details?.runtime
+        ? `${details.runtime} min`
+        : 'Filme';
+
+    const metaPillsHtml = [
+      info.year ? `<span class="cin-meta-pill">${CALENDAR_SVG}<span>${escapeHtml(info.year)}</span></span>` : '',
+      `<span class="cin-meta-pill">${CLOCK_SVG}<span>${escapeHtml(durationPillText)}</span></span>`,
+      info.rating ? `<span class="cin-meta-pill is-rating">${STAR_SVG}<span>${escapeHtml(info.rating)}</span></span>` : ''
+    ]
+      .filter(Boolean)
+      .join('');
+
+    const genresLine = details?.genres?.length ? details.genres.slice(0, 3).join(', ') : info.type === 'series' ? 'Série' : 'Filme';
 
     const seasonsHtml =
-      info.type === 'series' && details?.seasons?.length
+      info.type === 'series' && seasonsCount > 0
         ? `
-          <div class="tabs-strip cin-seasons-bar" role="tablist" aria-label="Temporadas">
-            ${details.seasons
-              .map((s) => {
-                const sNum = Number(s.number) || 0;
-                return `
-                <button type="button" class="tab-item ${s.number === selectedSeason ? 'active' : ''}" role="tab" aria-selected="${s.number === selectedSeason ? 'true' : 'false'}" data-cd-season="${sNum}" data-focusable="true">
-                  T${sNum}
-                </button>
-              `;
-              })
-              .join('')}
-          </div>
-          <div class="cin-episodes-row" id="cd-episodes-row">
-            ${renderEpisodesRowHtml()}
-          </div>
+          <section class="cin-episodes-section" aria-label="Episódios">
+            <div class="cin-episodes-head">
+              <h2 class="cin-season-heading" id="cd-season-heading">Temporada ${selectedSeason}</h2>
+              ${
+                seasonsCount > 1
+                  ? `<div class="tabs-strip cin-seasons-bar" role="tablist" aria-label="Temporadas">
+                       ${details.seasons
+                         .map((s) => {
+                           const sNum = Number(s.number) || 0;
+                           return `
+                           <button type="button" class="tab-item ${s.number === selectedSeason ? 'active' : ''}" role="tab" aria-selected="${s.number === selectedSeason ? 'true' : 'false'}" data-cd-season="${sNum}" data-focusable="true">
+                             T${sNum}
+                           </button>
+                         `;
+                         })
+                         .join('')}
+                     </div>`
+                  : ''
+              }
+            </div>
+            <div class="cin-episodes-list" id="cd-episodes-row">
+              ${renderEpisodesRowHtml()}
+            </div>
+          </section>
         `
         : '';
 
@@ -229,44 +342,51 @@ export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChange
         </div>
 
         <div class="cin-detail-topbar">
-          <button type="button" class="btn-back" data-cd-action="close" data-focusable="true">
-            ${BACK_SVG}<span>Cinema</span>
+          <button id="cd-close-btn" type="button" class="icon-btn cin-detail-close-btn" data-cd-action="close" data-focusable="true" aria-label="Fechar detalhes" title="Fechar">
+            ${CLOSE_SVG}
           </button>
-          <span class="meta-line">${info.type === 'series' ? 'Série' : 'Filme'}</span>
         </div>
 
         <div class="cin-detail-grid">
           <div class="cin-detail-info">
-            <h1 class="cin-detail-title">${escapeHtml(info.title)}</h1>
-            <div class="cin-detail-meta">
-              ${info.year ? `<span>${escapeHtml(info.year)}</span>` : ''}
-              ${details?.runtime ? `<span>· ${escapeHtml(details.runtime)} min</span>` : ''}
-              ${info.rating ? `<span>· ★ ${escapeHtml(info.rating)}</span>` : ''}
-              ${details?.genres?.length ? `<span>· ${escapeHtml(details.genres.slice(0, 3).join(', '))}</span>` : ''}
-            </div>
+            <header class="cin-detail-hero-head">
+              <h1 class="cin-detail-title">${escapeHtml(info.title)}</h1>
+              <p class="cin-detail-genres">${escapeHtml(genresLine)}</p>
+              <div class="cin-meta-pills">${metaPillsHtml}</div>
+            </header>
 
-            <div class="cin-detail-pills">
-              <span class="meta-line" id="cd-subs-badge">
-                ${subtitles.length > 0 ? `Legendas: ${subtitles.length} PT disponíveis` : 'Legendas: Automáticas PT'}
-              </span>
-              <span class="cin-rd-pill ${resumeLabel ? '' : 'hidden'}" id="cd-resume-pill">${escapeHtml(resumeLabel)}</span>
-            </div>
+            <button type="button" class="btn cin-detail-cta" data-cd-action="play-best" data-focusable="true">
+              ${PLAY_SVG}<span id="cd-play-best-label">${escapeHtml(ctaLabel)}</span>
+            </button>
 
-            ${info.overview ? `<p class="cin-detail-overview">${escapeHtml(info.overview)}</p>` : ''}
-
-            <div class="cin-detail-actions">
-              <button type="button" class="btn btn-primary btn-pill" data-cd-action="play-best" data-focusable="true">
-                ${PLAY_SVG}<span id="cd-play-best-label">${escapeHtml(resumeLabel || 'Reproduzir')}</span>
+            <div class="cin-detail-circle-actions">
+              <button type="button" class="icon-btn cin-detail-circle-btn${inWatchlist ? ' is-saved' : ''}" id="cd-watchlist-btn" aria-pressed="${inWatchlist ? 'true' : 'false'}" aria-label="${inWatchlist ? 'Remover da minha lista' : 'Adicionar à minha lista'}" title="${inWatchlist ? 'Na minha lista' : 'Minha lista'}" data-cd-action="watchlist" data-focusable="true">
+                ${inWatchlist ? CHECK_SVG : PLUS_SVG}
               </button>
-              <button type="button" class="icon-btn is-surface${inWatchlist ? ' is-saved' : ''}" id="cd-watchlist-btn" aria-pressed="${inWatchlist ? 'true' : 'false'}" aria-label="${inWatchlist ? 'Remover da minha lista' : 'Adicionar à minha lista'}" title="${inWatchlist ? 'Na minha lista' : 'Minha lista'}" data-cd-action="watchlist" data-focusable="true">
-                <svg class="icon" aria-hidden="true"><use href="#${inWatchlist ? 'i-check' : 'i-plus'}"/></svg>
+              <button type="button" class="icon-btn cin-detail-circle-btn${isFav ? ' is-fav-active' : ''}" id="cd-fav-btn" aria-pressed="${isFav ? 'true' : 'false'}" aria-label="${isFav ? 'Remover dos favoritos' : 'Marcar como favorito'}" title="Favorito" data-cd-action="favorite" data-focusable="true">
+                ${isFav ? HEART_FILLED_SVG : HEART_SVG}
+              </button>
+              <button type="button" class="icon-btn cin-detail-circle-btn${isWatched ? ' is-watched-active' : ''}" id="cd-watched-btn" aria-pressed="${isWatched ? 'true' : 'false'}" aria-label="${isWatched ? 'Desmarcar visto' : 'Marcar como visto'}" title="${isWatched ? 'Visto' : 'Marcar visto'}" data-cd-action="watched" data-focusable="true">
+                ${isWatched ? CHECK_CIRCLE_FILLED_SVG : CHECK_CIRCLE_SVG}
               </button>
               ${
                 details?.trailerUrl
-                  ? `<button type="button" class="btn btn-ghost" data-cd-action="trailer" data-focusable="true">Trailer</button>`
+                  ? `<button type="button" class="btn btn-ghost cin-detail-trailer-btn" data-cd-action="trailer" data-focusable="true">Trailer</button>`
                   : ''
               }
             </div>
+
+            <div class="cin-detail-progress-wrap${prog.visible ? '' : ' hidden'}" id="cd-progress-wrap">
+              <p class="cin-detail-progress-title" id="cd-progress-title">${escapeHtml(prog.title)}</p>
+              <div class="cin-detail-progress-row">
+                <div class="cin-detail-progress-bar">
+                  <div class="cin-detail-progress-fill" id="cd-progress-fill" style="width:${prog.pct}%"></div>
+                </div>
+                <span class="cin-detail-progress-rem" id="cd-progress-rem">${escapeHtml(prog.remaining)}</span>
+              </div>
+            </div>
+
+            ${info.overview ? `<p class="cin-detail-overview">${escapeHtml(info.overview)}</p>` : ''}
 
             ${seasonsHtml}
             ${castHtml}
@@ -274,7 +394,12 @@ export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChange
 
           <aside class="cin-streams-panel" aria-label="Fontes Real-Debrid">
             <div class="cin-streams-head">
-              <h3>Fontes Real-Debrid (RD+)</h3>
+              <div>
+                <h3>Fontes Real-Debrid (RD+)</h3>
+                <span class="meta-line" id="cd-subs-badge">
+                  ${subtitles.length > 0 ? `Legendas: ${subtitles.length} PT disponíveis` : 'Legendas: Automáticas PT'}
+                </span>
+              </div>
               <div class="segmented" role="radiogroup" aria-label="Filtrar fontes">
                 <button type="button" class="segmented-btn ${streamFilter === 'all' ? 'active' : ''}" role="radio" aria-checked="${streamFilter === 'all' ? 'true' : 'false'}" data-cd-sfilter="all" data-focusable="true">Todas</button>
                 <button type="button" class="segmented-btn ${streamFilter === '4k' ? 'active' : ''}" role="radio" aria-checked="${streamFilter === '4k' ? 'true' : 'false'}" data-cd-sfilter="4k" data-focusable="true">4K</button>
@@ -299,27 +424,53 @@ export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChange
     const info = details || baseItem;
     if (!info) return;
     const inWatchlist = Boolean(savedState?.inWatchlist);
-    const resumeLabel = getResumeLabel(info);
+    const isFav = Boolean(savedState?.isFavorite);
+    const isWatched = Boolean(savedState?.completed);
+    const ctaLabel = getResumeLabel(info);
+    const prog = buildProgressMeta(info);
 
     const wlBtn = overlayEl.querySelector('#cd-watchlist-btn');
     if (wlBtn) {
       wlBtn.classList.toggle('is-saved', inWatchlist);
       wlBtn.setAttribute('aria-pressed', inWatchlist ? 'true' : 'false');
       wlBtn.setAttribute('aria-label', inWatchlist ? 'Remover da minha lista' : 'Adicionar à minha lista');
-      wlBtn.innerHTML = `<svg class="icon" aria-hidden="true"><use href="#${inWatchlist ? 'i-check' : 'i-plus'}"/></svg>`;
+      wlBtn.innerHTML = inWatchlist ? CHECK_SVG : PLUS_SVG;
+    }
+
+    const favBtn = overlayEl.querySelector('#cd-fav-btn');
+    if (favBtn) {
+      favBtn.classList.toggle('is-fav-active', isFav);
+      favBtn.setAttribute('aria-pressed', isFav ? 'true' : 'false');
+      favBtn.setAttribute('aria-label', isFav ? 'Remover dos favoritos' : 'Marcar como favorito');
+      favBtn.innerHTML = isFav ? HEART_FILLED_SVG : HEART_SVG;
+    }
+
+    const watchedBtn = overlayEl.querySelector('#cd-watched-btn');
+    if (watchedBtn) {
+      watchedBtn.classList.toggle('is-watched-active', isWatched);
+      watchedBtn.setAttribute('aria-pressed', isWatched ? 'true' : 'false');
+      watchedBtn.setAttribute('aria-label', isWatched ? 'Desmarcar visto' : 'Marcar como visto');
+      watchedBtn.innerHTML = isWatched ? CHECK_CIRCLE_FILLED_SVG : CHECK_CIRCLE_SVG;
     }
 
     const playLbl = overlayEl.querySelector('#cd-play-best-label');
-    if (playLbl) playLbl.textContent = resumeLabel || 'Reproduzir';
+    if (playLbl) playLbl.textContent = ctaLabel;
 
-    const resumePill = overlayEl.querySelector('#cd-resume-pill');
-    if (resumePill) {
-      resumePill.textContent = resumeLabel;
-      resumePill.classList.toggle('hidden', !resumeLabel);
+    const progWrap = overlayEl.querySelector('#cd-progress-wrap');
+    if (progWrap) {
+      progWrap.classList.toggle('hidden', !prog.visible);
+      const tEl = overlayEl.querySelector('#cd-progress-title');
+      const fEl = overlayEl.querySelector('#cd-progress-fill');
+      const rEl = overlayEl.querySelector('#cd-progress-rem');
+      if (tEl) tEl.textContent = prog.title;
+      if (fEl) fEl.style.width = `${prog.pct}%`;
+      if (rEl) rEl.textContent = prog.remaining;
     }
   }
 
   function patchEpisodesRegion() {
+    const headingEl = overlayEl.querySelector('#cd-season-heading');
+    if (headingEl) headingEl.textContent = `Temporada ${selectedSeason}`;
     overlayEl.querySelectorAll('[data-cd-season]').forEach((b) => {
       const sel = Number(b.dataset.cdSeason) === selectedSeason;
       b.classList.toggle('active', sel);
@@ -389,12 +540,7 @@ export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChange
     if (!chosenStream || !activeProfile) return;
     const info = details || baseItem;
     const isSeries = info.type === 'series';
-    const sameEpisodeResume =
-      savedState &&
-      savedState.positionMs > 15000 &&
-      (!isSeries || (savedState.season === selectedSeason && savedState.episode === selectedEpisode));
-
-    const startPositionMs = sameEpisodeResume ? savedState.positionMs : 0;
+    const startPositionMs = hasMatchingResume(info) ? savedState.positionMs : 0;
     const startIdx = Math.max(0, listForPlayer.findIndex((s) => s.url === chosenStream.url));
 
     onPlayVod?.({
@@ -423,6 +569,11 @@ export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChange
     });
   }
 
+  async function refreshSavedState(info) {
+    const allStates = await getCinemaStates(activeProfile.id);
+    savedState = allStates.find((s) => s.type === info.type && String(s.tmdbId) === String(info.tmdbId)) || null;
+  }
+
   overlayEl.addEventListener('click', async (event) => {
     const actBtn = event.target.closest('[data-cd-action]');
     if (actBtn) {
@@ -445,12 +596,27 @@ export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChange
       } else if (act === 'watchlist' && activeProfile) {
         const info = details || baseItem;
         const added = await toggleCinemaWatchlist(activeProfile.id, info);
-        const allStates = await getCinemaStates(activeProfile.id);
-        savedState = allStates.find((s) => s.type === info.type && String(s.tmdbId) === String(info.tmdbId)) || null;
+        await refreshSavedState(info);
         patchWatchlistAndResume();
         triggerSpringPop(overlayEl.querySelector('#cd-watchlist-btn'));
         onStatesChanged?.();
         toast?.(added ? 'Adicionado à Minha Lista' : 'Removido da Minha Lista');
+      } else if (act === 'favorite' && activeProfile) {
+        const info = details || baseItem;
+        const fav = await toggleCinemaFavorite(activeProfile.id, info);
+        await refreshSavedState(info);
+        patchWatchlistAndResume();
+        triggerSpringPop(overlayEl.querySelector('#cd-fav-btn'));
+        onStatesChanged?.();
+        toast?.(fav ? 'Adicionado aos favoritos' : 'Removido dos favoritos');
+      } else if (act === 'watched' && activeProfile) {
+        const info = details || baseItem;
+        const watched = await toggleCinemaWatched(activeProfile.id, info);
+        await refreshSavedState(info);
+        patchWatchlistAndResume();
+        triggerSpringPop(overlayEl.querySelector('#cd-watched-btn'));
+        onStatesChanged?.();
+        toast?.(watched ? 'Marcado como visto' : 'Marcado como não visto');
       } else if (act === 'trailer' && details?.trailerUrl) {
         PlayerManager.openExternal(details.trailerUrl, `${details.title} - Trailer`, { isWeb: true });
       }

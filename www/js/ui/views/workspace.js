@@ -1,4 +1,4 @@
-import { PLAY_SVG, SEARCH_SVG, STAR_OUTLINE_SVG, STAR_SVG } from '../../core/utils.js';
+import { BACK_SVG, CLOCK_SVG, FILTER_SVG, PLAY_SVG, SEARCH_SVG, STAR_OUTLINE_SVG, STAR_SVG } from '../../core/utils.js';
 /**
  * Workspace Unificado VORTA (Broadcast Nórdico)
  * 5 separadores principais + Pesquisa Global:
@@ -65,12 +65,11 @@ import { logWarn } from '../../core/logger.js';
 import { getNativeWireGuardStatus } from '../../core/network.js';
 import { bindHeroParallax, triggerSpringPop, triggerTabReveal } from '../motion.js';
 
-const CLOCK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>`;
-const FILTER_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 5 21 5 14 13 14 19 10 21 10 13 3 5"/></svg>`;
 
 export async function renderWorkspaceView(container, profile, ctx) {
   let activeProfile = profile;
   let activeTab = 'home';
+  let prevNonProfileTab = 'home';
   let profileTabCtrl = null;
   let wgStatus = { connected: false, endpoint: '' };
 
@@ -123,18 +122,28 @@ export async function renderWorkspaceView(container, profile, ctx) {
         <div id="tv-ch-header" class="tv-ch-header hidden"></div>
         <div id="mobile-ch-hero" class="mobile-ch-hero hidden"></div>
         <div id="mobile-ch-toolbar" class="mobile-ch-toolbar hidden">
-          <div class="mobile-ch-toolbar-row">
+          <div class="mch-cat-bar">
+            <button id="mobile-ch-filter-btn" type="button" class="mch-cat-heading-btn" aria-label="Escolher categoria">
+              ${BACK_SVG}
+              <span id="mobile-ch-filter-label" class="mch-cat-heading-title">Canais</span>
+            </button>
+            <div class="mch-cat-bar-actions">
+              <button id="mobile-ch-search-toggle" type="button" class="icon-btn" aria-label="Filtrar canais" aria-expanded="false">
+                ${SEARCH_SVG}
+              </button>
+              <button id="mobile-ch-cats-btn" type="button" class="icon-btn" aria-label="Todas as categorias">
+                ${FILTER_SVG}
+              </button>
+            </div>
+          </div>
+          <div id="mobile-ch-search-row" class="mobile-ch-toolbar-row hidden">
             <div class="field-box mobile-ch-search-box">
               ${SEARCH_SVG}
-              <input id="mobile-ch-search-input" type="search" placeholder="Canal ou programa" autocomplete="off" />
+              <input id="mobile-ch-search-input" type="search" placeholder="Filtrar canal ou programa..." autocomplete="off" />
               <button id="mobile-ch-search-clear" type="button" class="icon-btn hidden" aria-label="Limpar">
                 <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
               </button>
             </div>
-            <button id="mobile-ch-filter-btn" type="button" class="btn btn-secondary btn-compact">
-              ${FILTER_SVG}
-              <span id="mobile-ch-filter-label">Categorias</span>
-            </button>
           </div>
           <div id="mobile-ch-cats-strip" class="mcat-strip" aria-label="Categorias rápidas"></div>
         </div>
@@ -203,6 +212,9 @@ export async function renderWorkspaceView(container, profile, ctx) {
   const mobileSearchClear = container.querySelector('#mobile-ch-search-clear');
   const mobileFilterBtn = container.querySelector('#mobile-ch-filter-btn');
   const mobileFilterLabel = container.querySelector('#mobile-ch-filter-label');
+  const mobileSearchToggleBtn = container.querySelector('#mobile-ch-search-toggle');
+  const mobileSearchRowEl = container.querySelector('#mobile-ch-search-row');
+  const mobileCatsOpenBtn = container.querySelector('#mobile-ch-cats-btn');
   const mobileCatsStripEl = container.querySelector('#mobile-ch-cats-strip');
   const mobileCatSheetEl = container.querySelector('#mobile-cat-sheet');
   const mobileCatSheetCloseBtn = container.querySelector('#btn-mcat-sheet-close');
@@ -381,11 +393,22 @@ export async function renderWorkspaceView(container, profile, ctx) {
     if (cat) openCategory(cat);
   }
 
-  mobileFilterBtn.addEventListener('click', () => {
-    if (isMobileChannelsMode()) {
-      openMobileCatSheet();
-    } else {
-      setSidebarCollapsed(!sidebarCollapsed);
+  const openCatsAction = () => {
+    if (isMobileChannelsMode()) openMobileCatSheet();
+    else setSidebarCollapsed(!sidebarCollapsed);
+  };
+  mobileFilterBtn.addEventListener('click', openCatsAction);
+  mobileCatsOpenBtn?.addEventListener('click', openCatsAction);
+  mobileSearchToggleBtn?.addEventListener('click', () => {
+    if (!mobileSearchRowEl) return;
+    const willOpen = mobileSearchRowEl.classList.contains('hidden');
+    mobileSearchRowEl.classList.toggle('hidden', !willOpen);
+    mobileSearchToggleBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    if (willOpen) mobileSearchInput?.focus();
+    else if (mobileChannelQuery) {
+      mobileSearchInput.value = '';
+      mobileChannelQuery = '';
+      applyMobileInlineFilter();
     }
   });
 
@@ -414,25 +437,6 @@ export async function renderWorkspaceView(container, profile, ctx) {
   mobileCatSheetSearchEl?.addEventListener('input', () => {
     paintMobileCatSheetList(mobileCatSheetSearchEl.value);
   });
-
-  let heroCollapsedByScroll = false;
-  viewportEl.addEventListener(
-    'scroll',
-    () => {
-      if (!isMobileChannelsMode() || !mobileHeroEl) return;
-      const st = viewportEl.scrollTop;
-      if (!heroCollapsedByScroll && st > 32) {
-        heroCollapsedByScroll = true;
-        mobileHeroEl.classList.add('is-collapsed');
-        setTimeout(() => vview?.recomputeLayout(), 190);
-      } else if (heroCollapsedByScroll && st < 8) {
-        heroCollapsedByScroll = false;
-        mobileHeroEl.classList.remove('is-collapsed');
-        setTimeout(() => vview?.recomputeLayout(), 190);
-      }
-    },
-    { passive: true }
-  );
 
   mobileHeroEl.addEventListener('click', async (event) => {
     const target = currentChannels.find((c) => c.id === selectedMobileChannelId) || currentChannels[0];
@@ -515,7 +519,8 @@ export async function renderWorkspaceView(container, profile, ctx) {
         recomputeMatches,
         repaintProfile: paintProfileTab,
         runEpgSync,
-        openSportsPrefsModal
+        openSportsPrefsModal,
+        onCloseProfile: () => selectTab(prevNonProfileTab || 'home')
       })
     );
   }
@@ -909,10 +914,6 @@ export async function renderWorkspaceView(container, profile, ctx) {
     if (currentChannels.length > 0 && !currentChannels.some((c) => c.id === selectedMobileChannelId)) {
       selectedMobileChannelId = currentChannels[0].id;
     }
-    if (heroCollapsedByScroll && mobileHeroEl) {
-      heroCollapsedByScroll = false;
-      mobileHeroEl.classList.remove('is-collapsed');
-    }
     vview.setItems(currentChannels, { resetScroll: true });
     if (activeTab === 'channels') {
       paintTvChannelHeader(heading, currentChannels.length);
@@ -1007,6 +1008,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
       focusManager.saveTabFocus(activeTab, document.activeElement);
     }
 
+    if (tab !== 'profile' && tab !== 'search') prevNonProfileTab = tab;
     activeTab = tab;
     ctx.setActiveNavTab(tab);
 
@@ -1024,7 +1026,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
     if (tab !== 'home') stopHomeAutoRotate(homePanelEl);
     matchesPanelEl.classList.toggle('hidden', tab !== 'games');
     cinemaPanelEl.classList.toggle('hidden', tab !== 'cinema');
-    mobileHeroEl.classList.toggle('hidden', !(isChannels && !isTvLayout));
+    mobileHeroEl.classList.add('hidden');
     mobileToolbarEl.classList.toggle('hidden', !(isChannels && !isTvLayout));
     viewportEl.classList.toggle('hidden', !isChannels);
     tvChHeaderEl.classList.toggle('hidden', !(isChannels && isTvLayout));

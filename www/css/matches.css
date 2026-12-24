@@ -297,11 +297,52 @@ body.tv-layout .match-live-chip {
   flex-shrink: 0;
 }
 
+.matches-circle-btn,
+.matches-cal-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--text-2);
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  transition: background-color var(--dur) var(--ease), border-color var(--dur) var(--ease), color var(--dur) var(--ease), transform 140ms var(--ease);
+}
+
+.matches-circle-btn:hover,
+.matches-cal-btn:hover,
+.matches-cal-btn.is-open {
+  background: var(--surface-2);
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
+.matches-cal-btn.is-open {
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.matches-cal-badge {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 1.5px solid currentColor;
+  display: inline-grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
 .matches-live-pill {
   min-height: 44px;
   padding: 0 16px;
   border-radius: 999px;
   background: var(--surface);
+  border: 1px solid var(--line);
   color: var(--text-2);
   display: inline-flex;
   align-items: center;
@@ -309,7 +350,11 @@ body.tv-layout .match-live-chip {
   font-size: var(--fs-small);
   font-weight: 600;
   white-space: nowrap;
-  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease);
+  transition: background-color var(--dur) var(--ease), border-color var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+
+.matches-live-pill .live-dot {
+  background: var(--text-3);
 }
 
 .matches-live-pill:hover {
@@ -319,7 +364,12 @@ body.tv-layout .match-live-chip {
 
 .matches-live-pill.active {
   background: rgba(var(--accent-rgb), 0.16);
+  border-color: rgba(var(--accent-rgb), 0.45);
   color: var(--accent-text);
+}
+
+.matches-live-pill.active .live-dot {
+  background: var(--accent);
 }
 
 .matches-subbar {
@@ -327,6 +377,13 @@ body.tv-layout .match-live-chip {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+}
+
+.matches-subbar-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
 }
 
 .matches-subbar .tabs-strip {
@@ -416,6 +473,18 @@ body.tv-mode .match-comp-card:nth-child(n + 3) {
   text-overflow: ellipsis;
 }
 
+.mr-team.is-muted .mr-name,
+.mr-digit.is-muted {
+  color: var(--text-2);
+  font-weight: 400;
+}
+
+.mr-team.is-winner .mr-name,
+.mr-digit.is-winner {
+  color: var(--text);
+  font-weight: 700;
+}
+
 .match-comp-chev {
   width: 32px;
   height: 32px;
@@ -463,7 +532,7 @@ body.tv-mode .match-comp-card:nth-child(n + 3) {
   display: flex;
   align-items: center;
   min-height: 56px;
-  border-top: 1px dashed var(--line-strong);
+  border-top: 1px dotted var(--line-strong);
   padding: 0 8px 0 12px;
   gap: 4px;
 }
@@ -611,11 +680,11 @@ body.tv-mode .match-comp-card:nth-child(n + 3) {
 }
 
 .match-row-play {
-  width: 44px;
-  height: 44px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
-  background: var(--surface-2);
-  color: var(--text);
+  background: transparent;
+  color: var(--text-3);
   display: inline-grid;
   place-items: center;
   flex-shrink: 0;
@@ -648,7 +717,7 @@ body.tv-mode .match-comp-card:nth-child(n + 3) {
   justify-content: space-between;
   gap: 8px;
   padding: 12px 0;
-  border-top: 1px dashed var(--line-strong);
+  border-top: 1px dotted var(--line-strong);
 }
 
 @media (max-width: 600px) {
@@ -712,6 +781,25 @@ body.tv-layout .match-row-main {
   body:not(.tv-layout) .matches-panel {
     max-height: 100vh;
     max-height: 100dvh;
-    padding: calc(128px + var(--safe-top)) 12px calc(24px + var(--safe-bottom));
+    padding: calc(64px + var(--safe-top)) 12px calc(24px + var(--safe-bottom));
+  }
+
+  body:not(.tv-layout) .matches-subbar {
+    display: none;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 12px;
+    border-radius: var(--r-lg);
+    background: var(--surface);
+    border: 1px solid var(--line);
+  }
+
+  body:not(.tv-layout) .matches-subbar.is-open {
+    display: flex;
+  }
+
+  body:not(.tv-layout) .matches-subbar-tools {
+    justify-content: space-between;
   }
 }

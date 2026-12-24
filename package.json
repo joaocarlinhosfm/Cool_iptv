@@ -1,13 +1,14 @@
 {
   "name": "vorta-tv",
-  "version": "3.0.1",
+  "version": "3.5.0",
   "private": true,
   "type": "module",
-  "description": "VORTA v3.0.1 - Hotfix imports motion.js em home.js (observeScrollReveals/triggerSpringPop) e match-detail.js (animateSharedElementToOverlay)",
+  "description": "VORTA v3.5.0 - Fase 4 Redesign Visual: Player Nativo & Web em vidro fosco, barra branca 6dp, pré-visualização no scrubbing e atraso de áudio real (VortaAudioDelayProcessor)",
   "scripts": {
     "test": "node --test tests/core.test.mjs",
     "android:prepare": "npx cap add android && npx cap sync android && node scripts/patch-android.js",
-    "cap:sync": "npx cap sync android && node scripts/patch-android.js"
+    "cap:sync": "npx cap sync android && node scripts/patch-android.js",
+    "icons:sync": "node scripts/sync-reicon.js"
   },
   "dependencies": {
     "@capacitor/android": "^6.0.0",

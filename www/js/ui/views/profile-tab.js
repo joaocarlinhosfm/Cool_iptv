@@ -2,7 +2,7 @@
  * Separador "Perfil" VORTA (Broadcast Nórdico)
  */
 
-import { APP_VERSION, escapeHtml } from '../../core/utils.js';
+import { APP_VERSION, CLOSE_SVG, MORE_SVG, escapeHtml } from '../../core/utils.js';
 import { getSportsPrefs } from '../../providers/sports-matcher.js';
 import { VORTA_THEMES, getSavedThemeId, normalizeThemeId } from '../../core/themes.js';
 import { extractWireGuardEndpoint, normalizeNetworkConfig } from '../../core/network.js';
@@ -18,6 +18,7 @@ export function renderProfileTab(containerEl, {
   epgCount = 0,
   isSyncingEpg = false,
   wgStatus = { connected: false, endpoint: '' },
+  onCloseProfile,
   onManageLists,
   onOpenSportsPrefs,
   onChangeTheme,
@@ -93,76 +94,129 @@ export function renderProfileTab(containerEl, {
 
     containerEl.innerHTML = `
       <div class="screen profile">
-        <h1 class="title">Perfil</h1>
+        <div class="profile-sheet-top">
+          <button id="pt-close-btn" type="button" class="icon-btn profile-circle-btn" data-focusable="true" aria-label="Fechar perfil" title="Fechar">
+            ${CLOSE_SVG}
+          </button>
+          <div class="profile-more-wrap">
+            <button id="pt-more-btn" type="button" class="icon-btn profile-circle-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="pt-more-menu" data-focusable="true" aria-label="Mais opções" title="Mais opções">
+              ${MORE_SVG}
+            </button>
+            <div id="pt-more-menu" class="profile-more-menu hidden" role="menu">
+              <button id="pt-manage-lists" type="button" class="section-menu-item" role="menuitem" data-pt-action="manage-lists" data-focusable="true">
+                <span>Trocar perfil</span>
+              </button>
+              <button id="pt-more-logs" type="button" class="section-menu-item" role="menuitem" data-pt-action="diagnostics" data-focusable="true">
+                <span>Diagnóstico</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
         <div class="profile-side">
-          <section class="card account" aria-label="Conta">
-            <div class="avatar" aria-hidden="true">${escapeHtml(accountInitial)}</div>
+          <section class="profile-identity" aria-label="Conta">
+            <div class="avatar profile-squircle-avatar" aria-hidden="true">${escapeHtml(accountInitial)}</div>
             <div class="account-meta">
               <p class="account-name">${escapeHtml(profile?.name || 'Perfil')}</p>
               <p class="account-sub">${escapeHtml(typeLabel)}</p>
             </div>
-            <button id="pt-manage-lists" type="button" class="btn btn-secondary" data-focusable="true">Trocar perfil</button>
+            <button type="button" class="btn btn-secondary profile-tv-switch-btn" data-pt-action="manage-lists" data-focusable="true">Trocar perfil</button>
           </section>
 
-          <fieldset class="theme-fieldset">
-            <legend class="section-label">Tema</legend>
+          <section class="card profile-group-card" aria-label="Aparência">
+            <h2 class="profile-group-title">Aparência</h2>
             <div id="pt-theme-segmented" class="segmented" role="radiogroup" aria-label="Tema">
               ${themeBtnsHtml}
             </div>
-          </fieldset>
+          </section>
         </div>
 
-        <section aria-labelledby="def">
-          <h2 class="section-label" id="def">Definições</h2>
-          <ul>
-            <li>
-              <button type="button" class="row" data-pt-row="sports" data-focusable="true">
-                <span>O Meu Futebol</span>
-                <span class="row-value">${escapeHtml(sportsSummary)}</span>
-                <svg class="icon icon-chev" aria-hidden="true"><use href="#i-chev"/></svg>
-              </button>
-            </li>
-            <li>
-              <button type="button" class="row" data-pt-row="cinema" data-focusable="true">
-                <span>Cinema e Séries</span>
-                <span class="row-value">${escapeHtml(cinemaSummary)}</span>
-                <svg class="icon icon-chev" aria-hidden="true"><use href="#i-chev"/></svg>
-              </button>
-            </li>
-            <li>
-              <button type="button" class="row" data-pt-row="epg" data-focusable="true">
-                <span>Guia EPG</span>
-                <span class="row-value">${escapeHtml(epgSummary)}</span>
-                <svg class="icon icon-chev" aria-hidden="true"><use href="#i-chev"/></svg>
-              </button>
-            </li>
-            <li>
-              <button type="button" class="row" data-pt-row="playback" data-focusable="true">
-                <span>Reprodução em direto</span>
-                <span class="row-value">${escapeHtml(playbackSummary)}</span>
-                <svg class="icon icon-chev" aria-hidden="true"><use href="#i-chev"/></svg>
-              </button>
-            </li>
-            <li>
-              <button type="button" class="row" data-pt-row="network" data-focusable="true">
-                <span>VPN</span>
-                <span class="row-value">${escapeHtml(buildNetworkSummary())}</span>
-                <svg class="icon icon-chev" aria-hidden="true"><use href="#i-chev"/></svg>
-              </button>
-            </li>
-            <li>
-              <button type="button" class="row" data-pt-row="updates" data-focusable="true">
-                <span>Atualizações da app</span>
-                <span class="row-value">v${escapeHtml(APP_VERSION)}</span>
-                <svg class="icon icon-chev" aria-hidden="true"><use href="#i-chev"/></svg>
-              </button>
-            </li>
-          </ul>
-        </section>
+        <div class="profile-groups-col">
+          <section class="card profile-group-card" aria-labelledby="pt-grp-content">
+            <h2 class="profile-group-title" id="pt-grp-content">Conteúdo</h2>
+            <ul class="profile-group-list">
+              <li>
+                <button type="button" class="row" data-pt-row="sports" data-focusable="true">
+                  <span>O Meu Futebol</span>
+                  <span class="row-value">${escapeHtml(sportsSummary)}</span>
+                  <svg class="icon icon-chev" aria-hidden="true"><use href="#i-chev"/></svg>
+                </button>
+              </li>
+              <li>
+                <button type="button" class="row" data-pt-row="cinema" data-focusable="true">
+                  <span>Cinema e Séries</span>
+                  <span class="row-value">${escapeHtml(cinemaSummary)}</span>
+                  <svg class="icon icon-chev" aria-hidden="true"><use href="#i-chev"/></svg>
+                </button>
+              </li>
+              <li>
+                <button type="button" class="row" data-pt-row="epg" data-focusable="true">
+                  <span>Guia EPG</span>
+                  <span class="row-value">${escapeHtml(epgSummary)}</span>
+                  <svg class="icon icon-chev" aria-hidden="true"><use href="#i-chev"/></svg>
+                </button>
+              </li>
+              <li>
+                <button type="button" class="row" data-pt-row="playback" data-focusable="true">
+                  <span>Reprodução em direto</span>
+                  <span class="row-value">${escapeHtml(playbackSummary)}</span>
+                  <svg class="icon icon-chev" aria-hidden="true"><use href="#i-chev"/></svg>
+                </button>
+              </li>
+            </ul>
+          </section>
+
+          <section class="card profile-group-card" aria-labelledby="pt-grp-app">
+            <h2 class="profile-group-title" id="pt-grp-app">Rede e Aplicação</h2>
+            <ul class="profile-group-list">
+              <li>
+                <button type="button" class="row" data-pt-row="network" data-focusable="true">
+                  <span>VPN</span>
+                  <span class="row-value">${escapeHtml(buildNetworkSummary())}</span>
+                  <svg class="icon icon-chev" aria-hidden="true"><use href="#i-chev"/></svg>
+                </button>
+              </li>
+              <li>
+                <button type="button" class="row" data-pt-row="updates" data-focusable="true">
+                  <span>Atualizações da app</span>
+                  <span class="row-value">v${escapeHtml(APP_VERSION)}</span>
+                  <svg class="icon icon-chev" aria-hidden="true"><use href="#i-chev"/></svg>
+                </button>
+              </li>
+            </ul>
+          </section>
+        </div>
       </div>
     `;
 
-    containerEl.querySelector('#pt-manage-lists').addEventListener('click', () => onManageLists?.());
+    const moreBtn = containerEl.querySelector('#pt-more-btn');
+    const moreMenu = containerEl.querySelector('#pt-more-menu');
+    const closeMoreMenu = () => {
+      if (!moreMenu || !moreBtn) return;
+      moreMenu.classList.add('hidden');
+      moreBtn.setAttribute('aria-expanded', 'false');
+    };
+
+    containerEl.querySelector('#pt-close-btn')?.addEventListener('click', () => onCloseProfile?.());
+    moreBtn?.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const willOpen = moreMenu?.classList.contains('hidden');
+      moreMenu?.classList.toggle('hidden', !willOpen);
+      moreBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    });
+    containerEl.querySelector('.profile')?.addEventListener('click', (ev) => {
+      if (!ev.target.closest('.profile-more-wrap')) closeMoreMenu();
+    });
+    containerEl.querySelectorAll('[data-pt-action="manage-lists"]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        closeMoreMenu();
+        onManageLists?.();
+      });
+    });
+    containerEl.querySelector('[data-pt-action="diagnostics"]')?.addEventListener('click', () => {
+      closeMoreMenu();
+      onOpenDiagnostics?.();
+    });
 
     const segEl = containerEl.querySelector('#pt-theme-segmented');
     segEl.addEventListener('click', (event) => {
@@ -178,6 +232,7 @@ export function renderProfileTab(containerEl, {
 
     containerEl.querySelectorAll('[data-pt-row]').forEach((rowBtn) => {
       rowBtn.addEventListener('click', () => {
+        closeMoreMenu();
         const key = rowBtn.dataset.ptRow;
         lastOpenedRowKey = key;
         if (key === 'sports') {

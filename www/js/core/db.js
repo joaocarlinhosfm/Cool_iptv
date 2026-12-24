@@ -684,3 +684,54 @@ export async function saveCinemaProgress(profileId, item, { season = null, episo
   });
   await txDone(tx);
 }
+
+export async function toggleCinemaFavorite(profileId, item) {
+  const db = await openDatabase();
+  const key = cinemaStateKey(profileId, item.type, item.tmdbId);
+  const tx = db.transaction('cinema_state', 'readwrite');
+  const store = tx.objectStore('cinema_state');
+  const existing = await reqToPromise(store.get(key));
+  const isFavorite = !(existing && existing.isFavorite);
+
+  store.put({
+    ...(existing || {}),
+    id: key,
+    profileId,
+    type: item.type,
+    tmdbId: item.tmdbId,
+    imdbId: item.imdbId || existing?.imdbId || null,
+    inWatchlist: Boolean(existing?.inWatchlist),
+    isFavorite,
+    updatedAt: Date.now(),
+    snapshot: item
+  });
+  await txDone(tx);
+  return isFavorite;
+}
+
+export async function toggleCinemaWatched(profileId, item) {
+  const db = await openDatabase();
+  const key = cinemaStateKey(profileId, item.type, item.tmdbId);
+  const tx = db.transaction('cinema_state', 'readwrite');
+  const store = tx.objectStore('cinema_state');
+  const existing = await reqToPromise(store.get(key));
+  const completed = !(existing && existing.completed);
+
+  store.put({
+    ...(existing || {}),
+    id: key,
+    profileId,
+    type: item.type,
+    tmdbId: item.tmdbId,
+    imdbId: item.imdbId || existing?.imdbId || null,
+    inWatchlist: Boolean(existing?.inWatchlist),
+    isFavorite: Boolean(existing?.isFavorite),
+    completed,
+    progressPct: completed ? 100 : 0,
+    positionMs: completed ? 0 : Number(existing?.positionMs || 0),
+    updatedAt: Date.now(),
+    snapshot: item
+  });
+  await txDone(tx);
+  return completed;
+}

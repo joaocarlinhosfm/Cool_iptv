@@ -14,7 +14,7 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 
-/** Activity principal Capacitor: regista NativePlayerPlugin, edge-to-edge/safe-areas mobile, fundo #0A0F18 e limpeza do Live Preview TV. */
+/** Activity principal Capacitor: regista NativePlayerPlugin, edge-to-edge/safe-areas mobile, fundo #0E0E10 e limpeza do Live Preview TV. */
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -23,7 +23,7 @@ public class MainActivity extends BridgeActivity {
 
         Window window = getWindow();
         if (window != null) {
-            int darkBg = Color.parseColor("#0A0F18");
+            int darkBg = Color.parseColor("#0E0E10");
             window.getDecorView().setBackgroundColor(darkBg);
             if (PlayerSession.isTvDevice(this)) {
                 window.setSoftInputMode(

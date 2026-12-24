@@ -32,9 +32,13 @@ export class PlayerOverlay {
     this.unlockTimer = null;
     this.vodTickTimer = null;
     this.isVodMode = false;
+    this.els.overlay.classList.remove('is-vod');
+    this.els.timeRem?.classList.add('hidden');
+    this.els.scrubPreview?.classList.add('hidden');
     this.isLocked = false;
     this.isBuffering = false;
     this.bufferingText = '';
+    this.webAudioDelayMs = 0;
     this.favoritesSet = new Set();
     this.onStateChange = () => {};
 
@@ -69,10 +73,17 @@ export class PlayerOverlay {
       volSlider: document.getElementById('web-vol-slider'),
       volFill: document.getElementById('web-vol-fill'),
       epgBlock: document.getElementById('osd-epg-block'),
+      scrubPreview: document.getElementById('osd-scrub-preview'),
+      scrubTime: document.getElementById('osd-scrub-time'),
+      scrubRem: document.getElementById('osd-scrub-rem'),
       epgNow: document.getElementById('osd-epg-now'),
+      timeRem: document.getElementById('osd-time-rem'),
       epgNext: document.getElementById('osd-epg-next'),
       epgFill: document.getElementById('osd-epg-fill'),
       vodSeek: document.getElementById('osd-vod-seek'),
+      btnWebDelayMinus: document.getElementById('btn-web-delay-minus'),
+      lblWebDelayVal: document.getElementById('lbl-web-delay-val'),
+      btnWebDelayPlus: document.getElementById('btn-web-delay-plus'),
       btnPrev: document.getElementById('btn-ch-prev'),
       btnPlayPause: document.getElementById('btn-play-pause'),
       btnNext: document.getElementById('btn-ch-next'),
@@ -118,7 +129,15 @@ export class PlayerOverlay {
     const pos = Math.max(0, Number(this.els.video?.currentTime) || 0);
     const rawDur = Number(this.els.video?.duration);
     const dur = Number.isFinite(rawDur) && rawDur > 0 ? rawDur : 0;
-    this.els.epgNow.textContent = dur > 0 ? `${this.formatTimeSec(pos)} / ${this.formatTimeSec(dur)}` : this.formatTimeSec(pos);
+    this.els.epgNow.textContent = this.formatTimeSec(pos);
+    if (this.els.timeRem) {
+      if (dur > 0) {
+        this.els.timeRem.textContent = `-${this.formatTimeSec(Math.max(0, dur - pos))}`;
+        this.els.timeRem.classList.remove('hidden');
+      } else {
+        this.els.timeRem.classList.add('hidden');
+      }
+    }
     const ratio = dur > 0 ? Math.max(0, Math.min(1, pos / dur)) : 0;
     this.els.epgFill.style.transform = `scaleX(${ratio})`;
     if (this.els.vodSeek) {
@@ -265,16 +284,36 @@ export class PlayerOverlay {
       this.bumpOsdTimer();
     });
 
+    const hideWebScrub = () => this.els.scrubPreview?.classList.add('hidden');
     this.els.vodSeek?.addEventListener('input', () => {
       if (!this.isVodMode) return;
       const dur = Number(this.els.video?.duration);
       if (Number.isFinite(dur) && dur > 0) {
-        const ratio = Number(this.els.vodSeek.value) / 1000;
-        this.els.video.currentTime = dur * ratio;
+        const ratio = Math.max(0, Math.min(1, Number(this.els.vodSeek.value) / 1000));
+        const targetSec = dur * ratio;
+        this.els.video.currentTime = targetSec;
         this.updateWebVodProgress();
+        if (this.els.scrubPreview) {
+          this.els.scrubTime.textContent = this.formatTimeSec(targetSec);
+          this.els.scrubRem.textContent = `-${this.formatTimeSec(Math.max(0, dur - targetSec))}`;
+          const pct = Math.max(12, Math.min(88, Math.round(ratio * 100)));
+          this.els.scrubPreview.style.left = `${pct}%`;
+          this.els.scrubPreview.classList.remove('hidden');
+        }
       }
       this.bumpOsdTimer();
     });
+    this.els.vodSeek?.addEventListener('change', hideWebScrub);
+    this.els.vodSeek?.addEventListener('pointerup', hideWebScrub);
+
+    const stepWebDelay = (delta) => {
+      this.webAudioDelayMs = Math.max(-2000, Math.min(2000, this.webAudioDelayMs + delta));
+      if (this.els.lblWebDelayVal) {
+        this.els.lblWebDelayVal.textContent = this.webAudioDelayMs === 0 ? '0 ms' : `${this.webAudioDelayMs > 0 ? '+' : ''}${this.webAudioDelayMs} ms`;
+      }
+    };
+    this.els.btnWebDelayMinus?.addEventListener('click', () => stepWebDelay(-50));
+    this.els.btnWebDelayPlus?.addEventListener('click', () => stepWebDelay(50));
 
     this.els.btnFav.addEventListener('click', async () => {
       if (!this.profile || !this.currentChannel) return;
@@ -534,6 +573,7 @@ export class PlayerOverlay {
     this.els.lockOverlay.classList.add('hidden');
 
     this.els.overlay.classList.remove('hidden');
+    this.els.overlay.classList.add('is-vod');
     this.els.liveDot.classList.add('hidden');
     this.els.btnFav.classList.add('hidden');
     this.els.title.textContent = vodTitle;
@@ -605,6 +645,9 @@ export class PlayerOverlay {
     this.els.video.style.filter = '';
 
     this.isOpen = false;
+    this.els.overlay.classList.remove('is-vod');
+    this.els.timeRem?.classList.add('hidden');
+    this.els.scrubPreview?.classList.add('hidden');
     this.els.overlay.classList.add('hidden');
     this.onStateChange({ type: 'closed', channel: this.currentChannel, positionMs, durationMs });
     return true;

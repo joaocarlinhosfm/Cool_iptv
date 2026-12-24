@@ -17,12 +17,12 @@ export function isReducedMotion() {
 }
 
 const CINEMA_AMBIENT_PALETTE = [
-  'rgba(56, 189, 248, 0.24)',  // Broadcast Cyan
-  'rgba(99, 102, 241, 0.26)',  // Deep Indigo
-  'rgba(245, 158, 11, 0.22)',  // Cinema Gold
-  'rgba(239, 68, 68, 0.22)',   // Velvet Crimson
-  'rgba(20, 184, 166, 0.24)',  // Nordic Emerald
-  'rgba(168, 85, 247, 0.24)'   // Nocturne Violet
+  'rgba(245, 158, 11, 0.2)',   // Warm Amber
+  'rgba(217, 119, 6, 0.18)',   // Cinema Copper
+  'rgba(234, 88, 12, 0.16)',   // Sunset Ember
+  'rgba(161, 161, 170, 0.14)', // Obsidian Silver
+  'rgba(202, 138, 4, 0.18)',   // Golden Hour
+  'rgba(180, 83, 9, 0.18)'     // Smoked Bronze
 ];
 
 export function pickCinemaAmbientGlow(item) {

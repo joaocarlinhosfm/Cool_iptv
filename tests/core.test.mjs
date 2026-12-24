@@ -6,6 +6,7 @@ import {
   clampPct,
   escapeHtml,
   escapeMediaUrl,
+  renderIcon,
   runWithConcurrency,
   sanitizeCssColor,
   sanitizeMediaUrl,
@@ -50,6 +51,7 @@ import {
 import { CinemaEngine, isImdbId, mapCinemetaDetails, mapCinemetaItem, normalizeAddonUrls, parseRdStream, resolveEffectiveTmdbToken } from '../www/js/providers/cinema-engine.js';
 import { resolveCinemaHeroItem, resolveCinemaHeroItems } from '../www/js/ui/views/cinema.js';
 import { pickCinemaAmbientGlow } from '../www/js/ui/motion.js';
+import { formatCinemaRemainingText } from '../www/js/ui/views/cinema-detail.js';
 import {
   HORIZONTAL_RAIL_SELECTOR,
   computePivotScrollLeft,
@@ -60,7 +62,7 @@ import {
   resolveRailRestoredCandidate,
   resolveSpatialCandidate
 } from '../www/js/core/focus.js';
-import { groupMatchesByCompetition, sortMatchesForDisplay } from '../www/js/ui/views/matches.js';
+import { getScoreOutcomeClasses, groupMatchesByCompetition, sortMatchesForDisplay } from '../www/js/ui/views/matches.js';
 import { LEAGUE_CATALOG, buildMatchesFromEspn, buildOnboardingSportsPrefs, canonicalChannelIdentityKey, formatCleanChannelDisplayName, getLeaguePriority, getOnboardingTeams, getSportsPrefs, groupMatchSourcesByChannel, suggestLeaguesForTeams } from '../www/js/providers/sports-matcher.js';
 
 const DOMAIN_CSS_FILES = [
@@ -630,7 +632,7 @@ test('Auditoria Pacote 2 (v2.24.0): módulos extraídos (JS + Java) e leitor nat
   const exoXml = fs.readFileSync(new URL('scripts/native-templates/activity_exo_player.xml', rootDir), 'utf8');
   assert.equal(exoXml.includes('38BDF8'), false, 'activity_exo_player.xml ainda contém azul legado #38BDF8');
   assert.equal(exoXml.includes('2563EB'), false, 'activity_exo_player.xml ainda contém azul legado #2563EB');
-  assert.equal(exoXml.includes('6EC6F0'), true, 'activity_exo_player.xml deve usar acento Broadcast Nórdico #6EC6F0');
+  assert.equal(exoXml.includes('F59E0B'), true, 'activity_exo_player.xml deve usar acento Âmbar #F59E0B');
 
   const btnBg = fs.readFileSync(new URL('scripts/native-templates/vorta_btn_bg.xml', rootDir), 'utf8');
   assert.equal(btnBg.includes('3dp'), true, 'vorta_btn_bg.xml deve ter anel de foco TV de 3dp');
@@ -737,7 +739,7 @@ test('Redesign do Leitor Nativo e Web (v2.28.0): 4 zonas limpas, barras brilho/v
   assert.match(exoJava, /private void refreshSideRails\(/);
   assert.equal(exoJava.includes('DecelerateInterpolator'), true);
   assert.equal(exoJava.includes('(!isVodMode || multi)'), true);
-  assert.equal(exoXml.includes('#780A0F18'), true);
+  assert.equal(exoXml.includes('#700E0E10'), true);
   const wsSrc = readFilesConcat(rootDir, WORKSPACE_FILES);
   assert.match(wsSrc, /function buildEnrichedChannelPlaylist\(/);
 
@@ -1002,7 +1004,7 @@ test('UI Layout & Composition Fases 1 e 2 (v2.31.0): escala 4-pt, larguras, alvo
   const playXml = fs.readFileSync(new URL('scripts/native-templates/ic_vorta_play.xml', rootDir), 'utf8');
   assert.equal(playXml.includes('M8.5,4.8L20.5,12L8.5,19.2Z'), true);
   const html = fs.readFileSync(new URL('www/index.html', rootDir), 'utf8');
-  assert.equal(html.includes('points="8.5 4.8 20.5 12 8.5 19.2"'), true);
+  assert.equal(html.includes('<symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none"'), true);
 
 });
 
@@ -1407,36 +1409,36 @@ test('Identidade Visual Broadcast Nórdico (v2.35.0): tokens escuros/claros e si
 
   const tok = fs.readFileSync(new URL('www/css/tokens.css', rootDir), 'utf8');
   // Escuro noturno (#0a0f18 / #111A28 / #6ec6f0)
-  assert.equal(tok.includes('--bg: #0a0f18;'), true);
-  assert.equal(tok.includes('--surface: #111a28;'), true);
-  assert.equal(tok.includes('--surface-2: #0e1726;'), true);
-  assert.equal(tok.includes('--accent: #6ec6f0;'), true);
-  assert.equal(tok.includes('--accent-ink: #06121c;'), true);
+  assert.equal(tok.includes('--bg: #0e0e10;'), true);
+  assert.equal(tok.includes('--surface: #17171a;'), true);
+  assert.equal(tok.includes('--surface-2: #222226;'), true);
+  assert.equal(tok.includes('--accent: #f59e0b;'), true);
+  assert.equal(tok.includes('--accent-ink: #140e04;'), true);
   // Claro nórdico (#eef2f6 / #ffffff / #0369a1)
   assert.equal(tok.includes('--bg: #eef2f6;'), true);
-  assert.equal(tok.includes('--accent: #0369a1;'), true);
+  assert.equal(tok.includes('--accent: #b45309;'), true);
   assert.equal(tok.includes('--accent-ink: #ffffff;'), true);
   // Zero restos da paleta anterior
   assert.equal(tok.includes('#3ddc97'), false);
   assert.equal(tok.includes('#0a0a0b'), false);
 
   const ma = fs.readFileSync(new URL('scripts/native-templates/MainActivity.java', rootDir), 'utf8');
-  assert.equal(ma.includes('#0A0F18'), true);
+  assert.equal(ma.includes('#0E0E10'), true);
 
   const npp = fs.readFileSync(new URL('scripts/native-templates/NativePlayerPlugin.java', rootDir), 'utf8');
   assert.equal(npp.includes('#EEF2F6'), true);
-  assert.equal(npp.includes('#0A0F18'), true);
+  assert.equal(npp.includes('#0E0E10'), true);
 
   const adapters = fs.readFileSync(new URL('scripts/native-templates/PlayerAdapters.java', rootDir), 'utf8');
-  assert.equal(adapters.includes('#6EC6F0'), true);
+  assert.equal(adapters.includes('#F59E0B'), true);
   assert.equal(adapters.includes('#3DDC97'), false);
 
   const btnPrimaryXml = fs.readFileSync(new URL('scripts/native-templates/vorta_btn_primary_bg.xml', rootDir), 'utf8');
-  assert.equal(btnPrimaryXml.includes('#FF6EC6F0'), true);
+  assert.equal(btnPrimaryXml.includes('#FFF59E0B'), true);
   assert.equal(btnPrimaryXml.includes('3DDC97'), false);
 
   const dockXml = fs.readFileSync(new URL('scripts/native-templates/vorta_glass_dock.xml', rootDir), 'utf8');
-  assert.equal(dockXml.includes('#F2111A28'), true);
+  assert.equal(dockXml.includes('#EB181A20'), true);
 });
 
 test('Configuração inicial guiada de clubes e competições favoritas (v2.36.0)', () => {
@@ -1736,9 +1738,9 @@ test('Parte 1 — Onze Inicial em campo tático, formations.js, cascata de fotos
 
   // 5. Novo visual Início + tokens --live/#FF5A4E + 11 Inicial em match-detail* + CSP-safe cascade em app.js
   const tokSrc = fs.readFileSync(new URL('www/css/tokens.css', rootDir), 'utf8');
-  assert.equal(tokSrc.includes('--bg: #0a0f18;'), true);
+  assert.equal(tokSrc.includes('--bg: #0e0e10;'), true);
   assert.equal(tokSrc.includes('--live: #ff5a4e;'), true);
-  assert.equal(tokSrc.includes('--accent: #6ec6f0;'), true);
+  assert.equal(tokSrc.includes('--accent: #f59e0b;'), true);
 
   const mdSrc = readFilesConcat(rootDir, MATCH_DETAIL_FILES);
   assert.equal(mdSrc.includes('11 Inicial'), true);
@@ -2108,7 +2110,7 @@ test('Modernização Android Mobile Fases 1–4 (v2.39.0): OLED, Safe-Areas Andr
 
   const wsSrc = fs.readFileSync(new URL('www/js/ui/views/workspace.js', rootDir), 'utf8');
   assert.equal(wsSrc.includes('id="mobile-cat-sheet"'), true);
-  assert.equal(wsSrc.includes("mobileHeroEl.classList.add('is-collapsed')"), true);
+  assert.equal(wsSrc.includes('class="mch-cat-bar"'), true);
 
   // Fase 4: Gestos modernos (duplo-toque, pinch-to-zoom, swipe zapping), cutout shortEdges e PlayerPipHelper
   const gestSrc = fs.readFileSync(new URL('scripts/native-templates/PlayerGestureController.java', rootDir), 'utf8');
@@ -2807,7 +2809,7 @@ test('Alinhamento de documentação, comentários e arranque #0A0F18 (v2.50.2)',
   // 1. patch-android.js injeta Broadcast Nórdico #0A0F18 em styles.xml (zero #0A0A0B legado)
   const patchSrc = fs.readFileSync(new URL('scripts/patch-android.js', rootDir), 'utf8');
   assert.equal(patchSrc.includes('#0A0A0B'), false, 'patch-android.js não deve injetar #0A0A0B legado');
-  assert.equal(patchSrc.includes('<item name="android:windowBackground">#0A0F18</item>'), true);
+  assert.equal(patchSrc.includes('<item name="android:windowBackground">#0E0E10</item>'), true);
 
   // 2. ARCHITECTURE.md lista todas as 15 classes Java, utils.js, ota-config.js, OLED e teto <= 1.250 linhas
   const arch = fs.readFileSync(new URL('ARCHITECTURE.md', rootDir), 'utf8');
@@ -2843,9 +2845,9 @@ test('Card Hero Mobile vertical estilo Netflix (v2.51.0): altura 56dvh, sombread
   const rootDir = new URL('../', import.meta.url);
 
   const hmCss = fs.readFileSync(new URL('www/css/home.css', rootDir), 'utf8');
-  assert.equal(hmCss.includes('min-height: 392px;'), true, 'Card hero mobile deve ter altura equilibrada (>= 392px)');
-  assert.equal(hmCss.includes('height: 49dvh;'), true, 'Card hero mobile deve usar proporção vertical 49dvh para revelar cards inferiores');
-  assert.equal(hmCss.includes('0 22px 44px rgba(0, 0, 0, 0.54)'), true, 'Card hero mobile deve incluir sombreado exterior elevado');
+  assert.equal(hmCss.includes('min-height: 440px;'), true, 'Hero mobile full-bleed deve ter altura equilibrada (>= 440px)');
+  assert.equal(hmCss.includes('height: 55dvh;'), true, 'Hero mobile full-bleed deve usar proporção vertical 55dvh');
+  assert.equal(hmCss.includes('padding: calc(64px + var(--safe-top)) 16px 24px;'), true, 'Hero mobile full-bleed deve posicionar conteúdo abaixo da barra minimalista');
   assert.equal(hmCss.includes('body:not(.tv-layout) .a1-home-stage'), true, 'Fundo mobile deve incluir brilho ambiente atrás do card');
   assert.equal(hmCss.includes('body:not(.tv-layout) .a1-hero-actions .btn-primary'), true);
   assert.equal(hmCss.includes('@media (min-width: 768px) and (max-height: 620px)'), true, 'Margem negativa de ecrã baixo só deve aplicar a tablets >= 768px');
@@ -2885,8 +2887,8 @@ test('Início Mobile v2.53.0: logo da liga só no Hero, pílulas glass de atalho
   const rootDir = new URL('../', import.meta.url);
 
   const html = fs.readFileSync(new URL('www/index.html', rootDir), 'utf8');
-  assert.equal(html.includes('id="mobile-shortcut-bar"'), true, 'Cabeçalho mobile deve conter fila de pílulas de atalho');
-  assert.equal(html.includes('id="btn-mobile-home"'), true, 'Emblema VORTA deve ser botão de regresso ao Início');
+  assert.equal(html.includes('id="mobile-section-menu"'), true, 'Cabeçalho mobile deve conter menu flutuante de secções');
+  assert.equal(html.includes('id="btn-section-switcher"'), true, 'Cabeçalho mobile deve conter pílula minimalista de secção');
   for (const key of ['home', 'games', 'channels', 'cinema', 'series']) {
     assert.equal(html.includes(`data-mobile-shortcut="${key}"`), true, `Falta pílula de atalho ${key}`);
   }
@@ -2897,7 +2899,7 @@ test('Início Mobile v2.53.0: logo da liga só no Hero, pílulas glass de atalho
   }`), true, 'Barra inferior #app-nav deve ficar oculta em mobile (<900px, não-TV)');
 
   const layoutCss = fs.readFileSync(new URL('www/css/layout.css', rootDir), 'utf8');
-  assert.equal(layoutCss.includes('.mobile-shortcut-pill'), true);
+  assert.equal(layoutCss.includes('.section-switcher-pill'), true);
 
   const hmJs = fs.readFileSync(new URL('www/js/ui/views/home.js', rootDir), 'utf8');
   assert.equal(hmJs.includes('a1-hero-league-logo'), true, 'Card Hero deve exibir logo oficial da liga no canto');
@@ -3103,8 +3105,8 @@ test('Hero full-bleed ampliado na aba Cinema (v2.56.0): proporção vertical 58d
   const rootDir = new URL('../', import.meta.url);
 
   const cinCss = fs.readFileSync(new URL('www/css/cinema.css', rootDir), 'utf8');
-  assert.equal(cinCss.includes('min-height: 460px;'), true, 'Hero mobile Cinema deve ter altura vertical ampliada (>= 460px)');
-  assert.equal(cinCss.includes('height: 54dvh;'), true, 'Hero mobile Cinema deve ocupar 54dvh abaixo das pills');
+  assert.equal(cinCss.includes('min-height: 480px;'), true, 'Hero mobile Cinema full-bleed deve ter altura vertical ampliada (>= 480px)');
+  assert.equal(cinCss.includes('height: 60dvh;'), true, 'Hero mobile Cinema full-bleed deve ocupar 60dvh até ao topo');
   assert.equal(cinCss.includes('min-height: 74dvh;'), true, 'Hero tablet Cinema deve ocupar 74dvh em full-bleed');
   assert.equal(cinCss.includes('min-height: 80dvh;'), true, 'Hero TV/desktop Cinema deve ocupar 80dvh em full-bleed');
   assert.equal(cinCss.includes('var(--bg) 0%'), true, 'Vinheta inferior deve fundir-se suavemente em var(--bg)');
@@ -3150,10 +3152,10 @@ test('Início Mobile v2.58.0: sem hora/liga duplicada no Hero, título dinâmico
   assert.equal(hmJs.includes('${INFO_SVG}<span>Centro de jogo</span>'), true, 'Botão Centro de jogo deve usar ícone de informação em vez de +');
 
   const hmCss = fs.readFileSync(new URL('www/css/home.css', rootDir), 'utf8');
-  assert.equal(hmCss.includes('height: 49dvh;'), true);
+  assert.equal(hmCss.includes('height: 55dvh;'), true);
 
   const lyCss = fs.readFileSync(new URL('www/css/layout.css', rootDir), 'utf8');
-  assert.equal(lyCss.includes('padding: 0 12px;'), true, 'Pílulas superiores devem usar padding 12px na escala 4-pt');
+  assert.equal(lyCss.includes('padding: 0 16px;'), true, 'Pílula superior de secção deve usar padding 16px na escala 4-pt');
 });
 
 test('Topo do card Hero mobile sem sobreposição (v2.58.1): pílula superior direita limitada a 62% e etiqueta compacta preserva logotipo e nome da liga', () => {
@@ -3221,10 +3223,10 @@ test('Barra superior de atalhos limpa sem Favoritos/Minha Lista e oculta no Perf
   }
 
   const appSrc = fs.readFileSync(new URL('www/js/app.js', rootDir), 'utf8');
-  assert.equal(appSrc.includes("mobileShortcutBar?.classList.toggle('hidden', tab === 'profile');"), true, 'Barra de pills deve ocultar ao abrir o Perfil');
+  assert.equal(appSrc.includes("btnSectionSwitcher?.classList.toggle('hidden', tab === 'profile');"), true, 'Pílula de secção deve ocultar ao abrir o Perfil');
 
   const scCss = fs.readFileSync(new URL('www/css/screens.css', rootDir), 'utf8');
-  assert.equal(scCss.includes('body.in-profile-tab #mobile-shortcut-bar'), true, 'CSS deve garantir ocultação da barra de pills no Perfil');
+  assert.equal(scCss.includes('body.in-profile-tab #mobile-section-menu'), true, 'CSS deve garantir ocultação do seletor de secção no Perfil');
 });
 
 test('Cinema & Séries v2.59.2: Hero distinto por tipo (filme vs série) e fundo visível com fallback no detalhe do título', () => {
@@ -3265,7 +3267,7 @@ test('Cinema & Séries v2.60.0: Hero abaixo das pills superiores, carrossel com 
 
   // 1. CSS desloca o Hero abaixo das pills superiores em mobile e usa indicador micro-pill compacto (4px altura)
   const cinCss = fs.readFileSync(new URL('www/css/cinema.css', rootDir), 'utf8');
-  assert.equal(cinCss.includes('padding-top: calc(96px + var(--safe-top));'), true, 'Hero mobile deve começar abaixo das pills de categorias');
+  assert.equal(cinCss.includes('padding-top: 0;'), true, 'Hero mobile Cinema deve estender-se em full-bleed atrás da pill minimalista');
   assert.equal(cinCss.includes('.cin-hero-dots'), true, 'Carrossel do Hero Cinema deve ter contentor de indicadores');
   assert.match(cinCss, /\.cin-hero-dot\s*\{[^}]*width:\s*6px;\s*height:\s*4px;/);
   assert.match(cinCss, /\.cin-hero-dot\.active\s*\{[^}]*width:\s*18px;/);
@@ -3305,9 +3307,9 @@ test('Uniformidade micro-pill no Hero do Início e altura vertical ampliada no H
 
   // 2. Hero de Cinema e Séries tem altura vertical ampliada (460px / 54dvh / 540px)
   const cinCss = fs.readFileSync(new URL('www/css/cinema.css', rootDir), 'utf8');
-  assert.equal(cinCss.includes('min-height: 460px;'), true);
-  assert.equal(cinCss.includes('height: 54dvh;'), true);
-  assert.equal(cinCss.includes('max-height: 540px;'), true);
+  assert.equal(cinCss.includes('min-height: 480px;'), true);
+  assert.equal(cinCss.includes('height: 60dvh;'), true);
+  assert.equal(cinCss.includes('max-height: 600px;'), true);
 });
 
 test('VORTA v3.0.0 Broadcast Glass & Fluid Motion: frosted glass, sliding pill, parallax, shared-element FLIP, ambient glow e shimmer skeletons', () => {
@@ -3374,4 +3376,209 @@ test('Hotfix v3.0.1: todos os símbolos de motion.js chamados em home.js, match-
       assert.equal(importedNames.includes(sym), true, `${relPath} deve importar ${sym} de ${modPath}`);
     }
   }
+});
+
+test('Iconografia Reicon offline unificada (v3.1.0): sprite Outline/Filled, stroke 1.5px, renderIcon(), swap ativo e scripts/sync-reicon.js', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  // 1. renderIcon() gera <svg class="icon"><use href="#..."/></svg> com sanitização
+  assert.equal(renderIcon('i-play'), '<svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>');
+  assert.equal(renderIcon('i-star-filled', 'icon icon-sm'), '<svg class="icon icon-sm" aria-hidden="true"><use href="#i-star-filled"/></svg>');
+
+  // 2. Sprite em www/index.html contém marcadores Reicon e pares Outline + Filled para tabs e estados
+  const html = fs.readFileSync(new URL('www/index.html', rootDir), 'utf8');
+  assert.equal(html.includes('<!-- REICON_SPRITE:START -->'), true);
+  assert.equal(html.includes('<!-- REICON_SPRITE:END -->'), true);
+  for (const id of [
+    'i-home', 'i-home-filled',
+    'i-jogos', 'i-jogos-filled',
+    'i-cinema', 'i-cinema-filled',
+    'i-channels', 'i-channels-filled',
+    'i-perfil', 'i-perfil-filled',
+    'i-star', 'i-star-filled',
+    'i-bookmark', 'i-bookmark-filled',
+    'i-clock', 'i-filter', 'i-tune', 'i-chev-up', 'i-trophy', 'i-shield'
+  ]) {
+    assert.equal(html.includes(`id="${id}"`), true, `Sprite Reicon deve conter símbolo ${id}`);
+  }
+
+  // 3. base.css adota o padrão Reicon stroke-width: 1.5
+  const baseCss = fs.readFileSync(new URL('www/css/base.css', rootDir), 'utf8');
+  assert.equal(baseCss.includes('stroke-width: 1.5;'), true);
+
+  // 4. app.js alterna automaticamente Outline <-> Filled nos separadores ativos e botão Perfil
+  const appJs = fs.readFileSync(new URL('www/js/app.js', rootDir), 'utf8');
+  assert.equal(appJs.includes('syncIconWeight('), true);
+  assert.equal(appJs.includes('`${base}-filled`'), true);
+
+  // 5. SVGs duplicados eliminados das vistas (centralizados no sprite via utils.js)
+  for (const rel of [
+    'www/js/ui/views/home.js',
+    'www/js/ui/views/cinema.js',
+    'www/js/ui/views/matches.js',
+    'www/js/ui/views/onboarding.js',
+    'www/js/ui/views/workspace.js'
+  ]) {
+    const src = fs.readFileSync(new URL(rel, rootDir), 'utf8');
+    assert.equal(src.includes('const STAR_FILLED_SVG'), false, `SVG inline duplicado em ${rel}`);
+    assert.equal(src.includes('const PLUS_SVG = `<svg'), false, `SVG inline duplicado em ${rel}`);
+    assert.equal(src.includes('const TUNE_SVG = `<svg'), false, `SVG inline duplicado em ${rel}`);
+    assert.equal(src.includes('const CLOCK_SVG = `<svg'), false, `SVG inline duplicado em ${rel}`);
+    assert.equal(src.includes('const TROPHY_SVG = `<svg'), false, `SVG inline duplicado em ${rel}`);
+  }
+
+  // 6. Script scripts/sync-reicon.js e npm script icons:sync configurados
+  const syncSrc = fs.readFileSync(new URL('scripts/sync-reicon.js', rootDir), 'utf8');
+  assert.equal(syncSrc.includes('iconFn.toSvg('), true);
+  const pkg = JSON.parse(fs.readFileSync(new URL('package.json', rootDir), 'utf8'));
+  assert.equal(pkg.scripts['icons:sync'], 'node scripts/sync-reicon.js');
+});
+
+test('Fase 1 Redesign Visual (v3.2.0): paleta Carvão (#0e0e10) & Âmbar (#f59e0b), cabeçalho minimalista Secção+Pesquisa, Heroes full-bleed e Continuar a Ver 16:9', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  // 1. Tokens Carvão & Âmbar
+  const tok = fs.readFileSync(new URL('www/css/tokens.css', rootDir), 'utf8');
+  assert.equal(tok.includes('--bg: #0e0e10;'), true);
+  assert.equal(tok.includes('--surface: #17171a;'), true);
+  assert.equal(tok.includes('--accent: #f59e0b;'), true);
+  assert.equal(tok.includes('--accent-rgb: 245, 158, 11;'), true);
+
+  // 2. Cabeçalho minimalista 1 linha: pílula Secção ⌄ + botão Pesquisa circular + menu flutuante
+  const html = fs.readFileSync(new URL('www/index.html', rootDir), 'utf8');
+  assert.equal(html.includes('id="btn-section-switcher"'), true);
+  assert.equal(html.includes('id="btn-mobile-search"'), true);
+  assert.equal(html.includes('id="mobile-section-menu"'), true);
+  assert.equal(html.includes('id="i-chev-down"'), true);
+
+  const appJs = fs.readFileSync(new URL('www/js/app.js', rootDir), 'utf8');
+  assert.equal(appJs.includes('function setSectionMenuOpen('), true);
+  assert.equal(appJs.includes('isSectionMenuOpen()'), true);
+
+  // 3. Cinema Hero full-bleed minimalista + fila Continuar a Ver em 16:9
+  const cinJs = fs.readFileSync(new URL('www/js/ui/views/cinema.js', rootDir), 'utf8');
+  assert.equal(cinJs.includes('function renderContinueCard('), true);
+  assert.equal(cinJs.includes('cin-continue-track'), true);
+  assert.equal(cinJs.includes('cin-hero-play-btn'), true);
+
+  const cinCss = fs.readFileSync(new URL('www/css/cinema.css', rootDir), 'utf8');
+  assert.equal(cinCss.includes('aspect-ratio: 16 / 9;'), true);
+  assert.equal(cinCss.includes('text-transform: uppercase;'), true);
+
+  // 4. Home Hero full-bleed + botão circular secundário Centro de jogo
+  const hmJs = fs.readFileSync(new URL('www/js/ui/views/home.js', rootDir), 'utf8');
+  assert.equal(hmJs.includes('a1-hero-circle-btn'), true);
+
+  const hmCss = fs.readFileSync(new URL('www/css/home.css', rootDir), 'utf8');
+  assert.equal(hmCss.includes('height: 55dvh;'), true);
+});
+
+test('Fase 2 Redesign Visual (v3.3.0): Jogos simétrico com contraste vencedor/vencido, Canais plano com EPG 3 níveis e Perfil em cartões agrupados', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  // 1. Jogos: getScoreOutcomeClasses destaca vencedor e atenua vencido/empate + cabeçalho compacto com calendário
+  assert.deepEqual(getScoreOutcomeClasses({ home: '4', away: '0' }), { home: ' is-winner', away: ' is-muted' });
+  assert.deepEqual(getScoreOutcomeClasses({ home: '0', away: '2' }), { home: ' is-muted', away: ' is-winner' });
+  assert.deepEqual(getScoreOutcomeClasses({ home: '2', away: '2' }), { home: ' is-muted', away: ' is-muted' });
+
+  const mtJs = fs.readFileSync(new URL('www/js/ui/views/matches.js', rootDir), 'utf8');
+  assert.equal(mtJs.includes('matches-cal-badge'), true);
+  assert.equal(mtJs.includes('data-matches-action="toggle-cal"'), true);
+  const mtCss = fs.readFileSync(new URL('www/css/matches.css', rootDir), 'utf8');
+  assert.equal(mtCss.includes('border-top: 1px dotted var(--line-strong);'), true);
+  assert.equal(mtCss.includes('.mr-team.is-muted .mr-name'), true);
+
+  // 2. Canais: sub-barra dedicada de categoria + lista plana com squircle 48x48 e EPG em 3 níveis
+  const cpJs = fs.readFileSync(new URL('www/js/ui/views/channels-panel.js', rootDir), 'utf8');
+  assert.equal(cpJs.includes('ch-now-line'), true);
+  assert.equal(cpJs.includes('ch-next-line'), true);
+  assert.equal(cpJs.includes('ch-play-caret'), true);
+  const chCss = fs.readFileSync(new URL('www/css/channels.css', rootDir), 'utf8');
+  assert.equal(chCss.includes('.mch-cat-bar'), true);
+  assert.equal(chCss.includes('width: 48px;'), true);
+
+  // 3. Perfil: folha limpa com botões X e ..., avatar squircle centrado e cartões agrupados pontilhados
+  const ptJs = fs.readFileSync(new URL('www/js/ui/views/profile-tab.js', rootDir), 'utf8');
+  assert.equal(ptJs.includes('id="pt-close-btn"'), true);
+  assert.equal(ptJs.includes('id="pt-more-btn"'), true);
+  assert.equal(ptJs.includes('profile-squircle-avatar'), true);
+  assert.equal(ptJs.includes('profile-group-card'), true);
+  const scCss = fs.readFileSync(new URL('www/css/screens.css', rootDir), 'utf8');
+  assert.equal(scCss.includes('border-top: 1px dotted var(--line-strong);'), true);
+});
+
+test('Fase 3 Redesign Visual (v3.4.0): Detalhe Cinema/Séries com botão X circular, 3 micro-pílulas, ações circulares, progresso âmbar e episódios verticais 16:9', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  // 1. formatCinemaRemainingText calcula tempo restante em minutos ou percentagem
+  assert.equal(formatCinemaRemainingText({ positionMs: 18 * 60000, durationMs: 34 * 60000 }), 'Faltam 16 min');
+  assert.equal(formatCinemaRemainingText({ progressPct: 45 }), '45% visto');
+  assert.equal(formatCinemaRemainingText(null), '');
+
+  // 2. cinema-detail.js inclui botão X flutuante, micro-pílulas, 3 botões circulares (+ / coração / visto), barra de progresso e cartões verticais 16:9
+  const cdJs = fs.readFileSync(new URL('www/js/ui/views/cinema-detail.js', rootDir), 'utf8');
+  assert.equal(cdJs.includes('id="cd-close-btn"'), true);
+  assert.equal(cdJs.includes('cin-meta-pill'), true);
+  assert.equal(cdJs.includes('id="cd-fav-btn"'), true);
+  assert.equal(cdJs.includes('id="cd-watched-btn"'), true);
+  assert.equal(cdJs.includes('id="cd-progress-wrap"'), true);
+  assert.equal(cdJs.includes('class="cin-ep-card'), true);
+  assert.equal(cdJs.includes('class="cin-ep-thumb"'), true);
+
+  // 3. db.js exporta toggleCinemaFavorite e toggleCinemaWatched
+  const dbJs = fs.readFileSync(new URL('www/js/core/db.js', rootDir), 'utf8');
+  assert.equal(dbJs.includes('export async function toggleCinemaFavorite('), true);
+  assert.equal(dbJs.includes('export async function toggleCinemaWatched('), true);
+
+  // 4. Sprite Reicon tem calendar, heart e check-circle (Outline + Filled)
+  const html = fs.readFileSync(new URL('www/index.html', rootDir), 'utf8');
+  for (const id of ['i-calendar', 'i-heart', 'i-heart-filled', 'i-check-circle', 'i-check-circle-filled']) {
+    assert.equal(html.includes(`id="${id}"`), true, `Sprite Reicon deve conter ${id}`);
+  }
+});
+
+test('Fase 4 Redesign Visual (v3.5.0): Player Nativo & Web em vidro fosco carvão/âmbar, VortaAudioDelayProcessor, scrubbing preview e tempo restante', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  // 1. VortaAudioDelayProcessor (BaseAudioProcessor + DefaultAudioSink.Builder) registado em patch-android.js e usado em ExoPlayerActivity
+  const delayJava = fs.readFileSync(new URL('scripts/native-templates/VortaAudioDelayProcessor.java', rootDir), 'utf8');
+  assert.equal(delayJava.includes('extends BaseAudioProcessor'), true);
+  assert.equal(delayJava.includes('setAudioProcessors('), true);
+  assert.equal(delayJava.includes('stepDelayMs('), true);
+
+  const patchSrc = fs.readFileSync(new URL('scripts/patch-android.js', rootDir), 'utf8');
+  assert.equal(patchSrc.includes("'VortaAudioDelayProcessor.java'"), true);
+  assert.equal(patchSrc.includes("'vorta_sheet_row_active_bg.xml'"), true);
+  assert.equal(patchSrc.includes("'vorta_scrub_card_bg.xml'"), true);
+
+  const exoSrc = fs.readFileSync(new URL('scripts/native-templates/ExoPlayerActivity.java', rootDir), 'utf8');
+  assert.equal(exoSrc.includes('VortaAudioDelayProcessor.createRenderersFactory('), true);
+  assert.equal(exoSrc.includes('ui.showScrubPreview('), true);
+  assert.equal(exoSrc.includes('ui.bindAudioDelayControls('), true);
+
+  // 2. Layout nativo com cartão flutuante de scrubbing, tempo restante, barra branca 6dp e stepper de atraso de áudio
+  const exoXml = fs.readFileSync(new URL('scripts/native-templates/activity_exo_player.xml', rootDir), 'utf8');
+  assert.equal(exoXml.includes('id="@+id/exo_scrub_preview"'), true);
+  assert.equal(exoXml.includes('id="@+id/txt_exo_time_rem"'), true);
+  assert.equal(exoXml.includes('id="@+id/exo_audio_delay_box"'), true);
+  assert.equal(exoXml.includes('id="@+id/btn_audio_delay_minus"'), true);
+  assert.equal(exoXml.includes('id="@+id/btn_audio_delay_plus"'), true);
+
+  const seekXml = fs.readFileSync(new URL('scripts/native-templates/vorta_seekbar_progress.xml', rootDir), 'utf8');
+  assert.equal(seekXml.includes('android:height="6dp"'), true);
+  assert.equal(seekXml.includes('#FFFFFFFF'), true);
+
+  // 3. Paridade Web Player em index.html, player.css e player-overlay.js
+  const html = fs.readFileSync(new URL('www/index.html', rootDir), 'utf8');
+  assert.equal(html.includes('id="osd-scrub-preview"'), true);
+  assert.equal(html.includes('id="osd-time-rem"'), true);
+  assert.equal(html.includes('id="btn-web-delay-minus"'), true);
+
+  const plCss = fs.readFileSync(new URL('www/css/player.css', rootDir), 'utf8');
+  assert.equal(plCss.includes('.osd-scrub-preview'), true);
+  assert.equal(plCss.includes('.player-overlay.is-vod .epg-track'), true);
+
+  const poJs = fs.readFileSync(new URL('www/js/ui/player-overlay.js', rootDir), 'utf8');
+  assert.equal(poJs.includes('webAudioDelayMs'), true);
+  assert.equal(poJs.includes('osd-scrub-preview'), true);
 });

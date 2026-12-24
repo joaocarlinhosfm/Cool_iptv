@@ -1,4 +1,4 @@
-# VORTA — Arquitetura Técnica (`v3.0.1`)
+# VORTA — Arquitetura Técnica (`v3.5.0`)
 
 ## 1. Visão Geral das Camadas
 A aplicação é uma SPA Vanilla ES Modules executada dentro de uma WebView Capacitor 6, comunicando com um plugin nativo Android (`NativePlayerPlugin`) para reprodução Media3/FFmpeg, Live Preview Android TV, encriptação no `AndroidKeyStore`, atualizações OTA, feedback háptico e sincronização de barras/insets de sistema.
@@ -48,7 +48,7 @@ www/index.html + www/js/theme-init.js
 
 Os Web Workers (`m3u-worker.js` e `epg-worker.js`) abrem `indexedDB.open('vorta_db')` sem número de versão fixo depois de `openDatabase()` inicializar o esquema na thread principal, evitando `VersionError` entre migrações.
 
-## 3. Ponte Nativa Android (`scripts/native-templates/` — 15 classes Java)
+## 3. Ponte Nativa Android (`scripts/native-templates/` — 16 classes Java)
 Injetada automaticamente no projeto Capacitor por `scripts/patch-android.js`:
 - `MainActivity.java`: Regista `NativePlayerPlugin`, configura fundo Broadcast Nórdico `#0A0F18`, ativa edge-to-edge + safe-areas (`WindowInsetsCompat`) em mobile, restringe `SOFT_INPUT_STATE_ALWAYS_HIDDEN` à Android TV e liberta `TvPreviewOverlay` em `onPause()`.
 - `AntiDpiSocketFactory.java`: `SocketFactory` nativa com `TCP_NODELAY` que fragmenta o primeiro pacote de cada ligação remota (SNI TLS e cabeçalho `Host:` HTTP/1.1) com bypass automático para `localhost`/LAN.

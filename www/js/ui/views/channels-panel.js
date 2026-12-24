@@ -3,7 +3,7 @@
  * Hero móvel, cabeçalho/barra EPG TV, itens da lista/grelha virtualizada, sidebar de categorias, playlist enriquecida e navegação D-Pad.
  */
 
-import { clampPct, escapeHtml, sanitizeMediaUrl } from '../../core/utils.js';
+import { PLAY_SVG, clampPct, escapeHtml, sanitizeMediaUrl } from '../../core/utils.js';
 import { buildXtreamLiveUrl } from '../../providers/xtream-adapter.js';
 
 const TV_PREVIEW_PREF_KEY = 'vorta_tv_live_preview';
@@ -291,17 +291,33 @@ export function patchChannelRowNode(btn, ch, { isFav, isPlaying, isSelected, epg
   const cleanName = cleanChTitle(ch.name);
   const progEl = btn.querySelector('.ch-prog-title');
   if (progEl) {
-    progEl.textContent = epg?.current?.title || epg?.next?.title || cleanName;
+    progEl.textContent = cleanName;
   }
 
-  const subEl = btn.querySelector('.ch-sub-meta');
-  if (subEl) {
-    const subText = epg?.current
-      ? `${cleanName} · ${epg.current.timeRange}`
-      : epg?.next
-      ? `${cleanName} · ${epg.next.time}`
-      : 'Emissão em direto';
-    subEl.textContent = subText;
+  const nowLine = btn.querySelector('.ch-now-line');
+  const nowTitleEl = btn.querySelector('.ch-now-title');
+  const nowTimeEl = btn.querySelector('.ch-now-time');
+  if (nowLine && nowTitleEl && nowTimeEl) {
+    if (epg?.current) {
+      nowLine.classList.remove('hidden');
+      nowTitleEl.textContent = epg.current.title;
+      nowTimeEl.textContent = epg.current.timeRange || '';
+    } else {
+      nowLine.classList.add('hidden');
+    }
+  }
+
+  const nextLine = btn.querySelector('.ch-next-line');
+  const nextTitleEl = btn.querySelector('.ch-next-title');
+  const nextTimeEl = btn.querySelector('.ch-next-time');
+  if (nextLine && nextTitleEl && nextTimeEl) {
+    if (epg?.next) {
+      nextLine.classList.remove('hidden');
+      nextTitleEl.textContent = epg.next.title;
+      nextTimeEl.textContent = epg.next.time || '';
+    } else {
+      nextLine.classList.add('hidden');
+    }
   }
 
   const epgLine = epg?.current
@@ -348,17 +364,12 @@ export function buildChannelListRowNode(ch, idx, { isFav, isPlaying, isSelected,
   row.className = `ch-list-row${isPlaying ? ' is-playing' : ''}${isSelected ? ' is-selected' : ''}`;
   row.dataset.chIndex = String(idx);
 
-  const primaryTitle = epg?.current?.title || epg?.next?.title || cleanName;
   const quality = extractChannelQualityBadge(ch.name);
-  const subText = epg?.current
-    ? `${cleanName} · ${epg.current.timeRange}`
-    : epg?.next
-    ? `${cleanName} · ${epg.next.time}`
-    : 'Emissão em direto';
+  const hasNow = Boolean(epg?.current);
+  const hasNext = Boolean(epg?.next);
 
   row.innerHTML = `
     <button type="button" class="ch-row-main" data-ch-main="true" data-focusable="true">
-      <span class="ch-row-num">${idx + 1}</span>
       <span class="ch-logo-tile">
         ${
           safeLogo
@@ -370,15 +381,26 @@ export function buildChannelListRowNode(ch, idx, { isFav, isPlaying, isSelected,
       </span>
       <span class="ch-list-body">
         <span class="ch-title-line">
+          <span class="ch-row-num">#${idx + 1}</span>
           <span class="live-dot${isPlaying ? '' : ' hidden'}"></span>
-          <span class="ch-prog-title">${escapeHtml(primaryTitle)}</span>
+          <span class="ch-prog-title">${escapeHtml(cleanName)}</span>
           ${quality ? `<span class="ch-quality-badge">${escapeHtml(quality)}</span>` : ''}
         </span>
-        <span class="ch-sub-meta">${escapeHtml(subText)}</span>
-        <span class="ch-inline-epg-track${epg?.current ? '' : ' hidden'}">
-          <span class="ch-inline-epg-fill" style="width:${epg?.current ? clampPct(epg.current.progressPct) : 0}%"></span>
+        <span class="ch-now-line${hasNow ? '' : ' hidden'}">
+          <span class="ch-now-dot" aria-hidden="true"></span>
+          <span class="ch-now-title">${escapeHtml(epg?.current?.title || '')}</span>
+          <span class="ch-now-time">${escapeHtml(epg?.current?.timeRange || '')}</span>
+        </span>
+        <span class="ch-inline-epg-track${hasNow ? '' : ' hidden'}">
+          <span class="ch-inline-epg-fill" style="width:${hasNow ? clampPct(epg.current.progressPct) : 0}%"></span>
+        </span>
+        <span class="ch-next-line${hasNext ? '' : ' hidden'}">
+          <span class="ch-next-arrow" aria-hidden="true">→</span>
+          <span class="ch-next-title">${escapeHtml(epg?.next?.title || '')}</span>
+          <span class="ch-next-time">${escapeHtml(epg?.next?.time || '')}</span>
         </span>
       </span>
+      <span class="ch-play-caret" aria-hidden="true">${PLAY_SVG}</span>
     </button>
     <button type="button" class="ch-fav-btn ${isFav ? 'active' : ''}" data-fav-btn="true" ${typeof document !== 'undefined' && document.body?.classList?.contains('tv-layout') ? 'tabindex="-1" data-tv-skip="true"' : 'data-focusable="true"'} aria-label="Favorito" aria-pressed="${isFav ? 'true' : 'false'}" title="Favorito">
       ${isFav ? starSvg : starOutlineSvg}

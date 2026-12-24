@@ -1,4 +1,4 @@
-import { PLAY_SVG, STAR_OUTLINE_SVG, clampPct, escapeHtml, sanitizeMediaUrl, teamInitials } from '../../core/utils.js';
+import { INFO_SVG, PLAY_SVG, STAR_OUTLINE_SVG, STAR_SVG, clampPct, escapeHtml, sanitizeMediaUrl, teamInitials } from '../../core/utils.js';
 import { focusManager } from '../../core/focus.js';
 /**
  * Ecrã Principal "Início" VORTA (Hero de Jogos + Faixas Curadas de Categorias)
@@ -38,8 +38,6 @@ function buildMiniCrestHtml(badgeUrl, teamName, cls = 'a1-mini-crest') {
   return `<span class="${safeCls}"><span class="crest-fallback">${initials}</span></span>`;
 }
 
-const STAR_FILLED_SVG = `<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2.8 14.9 8.7 21.4 9.6 16.7 14.2 17.8 20.6 12 17.5 6.2 20.6 7.3 14.2 2.6 9.6 9.1 8.7 12 2.8"/></svg>`;
-const INFO_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16"/><circle cx="12" cy="8" r="0.9" fill="currentColor" stroke="none"/></svg>`;
 
 const LEAGUE_LOGO_BY_ID = new Map(
   (LEAGUE_CATALOG || []).filter((l) => l?.id && l?.logoUrl).map((l) => [l.id, l.logoUrl])
@@ -864,7 +862,7 @@ export function renderHomeView(containerEl, {
                            <svg class="icon" aria-hidden="true"><use href="#i-info"/></svg>
                          </button>
                          <button type="button" class="icon-btn is-over-media tv-hero-circle-btn a1-hero-fav${isPrimaryFav ? ' is-active' : ''}" aria-pressed="${isPrimaryFav ? 'true' : 'false'}" data-hero-fav="${idx}" data-focusable="true" aria-label="Favorito" title="Favorito">
-                           ${isPrimaryFav ? STAR_FILLED_SVG : STAR_OUTLINE_SVG}
+                           ${isPrimaryFav ? STAR_SVG : STAR_OUTLINE_SVG}
                          </button>`
                       : `<button type="button" class="btn btn-primary btn-pill" data-hero-detail="${idx}" data-focusable="true">
                            Centro de jogo
@@ -908,7 +906,7 @@ export function renderHomeView(containerEl, {
                 ${
                   primaryCh
                     ? `<button type="button" class="icon-btn a1-hero-fav${isPrimaryFav ? ' is-active' : ''}" aria-pressed="${isPrimaryFav ? 'true' : 'false'}" data-hero-fav="${idx}" data-focusable="true" aria-label="Favorito">
-                         ${isPrimaryFav ? STAR_FILLED_SVG : STAR_OUTLINE_SVG}
+                         ${isPrimaryFav ? STAR_SVG : STAR_OUTLINE_SVG}
                        </button>`
                     : ''
                 }
@@ -936,8 +934,8 @@ export function renderHomeView(containerEl, {
                     ? `<button type="button" class="btn btn-primary btn-pill a1-hero-btn" data-hero-watch="${idx}" data-focusable="true">
                          ${PLAY_SVG}<span>${isLiveNow ? 'Ver agora' : 'Abrir canal'}</span>
                        </button>
-                       <button type="button" class="btn btn-secondary btn-pill a1-hero-btn" data-hero-detail="${idx}" data-focusable="true">
-                         ${INFO_SVG}<span>Centro de jogo</span>
+                       <button type="button" class="icon-btn a1-hero-circle-btn" data-hero-detail="${idx}" data-focusable="true" aria-label="Centro de jogo" title="Centro de jogo">
+                         ${INFO_SVG}
                        </button>`
                     : `<button type="button" class="btn btn-primary btn-pill a1-hero-btn" data-hero-detail="${idx}" data-focusable="true">
                          ${INFO_SVG}<span>Centro de jogo</span>

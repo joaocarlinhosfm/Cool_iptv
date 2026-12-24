@@ -5,7 +5,7 @@
  * - Reutilizado tanto no primeiro arranque (4 passos com ligação IPTV) como em Perfil / Jogos (2 passos)
  */
 
-import { escapeHtml, sanitizeMediaUrl, teamInitials } from '../../core/utils.js';
+import { CHECK_SVG, TROPHY_SVG, escapeHtml, sanitizeMediaUrl, teamInitials } from '../../core/utils.js';
 import {
   LEAGUE_CATALOG,
   TOP_LEAGUE_IDS,
@@ -17,8 +17,6 @@ import {
 
 const PENDING_SPORTS_KEY = 'vorta_onboarding_sports_v1';
 
-const CHECK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
-const TROPHY_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>`;
 
 export function readPendingOnboardingSports() {
   try {

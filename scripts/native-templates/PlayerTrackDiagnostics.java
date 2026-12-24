@@ -161,11 +161,12 @@ final class PlayerTrackDiagnostics {
                 boolean sel = g.isTrackSelected(i);
                 String lang = f.language != null ? f.language.toUpperCase(Locale.ROOT) : ("Faixa " + audioCount);
                 String codec = prettyMime(f.sampleMimeType);
-                String ch = f.channelCount > 0 ? (f.channelCount + "ch") : "";
-                String sub = (f.label != null ? f.label + " · " : "") + codec + (ch.isEmpty() ? "" : " " + ch);
+                String ch = f.channelCount == 2 ? "Stereo" : (f.channelCount == 6 ? "5.1" : (f.channelCount > 0 ? (f.channelCount + "ch") : ""));
+                String badge = (ch.isEmpty() ? "" : ch + " · ") + codec;
+                String sub = f.label != null ? f.label : "";
                 final Tracks.Group fg = g;
                 final int fi = i;
-                rows.add(new PlayerAdapters.SheetItem("Áudio · " + lang, sub.trim(), sel ? "Ativo" : "", sel, () -> {
+                rows.add(new PlayerAdapters.SheetItem("Áudio · " + lang, sub.trim(), badge.trim(), sel, () -> {
                     TrackSelectionParameters params = player.getTrackSelectionParameters()
                         .buildUpon()
                         .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
@@ -183,7 +184,7 @@ final class PlayerTrackDiagnostics {
                 if (!g.isTrackSupported(i)) continue;
                 if (subCount == 0) {
                     boolean disabled = player.getTrackSelectionParameters().disabledTrackTypes.contains(C.TRACK_TYPE_TEXT);
-                    rows.add(new PlayerAdapters.SheetItem("Legendas · Desativadas", "", disabled ? "Ativo" : "", disabled, () -> {
+                    rows.add(new PlayerAdapters.SheetItem("Legendas · Desativadas", "", "", disabled, () -> {
                         TrackSelectionParameters params = player.getTrackSelectionParameters()
                             .buildUpon()
                             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
@@ -197,7 +198,7 @@ final class PlayerTrackDiagnostics {
                 String lang = f.language != null ? f.language.toUpperCase(Locale.ROOT) : ("Legenda " + subCount);
                 final Tracks.Group fg = g;
                 final int fi = i;
-                rows.add(new PlayerAdapters.SheetItem("Legendas · " + lang, f.label != null ? f.label : "", sel ? "Ativo" : "", sel, () -> {
+                rows.add(new PlayerAdapters.SheetItem("Legendas · " + lang, f.label != null ? f.label : "", "", sel, () -> {
                     TrackSelectionParameters params = player.getTrackSelectionParameters()
                         .buildUpon()
                         .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
@@ -220,7 +221,7 @@ final class PlayerTrackDiagnostics {
                 String sub = f.frameRate > 0 ? (Math.round(f.frameRate) + " fps") : "";
                 final Tracks.Group fg = g;
                 final int fi = i;
-                videoRows.add(new PlayerAdapters.SheetItem("Vídeo · " + f.width + "x" + f.height, sub, sel ? "Ativo" : "", sel, () -> {
+                videoRows.add(new PlayerAdapters.SheetItem("Vídeo · " + f.width + "x" + f.height, "", sub, sel, () -> {
                     TrackSelectionParameters params = player.getTrackSelectionParameters()
                         .buildUpon()
                         .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
