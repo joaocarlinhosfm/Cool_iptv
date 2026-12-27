@@ -222,7 +222,7 @@
 
 .icon-btn.is-over-media {
   border-radius: 50%;
-  background: rgba(10, 15, 24, 0.72);
+  background: rgba(14, 14, 16, 0.72);
   border-color: rgba(255, 255, 255, 0.22);
   color: #f2f5f9;
 }
@@ -362,7 +362,6 @@
 
 .tab-item[aria-selected="true"], .tab-item.active {
   color: var(--text);
-  font-weight: 600;
   border-bottom-color: var(--accent);
 }
 
@@ -402,7 +401,6 @@
   background: var(--invert-bg);
   border-color: var(--invert-bg);
   color: var(--invert-ink);
-  font-weight: 600;
 }
 
 /* ----------------------------------------------------------------------------
@@ -452,7 +450,6 @@
   background: var(--surface);
   border-left-color: var(--accent);
   color: var(--text);
-  font-weight: 600;
 }
 
 .menu-item.active svg, .menu-item[aria-current="true"] svg {
@@ -861,7 +858,6 @@
 
 .nav-tab[aria-current="page"] {
   color: var(--text);
-  font-weight: 700;
 }
 
 .nav-tab[aria-current="page"] .nav-pill {

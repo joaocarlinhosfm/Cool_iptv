@@ -1,9 +1,9 @@
 {
   "name": "vorta-tv",
-  "version": "3.5.1",
+  "version": "3.6.0",
   "private": true,
   "type": "module",
-  "description": "VORTA v3.5.1 - Hotfix arranque tela preta (this.els no construtor de PlayerOverlay), proteção global em bootstrap() e altura da lista no sheet nativo",
+  "description": "VORTA v3.6.0 - UI Slop Audit & Standardization: plain copy, zero legacy colors, zero stacked card borders, zero active font-weight shifts, >=44px tap targets, URL hash state & dead CSS/JS removal",
   "scripts": {
     "test": "node --test tests/core.test.mjs",
     "android:prepare": "npx cap add android && npx cap sync android && node scripts/patch-android.js",

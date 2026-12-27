@@ -155,7 +155,7 @@ let gradle = fs.readFileSync(appGradlePath, 'utf8');
 
 // 3a. Atualizar versionCode (automático por build) e versionName (de package.json)
 const pkgJson = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
-const appVersionName = pkgJson.version || '3.5.1';
+const appVersionName = pkgJson.version || '3.6.0';
 const runNum = parseInt(process.env.GITHUB_RUN_NUMBER || '1', 10);
 const appVersionCode = 100 + (Number.isFinite(runNum) && runNum > 0 ? runNum : 1);
 
@@ -307,8 +307,10 @@ if (fs.existsSync(stylesPath)) {
       /<style name="AppTheme\.NoActionBar"[^>]*>/,
       `$&
         <item name="android:windowBackground">#0E0E10</item>
-        <item name="android:statusBarColor">#0E0E10</item>
-        <item name="android:navigationBarColor">#0E0E10</item>`
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>`
     );
     fs.writeFileSync(stylesPath, stylesXml, 'utf8');
   }

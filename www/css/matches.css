@@ -32,7 +32,7 @@ grid-column: 1 / -1;
   padding: 32px 24px;
   border-radius: var(--r-xl);
   background: var(--surface);
-  border: 1px solid var(--line-strong);
+  border: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -106,7 +106,7 @@ content: "";
 padding: 16px;
   border-radius: var(--r-xl);
   background: var(--surface);
-  border: 1px solid var(--line-strong);
+  border: 0;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -680,8 +680,8 @@ body.tv-mode .match-comp-card:nth-child(n + 3) {
 }
 
 .match-row-play {
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   background: transparent;
   color: var(--text-3);

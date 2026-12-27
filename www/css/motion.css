@@ -12,6 +12,7 @@
 .mobile-search-btn,
 .mobile-profile-btn,
 .mobile-section-menu,
+.a1-hero-league,
 .a1-hero-status-pill,
 .a1-hero-fav,
 .a1-hero-circle-btn,
@@ -182,39 +183,9 @@ body:not(.tv-layout) .fb-hero-track {
   box-shadow: 0 6px 20px rgba(255, 90, 78, 0.42);
 }
 
-/* Reflexo especular suave nos CTAs principais do Hero */
-@keyframes vortaSheenSweep {
-  0%, 72% {
-    transform: translate3d(-140%, 0, 0) skewX(-22deg);
-    opacity: 0;
-  }
-  78% {
-    opacity: 0.45;
-  }
-  100% {
-    transform: translate3d(260%, 0, 0) skewX(-22deg);
-    opacity: 0;
-  }
-}
-
 body:not(.tv-layout) .a1-hero-actions .btn-primary,
 body:not(.tv-layout) .cin-hero-actions .btn-primary {
-  position: relative;
-  overflow: hidden;
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.85);
-}
-
-body:not(.tv-layout) .a1-hero-actions .btn-primary::after,
-body:not(.tv-layout) .cin-hero-actions .btn-primary::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 44%;
-  pointer-events: none;
-  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.65) 50%, transparent 100%);
-  animation: vortaSheenSweep 5.6s var(--ease-cinematic) infinite;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
 }
 
 body:not(.tv-layout) .a1-hero-actions .btn-secondary,
@@ -372,8 +343,6 @@ body:not(.tv-layout) .cin-hero-actions .btn-secondary {
     transition: none;
   }
 
-  body:not(.tv-layout) .a1-hero-actions .btn-primary::after,
-  body:not(.tv-layout) .cin-hero-actions .btn-primary::after,
   .vorta-shimmer {
     animation: none;
   }

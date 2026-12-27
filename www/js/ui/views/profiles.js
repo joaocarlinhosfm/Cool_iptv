@@ -98,7 +98,7 @@ function buildXtreamFormHtml({ isFirstRun = false } = {}) {
           <svg class="icon" aria-hidden="true"><use href="#i-back"/></svg>Voltar
         </button>
         <h1 class="title">Ligar conta Xtream Codes</h1>
-        <p class="lead">Os dados ficam cifrados neste dispositivo. O guia EPG XMLTV é configurado automaticamente.</p>
+        <p class="lead">Guardado apenas neste dispositivo. Guia de programação automático.</p>
         <p class="hint">OK para editar · Voltar para sair</p>
       </div>
 
@@ -130,7 +130,7 @@ function buildXtreamFormHtml({ isFirstRun = false } = {}) {
             </button>
           </div>
         </div>
-        <button class="btn btn-primary btn-block" type="submit" data-focusable="true">Ligar</button>
+        <button class="btn btn-primary btn-block" type="submit" data-focusable="true">Ligar conta</button>
       </form>
     </div>
   `;
@@ -192,7 +192,7 @@ function buildM3uFormHtml(mode, { isFirstRun = false } = {}) {
           </div>
         </div>
 
-        <button class="btn btn-primary btn-block" type="submit" data-focusable="true">Importar</button>
+        <button class="btn btn-primary btn-block" type="submit" data-focusable="true">Importar lista</button>
       </form>
     </div>
   `;

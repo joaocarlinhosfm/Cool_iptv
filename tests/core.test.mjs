@@ -3324,7 +3324,7 @@ test('VORTA v3.0.0 Broadcast Glass & Fluid Motion: frosted glass, sliding pill, 
   assert.equal(motionCss.includes('backdrop-filter: blur(18px) saturate(165%);'), true);
   assert.equal(motionCss.includes('.vorta-pill-indicator'), true);
   assert.equal(motionCss.includes('.vorta-flip-ghost'), true);
-  assert.equal(motionCss.includes('@keyframes vortaSheenSweep'), true);
+  assert.equal(motionCss.includes('@keyframes vortaSheenSweep'), false);
   assert.equal(motionCss.includes('@keyframes vortaShimmer'), true);
   assert.equal(motionCss.includes('@keyframes vortaSpringPop'), true);
   assert.equal(motionCss.includes('prefers-reduced-motion: reduce'), true);
@@ -3604,4 +3604,91 @@ test('Hotfix tela preta v3.5.1: PlayerOverlay nunca acede a this.els antes de o 
   // 4. exo_sheet_list usa wrap_content dentro de exo_sheet_card (nunca 0dp + weight=1 em wrap_content)
   const exoXml = fs.readFileSync(new URL('scripts/native-templates/activity_exo_player.xml', rootDir), 'utf8');
   assert.match(exoXml, /exo_sheet_list[\s\S]{0,140}android:layout_height="wrap_content"/);
+});
+
+test('Polimento Página Inicial v3.5.2: edge-to-edge real na barra de estado, Hero sem dupla barra superior, scrollbars ocultas, Próximos Jogos 252px e Continuar a Ver compacto', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  // 1. Edge-to-edge real em MainActivity.java e styles.xml (patch-android.js)
+  const maSrc = fs.readFileSync(new URL('scripts/native-templates/MainActivity.java', rootDir), 'utf8');
+  assert.equal(maSrc.includes('clearEdgeToEdgePadding('), true);
+  assert.equal(maSrc.includes('ViewCompat.requestApplyInsets(contentView);'), true);
+  assert.equal(maSrc.includes('LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS'), true);
+
+  const patchSrc = fs.readFileSync(new URL('scripts/patch-android.js', rootDir), 'utf8');
+  assert.equal(patchSrc.includes('<item name="android:statusBarColor">@android:color/transparent</item>'), true);
+  assert.equal(patchSrc.includes('windowLayoutInDisplayCutoutMode'), true);
+
+  // 2. Hero mobile sem dupla barra superior (.a1-hero-card-top removida -> .a1-hero-meta-bar integrada e estrela 48px nas ações)
+  const hmJs = fs.readFileSync(new URL('www/js/ui/views/home.js', rootDir), 'utf8');
+  assert.equal(hmJs.includes('a1-hero-card-top'), false);
+  assert.equal(hmJs.includes('a1-hero-meta-bar'), true);
+  assert.equal(hmJs.includes('a1-ch-fav-mark'), true);
+  assert.equal(hmJs.includes('a1-ch-title'), true);
+
+  // 3. Scrollbars horizontais ocultas, Próximos Jogos 252px sem corte, Continuar a Ver 188x104
+  const hmCss = fs.readFileSync(new URL('www/css/home.css', rootDir), 'utf8');
+  assert.equal(hmCss.includes('.home-rail-track, .a1-today-track { scrollbar-width: none; }'), true);
+  assert.equal(hmCss.includes('min-width: 252px;'), true);
+  assert.equal(hmCss.includes('width: 188px;'), true);
+  assert.equal(hmCss.includes('height: 104px;'), true);
+});
+
+test('UI Slop Audit & Standardization (v3.6.0): copy limpa, zero cores navy/cyan legadas, zero layout shift de font-weight, alvos >= 44px, estado no URL e limpeza de CSS morto', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  // 1. Zero cores navy/cyan/slate legadas em qualquer folha CSS
+  const cssDir = new URL('www/css/', rootDir);
+  for (const fn of fs.readdirSync(cssDir)) {
+    if (!fn.endsWith('.css') || fn === 'tokens.css') continue;
+    const css = fs.readFileSync(new URL(fn, cssDir), 'utf8');
+    assert.equal(css.includes('rgba(110, 198, 240'), false, `${fn} ainda contém ciano legado`);
+    assert.equal(css.includes('#0a0f18'), false, `${fn} ainda contém navy legado #0a0f18`);
+    assert.equal(css.includes('#94a3b8'), false, `${fn} ainda contém slate legado #94a3b8`);
+  }
+
+  // 2. Copy de utilizador limpa sem jargão interno em profile-tab.js, cinema-detail.js e matches.js
+  const ptJs = fs.readFileSync(new URL('www/js/ui/views/profile-tab.js', rootDir), 'utf8');
+  assert.equal(ptJs.includes('verificação SHA-256'), false);
+  assert.equal(ptJs.includes('Guardar Cinema'), true);
+  assert.equal(ptJs.includes('Guardar Guia EPG'), true);
+  assert.equal(ptJs.includes('Guardar formato'), true);
+
+  const cdJs = fs.readFileSync(new URL('www/js/ui/views/cinema-detail.js', rootDir), 'utf8');
+  assert.equal(cdJs.includes('A obter metadados IMDb...'), false);
+  assert.equal(cdJs.includes('Pronto a ver'), true);
+
+  // 3. Zero animações decorativas de brilho contínuo (vortaSheenSweep) e zero .a1-hero-arena
+  const motionCss = fs.readFileSync(new URL('www/css/motion.css', rootDir), 'utf8');
+  assert.equal(motionCss.includes('vortaSheenSweep'), false);
+
+  const hmJs = fs.readFileSync(new URL('www/js/ui/views/home.js', rootDir), 'utf8');
+  assert.equal(hmJs.includes('a1-hero-arena'), false);
+
+  // 4. Alvos táteis >= 44px em chips de categorias, botão play de jogos, stepper de áudio e hit-area ::after nos dots
+  const chCss = fs.readFileSync(new URL('www/css/channels.css', rootDir), 'utf8');
+  assert.equal(chCss.includes('min-height: 38px;'), false);
+  assert.equal(chCss.includes('.mch-stage-card'), false);
+
+  const mtCss = fs.readFileSync(new URL('www/css/matches.css', rootDir), 'utf8');
+  assert.equal(mtCss.includes('width: 36px;'), false);
+
+  const plCss = fs.readFileSync(new URL('www/css/player.css', rootDir), 'utf8');
+  assert.equal(plCss.includes('width: 38px;'), false);
+
+  const hmCss = fs.readFileSync(new URL('www/css/home.css', rootDir), 'utf8');
+  assert.equal(hmCss.includes('.hero-dot::after'), true);
+
+  const cinCss = fs.readFileSync(new URL('www/css/cinema.css', rootDir), 'utf8');
+  assert.equal(cinCss.includes('.cin-hero-dot::after'), true);
+  assert.equal(cinCss.includes('.cin-rd-pill'), false);
+
+  // 5. Persistência de separador/filtros no URL hash em workspace.js + tokens --fs-meta/--fs-micro
+  const wsJs = fs.readFileSync(new URL('www/js/ui/views/workspace.js', rootDir), 'utf8');
+  assert.equal(wsJs.includes('function syncUrlState('), true);
+  assert.equal(wsJs.includes('function readInitialUrlState('), true);
+
+  const tokCss = fs.readFileSync(new URL('www/css/tokens.css', rootDir), 'utf8');
+  assert.equal(tokCss.includes('--fs-meta: 12px;'), true);
+  assert.equal(tokCss.includes('--fs-micro: 11px;'), true);
 });

@@ -462,7 +462,7 @@ export function renderMatchesSection(containerEl, {
     listEl.innerHTML = `
       <div class="matches-empty-glass">
         <h3>Escolhe as tuas equipas e ligas</h3>
-        <p class="muted-sm">A VORTA obtém o calendário oficial de jogos, estatísticas em direto, emblemas e liga-os aos canais da tua lista IPTV.</p>
+        <p class="muted-sm">Escolhe as tuas equipas e ligas para acompanhar jogos e abrir os canais diretamente.</p>
         <button type="button" class="btn btn-primary" data-matches-action="prefs" data-focusable="true">
           ${TUNE_SVG}<span>Gerir equipas</span>
         </button>
@@ -502,7 +502,7 @@ export function renderMatchesSection(containerEl, {
       ? 'Sem jogos a decorrer neste momento'
       : `Sem jogos agendados para ${activeDayObj.label}`;
     const emptyDesc = fetchFailed
-      ? `Sem resposta da ESPN${fetchError ? ` (${fetchError})` : ''}. Verifica a ligação e toca em Tentar.`
+      ? `Não foi possível atualizar os jogos${fetchError ? ` (${fetchError})` : ''}. Verifica a ligação e tenta novamente.`
       : (matches || []).length > 0 && activeDayObj.key !== 'all'
       ? `Tens ${(matches || []).length} jogos agendados noutros dias. Toca em "Próximos dias" para ver o calendário completo.`
       : 'Não há jogos oficiais agendados para os filtros selecionados. Ativa as competições principais em "Gerir equipas" ou atualiza.';

@@ -202,16 +202,16 @@ export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChange
       `;
     }
     if (isLoadingDetails) {
-      return `<div class="cin-empty-streams">A obter metadados IMDb...</div>`;
+      return `<div class="cin-empty-streams">A carregar detalhes...</div>`;
     }
     if (details && !details.imdbId) {
-      return `<div class="cin-empty-streams">Título sem ID IMDb disponível — sem fontes Real-Debrid.</div>`;
+      return `<div class="cin-empty-streams">Sem fontes disponíveis para este título.</div>`;
     }
     if (isLoadingStreams) {
       return `
         <div class="cin-empty-streams">
           <div class="spinner"></div>
-          <span>A procurar fontes em cache Real-Debrid...</span>
+          <span>A procurar fontes...</span>
         </div>
       `;
     }
@@ -229,7 +229,7 @@ export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChange
             <span class="cin-stream-body">
               <span class="cin-stream-name">${escapeHtml(st.filename)}</span>
               <span class="cin-stream-meta">${escapeHtml(metaParts.join(' · '))}</span>
-              <span class="cin-stream-status">${st.cached ? 'Instantâneo (Em Cache)' : 'Disponível via Real-Debrid'}</span>
+              <span class="cin-stream-status">${st.cached ? 'Pronto a ver' : 'Disponível'}</span>
             </span>
           </button>
         `;
@@ -395,7 +395,7 @@ export function createCinemaDetailController(hostEl, { onPlayVod, onStatesChange
           <aside class="cin-streams-panel" aria-label="Fontes Real-Debrid">
             <div class="cin-streams-head">
               <div>
-                <h3>Fontes Real-Debrid (RD+)</h3>
+                <h3>Fontes disponíveis</h3>
                 <span class="meta-line" id="cd-subs-badge">
                   ${subtitles.length > 0 ? `Legendas: ${subtitles.length} PT disponíveis` : 'Legendas: Automáticas PT'}
                 </span>

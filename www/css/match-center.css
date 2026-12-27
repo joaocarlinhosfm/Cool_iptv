@@ -467,7 +467,6 @@ font-size: 0.74rem;
   padding: 4px 8px;
   border-radius: 999px;
   background: var(--surface-2);
-  border-left: 2.5px solid var(--tag-dot, var(--accent-text));
 }
 
 .mc-mom-nav {

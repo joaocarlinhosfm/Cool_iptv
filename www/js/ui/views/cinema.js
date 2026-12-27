@@ -200,7 +200,7 @@ export function createCinemaController(panelEl, { onOpenDetail, toast }) {
           }
           <span class="cin-poster-badges">
             ${item.rating ? `<span class="cin-rate-badge">★ ${escapeHtml(item.rating)}</span>` : ''}
-            <span class="cin-type-badge">${badgeType}</span>
+            ${activeFilter === 'movie' || activeFilter === 'series' ? '' : `<span class="cin-type-badge">${badgeType}</span>`}
           </span>
         </span>
         <span class="cin-poster-title">${escapeHtml(item.title)}</span>

@@ -265,7 +265,7 @@ export function renderProfileTab(containerEl, {
               <svg class="icon" aria-hidden="true"><use href="#i-back"/></svg>Perfil
             </button>
             <h1 class="title">Cinema e Séries</h1>
-            <p class="lead">O catálogo funciona automaticamente. Cola apenas os URLs dos teus addons Stremio / Real-Debrid (cifrados no Android KeyStore).</p>
+            <p class="lead">O catálogo está pronto. Cola os links dos teus addons para reproduzir (guardados apenas neste dispositivo).</p>
             <p class="hint">OK para editar · Voltar para sair</p>
           </div>
           <form class="form split-main" id="pt-sub-cinema-form">
@@ -281,17 +281,21 @@ export function renderProfileTab(containerEl, {
                 <input id="pt-tmdb-token" type="password" value="${escapeHtml(draftTmdbToken)}" placeholder="Opcional — deixa vazio para usar o catálogo integrado" data-focusable="true" />
               </div>
             </div>
-            <button type="submit" class="btn btn-primary btn-block" data-focusable="true">Guardar</button>
+            <button type="submit" id="pt-save-cinema" class="btn btn-primary btn-block" data-focusable="true">Guardar Cinema</button>
           </form>
         </div>
       `;
 
       containerEl.querySelector('[data-pt-back]').addEventListener('click', paintMain);
-      containerEl.querySelector('#pt-sub-cinema-form').addEventListener('submit', (e) => {
+      containerEl.querySelector('#pt-sub-cinema-form').addEventListener('submit', async (e) => {
         e.preventDefault();
+        const btn = containerEl.querySelector('#pt-save-cinema');
+        if (btn?.disabled) return;
+        if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); }
         draftTmdbToken = containerEl.querySelector('#pt-tmdb-token').value.trim();
         draftRdAddonsText = containerEl.querySelector('#pt-rd-addons').value;
-        onSaveSettings?.(buildSettingsPatch());
+        try { await onSaveSettings?.(buildSettingsPatch()); }
+        finally { if (btn?.isConnected) { btn.disabled = false; btn.removeAttribute('aria-busy'); } }
       });
       containerEl.querySelector('#pt-rd-addons')?.focus({ preventScroll: true });
       return;
@@ -324,7 +328,7 @@ export function renderProfileTab(containerEl, {
               </div>
             </div>
             <div class="subview-actions">
-              <button type="submit" class="btn btn-primary btn-block" data-focusable="true">Guardar</button>
+              <button type="submit" id="pt-save-epg" class="btn btn-primary btn-block" data-focusable="true">Guardar Guia EPG</button>
               <button id="pt-sync-epg" type="button" class="btn btn-secondary" ${isSyncingEpg ? 'disabled aria-busy="true"' : ''} data-focusable="true">
                 ${isSyncingEpg ? 'A atualizar...' : 'Atualizar EPG'}
               </button>
@@ -347,10 +351,14 @@ export function renderProfileTab(containerEl, {
         draftEpgUrl = containerEl.querySelector('#pt-epg-url').value.trim();
         onSyncEpg?.(buildSettingsPatch());
       });
-      containerEl.querySelector('#pt-sub-epg-form').addEventListener('submit', (e) => {
+      containerEl.querySelector('#pt-sub-epg-form').addEventListener('submit', async (e) => {
         e.preventDefault();
+        const btn = containerEl.querySelector('#pt-save-epg');
+        if (btn?.disabled) return;
+        if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); }
         draftEpgUrl = containerEl.querySelector('#pt-epg-url').value.trim();
-        onSaveSettings?.(buildSettingsPatch());
+        try { await onSaveSettings?.(buildSettingsPatch()); }
+        finally { if (btn?.isConnected) { btn.disabled = false; btn.removeAttribute('aria-busy'); } }
       });
       containerEl.querySelector('#pt-epg-url')?.focus({ preventScroll: true });
       return;
@@ -367,7 +375,7 @@ export function renderProfileTab(containerEl, {
             <p class="lead">${
               isXtream
                 ? 'Escolhe o protocolo de transmissão para a tua conta Xtream Codes.'
-                : 'Listas M3U usam automaticamente o formato de cada canal com aceleração Media3 + FFmpeg.'
+                : 'A aplicação escolhe automaticamente o melhor formato de vídeo e áudio para cada canal.'
             }</p>
             <p class="hint">OK para selecionar · Voltar para sair</p>
           </div>
@@ -382,12 +390,12 @@ export function renderProfileTab(containerEl, {
                     <button type="button" class="segmented-btn" role="radio" aria-checked="${draftFormat === 'ts' ? 'true' : 'false'}" data-pt-fmt="ts" data-focusable="true">MPEG-TS (.ts)</button>
                   </div>
                 </div>
-                <button id="pt-save-playback" type="button" class="btn btn-primary btn-block" data-focusable="true">Guardar</button>
+                <button id="pt-save-playback" type="button" class="btn btn-primary btn-block" data-focusable="true">Guardar formato</button>
               `
                 : `
                 <div class="card account">
                   <div class="account-meta">
-                    <p class="account-name">Media3 + FFmpeg</p>
+                    <p class="account-name">Reprodução automática</p>
                     <p class="account-sub">Seleção automática da melhor qualidade de vídeo e áudio.</p>
                   </div>
                 </div>
@@ -408,8 +416,13 @@ export function renderProfileTab(containerEl, {
             b.setAttribute('aria-checked', b === btn ? 'true' : 'false');
           });
         });
-        containerEl.querySelector('#pt-save-playback').addEventListener('click', () => {
-          onSaveSettings?.(buildSettingsPatch());
+        const savePbBtn = containerEl.querySelector('#pt-save-playback');
+        savePbBtn.addEventListener('click', async () => {
+          if (savePbBtn.disabled) return;
+          savePbBtn.disabled = true;
+          savePbBtn.setAttribute('aria-busy', 'true');
+          try { await onSaveSettings?.(buildSettingsPatch()); }
+          finally { if (savePbBtn.isConnected) { savePbBtn.disabled = false; savePbBtn.removeAttribute('aria-busy'); } }
         });
         fmtSeg.querySelector('[aria-checked="true"]')?.focus({ preventScroll: true });
       } else {
@@ -425,7 +438,7 @@ export function renderProfileTab(containerEl, {
         ? `<p class="meta-live" id="pt-net-status"><span class="live-dot"></span>VPN ativa${wgEndpoint ? ` · ${escapeHtml(wgEndpoint)}` : ''}</p>`
         : hasWgConf
         ? `<p class="meta-live" id="pt-net-status"><span class="live-dot"></span>Configuração ativa · Desligada</p>`
-        : `<p class="meta-line" id="pt-net-status">Ligação direta (DNS 1.1.1.1 + Anti-DPI)</p>`;
+        : `<p class="meta-line" id="pt-net-status">Ligação direta</p>`;
 
       const wgConfigBlockHtml = hasWgConf
         ? `
@@ -466,7 +479,7 @@ export function renderProfileTab(containerEl, {
               <svg class="icon" aria-hidden="true"><use href="#i-back"/></svg>Perfil
             </button>
             <h1 class="title">VPN</h1>
-            <p class="lead">Importa um ficheiro WireGuard (.conf da Proton VPN ou servidor próprio). As chaves ficam cifradas no Android KeyStore.</p>
+            <p class="lead">Importa um ficheiro WireGuard (.conf). Os dados ficam protegidos apenas neste dispositivo.</p>
             <div class="pt-net-status-wrap">${statusHtml}</div>
             <p class="hint">OK para editar · Voltar para sair</p>
           </div>
@@ -616,7 +629,7 @@ export function renderProfileTab(containerEl, {
             <svg class="icon" aria-hidden="true"><use href="#i-back"/></svg>Perfil
           </button>
           <h1 class="title">Atualizações da app</h1>
-          <p class="lead">VORTA v${escapeHtml(APP_VERSION)} · Media3 + FFmpeg · Atualizações OTA com verificação SHA-256.</p>
+          <p class="lead">VORTA v${escapeHtml(APP_VERSION)} · Atualizações diretas da aplicação.</p>
           <p class="hint">OK para confirmar · Voltar para sair</p>
         </div>
         <div class="form split-main">

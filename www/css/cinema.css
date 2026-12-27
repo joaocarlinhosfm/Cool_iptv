@@ -93,12 +93,19 @@ body:not(.tv-layout) .cin-hero-wrap {
 }
 
 .cin-hero-dot {
+  position: relative;
   width: 6px;
   height: 4px;
   padding: 0;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.26);
   transition: width 220ms var(--ease), background-color 220ms var(--ease);
+}
+
+.cin-hero-dot::after {
+  content: "";
+  position: absolute;
+  inset: -16px -4px;
 }
 
 .cin-hero-dot.active {
@@ -132,30 +139,6 @@ body:not(.tv-layout) .cin-hero-wrap {
 .cin-hero-star {
   color: var(--accent-text);
   font-weight: 700;
-}
-
-.cin-detail-meta {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.cin-detail-pills {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.cin-rd-pill {
-  font-size: 0.7rem;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  padding: 4px 8px;
-  border-radius: var(--r-md);
-  background: var(--accent);
-  color: var(--accent-ink);
 }
 
 .cin-hero-title {
@@ -219,13 +202,6 @@ body:not(.tv-layout) .cin-hero-actions .btn-primary {
   background: rgba(var(--accent-rgb), 0.22);
   border-color: var(--accent);
   color: var(--accent);
-}
-
-.cin-detail-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 4px;
 }
 
 .cin-rails-body {
@@ -294,6 +270,7 @@ body.tv-mode .cin-rail:nth-child(n + 2) {
 }
 
 .cin-rail-track {
+  scrollbar-width: none;
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: 136px;
@@ -719,12 +696,6 @@ body.tv-mode .cin-rail:nth-child(n + 2) {
   gap: 8px;
 }
 
-.cin-hero .subtle-tag {
-  background: rgba(17, 26, 40, 0.82);
-  border-color: rgba(255, 255, 255, 0.16);
-  color: #f2f5f9;
-}
-
 @media (min-width: 860px) {
   .cin-hero {
     min-height: 410px;
@@ -857,11 +828,7 @@ body.tv-layout .cin-type-badge {
   font-size: 0.86rem;
 }
 
-body.tv-layout .cin-rd-pill {
-  font-size: 0.86rem;
-}
-
-body.tv-layout .cin-rd-badge {
+body.tv-layout body.tv-layout .cin-rd-badge {
   font-size: 0.86rem;
 }
 
@@ -1054,3 +1021,6 @@ body.tv-layout .cin-search-grid {
     transform: translateY(-2px);
   }
 }
+
+.cin-rail-track::-webkit-scrollbar, .cin-seasons-bar::-webkit-scrollbar, .cin-cast-row::-webkit-scrollbar { display: none; }
+.cin-seasons-bar, .cin-cast-row { scrollbar-width: none; }

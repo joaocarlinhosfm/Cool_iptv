@@ -507,7 +507,7 @@ font-size: 0.9rem;
 font-size: 0.78rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: #94a3b8;
+  color: var(--text-2);
   flex-shrink: 0;
 }
 
@@ -550,7 +550,7 @@ padding: 4px 12px;
 
 .tv-epg-bar-empty {
 font-size: 0.85rem;
-  color: #94a3b8;
+  color: var(--text-2);
 }
 
 .mobile-ch-search-box {
@@ -566,21 +566,6 @@ background: var(--surface);
 .mobile-ch-search-box input {
 color: var(--text);
   height: 42px;
-}
-
-.mch-stage-ch-name {
-color: var(--text);
-}
-
-.mch-stage-prog {
-color: var(--text);
-}
-
-.mch-stage-card {
-background: var(--surface);
-  border: 0;
-  border-radius: var(--r-xl);
-  box-shadow: none;
 }
 
 .mobile-ch-toolbar-row {
@@ -605,7 +590,7 @@ background: var(--surface);
 }
 
 .mcat-chip {
-  min-height: 38px;
+  min-height: 44px;
   padding: 0 12px;
   border-radius: 999px;
   flex-shrink: 0;
@@ -703,125 +688,6 @@ background: var(--surface);
     align-items: center;
     gap: 4px;
     flex-shrink: 0;
-  }
-
-  .mch-stage-card {
-    position: relative;
-    width: 100%;
-    min-height: 148px;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 12px 16px;
-    border: 1px solid var(--line);
-    cursor: pointer;
-  }
-
-  .mch-stage-top {
-    position: relative;
-    z-index: 2;
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-  }
-
-  .mch-stage-center {
-    position: relative;
-    z-index: 2;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 0;
-  }
-
-  .mch-stage-bottom {
-    position: relative;
-    z-index: 2;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-
-  .mch-hero-logo-box {
-    height: 40px;
-    max-width: 120px;
-    display: flex;
-    align-items: center;
-  }
-
-  .mch-hero-logo-box img {
-    max-width: 100%;
-    max-height: 100%;
-    object-fit: contain;
-  }
-
-  .mch-logo-fallback {
-    font-size: 1.2rem;
-    font-weight: 800;
-    color: var(--accent-text);
-    align-items: center;
-  }
-
-  .mch-stage-ch-name {
-    font-size: 0.78rem;
-    font-weight: 700;
-  }
-
-  .mch-stage-time {
-    color: var(--text-2);
-    font-weight: 500;
-  }
-
-  .mch-stage-prog {
-    font-size: 0.94rem;
-    font-weight: 700;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .mch-stage-next {
-    font-size: 0.72rem;
-    color: var(--text-2);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .mch-stage-progress {
-    width: 100%;
-    height: 3px;
-    border-radius: 999px;
-    background: var(--line-strong);
-    overflow: hidden;
-  }
-
-  .mch-stage-progress-fill {
-    height: 100%;
-    border-radius: 999px;
-    background: linear-gradient(90deg, var(--accent-text) 0%, var(--accent-text) 100%);
-  }
-
-  .mch-stage-empty {
-    min-height: 96px;
-    border-radius: 18px;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 12px;
-    color: var(--text-2);
-    font-size: 0.85rem;
-  }
-
-  .mch-empty-logo {
-    width: 32px;
-    height: 32px;
-    opacity: 0.85;
   }
 
   .mobile-ch-search-box {
@@ -983,12 +849,7 @@ body.tv-layout .ch-prog-title {
   color: var(--text);
 }
 
-body.tv-layout .ch-sub-meta {
-  font-size: 0.82rem;
-  color: var(--text-2);
-}
-
-body.tv-layout .ch-quality-badge {
+body.tv-layout body.tv-layout .ch-quality-badge {
   display: inline-flex;
   align-items: center;
   padding: 0 4px;

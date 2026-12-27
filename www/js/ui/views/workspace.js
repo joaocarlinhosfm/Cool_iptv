@@ -1,4 +1,4 @@
-import { BACK_SVG, CLOCK_SVG, FILTER_SVG, PLAY_SVG, SEARCH_SVG, STAR_OUTLINE_SVG, STAR_SVG } from '../../core/utils.js';
+import { BACK_SVG, CLOCK_SVG, FILTER_SVG, SEARCH_SVG, STAR_OUTLINE_SVG, STAR_SVG } from '../../core/utils.js';
 /**
  * Workspace Unificado VORTA (Broadcast Nórdico)
  * 5 separadores principais + Pesquisa Global:
@@ -38,7 +38,6 @@ import {
   buildEnrichedChannelPlaylist,
   buildMobileCategoryChipsHtml,
   buildMobileCategorySheetItemsHtml,
-  buildMobileChannelHeroHtml,
   buildTvChannelDetailHtml,
   buildTvChannelHeaderHtml,
   createChannelsDpadHandler,
@@ -304,23 +303,9 @@ export async function renderWorkspaceView(container, profile, ctx) {
   }
 
   function paintMobileChannelHero(ch = null) {
-    if (!mobileHeroEl) return;
-    const target =
-      ch ||
-      currentChannels.find((c) => c.id === selectedMobileChannelId) ||
-      currentChannels.find((c) => c.id === playingChannelId) ||
-      currentChannels[0] ||
-      null;
-
+    if (!isMobileChannelsMode()) return;
+    const target = ch || currentChannels.find((c) => c.id === selectedMobileChannelId) || currentChannels[0] || null;
     selectedMobileChannelId = target ? target.id : null;
-    mobileHeroEl.innerHTML = buildMobileChannelHeroHtml({
-      target,
-      epg: target ? buildEpg(target) : null,
-      isFav: target ? favoritesSet.has(target.id) : false,
-      starSvg: STAR_SVG,
-      starOutlineSvg: STAR_OUTLINE_SVG,
-      playSvg: PLAY_SVG
-    });
   }
 
   function applyMobileInlineFilter() {
@@ -438,24 +423,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
     paintMobileCatSheetList(mobileCatSheetSearchEl.value);
   });
 
-  mobileHeroEl.addEventListener('click', async (event) => {
-    const target = currentChannels.find((c) => c.id === selectedMobileChannelId) || currentChannels[0];
-    if (!target) return;
 
-    if (event.target.closest('[data-mch-fav="true"]')) {
-      event.stopPropagation();
-      const nextFav = await toggleFavorite(activeProfile.id, target);
-      if (nextFav) favoritesSet.add(target.id);
-      else favoritesSet.delete(target.id);
-      favoriteChannels = await getFavoriteChannels(activeProfile.id);
-      paintMobileChannelHero(target);
-      vview.updateVisible(patchChannelElement);
-      ctx.toast(nextFav ? 'Adicionado aos favoritos' : 'Removido dos favoritos');
-      return;
-    }
-
-    openChannelDirect(target, currentChannels);
-  });
 
   function patchChannelElement(btn, ch) {
     patchChannelRowNode(btn, ch, {
@@ -835,7 +803,7 @@ export async function renderWorkspaceView(container, profile, ctx) {
     if (!activeProfile.epgUrl) {
       if (!silent) {
         selectTab('profile');
-        ctx.toast('Adiciona o URL EPG XMLTV no separador Perfil.');
+        ctx.toast('Adiciona o link do Guia EPG no separador Perfil.');
       }
       return;
     }
@@ -999,8 +967,41 @@ export async function renderWorkspaceView(container, profile, ctx) {
     }
   }
 
+  function syncUrlState(tab = activeTab) {
+    if (typeof window === 'undefined' || !window.history?.replaceState) return;
+    try {
+      const params = new URLSearchParams();
+      params.set('tab', tab);
+      if (tab === 'games' && activeMatchDayFilter && activeMatchDayFilter !== 'today') {
+        params.set('day', activeMatchDayFilter);
+      }
+      if (tab === 'games' && activeMatchFilter && activeMatchFilter !== 'all') {
+        params.set('mfilter', activeMatchFilter);
+      }
+      const nextHash = `#${params.toString()}`;
+      if (window.location.hash !== nextHash) {
+        window.history.replaceState(null, '', nextHash);
+      }
+    } catch {
+      // Ignore restricted history APIs in embedded WebViews
+    }
+  }
+
+  function readInitialUrlState() {
+    if (typeof window === 'undefined') return {};
+    try {
+      const raw = String(window.location.hash || '').replace(/^#/, '');
+      if (!raw || !raw.includes('=')) return {};
+      const p = new URLSearchParams(raw);
+      return { tab: p.get('tab') || '', day: p.get('day') || '', mfilter: p.get('mfilter') || '' };
+    } catch {
+      return {};
+    }
+  }
+
   async function selectTab(tab) {
     if (!['home', 'games', 'cinema', 'channels', 'search', 'profile'].includes(tab)) return;
+    syncUrlState(tab);
     focusManager.clearFocusGroup();
     matchDetailCtrl.close();
     cinemaDetailCtrl.close();
@@ -1165,10 +1166,18 @@ export async function renderWorkspaceView(container, profile, ctx) {
   renderCategoriesSidebar();
   renderMobileCatsStrip();
 
-  ctx.setHeaderContext('');
-  paintHome();
-  if (document.body.classList.contains('tv-layout')) {
-    focusManager.restoreTabFocus('home', '#ws-home-panel [data-focusable="true"], #ws-home-panel [data-focus-group="true"]');
+  const initUrl = readInitialUrlState();
+  if (initUrl.day) { activeMatchDayFilter = initUrl.day; userPickedDayManually = true; }
+  if (initUrl.mfilter) activeMatchFilter = initUrl.mfilter;
+  if (['games', 'cinema', 'channels', 'search', 'profile'].includes(initUrl.tab)) {
+    await selectTab(initUrl.tab);
+  } else {
+    ctx.setHeaderContext('');
+    paintHome();
+    syncUrlState('home');
+    if (document.body.classList.contains('tv-layout')) {
+      focusManager.restoreTabFocus('home', '#ws-home-panel [data-focusable="true"], #ws-home-panel [data-focus-group="true"]');
+    }
   }
   getNativeWireGuardStatus()
     .then((st) => {

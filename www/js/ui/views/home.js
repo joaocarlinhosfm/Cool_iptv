@@ -306,25 +306,27 @@ function pickNearMatches(matches, nowTs, nearHours) {
   return matches.filter((m) => !m.isFinished && m.startTs >= nowTs - 3 * 3600 * 1000 && m.startTs <= horizon10d).slice(0, 12);
 }
 
-function buildA1ChannelCardHtml(ch, idx, railKey, epg, isPlaying) {
+function buildA1ChannelCardHtml(ch, idx, railKey, epg, isPlaying, isFav = false) {
   const cleanName = cleanChannelLabel(ch.name) || ch.name;
-  const epgTitle = epg?.current?.title || epg?.next?.title || cleanName;
+  const epgTitle = epg?.current?.title || epg?.next?.title || '';
+  const subLabel = epgTitle || 'Emissão em direto';
   const progressPct = epg?.current ? clampPct(epg.current.progressPct) : 0;
   const safeLogo = sanitizeMediaUrl(ch.logo);
 
   return `
     <button type="button" class="home-ch-card a1-ch-card${isPlaying ? ' is-playing' : ''}" data-home-rail="${escapeHtml(railKey)}" data-home-idx="${idx}" data-focusable="true">
+      ${isFav ? `<span class="a1-ch-fav-mark" aria-hidden="true">${STAR_SVG}</span>` : ''}
       <span class="a1-ch-visual">
         ${
           safeLogo
-            ? `<img decoding="async" src="${escapeHtml(safeLogo)}" alt="${escapeHtml(cleanName)}" loading="lazy" referrerpolicy="no-referrer"
-                    data-img-fallback="next" />
+            ? `<img decoding="async" src="${escapeHtml(safeLogo)}" alt="${escapeHtml(cleanName)}" loading="lazy" referrerpolicy="no-referrer" data-img-fallback="next" />
                <span class="home-ch-fallback" style="display:none">${escapeHtml(cleanName)}</span>`
             : `<span class="home-ch-fallback">${escapeHtml(cleanName)}</span>`
         }
       </span>
       <span class="a1-ch-meta">
-        <span class="a1-ch-program" data-home-epg>${escapeHtml(epgTitle)}</span>
+        <span class="a1-ch-title">${escapeHtml(cleanName)}</span>
+        <span class="a1-ch-program home-ch-epg" data-home-epg>${escapeHtml(subLabel)}</span>
       </span>
       <span class="ch-edge-progress${epg?.current ? '' : ' hidden'}" data-home-prog-wrap>
         <span class="ch-edge-progress-fill" data-home-prog-fill style="width:${progressPct}%"></span>
@@ -770,7 +772,7 @@ export function renderHomeView(containerEl, {
         if (!card) continue;
         const epg = getEpgNowNext(epgMap, ch.tvgKey, shiftHours, nowTs);
         const epgEl = card.querySelector('[data-home-epg]');
-        if (epgEl) epgEl.textContent = epg?.current?.title || epg?.next?.title || cleanChannelLabel(ch.name) || ch.name;
+        if (epgEl) epgEl.textContent = epg?.current?.title || epg?.next?.title || 'Emissão em direto';
         const wrap = card.querySelector('[data-home-prog-wrap]');
         const fill = card.querySelector('[data-home-prog-fill]');
         if (wrap && fill) {
@@ -830,9 +832,9 @@ export function renderHomeView(containerEl, {
             <article class="fb-hero-slide tv-hero-slide${isLiveNow ? ' is-live' : ''}" data-hero-slide="${idx}">
               <div class="fb-hero-backdrop" aria-hidden="true">
                 <svg class="tv-hero-arena" viewBox="0 0 1100 520" preserveAspectRatio="none">
-                  <ellipse cx="620" cy="330" rx="520" ry="200" fill="none" stroke="#2A3C5A" stroke-width="3"/>
-                  <ellipse cx="620" cy="330" rx="420" ry="150" fill="none" stroke="#223250" stroke-width="3"/>
-                  <ellipse cx="620" cy="330" rx="320" ry="100" fill="none" stroke="#1B2A44" stroke-width="3"/>
+                  <ellipse cx="620" cy="330" rx="520" ry="200" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="3"/>
+                  <ellipse cx="620" cy="330" rx="420" ry="150" fill="none" stroke="rgba(255,255,255,0.04)" stroke-width="3"/>
+                  <ellipse cx="620" cy="330" rx="320" ry="100" fill="none" stroke="rgba(255,255,255,0.03)" stroke-width="3"/>
                 </svg>
                 <img decoding="async" class="fb-hero-stadium tv-hero-stadium" src="${escapeHtml(stadiumUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-img-fallback="stadium" />
                 <div class="fb-hero-vignette tv-hero-vignette"></div>
@@ -881,36 +883,8 @@ export function renderHomeView(containerEl, {
         return `
           <article class="fb-hero-slide a1-hero-slide${isLiveNow ? ' is-live' : ''}" data-hero-slide="${idx}">
             <div class="fb-hero-backdrop" aria-hidden="true">
-              <svg class="a1-hero-arena" viewBox="0 0 358 150" preserveAspectRatio="none">
-                <ellipse cx="179" cy="120" rx="230" ry="70" fill="none" stroke="#2A3C5A" stroke-width="2"/>
-                <ellipse cx="179" cy="120" rx="190" ry="52" fill="none" stroke="#223250" stroke-width="2"/>
-                <ellipse cx="179" cy="120" rx="150" ry="36" fill="none" stroke="#1B2A44" stroke-width="2"/>
-              </svg>
               <img decoding="async" class="fb-hero-stadium" src="${escapeHtml(stadiumUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-img-fallback="stadium" />
               <div class="fb-hero-vignette a1-hero-vignette"></div>
-            </div>
-
-            <div class="a1-hero-card-top">
-              <div class="a1-hero-league">
-                ${
-                  leagueLogoUrl
-                    ? `<img decoding="async" class="a1-hero-league-logo" src="${escapeHtml(leagueLogoUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-img-fallback="remove" />`
-                    : ''
-                }
-                <span class="a1-hero-league-name">${escapeHtml(m.leagueName || 'Futebol')}</span>
-              </div>
-              <div class="a1-hero-top-right">
-                <span class="a1-hero-status-pill${isLiveNow ? ' is-live' : ''}" data-a1-hero-status="${idx}">
-                  ${isLiveNow ? '<span class="live-dot"></span>' : ''}<span data-a1-hero-status-lbl>${escapeHtml(mobStatusLabel)}</span>
-                </span>
-                ${
-                  primaryCh
-                    ? `<button type="button" class="icon-btn a1-hero-fav${isPrimaryFav ? ' is-active' : ''}" aria-pressed="${isPrimaryFav ? 'true' : 'false'}" data-hero-fav="${idx}" data-focusable="true" aria-label="Favorito">
-                         ${isPrimaryFav ? STAR_SVG : STAR_OUTLINE_SVG}
-                       </button>`
-                    : ''
-                }
-              </div>
             </div>
 
             <div class="fb-hero-inner a1-hero-inner">
@@ -921,6 +895,16 @@ export function renderHomeView(containerEl, {
                 </div>
                 <span class="a1-hero-tablet-meta ${isLiveNow ? 'meta-live' : 'tv-hero-meta-text'}">
                   ${isLiveNow ? '<span class="live-dot"></span>' : ''}${escapeHtml(statusText)}
+                </span>
+              </div>
+
+              <div class="a1-hero-meta-bar">
+                <span class="a1-hero-league">
+                  ${leagueLogoUrl ? `<img decoding="async" class="a1-hero-league-logo" src="${escapeHtml(leagueLogoUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-img-fallback="remove" />` : ''}
+                  <span class="a1-hero-league-name">${escapeHtml(m.leagueName || 'Futebol')}</span>
+                </span>
+                <span class="a1-hero-status-pill${isLiveNow ? ' is-live' : ''}" data-a1-hero-status="${idx}">
+                  ${isLiveNow ? '<span class="live-dot"></span>' : ''}<span data-a1-hero-status-lbl>${escapeHtml(mobStatusLabel)}</span>
                 </span>
               </div>
 
@@ -936,6 +920,9 @@ export function renderHomeView(containerEl, {
                        </button>
                        <button type="button" class="icon-btn a1-hero-circle-btn" data-hero-detail="${idx}" data-focusable="true" aria-label="Centro de jogo" title="Centro de jogo">
                          ${INFO_SVG}
+                       </button>
+                       <button type="button" class="icon-btn a1-hero-circle-btn a1-hero-fav${isPrimaryFav ? ' is-active' : ''}" aria-pressed="${isPrimaryFav ? 'true' : 'false'}" data-hero-fav="${idx}" data-focusable="true" aria-label="Favorito" title="Favorito">
+                         ${isPrimaryFav ? STAR_SVG : STAR_OUTLINE_SVG}
                        </button>`
                     : `<button type="button" class="btn btn-primary btn-pill a1-hero-btn" data-hero-detail="${idx}" data-focusable="true">
                          ${INFO_SVG}<span>Centro de jogo</span>
@@ -1045,7 +1032,7 @@ export function renderHomeView(containerEl, {
              <button type="button" class="btn-link a1-rail-more" data-tv-skip="true" ${moreAttr} data-focusable="true">Ver todos</button>
            </div>
            <div class="home-rail-track a1-edge-fade" data-scroll-id="${escapeHtml(scrollId)}">
-             ${channels.map((ch, idx) => buildA1ChannelCardHtml(ch, idx, railKey, getEpgNowNext(epgMap, ch.tvgKey, shiftHours, nowTs), ch.id === playingChannelId)).join('')}
+             ${channels.map((ch, idx) => buildA1ChannelCardHtml(ch, idx, railKey, getEpgNowNext(epgMap, ch.tvgKey, shiftHours, nowTs), ch.id === playingChannelId, Boolean(favoritesSet?.has(ch.id)))).join('')}
            </div>
          </section>`
       : '';

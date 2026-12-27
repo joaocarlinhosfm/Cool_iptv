@@ -149,7 +149,7 @@ body:not(.tv-layout) .app-shell.is-home-hero .section-switcher-pill {
   align-items: center;
   gap: 12px;
   font-size: var(--fs-body);
-  font-weight: 500;
+  font-weight: 600;
   color: var(--text-2);
   transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease);
 }
@@ -173,7 +173,6 @@ body:not(.tv-layout) .app-shell.is-home-hero .section-switcher-pill {
 .section-menu-item.active {
   background: rgba(var(--accent-rgb), 0.16);
   color: var(--text);
-  font-weight: 700;
 }
 
 .section-menu-item.active .icon:first-child {
@@ -287,7 +286,7 @@ position: absolute;
   width: 56px;
   height: 56px;
   border-radius: 50%;
-  background: rgba(17, 26, 40, 0.78);
+  background: rgba(24, 24, 28, 0.78);
   border: 1px solid rgba(255, 255, 255, 0.22);
   display: grid;
   place-items: center;
@@ -307,7 +306,7 @@ width: 34px;
   position: absolute;
   inset: 0;
   z-index: 30;
-  background: rgba(10, 15, 24, 0.72);
+  background: rgba(14, 14, 16, 0.72);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -532,7 +531,6 @@ body.tv-layout .tv-workspace:not(.workspace-full-width) .tv-sidebar .menu-item.a
 body.tv-layout .tv-workspace:not(.workspace-full-width) .tv-sidebar .menu-item[aria-current="true"] {
   background: var(--surface-2);
   color: var(--accent-text);
-  font-weight: 700;
 }
 
 body.tv-layout {
