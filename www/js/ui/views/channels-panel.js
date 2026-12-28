@@ -36,9 +36,9 @@ export function resolveChannelPreviewUrl(profile, channel) {
   if (!channel) return '';
   if (profile?.type === 'xtream' && channel.streamId) {
     const ext = profile.preferences?.liveFormat === 'ts' ? 'ts' : 'm3u8';
-    return buildXtreamLiveUrl(profile, channel.streamId, ext) || String(channel.url || '').trim();
+    return buildXtreamLiveUrl(profile, channel.streamId, ext) || String(channel.streamUrl || channel.url || '').trim();
   }
-  return String(channel.url || '').trim();
+  return String(channel.streamUrl || channel.url || '').trim();
 }
 
 export function createTvLivePreviewController({ getProfile, getStageEl, isAllowed }) {
@@ -79,14 +79,17 @@ export function createTvLivePreviewController({ getProfile, getStageEl, isAllowe
       const rect = stageEl.getBoundingClientRect();
       if (rect.width < 40 || rect.height < 24) return;
       lastUrl = url;
-      np.startChannelPreview({
+      const payload = {
         url,
         left: rect.left,
         top: rect.top,
         width: rect.width,
         height: rect.height,
         muted: false
-      }).catch(() => {});
+      };
+      if (channel.headers) payload.headers = channel.headers;
+      if (channel.drm) payload.drm = channel.drm;
+      np.startChannelPreview(payload).catch(() => {});
     }, 520);
   };
 

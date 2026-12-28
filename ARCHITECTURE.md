@@ -1,7 +1,7 @@
-# VORTA — Arquitetura Técnica (`v3.6.0`)
+# VORTA — Arquitetura Técnica (`v3.7.0`)
 
 ## 1. Visão Geral das Camadas
-A aplicação é uma SPA Vanilla ES Modules executada dentro de uma WebView Capacitor 6, comunicando com um plugin nativo Android (`NativePlayerPlugin`) para reprodução Media3/FFmpeg, Live Preview Android TV, encriptação no `AndroidKeyStore`, atualizações OTA, feedback háptico e sincronização de barras/insets de sistema.
+A aplicação é uma SPA Vanilla ES Modules executada dentro de uma WebView Capacitor 6, comunicando com um plugin nativo Android (`NativePlayerPlugin`) para reprodução Media3 1.9.2 / FFmpeg 1.9.0+1, Live Preview Android TV com handoff contínuo, encriptação no `AndroidKeyStore`, atualizações OTA, feedback háptico e sincronização de barras/insets de sistema.
 
 ```text
 www/index.html + www/js/theme-init.js
@@ -18,9 +18,9 @@ www/index.html + www/js/theme-init.js
         │     ├── utils.js       (APP_VERSION, escapeHtml, sanitizeMediaUrl/CssColor, concorrência e ícones SVG)
         │     └── logger.js      (Buffer circular de diagnóstico em memória)
         ├── www/js/providers/
-        │     ├── m3u-importer.js  + m3u-worker.js   (Importação M3U streaming off-main-thread)
+        │     ├── m3u-importer.js  + m3u-worker.js   (Importação M3U streaming off-main-thread + DRM/headers/catchup)
         │     ├── epg-importer.js  + epg-worker.js   (Scanner XMLTV streaming off-main-thread)
-        │     ├── xtream-adapter.js                  (Auth, categorias e streams Xtream)
+        │     ├── xtream-adapter.js                  (Auth, categorias, streams Xtream e URLs Catch-up timeshift)
         │     ├── sports-artwork.js                  (ESPN intervalo YYYYMMDD-YYYYMMDD, summary, unicidade 11 Inicial, cache 12h)
         │     ├── sports-stadiums.js                 (Resolução e cache de fotos de estádios para o Hero do Início)
         │     ├── sports-activity.js                 (Motor puro de cronologia e atividade minuto-a-minuto)
@@ -48,7 +48,7 @@ www/index.html + www/js/theme-init.js
 
 Os Web Workers (`m3u-worker.js` e `epg-worker.js`) abrem `indexedDB.open('vorta_db')` sem número de versão fixo depois de `openDatabase()` inicializar o esquema na thread principal, evitando `VersionError` entre migrações.
 
-## 3. Ponte Nativa Android (`scripts/native-templates/` — 16 classes Java)
+## 3. Ponte Nativa Android (`scripts/native-templates/` — 17 classes Java)
 Injetada automaticamente no projeto Capacitor por `scripts/patch-android.js`:
 - `MainActivity.java`: Regista `NativePlayerPlugin`, configura fundo Broadcast Nórdico `#0A0F18`, ativa edge-to-edge + safe-areas (`WindowInsetsCompat`) em mobile, restringe `SOFT_INPUT_STATE_ALWAYS_HIDDEN` à Android TV e liberta `TvPreviewOverlay` em `onPause()`.
 - `AntiDpiSocketFactory.java`: `SocketFactory` nativa com `TCP_NODELAY` que fragmenta o primeiro pacote de cada ligação remota (SNI TLS e cabeçalho `Host:` HTTP/1.1) com bypass automático para `localhost`/LAN.
@@ -56,11 +56,12 @@ Injetada automaticamente no projeto Capacitor por `scripts/patch-android.js`:
 - `VortaHttpClient.java`: Pool único partilhado (`ROOT_CLIENT` + `ConnectionPool`) com **Cloudflare 1.1.1.1 DoH** + `AntiDpiSocketFactory` para streams/IPTV, `getPublicApiClient()` com `SYSTEM_FIRST_DNS` sem fragmentação para APIs públicas (ESPN, TMDB, Wikipedia, TheSportsDB, YouTube RSS, ScoreBat, OpenSubtitles, OTA) e **Proxy SOCKS5/HTTP** idempotente.
 - `VortaKeyStore.java`: Encriptação AES-256-GCM sobre `AndroidKeyStore` + `SharedPreferences` com `ReadResult(value, found, failed)` e escrita síncrona `commit()`.
 - `VortaOtaManager.java`: Transferências OTA sobre OkHttp com `AtomicBoolean`, allowlist GitHub, limite máximo `MAX_OTA_APK_BYTES` (150 MB), verificação **SHA-256** e *fallback* de permissões Android TV.
-- `NativePlayerPlugin.java`: Ponte Capacitor com pools separados (`HTTP_EXECUTOR` 8 threads IPTV, `PUBLIC_API_EXECUTOR` 12 threads APIs públicas, `VPN_EXECUTOR`), `httpGet` (teto 16 MB), `downloadToCache`/`deleteCacheFile` (streaming 128 MB), `startChannelPreview`/`stopChannelPreview`, `hapticTap` e `showKeyboard`/`hideKeyboard` via `WindowInsetsControllerCompat`.
-- `PlayerSession.java`: Transferência *thread-safe* e encapsulada da sessão de reprodução para `ExoPlayerActivity`, deteção unificada de Android TV (`isTvDevice`) e registo de safe-insets.
-- `TvPreviewOverlay.java`: Mini-ExoPlayer nativo sem captura de foco para Live Preview sobre `#tv-preview-stage` no menu de Canais Android TV (3 colunas), com libertação imediata ao abrir ecrã inteiro ou sair do separador.
+- `NativePlayerPlugin.java`: Ponte Capacitor com pools separados (`HTTP_EXECUTOR` 8 threads IPTV, `PUBLIC_API_EXECUTOR` 12 threads APIs públicas, `VPN_EXECUTOR`), `httpGet` (teto 16 MB), `downloadToCache`/`deleteCacheFile` (streaming 128 MB), `startChannelPreview`/`stopChannelPreview` com handoff 0-conexões, `hapticTap` e `showKeyboard`/`hideKeyboard` via `WindowInsetsControllerCompat`.
+- `PlayerSession.java`: Transferência *thread-safe* e encapsulada da sessão de reprodução e `PreviewHandoff` para `ExoPlayerActivity`, deteção unificada de Android TV (`isTvDevice`) e registo de safe-insets.
+- `PlayerEngineHelper.java`: Motor Media3 `1.9.2` com perfis de buffer (`Rápido`, `Equilibrado`, `Anti-corte`), DRM ClearKey (JWK inline / remoto) e Widevine, headers HTTP por canal, suporte RTSP/DASH/HLS/MPEG-TS, Auto Frame Rate `50/60 Hz` na Android TV e failover de fontes alternativas.
+- `TvPreviewOverlay.java`: Mini-ExoPlayer nativo (com FFmpeg + non-IDR fast-zap + handoff contínuo `handoffIfMatchingUrl`) sem captura de foco para Live Preview sobre `#tv-preview-stage` no menu de Canais Android TV (3 colunas).
 - `PlayerPipHelper.java`: Gestor de Picture-in-Picture (Android 8–15+) com `RemoteAction` (Play/Pausa, Seguinte/+10s) e `setAutoEnterEnabled` no Android 12+.
-- `ExoPlayerActivity.java` + `PlayerOverlayController.java` + `PlayerTrackDiagnostics.java` + `PlayerAdapters.java` + `PlayerGestureController.java`: Leitor Media3 + FFmpeg com tema Broadcast Nórdico (`#0A0F18`/`#111A28`/`#6EC6F0`), OSD animado, zapping numérico `0–9`, banner compacto 3,5 s e último canal na TV, seletor de faixas e HUD de diagnóstico isolados, validação de esquema em `openInExternalPlayer()`, adaptadores ViewHolder, gestos táteis modernos (brilho/volume, duplo-toque, pinch-to-zoom, swipe zapping) e `onNewIntent()`.
+- `ExoPlayerActivity.java` + `PlayerOverlayController.java` + `PlayerTrackDiagnostics.java` + `PlayerAdapters.java` + `PlayerGestureController.java` + `VortaAudioDelayProcessor.java`: Leitor Media3 `1.9.2` + FFmpeg `1.9.0+1` com Passthrough HDMI (bitstream), atraso PCM ±2s, watchdog de stream congelado, Catch-up (*Ver do Início*), OSD animado, zapping numérico `0–9`, banner compacto 3,5 s e último canal na TV, seletor de faixas, HUD de diagnóstico, validação de esquema em `openInExternalPlayer()`, adaptadores ViewHolder, gestos táteis e `onNewIntent()`.
 
 ## 4. Sistema de Design CSS (`www/css/` — 14 folhas)
 - `tokens.css`: Identidade **Broadcast Nórdico** (Escuro Noturno `#0A0F18`/`#111A28` + `#6EC6F0`, OLED `#000000`, Claro `#EEF2F6`/`#FFFFFF` + `#0369A1`, Automático), fonte `Inter` offline (`.woff2`), escala tipográfica de 3 degraus, safe-areas híbridas e escala semântica `--z-*`.

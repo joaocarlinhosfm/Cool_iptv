@@ -1,8 +1,10 @@
 package com.vorta.tv;
 
 import android.app.Activity;
+import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Outline;
+import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -10,36 +12,40 @@ import android.view.ViewOutlineProvider;
 import android.widget.FrameLayout;
 
 import androidx.annotation.Nullable;
-import androidx.media3.common.MediaItem;
+import androidx.media3.common.AudioAttributes;
+import androidx.media3.common.C;
 import androidx.media3.common.Player;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.okhttp.OkHttpDataSource;
 import androidx.media3.exoplayer.DefaultLoadControl;
+import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
+import androidx.media3.exoplayer.source.MediaSource;
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
 import androidx.media3.ui.AspectRatioFrameLayout;
 import androidx.media3.ui.PlayerView;
 
-import java.util.HashMap;
-import java.util.Map;
+import org.json.JSONObject;
 
 /**
- * Mini-ExoPlayer nativo para Live Preview no menu de Canais Android TV (VORTA).
- * - Alinha-se sobre as coordenadas CSS do retângulo #tv-preview-stage na MainActivity.
- * - Não captura foco D-Pad nem toques (focusable=false, clickable=false).
- * - Liberta imediatamente a ligação IPTV ao abrir ecrã inteiro, mudar de separador ou pausar a app.
+ * Mini-ExoPlayer nativo para Live Preview no menu de Canais Android TV (VORTA v3.7.0).
+ * - Alinhado com ExoPlayerActivity: FFmpeg decoder (AC3/EAC3/DTS), flags MPEG-TS non-IDR, DRM e headers por canal.
+ * - Handoff contínuo 0-conexões extra (handoffIfMatchingUrl): ao abrir ecrã inteiro no mesmo canal,
+ *   transfere a instância ExoPlayer viva (ApplicationContext) para PlayerSession sem reabrir ligação HTTP.
  */
 @UnstableApi
 final class TvPreviewOverlay {
 
-    private static final String PREVIEW_UA = "VLC/3.0.20 LibVLC/3.0.20";
     private static volatile TvPreviewOverlay activeInstance = null;
 
     private final Activity activity;
     private FrameLayout container;
     private PlayerView playerView;
     private ExoPlayer player;
+    private DefaultTrackSelector trackSelector;
+    private VortaAudioDelayProcessor audioDelayProcessor;
     private String activeUrl = "";
 
     private TvPreviewOverlay(Activity activity) {
@@ -55,6 +61,19 @@ final class TvPreviewOverlay {
         float heightDp,
         boolean muted
     ) {
+        start(activity, url, leftDp, topDp, widthDp, heightDp, muted, null);
+    }
+
+    static void start(
+        @Nullable Activity activity,
+        String url,
+        float leftDp,
+        float topDp,
+        float widthDp,
+        float heightDp,
+        boolean muted,
+        @Nullable JSONObject channelMeta
+    ) {
         if (activity == null || url == null || url.trim().isEmpty()) {
             stopActive();
             return;
@@ -68,8 +87,40 @@ final class TvPreviewOverlay {
                 inst = new TvPreviewOverlay(activity);
                 activeInstance = inst;
             }
-            inst.showAndPlayOnUiThread(cleanUrl, leftDp, topDp, widthDp, heightDp, muted);
+            inst.showAndPlayOnUiThread(cleanUrl, leftDp, topDp, widthDp, heightDp, muted, channelMeta);
         });
+    }
+
+    /**
+     * Se o canal que vai abrir em ecrã inteiro for exatamente o que já está em Live Preview,
+     * destaca o ExoPlayer vivo para PlayerSession (0 ms de transição e 0 ligações simultâneas extra).
+     */
+    static boolean handoffIfMatchingUrl(@Nullable String expectedUrl) {
+        final TvPreviewOverlay inst = activeInstance;
+        if (inst == null || expectedUrl == null || expectedUrl.trim().isEmpty()) return false;
+        final String target = expectedUrl.trim();
+        if (!target.equals(inst.activeUrl) || inst.player == null) return false;
+
+        activeInstance = null;
+        final ExoPlayer handedPlayer = inst.player;
+        final DefaultTrackSelector handedSelector = inst.trackSelector;
+        final VortaAudioDelayProcessor handedDelay = inst.audioDelayProcessor;
+        inst.player = null;
+        inst.trackSelector = null;
+        inst.audioDelayProcessor = null;
+        inst.activeUrl = "";
+
+        PlayerSession.setPreviewHandoff(
+            new PlayerSession.PreviewHandoff(handedPlayer, handedSelector, handedDelay, target)
+        );
+
+        if (inst.activity != null && !inst.activity.isDestroyed()) {
+            inst.activity.runOnUiThread(() -> {
+                handedPlayer.setVolume(1f);
+                inst.detachViewOnlyOnUiThread();
+            });
+        }
+        return true;
     }
 
     static void stopActive() {
@@ -123,18 +174,47 @@ final class TvPreviewOverlay {
 
     private void ensurePlayerOnUiThread() {
         if (player != null) return;
-        Map<String, String> headers = new HashMap<>();
-        headers.put("User-Agent", PREVIEW_UA);
+        Context appCtx = activity.getApplicationContext();
+
         OkHttpDataSource.Factory httpFactory = new OkHttpDataSource.Factory(VortaHttpClient.getStreamClient())
-            .setUserAgent(PREVIEW_UA)
-            .setDefaultRequestProperties(headers);
-        DefaultDataSource.Factory dataSourceFactory = new DefaultDataSource.Factory(activity, httpFactory);
-        DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
-            .setBufferDurationsMs(1500, 6000, 600, 1200)
+            .setUserAgent(PlayerEngineHelper.DEFAULT_USER_AGENT);
+        DefaultDataSource.Factory dataSourceFactory = new DefaultDataSource.Factory(appCtx, httpFactory);
+        DefaultMediaSourceFactory defaultFactory = new DefaultMediaSourceFactory(
+            dataSourceFactory,
+            PlayerEngineHelper.createExtractorsFactory()
+        );
+
+        audioDelayProcessor = new VortaAudioDelayProcessor();
+        boolean passthrough = PlayerEngineHelper.isHdmiPassthroughEnabled(appCtx);
+        DefaultRenderersFactory renderersFactory = VortaAudioDelayProcessor.createRenderersFactory(
+            appCtx,
+            audioDelayProcessor,
+            passthrough
+        );
+
+        DisplayMetrics dm = activity.getResources().getDisplayMetrics();
+        int maxW = Math.max(dm.widthPixels, dm.heightPixels);
+        int maxH = Math.min(dm.widthPixels, dm.heightPixels);
+        trackSelector = new DefaultTrackSelector(appCtx);
+        trackSelector.setParameters(
+            trackSelector.buildUponParameters()
+                .setMaxVideoSize(maxW, maxH)
+                .setExceedVideoConstraintsIfNecessary(true)
+        );
+
+        DefaultLoadControl loadControl = PlayerEngineHelper.buildLoadControl(
+            PlayerEngineHelper.getBufferProfile(appCtx)
+        );
+        AudioAttributes audioAttributes = new AudioAttributes.Builder()
+            .setUsage(C.USAGE_MEDIA)
+            .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
             .build();
-        player = new ExoPlayer.Builder(activity)
-            .setMediaSourceFactory(new DefaultMediaSourceFactory(dataSourceFactory))
+
+        player = new ExoPlayer.Builder(appCtx, renderersFactory)
+            .setTrackSelector(trackSelector)
+            .setMediaSourceFactory(defaultFactory)
             .setLoadControl(loadControl)
+            .setAudioAttributes(audioAttributes, true)
             .build();
         player.setPlayWhenReady(true);
         player.setRepeatMode(Player.REPEAT_MODE_OFF);
@@ -149,7 +229,8 @@ final class TvPreviewOverlay {
         float topDp,
         float widthDp,
         float heightDp,
-        boolean muted
+        boolean muted,
+        @Nullable JSONObject channelMeta
     ) {
         ensureViewsOnUiThread();
         if (container == null || playerView == null) return;
@@ -175,9 +256,29 @@ final class TvPreviewOverlay {
             activeUrl = url;
             player.stop();
             player.clearMediaItems();
-            player.setMediaItem(MediaItem.fromUri(url));
+            MediaSource mediaSource = PlayerEngineHelper.buildMediaSource(
+                activity.getApplicationContext(),
+                url,
+                channelMeta,
+                null
+            );
+            player.setMediaSource(mediaSource);
             player.prepare();
             player.setPlayWhenReady(true);
+        }
+    }
+
+    private void detachViewOnlyOnUiThread() {
+        if (playerView != null) {
+            playerView.setPlayer(null);
+        }
+        if (container != null) {
+            ViewGroup parent = (ViewGroup) container.getParent();
+            if (parent != null) {
+                parent.removeView(container);
+            }
+            container = null;
+            playerView = null;
         }
     }
 
@@ -192,16 +293,8 @@ final class TvPreviewOverlay {
             }
             player = null;
         }
-        if (playerView != null) {
-            playerView.setPlayer(null);
-        }
-        if (container != null) {
-            ViewGroup parent = (ViewGroup) container.getParent();
-            if (parent != null) {
-                parent.removeView(container);
-            }
-            container = null;
-            playerView = null;
-        }
+        trackSelector = null;
+        audioDelayProcessor = null;
+        detachViewOnlyOnUiThread();
     }
 }

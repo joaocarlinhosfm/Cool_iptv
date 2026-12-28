@@ -25,11 +25,32 @@ public final class PlayerSession {
         }
     }
 
+    /** Pacote de handoff 0-conexões extra do Live Preview TV para o ExoPlayerActivity. */
+    static final class PreviewHandoff {
+        final androidx.media3.exoplayer.ExoPlayer player;
+        final androidx.media3.exoplayer.trackselection.DefaultTrackSelector trackSelector;
+        final VortaAudioDelayProcessor audioDelayProcessor;
+        final String url;
+
+        PreviewHandoff(
+            androidx.media3.exoplayer.ExoPlayer player,
+            androidx.media3.exoplayer.trackselection.DefaultTrackSelector trackSelector,
+            VortaAudioDelayProcessor audioDelayProcessor,
+            String url
+        ) {
+            this.player = player;
+            this.trackSelector = trackSelector;
+            this.audioDelayProcessor = audioDelayProcessor;
+            this.url = url != null ? url : "";
+        }
+    }
+
     private static JSONArray playlist = null;
     private static JSONArray liveMatches = new JSONArray();
     private static int startIndex = 0;
     private static boolean isXtream = false;
     private static String liveFormat = "m3u8";
+    private static PreviewHandoff previewHandoff = null;
 
     private static volatile int safeTopDp = 0;
     private static volatile int safeBottomDp = 0;
@@ -47,6 +68,39 @@ public final class PlayerSession {
 
     public static int getSafeBottomDp() {
         return safeBottomDp;
+    }
+
+    static synchronized void setPreviewHandoff(PreviewHandoff handoff) {
+        releasePreviewHandoffLocked();
+        previewHandoff = handoff;
+    }
+
+    static synchronized PreviewHandoff takePreviewHandoff(String expectedUrl) {
+        if (previewHandoff == null) return null;
+        PreviewHandoff cur = previewHandoff;
+        previewHandoff = null;
+        if (expectedUrl != null && !expectedUrl.trim().isEmpty() && expectedUrl.trim().equals(cur.url)) {
+            return cur;
+        }
+        try {
+            cur.player.stop();
+            cur.player.release();
+        } catch (Exception ignored) {
+            // Ignorar limpeza de handoff descartado
+        }
+        return null;
+    }
+
+    private static void releasePreviewHandoffLocked() {
+        if (previewHandoff != null) {
+            try {
+                previewHandoff.player.stop();
+                previewHandoff.player.release();
+            } catch (Exception ignored) {
+                // Ignorar erro de limpeza
+            }
+            previewHandoff = null;
+        }
     }
 
     public static synchronized void setSession(
@@ -72,6 +126,7 @@ public final class PlayerSession {
     }
 
     public static synchronized void clear() {
+        releasePreviewHandoffLocked();
         playlist = null;
         liveMatches = new JSONArray();
         startIndex = 0;

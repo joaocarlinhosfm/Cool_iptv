@@ -153,6 +153,200 @@ async function workerMigrateLegacyUserStates(db, profileId, writtenChannelIds, l
   });
 }
 
+function sanitizeHeaderValue(val) {
+  return String(val || '').replace(/[\r\n]+/g, ' ').trim();
+}
+
+function normalizeHeaderKey(rawKey) {
+  const k = String(rawKey || '').replace(/[\r\n:]+/g, '').trim();
+  if (!k) return '';
+  const lower = k.toLowerCase();
+  if (lower === 'user-agent' || lower === 'http-user-agent') return 'User-Agent';
+  if (lower === 'referer' || lower === 'referrer' || lower === 'http-referer' || lower === 'http-referrer') return 'Referer';
+  if (lower === 'origin' || lower === 'http-origin') return 'Origin';
+  if (lower === 'cookie' || lower === 'http-cookie') return 'Cookie';
+  if (lower === 'authorization') return 'Authorization';
+  return k;
+}
+
+function parseUrlEncodedHeaders(rawStr, targetHeaders) {
+  const s = String(rawStr || '').trim();
+  if (!s) return;
+  const parts = s.split('&');
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i].trim();
+    if (!part) continue;
+    const eq = part.indexOf('=');
+    if (eq <= 0) continue;
+    const rawK = part.slice(0, eq).trim();
+    let rawV = part.slice(eq + 1).trim();
+    try {
+      if (rawV.includes('%')) rawV = decodeURIComponent(rawV);
+    } catch {
+      // Manter valor literal se percent-encoding for inválido
+    }
+    const key = normalizeHeaderKey(rawK);
+    const val = sanitizeHeaderValue(rawV);
+    if (key && val) targetHeaders[key] = val;
+  }
+}
+
+function splitStreamUrlPipeHeaders(rawUrlLine) {
+  const trimmed = String(rawUrlLine || '').trim();
+  const pipeIdx = trimmed.indexOf('|');
+  if (pipeIdx === -1) {
+    return { cleanUrl: trimmed, pipeHeaders: null };
+  }
+  const cleanUrl = trimmed.slice(0, pipeIdx).trim();
+  const rawTail = trimmed.slice(pipeIdx + 1).trim();
+  const pipeHeaders = {};
+  parseUrlEncodedHeaders(rawTail, pipeHeaders);
+  return {
+    cleanUrl,
+    pipeHeaders: Object.keys(pipeHeaders).length > 0 ? pipeHeaders : null
+  };
+}
+
+const B64URL_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+
+function hexToBase64Url(hexStr) {
+  const clean = String(hexStr || '').trim().toLowerCase();
+  if (!/^[0-9a-f]+$/.test(clean) || clean.length % 2 !== 0) return '';
+  const bytes = new Uint8Array(clean.length / 2);
+  for (let i = 0; i < clean.length; i += 2) {
+    bytes[i / 2] = parseInt(clean.slice(i, i + 2), 16);
+  }
+  let out = '';
+  for (let i = 0; i < bytes.length; i += 3) {
+    const b0 = bytes[i];
+    const b1 = i + 1 < bytes.length ? bytes[i + 1] : 0;
+    const b2 = i + 2 < bytes.length ? bytes[i + 2] : 0;
+    out += B64URL_CHARS[b0 >> 2];
+    out += B64URL_CHARS[((b0 & 3) << 4) | (b1 >> 4)];
+    if (i + 1 < bytes.length) out += B64URL_CHARS[((b1 & 15) << 2) | (b2 >> 6)];
+    if (i + 2 < bytes.length) out += B64URL_CHARS[b2 & 63];
+  }
+  return out;
+}
+
+function normalizeDrmConfig(rawType, rawKey) {
+  const keyStr = String(rawKey || '').trim();
+  const typeStr = String(rawType || '').trim().toLowerCase();
+  if (!keyStr) return null;
+
+  const isExplicitWidevine = typeStr.includes('widevine');
+  const isExplicitClearKey = typeStr.includes('clearkey') || typeStr.includes('org.w3.clearkey');
+
+  // Formato JSON ClearKey JWK direto: {"keys":[{"kty":"oct","k":"...","kid":"..."}]}
+  if (keyStr.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(keyStr);
+      if (parsed && Array.isArray(parsed.keys) && parsed.keys.length > 0) {
+        return {
+          scheme: 'clearkey',
+          clearKeyJwk: JSON.stringify({
+            keys: parsed.keys,
+            type: parsed.type || 'temporary'
+          })
+        };
+      }
+    } catch {
+      return null;
+    }
+  }
+
+  // Formato HEX ClearKey: kidHex:keyHex (suporta múltiplos pares separados por vírgula)
+  if (!isExplicitWidevine && /^[0-9a-fA-F]{32}\s*:\s*[0-9a-fA-F]{32}(?:\s*,\s*[0-9a-fA-F]{32}\s*:\s*[0-9a-fA-F]{32})*$/.test(keyStr)) {
+    const pairs = keyStr.split(',');
+    const keys = [];
+    for (let i = 0; i < pairs.length; i++) {
+      const [kidHex, kHex] = pairs[i].split(':').map((p) => p.trim());
+      const kid = hexToBase64Url(kidHex);
+      const k = hexToBase64Url(kHex);
+      if (kid && k) {
+        keys.push({ kty: 'oct', kid, k });
+      }
+    }
+    if (keys.length > 0) {
+      return {
+        scheme: 'clearkey',
+        clearKeyJwk: JSON.stringify({ keys, type: 'temporary' })
+      };
+    }
+  }
+
+  // Servidor de licença HTTP/HTTPS (Widevine ou ClearKey remoto, com suporte a sufixo Kodi |Headers|R{SSM}|)
+  const segments = keyStr.split('|');
+  const licenseUrl = segments[0].trim();
+  if (/^https?:\/\//i.test(licenseUrl)) {
+    const licenseHeaders = {};
+    if (segments.length > 1 && segments[1] && !segments[1].startsWith('R{')) {
+      parseUrlEncodedHeaders(segments[1], licenseHeaders);
+    }
+    const out = {
+      scheme: isExplicitClearKey ? 'clearkey' : 'widevine',
+      licenseUrl
+    };
+    if (Object.keys(licenseHeaders).length > 0) {
+      out.licenseHeaders = licenseHeaders;
+    }
+    return out;
+  }
+
+  return null;
+}
+
+function parseM3uDirectiveLine(line, state) {
+  if (/^#EXTVLCOPT:/i.test(line)) {
+    const rest = line.slice(11).trim();
+    const eq = rest.indexOf('=');
+    if (eq > 0) {
+      const key = normalizeHeaderKey(rest.slice(0, eq));
+      const val = sanitizeHeaderValue(rest.slice(eq + 1));
+      if (key && val) {
+        state.headers[key] = val;
+      }
+    }
+    return true;
+  }
+
+  if (/^#EXTHTTP:/i.test(line)) {
+    const rawJson = line.slice(9).trim();
+    try {
+      const obj = JSON.parse(rawJson);
+      if (obj && typeof obj === 'object') {
+        for (const [k, v] of Object.entries(obj)) {
+          const key = normalizeHeaderKey(k);
+          const val = sanitizeHeaderValue(v);
+          if (key && val) state.headers[key] = val;
+        }
+      }
+    } catch {
+      // Ignorar JSON malformado em #EXTHTTP
+    }
+    return true;
+  }
+
+  if (/^#KODIPROP:/i.test(line)) {
+    const rest = line.slice(10).trim();
+    const eq = rest.indexOf('=');
+    if (eq > 0) {
+      const prop = rest.slice(0, eq).trim().toLowerCase();
+      const val = rest.slice(eq + 1).trim();
+      if (prop.endsWith('license_type')) {
+        state.drmType = val;
+      } else if (prop.endsWith('license_key')) {
+        state.drmKey = val;
+      } else if (prop.endsWith('stream_headers')) {
+        parseUrlEncodedHeaders(val, state.headers);
+      }
+    }
+    return true;
+  }
+
+  return false;
+}
+
 function parseExtInf(line) {
   const attrs = {};
   const attrRegex = /([a-zA-Z0-9_-]+)="([^"]*)"/g;
@@ -173,12 +367,25 @@ function parseExtInf(line) {
   }
 
   const title = commaIdx >= 0 ? line.slice(commaIdx + 1).trim() : (attrs['tvg-name'] || 'Canal');
+  const headers = {};
+  const ua = sanitizeHeaderValue(attrs['user-agent'] || attrs['http-user-agent'] || '');
+  const ref = sanitizeHeaderValue(attrs['referrer'] || attrs['http-referrer'] || attrs['http-referer'] || '');
+  if (ua) headers['User-Agent'] = ua;
+  if (ref) headers['Referer'] = ref;
+
+  const catchupMode = String(attrs['catchup'] || '').trim().toLowerCase();
+  const catchupDays = Math.max(0, parseInt(attrs['catchup-days'] || attrs['tvg-rec'] || '0', 10) || 0);
+  const catchupSource = String(attrs['catchup-source'] || '').trim();
 
   return {
     title: title || attrs['tvg-name'] || 'Canal',
     tvgId: attrs['tvg-id'] || '',
     logo: attrs['tvg-logo'] || '',
-    group: attrs['group-title'] || 'Generalistas'
+    group: attrs['group-title'] || 'Generalistas',
+    headers,
+    catchupMode,
+    catchupDays,
+    catchupSource
   };
 }
 
@@ -191,6 +398,10 @@ function slugKey(str) {
     .replace(/^_|_$/g, '') || 'geral';
 }
 
+function createEmptyDirectiveState() {
+  return { headers: {}, drmType: '', drmKey: '' };
+}
+
 function createParserState(db, profileId, batchSize) {
   const categoriesMap = new Map();
   const writtenChannelIds = new Set();
@@ -199,6 +410,7 @@ function createParserState(db, profileId, batchSize) {
   const lookupByName = new Map();
   let batch = [];
   let pendingMeta = null;
+  let pendingDirectives = createEmptyDirectiveState();
   let totalChannels = 0;
   let skippedVod = 0;
   let detectedEpgUrl = '';
@@ -244,13 +456,29 @@ function createParserState(db, profileId, batchSize) {
       return;
     }
 
-    if (line.startsWith('#')) return;
+    if (line.startsWith('#')) {
+      parseM3uDirectiveLine(line, pendingDirectives);
+      return;
+    }
 
     if (/^(https?|rtmp|rtsp|mms):\/\//i.test(line)) {
-      const meta = pendingMeta || { title: `Canal ${totalChannels + 1}`, tvgId: '', logo: '', group: 'Generalistas' };
+      const meta = pendingMeta || {
+        title: `Canal ${totalChannels + 1}`,
+        tvgId: '',
+        logo: '',
+        group: 'Generalistas',
+        headers: {},
+        catchupMode: '',
+        catchupDays: 0,
+        catchupSource: ''
+      };
+      const directives = pendingDirectives;
       pendingMeta = null;
+      pendingDirectives = createEmptyDirectiveState();
 
-      if (NON_LIVE_URL_REGEX.test(line) || SERIES_EP_REGEX.test(meta.title)) {
+      const { cleanUrl, pipeHeaders } = splitStreamUrlPipeHeaders(line);
+
+      if (NON_LIVE_URL_REGEX.test(cleanUrl) || SERIES_EP_REGEX.test(meta.title)) {
         skippedVod += 1;
         return;
       }
@@ -260,12 +488,19 @@ function createParserState(db, profileId, batchSize) {
 
       const tvgLower = (meta.tvgId || '').toLowerCase().trim();
       const nameLower = meta.title.toLowerCase().trim();
-      const baseHash = computeStableChannelHash(tvgLower, nameLower, line);
+      const baseHash = computeStableChannelHash(tvgLower, nameLower, cleanUrl);
       const dupCount = seenBaseHashCounts.get(baseHash) || 0;
       seenBaseHashCounts.set(baseHash, dupCount + 1);
       const streamId = dupCount === 0 ? `m3u_${baseHash}` : `m3u_${baseHash}_${dupCount}`;
       const recordId = `${profileId}:live:${streamId}`;
       writtenChannelIds.add(recordId);
+
+      const mergedHeaders = {
+        ...(meta.headers || {}),
+        ...(directives.headers || {}),
+        ...(pipeHeaders || {})
+      };
+      const drm = normalizeDrmConfig(directives.drmType, directives.drmKey);
 
       const rec = {
         id: recordId,
@@ -277,8 +512,21 @@ function createParserState(db, profileId, batchSize) {
         logo: meta.logo,
         tvgId: meta.tvgId,
         tvgKey: tvgLower,
-        streamUrl: line
+        streamUrl: cleanUrl
       };
+      if (Object.keys(mergedHeaders).length > 0) {
+        rec.headers = mergedHeaders;
+      }
+      if (drm) {
+        rec.drm = drm;
+      }
+      if (meta.catchupMode || meta.catchupSource || meta.catchupDays > 0) {
+        rec.catchup = {
+          mode: meta.catchupMode || 'default',
+          days: meta.catchupDays || 3,
+          source: meta.catchupSource || ''
+        };
+      }
 
       if (!lookupByStableKey.has(baseHash)) lookupByStableKey.set(baseHash, rec);
       if (nameLower && !lookupByName.has(nameLower)) lookupByName.set(nameLower, rec);

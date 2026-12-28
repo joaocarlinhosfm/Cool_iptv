@@ -86,7 +86,9 @@ function mapXtreamLiveEntry(profile, categoryId, entry, idx) {
   const streamId = String(entry.stream_id ?? idx);
   const name = String(entry.name || `Canal ${streamId}`).trim();
   const tvgId = String(entry.epg_channel_id || '').trim();
-  return {
+  const tvArchive = Number(entry.tv_archive) === 1;
+  const tvArchiveDuration = Math.max(0, Number(entry.tv_archive_duration) || 0);
+  const rec = {
     id: `${profile.id}:live:${streamId}`,
     profileId: profile.id,
     categoryId,
@@ -98,6 +100,11 @@ function mapXtreamLiveEntry(profile, categoryId, entry, idx) {
     tvgKey: tvgId.toLowerCase(),
     streamUrl: ''
   };
+  if (tvArchive) {
+    rec.tvArchive = true;
+    rec.tvArchiveDuration = tvArchiveDuration || 3;
+  }
+  return rec;
 }
 
 export async function loadXtreamLiveChannels(profile, category, { forceRefresh = false } = {}) {
@@ -188,10 +195,98 @@ export function buildXtreamLiveUrl(profile, streamId, liveFormat = 'm3u8') {
   return `${base}/live/${user}/${pass}/${streamId}.${ext}`;
 }
 
+function pad2(n) {
+  return String(n).padStart(2, '0');
+}
+
+export function formatXtreamTimeshiftStartUtc(startTsMs) {
+  const d = new Date(Number(startTsMs) || 0);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}:${pad2(d.getUTCHours())}-${pad2(d.getUTCMinutes())}`;
+}
+
+export function buildXtreamCatchupUrl(profile, streamId, startTsMs, endTsMs, liveFormat = 'ts') {
+  if (!profile || !profile.serverUrl || !profile.username || !profile.password || !streamId) return '';
+  const startMs = Number(startTsMs) || 0;
+  if (startMs <= 0) return '';
+  const endMs = Number(endTsMs) > startMs ? Number(endTsMs) : startMs + 120 * 60000;
+  const durationMin = Math.max(5, Math.min(360, Math.ceil((endMs - startMs) / 60000)));
+  const startFormatted = formatXtreamTimeshiftStartUtc(startMs);
+  if (!startFormatted) return '';
+  const base = normalizeServerUrl(profile.serverUrl);
+  const user = encodeURIComponent(profile.username);
+  const pass = encodeURIComponent(profile.password);
+  const ext = liveFormat === 'm3u8' ? 'm3u8' : 'ts';
+  return `${base}/timeshift/${user}/${pass}/${durationMin}/${startFormatted}/${streamId}.${ext}`;
+}
+
+function applyM3uCatchupTemplate(template, baseUrl, startMs, endMs) {
+  const d = new Date(startMs);
+  const startSec = Math.floor(startMs / 1000);
+  const endSec = Math.floor(endMs / 1000);
+  const durSec = Math.max(60, endSec - startSec);
+  const Y = String(d.getUTCFullYear());
+  const m = pad2(d.getUTCMonth() + 1);
+  const day = pad2(d.getUTCDate());
+  const H = pad2(d.getUTCHours());
+  const M = pad2(d.getUTCMinutes());
+  const S = pad2(d.getUTCSeconds());
+
+  return String(template || '')
+    .replace(/\$\{start\}|\{utc\}|\{start\}/gi, String(startSec))
+    .replace(/\$\{end\}|\{utcend\}|\{end\}/gi, String(endSec))
+    .replace(/\$\{duration\}|\{duration\}/gi, String(durSec))
+    .replace(/\{Y\}/g, Y)
+    .replace(/\{m\}/g, m)
+    .replace(/\{d\}/g, day)
+    .replace(/\{H\}/g, H)
+    .replace(/\{M\}/g, M)
+    .replace(/\{S\}/g, S)
+    .replace(/\{url\}/gi, baseUrl);
+}
+
+export function buildChannelCatchupUrl(profile, channel, startTsMs, endTsMs, nowTs = Date.now()) {
+  if (!profile || !channel) return '';
+  const startMs = Number(startTsMs) || 0;
+  if (startMs <= 0 || startMs >= nowTs - 60000) return '';
+  const effectiveEndMs = Number(endTsMs) > startMs ? Number(endTsMs) : Math.min(nowTs + 3600000, startMs + 120 * 60000);
+
+  if (profile.type === 'xtream') {
+    if (!channel.tvArchive || !channel.streamId) return '';
+    const maxAgeMs = Math.max(1, Number(channel.tvArchiveDuration) || 3) * 86400000;
+    if (nowTs - startMs > maxAgeMs) return '';
+    const fmt = profile.preferences?.liveFormat === 'm3u8' ? 'm3u8' : 'ts';
+    return buildXtreamCatchupUrl(profile, channel.streamId, startMs, effectiveEndMs, fmt);
+  }
+
+  const cu = channel.catchup;
+  const baseUrl = String(channel.streamUrl || channel.url || '').trim();
+  if (!cu || !baseUrl) return '';
+  const maxAgeMs = Math.max(1, Number(cu.days) || 3) * 86400000;
+  if (nowTs - startMs > maxAgeMs) return '';
+
+  const mode = String(cu.mode || 'default').toLowerCase();
+  const source = String(cu.source || '').trim();
+  if (source) {
+    const built = applyM3uCatchupTemplate(source, baseUrl, startMs, effectiveEndMs);
+    if (/^https?:\/\//i.test(built)) return built;
+    if (mode === 'append') {
+      return `${baseUrl}${built}`;
+    }
+  }
+  if (mode === 'shift' || mode === 'flussonic') {
+    const startSec = Math.floor(startMs / 1000);
+    const durSec = Math.max(60, Math.floor((effectiveEndMs - startMs) / 1000));
+    const sep = baseUrl.includes('?') ? '&' : '?';
+    return `${baseUrl}${sep}utc=${startSec}&lutc=${Math.floor(nowTs / 1000)}&duration=${durSec}`;
+  }
+  return '';
+}
+
 export function resolveChannelUrl(profile, channel, liveFormatOverride = null) {
   if (profile.type === 'xtream') {
     const fmt = liveFormatOverride || profile.preferences?.liveFormat || 'm3u8';
     return buildXtreamLiveUrl(profile, channel.streamId, fmt);
   }
-  return channel.streamUrl;
+  return channel.streamUrl || channel.url || '';
 }

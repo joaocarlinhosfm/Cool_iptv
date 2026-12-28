@@ -8,6 +8,7 @@ import androidx.media3.common.audio.AudioProcessor;
 import androidx.media3.common.audio.BaseAudioProcessor;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
+import androidx.media3.exoplayer.audio.AudioCapabilities;
 import androidx.media3.exoplayer.audio.AudioSink;
 import androidx.media3.exoplayer.audio.DefaultAudioSink;
 
@@ -31,6 +32,14 @@ final class VortaAudioDelayProcessor extends BaseAudioProcessor {
     private int pendingDropBytes = 0;
 
     static DefaultRenderersFactory createRenderersFactory(Context context, VortaAudioDelayProcessor processor) {
+        return createRenderersFactory(context, processor, false);
+    }
+
+    static DefaultRenderersFactory createRenderersFactory(
+        Context context,
+        @Nullable VortaAudioDelayProcessor processor,
+        boolean enableHdmiPassthrough
+    ) {
         return new DefaultRenderersFactory(context) {
             @Nullable
             @Override
@@ -39,11 +48,19 @@ final class VortaAudioDelayProcessor extends BaseAudioProcessor {
                 boolean enableFloatOutput,
                 boolean enableAudioTrackPlaybackParams
             ) {
-                return new DefaultAudioSink.Builder(ctx)
+                DefaultAudioSink.Builder sinkBuilder = new DefaultAudioSink.Builder(ctx)
                     .setEnableFloatOutput(enableFloatOutput)
-                    .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-                    .setAudioProcessors(new AudioProcessor[] { processor })
-                    .build();
+                    .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams);
+                if (enableHdmiPassthrough && (processor == null || processor.getDelayMs() == 0)) {
+                    // Bitstream HDMI direto (AC3, E-AC3, Atmos, DTS) usando capacidades reais da TV/Soundbar
+                    sinkBuilder.setAudioProcessors(new AudioProcessor[0]);
+                } else {
+                    sinkBuilder.setAudioCapabilities(AudioCapabilities.DEFAULT_AUDIO_CAPABILITIES);
+                    if (processor != null) {
+                        sinkBuilder.setAudioProcessors(new AudioProcessor[] { processor });
+                    }
+                }
+                return sinkBuilder.build();
             }
         }
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)

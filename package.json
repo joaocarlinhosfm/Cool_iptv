@@ -1,9 +1,9 @@
 {
   "name": "vorta-tv",
-  "version": "3.6.0",
+  "version": "3.7.0",
   "private": true,
   "type": "module",
-  "description": "VORTA v3.6.0 - UI Slop Audit & Standardization: plain copy, zero legacy colors, zero stacked card borders, zero active font-weight shifts, >=44px tap targets, URL hash state & dead CSS/JS removal",
+  "description": "VORTA v3.7.0 - Media3 1.9.2 + FFmpeg 1.9.0+1, RTSP, ClearKey/Widevine DRM, Per-Channel Headers, 0-Conn Preview Handoff, 50Hz TV Auto Frame Rate, HDMI Passthrough, Buffer Profiles, Stall Watchdog, Match Failover & Catch-up",
   "scripts": {
     "test": "node --test tests/core.test.mjs",
     "android:prepare": "npx cap add android && npx cap sync android && node scripts/patch-android.js",

@@ -33,30 +33,61 @@ if (!fs.existsSync(manifestPath)) {
   process.exit(1);
 }
 
-// 1. Patch android/build.gradle (Espelho Google do Maven Central para evitar HTTP 429)
-if (fs.existsSync(rootGradlePath)) {
-  let rootGradle = fs.readFileSync(rootGradlePath, 'utf8');
-  const gcsMirror = 'https://maven-central.storage-download.googleapis.com/maven2/';
-  if (!rootGradle.includes(gcsMirror)) {
-    rootGradle = rootGradle.replace(
-      /mavenCentral\(\)/g,
-      `maven { url "${gcsMirror}" }\n        mavenCentral()`
-    );
-    fs.writeFileSync(rootGradlePath, rootGradle, 'utf8');
+// 1. Patch android/build.gradle e subprojetos Capacitor (Espelho Google do Maven Central para evitar HTTP 429)
+const gcsMirror = 'https://maven-central.storage-download.googleapis.com/maven2/';
+const gradleMirrorTargets = [
+  rootGradlePath,
+  path.join(androidRoot, 'capacitor-cordova-android-plugins', 'build.gradle'),
+  path.join(rootDir, 'node_modules', '@capacitor', 'android', 'capacitor', 'build.gradle'),
+  path.join(rootDir, 'node_modules', '@capacitor', 'app', 'android', 'build.gradle')
+];
+for (const targetGradle of gradleMirrorTargets) {
+  if (fs.existsSync(targetGradle)) {
+    let gSrc = fs.readFileSync(targetGradle, 'utf8');
+    if (!gSrc.includes(gcsMirror)) {
+      gSrc = gSrc.replace(
+        /mavenCentral\(\)/g,
+        `maven { url "${gcsMirror}" }\n        mavenCentral()`
+      );
+      fs.writeFileSync(targetGradle, gSrc, 'utf8');
+    }
   }
 }
 
-// 1b. Garantir minSdkVersion >= 24 em android/variables.gradle (requisito de com.wireguard.android:tunnel)
+// 1b. Garantir minSdkVersion >= 24 e compileSdkVersion >= 35 em android/variables.gradle (requisitos de WireGuard e Media3 1.9.2)
 const REQUIRED_MIN_SDK = 24;
+const REQUIRED_COMPILE_SDK = 35;
 if (fs.existsSync(variablesGradlePath)) {
   let varsGradle = fs.readFileSync(variablesGradlePath, 'utf8');
   const minSdkMatch = varsGradle.match(/minSdkVersion\s*=\s*(\d+)/);
   assertPatched(Boolean(minSdkMatch), 'minSdkVersion não encontrado em android/variables.gradle.');
   const currentMinSdk = parseInt(minSdkMatch[1], 10);
+  let varsChanged = false;
   if (currentMinSdk < REQUIRED_MIN_SDK) {
     varsGradle = varsGradle.replace(/minSdkVersion\s*=\s*\d+/, `minSdkVersion = ${REQUIRED_MIN_SDK}`);
-    fs.writeFileSync(variablesGradlePath, varsGradle, 'utf8');
+    varsChanged = true;
     console.log(`minSdkVersion atualizado de ${currentMinSdk} para ${REQUIRED_MIN_SDK} em android/variables.gradle.`);
+  }
+  const compileSdkMatch = varsGradle.match(/compileSdkVersion\s*=\s*(\d+)/);
+  if (compileSdkMatch) {
+    const currentCompileSdk = parseInt(compileSdkMatch[1], 10);
+    if (currentCompileSdk < REQUIRED_COMPILE_SDK) {
+      varsGradle = varsGradle.replace(/compileSdkVersion\s*=\s*\d+/, `compileSdkVersion = ${REQUIRED_COMPILE_SDK}`);
+      varsChanged = true;
+      console.log(`compileSdkVersion atualizado de ${currentCompileSdk} para ${REQUIRED_COMPILE_SDK} em android/variables.gradle.`);
+    }
+  }
+  if (varsChanged) {
+    fs.writeFileSync(variablesGradlePath, varsGradle, 'utf8');
+  }
+}
+
+const gradlePropsPath = path.join(androidRoot, 'gradle.properties');
+if (fs.existsSync(gradlePropsPath)) {
+  let gradleProps = fs.readFileSync(gradlePropsPath, 'utf8');
+  if (!gradleProps.includes('android.suppressUnsupportedCompileSdk')) {
+    gradleProps = `${gradleProps.trimEnd()}\nandroid.suppressUnsupportedCompileSdk=35\n`;
+    fs.writeFileSync(gradlePropsPath, gradleProps, 'utf8');
   }
 }
 
@@ -155,7 +186,7 @@ let gradle = fs.readFileSync(appGradlePath, 'utf8');
 
 // 3a. Atualizar versionCode (automático por build) e versionName (de package.json)
 const pkgJson = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
-const appVersionName = pkgJson.version || '3.6.0';
+const appVersionName = pkgJson.version || '3.7.0';
 const runNum = parseInt(process.env.GITHUB_RUN_NUMBER || '1', 10);
 const appVersionCode = 100 + (Number.isFinite(runNum) && runNum > 0 ? runNum : 1);
 
@@ -211,26 +242,37 @@ if (!gradle.includes('coreLibraryDesugaringEnabled')) {
 if (!gradle.includes('androidx.media3:media3-exoplayer')) {
   const media3Deps = `dependencies {
     coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.0.4"
-    // Media3 (ExoPlayer) + Extensão FFmpeg Áudio (AC3, EAC3, DTS, MP2)
-    implementation "androidx.media3:media3-exoplayer:1.3.1"
-    implementation "androidx.media3:media3-exoplayer-hls:1.3.1"
-    implementation "androidx.media3:media3-exoplayer-dash:1.3.1"
-    implementation "androidx.media3:media3-ui:1.3.1"
-    implementation "androidx.media3:media3-datasource-okhttp:1.3.1"
-    implementation "org.jellyfin.media3:media3-ffmpeg-decoder:1.3.1+2"
+    // Media3 (ExoPlayer 1.9.2) + RTSP + Extensão FFmpeg Áudio (AC3, EAC3, DTS, TrueHD, MP2)
+    implementation "androidx.media3:media3-exoplayer:1.9.2"
+    implementation "androidx.media3:media3-exoplayer-hls:1.9.2"
+    implementation "androidx.media3:media3-exoplayer-dash:1.9.2"
+    implementation "androidx.media3:media3-exoplayer-rtsp:1.9.2"
+    implementation "androidx.media3:media3-ui:1.9.2"
+    implementation "androidx.media3:media3-datasource-okhttp:1.9.2"
+    implementation "org.jellyfin.media3:media3-ffmpeg-decoder:1.9.0+1"
     // Cliente HTTP + DNS Cloudflare 1.1.1.1 (DoH) + WireGuard nativo
     implementation "com.squareup.okhttp3:okhttp:4.12.0"
     implementation "com.squareup.okhttp3:okhttp-dnsoverhttps:4.12.0"
     implementation "com.wireguard.android:tunnel:1.0.20260102"`;
 
   gradle = gradle.replace('dependencies {', media3Deps);
+} else {
+  gradle = gradle
+    .replace(/androidx\.media3:(media3-[a-z-]+):1\.3\.1/g, 'androidx.media3:$1:1.9.2')
+    .replace(/org\.jellyfin\.media3:media3-ffmpeg-decoder:1\.3\.1\+2/g, 'org.jellyfin.media3:media3-ffmpeg-decoder:1.9.0+1');
+  if (!gradle.includes('androidx.media3:media3-exoplayer-rtsp')) {
+    gradle = gradle.replace(
+      'implementation "androidx.media3:media3-exoplayer-dash:1.9.2"',
+      'implementation "androidx.media3:media3-exoplayer-dash:1.9.2"\n    implementation "androidx.media3:media3-exoplayer-rtsp:1.9.2"'
+    );
+  }
 }
 
 if (!gradle.includes('okhttp-dnsoverhttps')) {
   gradle = gradle.replace(
     'dependencies {',
     `dependencies {
-    implementation "androidx.media3:media3-datasource-okhttp:1.3.1"
+    implementation "androidx.media3:media3-datasource-okhttp:1.9.2"
     implementation "com.squareup.okhttp3:okhttp:4.12.0"
     implementation "com.squareup.okhttp3:okhttp-dnsoverhttps:4.12.0"`
   );
@@ -357,6 +399,7 @@ for (const javaFile of [
   'VortaOtaManager.java',
   'VortaAudioDelayProcessor.java',
   'PlayerSession.java',
+  'PlayerEngineHelper.java',
   'PlayerAdapters.java',
   'PlayerGestureController.java',
   'PlayerPipHelper.java',

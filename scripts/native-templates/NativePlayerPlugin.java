@@ -281,11 +281,23 @@ public class NativePlayerPlugin extends Plugin {
         double width = call.getDouble("width", 0.0);
         double height = call.getDouble("height", 0.0);
         boolean muted = Boolean.TRUE.equals(call.getBoolean("muted", false));
+        JSObject headersObj = call.getObject("headers");
+        JSObject drmObj = call.getObject("drm");
 
         if (url == null || url.trim().isEmpty() || width < 40 || height < 24) {
             TvPreviewOverlay.stopActive();
             call.resolve();
             return;
+        }
+        org.json.JSONObject meta = null;
+        if (headersObj != null || drmObj != null) {
+            meta = new org.json.JSONObject();
+            try {
+                if (headersObj != null) meta.put("headers", new org.json.JSONObject(headersObj.toString()));
+                if (drmObj != null) meta.put("drm", new org.json.JSONObject(drmObj.toString()));
+            } catch (Exception ignored) {
+                // Manter meta parcial se serialização falhar
+            }
         }
         TvPreviewOverlay.start(
             getActivity(),
@@ -294,7 +306,8 @@ public class NativePlayerPlugin extends Plugin {
             (float) top,
             (float) width,
             (float) height,
-            muted
+            muted,
+            meta
         );
         call.resolve();
     }
@@ -305,11 +318,22 @@ public class NativePlayerPlugin extends Plugin {
         call.resolve();
     }
 
+    private static String resolveInitialTargetUrl(JSONArray playlist, int startIndex, boolean isXtream, String liveFormat) {
+        if (playlist == null || playlist.length() == 0) return "";
+        int bounded = Math.max(0, Math.min(startIndex, playlist.length() - 1));
+        org.json.JSONObject item = playlist.optJSONObject(bounded);
+        if (item == null) return "";
+        if (isXtream) {
+            String hlsUrl = item.optString("hlsUrl", "");
+            String tsUrl = item.optString("tsUrl", "");
+            if ("ts".equalsIgnoreCase(liveFormat) && !tsUrl.isEmpty()) return tsUrl;
+            if (!hlsUrl.isEmpty()) return hlsUrl;
+        }
+        return item.optString("url", "");
+    }
+
     @PluginMethod
     public void play(PluginCall call) {
-        // Liberta imediatamente o mini-player de preview para nunca usar 2 ligações IPTV simultâneas
-        TvPreviewOverlay.stopActive();
-
         JSArray playlist = call.getArray("playlist");
         JSArray liveMatches = call.getArray("liveMatches");
         int startIndex = call.getInt("startIndex", 0);
@@ -317,12 +341,14 @@ public class NativePlayerPlugin extends Plugin {
         String liveFormat = call.getString("liveFormat", "m3u8");
 
         if (playlist == null || playlist.length() == 0) {
+            TvPreviewOverlay.stopActive();
             call.reject("Lista de canais vazia.");
             return;
         }
 
         Activity activity = getActivity();
         if (activity == null) {
+            TvPreviewOverlay.stopActive();
             call.reject("Atividade Android indisponível.");
             return;
         }
@@ -330,11 +356,19 @@ public class NativePlayerPlugin extends Plugin {
         try {
             JSONArray copy = new JSONArray(playlist.toString());
             JSONArray liveCopy = liveMatches != null ? new JSONArray(liveMatches.toString()) : new JSONArray();
+            String startUrl = resolveInitialTargetUrl(copy, startIndex, isXtream, liveFormat);
+
+            // Handoff 0-conexões extra se o canal selecionado já está ativo no Live Preview;
+            // caso contrário liberta imediatamente o preview para nunca abrir 2 ligações IPTV simultâneas
+            TvPreviewOverlay.handoffIfMatchingUrl(startUrl);
+            TvPreviewOverlay.stopActive();
+
             PlayerSession.setSession(copy, liveCopy, startIndex, isXtream, liveFormat);
 
             Intent intent = new Intent(activity, ExoPlayerActivity.class);
             startActivityForResult(call, intent, "onPlayerFinished");
         } catch (Exception e) {
+            TvPreviewOverlay.stopActive();
             call.reject("Erro ao abrir leitor Media3: " + e.getMessage());
         }
     }

@@ -5,7 +5,7 @@
  */
 
 import { PlayerManager } from '../player/player-manager.js';
-import { buildXtreamLiveUrl, resolveChannelUrl } from '../providers/xtream-adapter.js';
+import { buildChannelCatchupUrl, buildXtreamLiveUrl, resolveChannelUrl } from '../providers/xtream-adapter.js';
 import { getEpgNowNext } from '../providers/epg-importer.js';
 import { patchProfile, recordWatchHistory, toggleFavorite } from '../core/db.js';
 import { logWarn } from '../core/logger.js';
@@ -400,10 +400,49 @@ export class PlayerOverlay {
       const winEnd = Math.min(total, winStart + MAX_NATIVE_WINDOW);
       const localStartIndex = Math.max(0, startIndex - winStart);
 
+      // Mapa de fontes alternativas do mesmo jogo em direto para failover automático no leitor nativo
+      const matchAltByChannelId = new Map();
+      const serializeAltSource = (altCh) => {
+        const altEntry = {
+          id: altCh.id,
+          name: altCh.name,
+          url: resolveChannelUrl(this.profile, altCh, liveFormat)
+        };
+        if (isXtream && altCh.streamId) {
+          altEntry.hlsUrl = buildXtreamLiveUrl(this.profile, altCh.streamId, 'm3u8');
+          altEntry.tsUrl = buildXtreamLiveUrl(this.profile, altCh.streamId, 'ts');
+        }
+        if (altCh.headers) altEntry.headers = altCh.headers;
+        if (altCh.drm) altEntry.drm = altCh.drm;
+        return altEntry;
+      };
+
+      for (let i = 0; i < this.liveMatches.length; i++) {
+        const m = this.liveMatches[i];
+        const srcs = Array.isArray(m?.sources) ? m.sources.filter(Boolean) : [];
+        if (srcs.length <= 1) continue;
+        for (let s = 0; s < srcs.length; s++) {
+          const curSrc = srcs[s];
+          if (!curSrc?.id || matchAltByChannelId.has(curSrc.id)) continue;
+          const alts = [];
+          for (let k = 0; k < srcs.length && alts.length < 5; k++) {
+            if (srcs[k]?.id && srcs[k].id !== curSrc.id) {
+              alts.push(serializeAltSource(srcs[k]));
+            }
+          }
+          if (alts.length > 0) matchAltByChannelId.set(curSrc.id, alts);
+        }
+      }
+
       const nativePlaylist = new Array(winEnd - winStart);
       for (let i = winStart; i < winEnd; i++) {
         const ch = this.playlist[i];
         const epg = getEpgNowNext(this.epgMap, ch.tvgKey, shiftHours, nowTs);
+        const startTs = epg?.current?.startTs || 0;
+        const endTs = epg?.current?.endTs || 0;
+        const catchupUrl = startTs > 0
+          ? buildChannelCatchupUrl(this.profile, ch, startTs, endTs, nowTs)
+          : '';
         const entry = {
           id: ch.id,
           name: ch.name,
@@ -411,12 +450,22 @@ export class PlayerOverlay {
           isFav: this.favoritesSet.has(ch.id),
           epgNow: epg?.current ? `${epg.current.timeRange} · ${epg.current.title}` : '',
           epgNext: epg?.next ? `${epg.next.time} ${epg.next.title}` : '',
-          epgStartMs: epg?.current?.startTs || 0,
-          epgEndMs: epg?.current?.endTs || 0
+          epgStartMs: startTs,
+          epgEndMs: endTs
         };
         if (isXtream) {
           entry.hlsUrl = buildXtreamLiveUrl(this.profile, ch.streamId, 'm3u8');
           entry.tsUrl = buildXtreamLiveUrl(this.profile, ch.streamId, 'ts');
+        }
+        if (ch.headers) entry.headers = ch.headers;
+        if (ch.drm) entry.drm = ch.drm;
+        if (catchupUrl) {
+          entry.catchupUrl = catchupUrl;
+          entry.catchupTitle = epg?.current?.title || ch.name;
+        }
+        const matchAlts = matchAltByChannelId.get(ch.id);
+        if (matchAlts) {
+          entry.altSources = matchAlts;
         }
         nativePlaylist[i - winStart] = entry;
       }
@@ -451,6 +500,10 @@ export class PlayerOverlay {
           entry.hlsUrl = buildXtreamLiveUrl(this.profile, ch.streamId, 'm3u8');
           entry.tsUrl = buildXtreamLiveUrl(this.profile, ch.streamId, 'ts');
         }
+        if (ch.headers) entry.headers = ch.headers;
+        if (ch.drm) entry.drm = ch.drm;
+        const matchAlts = matchAltByChannelId.get(ch.id);
+        if (matchAlts) entry.altSources = matchAlts;
         nativeLiveMatches.push(entry);
       }
 

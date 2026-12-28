@@ -24,8 +24,10 @@ import {
   buildTvChannelHeaderHtml,
   computeChannelPageTargetIndex,
   extractChannelQualityBadge,
-  filterChannelsByQuery
+  filterChannelsByQuery,
+  resolveChannelPreviewUrl
 } from '../www/js/ui/views/channels-panel.js';
+import { buildChannelCatchupUrl, buildXtreamCatchupUrl, formatXtreamTimeshiftStartUtc } from '../www/js/providers/xtream-adapter.js';
 import { buildInspectorReadoutInnerHtml, buildStatsTabHtml, computeSeparatedMarkerPositions } from '../www/js/ui/views/match-detail-tabs.js';
 import { buildLineupsTabHtml, buildVideosTabHtml, formatPitchPlayerLabel } from '../www/js/ui/views/match-detail-pitch-videos.js';
 import { assignUniqueFormationPlaces, buildMatchActivitySeries, computeBoxscoreDelta, normalizeMatchSummary } from '../www/js/providers/sports-artwork.js';
@@ -77,6 +79,7 @@ const DOMAIN_CSS_FILES = [
 
 const NATIVE_PLAYER_JAVA_FILES = [
   'scripts/native-templates/ExoPlayerActivity.java',
+  'scripts/native-templates/PlayerEngineHelper.java',
   'scripts/native-templates/PlayerOverlayController.java',
   'scripts/native-templates/PlayerTrackDiagnostics.java',
   'scripts/native-templates/PlayerPipHelper.java'
@@ -659,7 +662,7 @@ test('DNS Cloudflare 1.1.1.1 (v2.25.0): ativo por defeito em VortaHttpClient, Ex
   assert.equal(nppSrc.includes('HttpURLConnection'), false);
 
   const patchSrc = fs.readFileSync(new URL('scripts/patch-android.js', rootDir), 'utf8');
-  assert.equal(patchSrc.includes('media3-datasource-okhttp:1.3.1'), true);
+  assert.equal(patchSrc.includes('media3-datasource-okhttp:1.9.2'), true);
   assert.equal(patchSrc.includes('okhttp-dnsoverhttps:4.12.0'), true);
   assert.equal(patchSrc.includes('VortaHttpClient.java'), true);
 
@@ -3692,3 +3695,120 @@ test('UI Slop Audit & Standardization (v3.6.0): copy limpa, zero cores navy/cyan
   assert.equal(tokCss.includes('--fs-meta: 12px;'), true);
   assert.equal(tokCss.includes('--fs-micro: 11px;'), true);
 });
+
+test('Upgrade Motor Media3 1.9.2 & Resiliência IPTV (v3.7.0): FFmpeg 1.9.0+1, RTSP, DRM ClearKey/Widevine, Headers, Handoff Preview, 50Hz TV, Passthrough HDMI, Perfis Buffer, Watchdog, Failover e Catch-up', () => {
+  const rootDir = new URL('../', import.meta.url);
+
+  // 1. patch-android.js: Media3 1.9.2 + RTSP + Jellyfin FFmpeg 1.9.0+1 + compileSdk >= 35 + PlayerEngineHelper.java
+  const patchSrc = fs.readFileSync(new URL('scripts/patch-android.js', rootDir), 'utf8');
+  assert.equal(patchSrc.includes('media3-exoplayer:1.9.2'), true);
+  assert.equal(patchSrc.includes('media3-exoplayer-rtsp:1.9.2'), true);
+  assert.equal(patchSrc.includes('media3-ffmpeg-decoder:1.9.0+1'), true);
+  assert.equal(patchSrc.includes('REQUIRED_COMPILE_SDK = 35'), true);
+  assert.equal(patchSrc.includes("'PlayerEngineHelper.java'"), true);
+
+  // 2. m3u-worker.js: parsing de #KODIPROP ClearKey HEX/JWK & Widevine, #EXTVLCOPT, #EXTHTTP e sufixo |Headers
+  const {
+    normalizeDrmConfig,
+    parseM3uDirectiveLine,
+    splitStreamUrlPipeHeaders,
+    parseExtInf
+  } = loadWorkerFunctions('www/js/providers/m3u-worker.js', [
+    'normalizeDrmConfig',
+    'parseM3uDirectiveLine',
+    'splitStreamUrlPipeHeaders',
+    'parseExtInf'
+  ]);
+
+  const ckDrm = normalizeDrmConfig(
+    'org.w3.clearkey',
+    '00112233445566778899aabbccddeeff:ffeeddccbbaa99887766554433221100'
+  );
+  assert.equal(ckDrm.scheme, 'clearkey');
+  const parsedJwk = JSON.parse(ckDrm.clearKeyJwk);
+  assert.equal(parsedJwk.keys.length, 1);
+  assert.equal(parsedJwk.keys[0].kty, 'oct');
+  assert.equal(parsedJwk.keys[0].kid.includes('='), false, 'ClearKey JWK deve usar base64url sem padding =');
+
+  const wvDrm = normalizeDrmConfig(
+    'com.widevine.alpha',
+    'https://drm.provider.example/widevine|Authorization=Bearer%20XYZ|R{SSM}|'
+  );
+  assert.equal(wvDrm.scheme, 'widevine');
+  assert.equal(wvDrm.licenseUrl, 'https://drm.provider.example/widevine');
+  assert.equal(wvDrm.licenseHeaders.Authorization, 'Bearer XYZ');
+
+  const dirState = { headers: {}, drmType: '', drmKey: '' };
+  parseM3uDirectiveLine('#EXTVLCOPT:http-user-agent=CustomUA/2.0', dirState);
+  parseM3uDirectiveLine('#EXTVLCOPT:http-referrer=https://ref.example/', dirState);
+  parseM3uDirectiveLine('#EXTHTTP:{"Origin":"https://orig.example"}', dirState);
+  assert.equal(dirState.headers['User-Agent'], 'CustomUA/2.0');
+  assert.equal(dirState.headers.Referer, 'https://ref.example/');
+  assert.equal(dirState.headers.Origin, 'https://orig.example');
+
+  const splitRes = splitStreamUrlPipeHeaders(
+    'https://cdn.example.com/live/sport1.mpd|User-Agent=PipeUA&Referer=https%3A%2F%2Ftv.example'
+  );
+  assert.equal(splitRes.cleanUrl, 'https://cdn.example.com/live/sport1.mpd');
+  assert.equal(splitRes.pipeHeaders['User-Agent'], 'PipeUA');
+  assert.equal(splitRes.pipeHeaders.Referer, 'https://tv.example');
+
+  const extMeta = parseExtInf('#EXTINF:-1 tvg-id="sptv1" catchup="shift" catchup-days="7",PT: Sport TV 1');
+  assert.equal(extMeta.catchupMode, 'shift');
+  assert.equal(extMeta.catchupDays, 7);
+
+  // 3. Catch-up Xtream & M3U + fallback streamUrl no Live Preview M3U
+  const sampleStart = Date.UTC(2026, 11, 27, 20, 30, 0);
+  const sampleEnd = Date.UTC(2026, 11, 27, 22, 30, 0);
+  const sampleNow = Date.UTC(2026, 11, 27, 21, 15, 0);
+  assert.equal(formatXtreamTimeshiftStartUtc(sampleStart), '2026-12-27:20-30');
+
+  const xtProfile = {
+    type: 'xtream',
+    serverUrl: 'http://panel.example:8080',
+    username: 'joao',
+    password: 'secret',
+    preferences: { liveFormat: 'ts' }
+  };
+  const xtUrl = buildXtreamCatchupUrl(xtProfile, '991', sampleStart, sampleEnd, 'ts');
+  assert.equal(xtUrl, 'http://panel.example:8080/timeshift/joao/secret/120/2026-12-27:20-30/991.ts');
+
+  const chCatchup = buildChannelCatchupUrl(
+    xtProfile,
+    { streamId: '991', tvArchive: true, tvArchiveDuration: 3 },
+    sampleStart,
+    sampleEnd,
+    sampleNow
+  );
+  assert.equal(chCatchup, xtUrl);
+
+  const m3uPreviewUrl = resolveChannelPreviewUrl(
+    { type: 'm3u' },
+    { id: 'm1', streamUrl: 'https://m3u.example/live/rtp1.m3u8' }
+  );
+  assert.equal(m3uPreviewUrl, 'https://m3u.example/live/rtp1.m3u8');
+
+  // 4. Contratos Java: Handoff 0-conexões, Auto Frame Rate 50/60Hz, Passthrough HDMI, Perfis Buffer, Watchdog e Failover
+  const engineSrc = fs.readFileSync(new URL('scripts/native-templates/PlayerEngineHelper.java', rootDir), 'utf8');
+  assert.equal(engineSrc.includes('LocalMediaDrmCallback'), true);
+  assert.equal(engineSrc.includes('DashMediaSource.Factory'), true);
+  assert.equal(engineSrc.includes('RtspMediaSource.Factory'), true);
+  assert.equal(engineSrc.includes('FRAME_RATE_COMPATIBILITY_FIXED_SOURCE'), true);
+  assert.equal(engineSrc.includes('preferredDisplayModeId'), true);
+  assert.equal(engineSrc.includes('findFailoverAlternative('), true);
+
+  const prevSrc = fs.readFileSync(new URL('scripts/native-templates/TvPreviewOverlay.java', rootDir), 'utf8');
+  assert.equal(prevSrc.includes('handoffIfMatchingUrl('), true);
+  assert.equal(prevSrc.includes('VortaAudioDelayProcessor.createRenderersFactory('), true);
+
+  const exoSrc = fs.readFileSync(new URL('scripts/native-templates/ExoPlayerActivity.java', rootDir), 'utf8');
+  const allPlayerJava = readFilesConcat(rootDir, NATIVE_PLAYER_JAVA_FILES);
+  assert.equal(exoSrc.includes('adoptPreviewPlayer('), true);
+  assert.equal(exoSrc.includes('checkLiveStreamStall()'), true);
+  assert.equal(exoSrc.includes('tryFailoverAlternativeSource('), true);
+  assert.equal(exoSrc.includes('startCatchupFromBeginning'), true);
+  assert.equal(allPlayerJava.includes('Passthrough Áudio HDMI'), true);
+  assert.equal(allPlayerJava.includes('Taxa de Ecrã TV (50/60 Hz)'), true);
+  assert.equal(allPlayerJava.includes('Perfil de Buffer'), true);
+});
+

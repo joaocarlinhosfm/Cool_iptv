@@ -66,6 +66,16 @@ final class PlayerTrackDiagnostics {
         return slash >= 0 ? m.substring(slash + 1).toUpperCase(Locale.ROOT) : m.toUpperCase(Locale.ROOT);
     }
 
+    static boolean isRtspUrl(@Nullable String url) {
+        String lower = url != null ? url.trim().toLowerCase(Locale.ROOT) : "";
+        return lower.startsWith("rtsp://");
+    }
+
+    static boolean isDashUrl(@Nullable String url) {
+        String lower = url != null ? url.toLowerCase(Locale.ROOT) : "";
+        return lower.contains(".mpd") || lower.contains("format=mpd");
+    }
+
     static boolean isHlsUrl(@Nullable String url, @Nullable Boolean forceHls) {
         if (forceHls != null) return forceHls;
         String lower = url != null ? url.toLowerCase(Locale.ROOT) : "";
@@ -75,6 +85,7 @@ final class PlayerTrackDiagnostics {
     static MediaItem buildMediaItem(String url, @Nullable JSONObject curItem) {
         MediaItem.Builder itemBuilder = new MediaItem.Builder().setUri(Uri.parse(url));
         if (curItem != null) {
+            PlayerEngineHelper.applyRemoteDrmIfPresent(itemBuilder, curItem);
             JSONArray subsArr = curItem.optJSONArray("subtitles");
             if (subsArr != null && subsArr.length() > 0) {
                 List<MediaItem.SubtitleConfiguration> subConfigs = new ArrayList<>();
@@ -134,7 +145,9 @@ final class PlayerTrackDiagnostics {
             }
         }
 
-        String proto = isHlsUrl(currentUrl, null) ? "HLS" : "MPEG-TS";
+        String proto = isRtspUrl(currentUrl)
+            ? "RTSP"
+            : (isDashUrl(currentUrl) ? "DASH" : (isHlsUrl(currentUrl, null) ? "HLS" : "MPEG-TS"));
         String bitrateStr = vBitrate > 0
             ? String.format(Locale.US, "%.1f Mbps", vBitrate / 1000000.0)
             : "Auto";
